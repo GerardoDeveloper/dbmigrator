@@ -91,7 +91,10 @@ jobs:
 
   dependency-review:
     name: Revisión de dependencias nuevas
-    if: github.event_name == 'pull_request'
+    # La API de revisión de dependencias exige GitHub Advanced Security en repos privados (responde 403 Forbidden), y el
+    # proyecto es de costo cero: corre solo si el repo es público. Las dependencias vulnerables se revisan igual con los
+    # escáneres por lenguaje de 015 (OSV-Scanner, govulncheck, cargo audit, Dependency-Check) dentro de make verify.
+    if: github.event_name == 'pull_request' && !github.event.repository.private
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
