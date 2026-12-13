@@ -46,7 +46,7 @@ description: "Lista de tareas de la feature 005 — Compatibilidad SQL Server 20
 **Salida**: FR-006, FR-007 y FR-008; SC-001 (ningún texto truncado ni mal decodificado).
 
 ## Pulido
-- [ ] T015 Implementar la matriz de §29.9 (PR: 2017+; nightly/release: 2008–2016) y los criterios `AC-F4-SQL2008-*`
+- [ ] T015 Implementar la matriz de §29.9 (PR: 2017+; nightly/release: 2008–2016) y los criterios `AC-F4-SQL2008-*`. Las VM de 2008–2016 usan SQL Server Developer (gratuita) para 2014 y 2016, y Express para 2008, 2008 R2 y 2012, más ISOs de evaluación de Windows Server, sin suscripción de Visual Studio; los límites de Express solo afectan a esas tres versiones, y las pruebas que Express no soporta se marcan como excepción (ver `spec.md`, «Supuestos»)
 - [ ] T016 Validar `quickstart.md` y registrar la salida de `make verify` en `docs/PROGRESS.md`
 
 **Salida**: FR-010 y SC-001 a SC-003: cada versión se declara soportada solo si pasa toda su fila de §29.9.

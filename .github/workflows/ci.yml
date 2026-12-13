@@ -11,13 +11,15 @@ on:
     branches: [gerardo, develop, master]
   merge_group:
   workflow_call:
+  workflow_dispatch:
 
 # Sin permisos por defecto: cada job pide solo lo que usa.
 permissions: {}
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # Minutos de Actions limitados (repo privado, ~2.000/mes): un push nuevo a gerardo o al PR cancela la corrida vieja.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/gerardo' }}
 
 jobs:
   # Cada job de código se activa solo cuando existen sus propias entradas (015 T021, ROADMAP Etapa 0):
@@ -123,7 +125,8 @@ jobs:
   integration:
     name: Integración contra servidores endurecidos
     needs: [detect, verify]
-    if: needs.detect.outputs.has-app == 'true'
+    # Pesado: no corre en cada push a gerardo (el PR gerardo → develop lo cubre).
+    if: needs.detect.outputs.has-app == 'true' && !(github.event_name == 'push' && github.ref == 'refs/heads/gerardo')
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     permissions:
@@ -144,7 +147,7 @@ jobs:
   e2e-linux:
     name: E2E Linux (xvfb + tauri-driver, Docker)
     needs: [detect, verify]
-    if: needs.detect.outputs.has-app == 'true'
+    if: needs.detect.outputs.has-app == 'true' && !(github.event_name == 'push' && github.ref == 'refs/heads/gerardo')
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
@@ -158,7 +161,11 @@ jobs:
   windows:
     name: Pruebas en Windows (fuera de Docker; ver docs/docker-excepciones.md)
     needs: detect
-    if: needs.detect.outputs.has-windows == 'true'
+    # Windows consume minutos al doble: solo en develop, master, tags y a mano (no en PR ni en gerardo).
+    if: >-
+      needs.detect.outputs.has-windows == 'true' &&
+      (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/master' ||
+       startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch')
     runs-on: windows-2025
     timeout-minutes: 60
     permissions:

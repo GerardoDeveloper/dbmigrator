@@ -4,7 +4,7 @@
 
 ## Fase 1: Docker primero (Art. XV)
 - [ ] T001 `docker/dev/Dockerfile` y `.devcontainer/` con Node 24.21.0, Rust, Go, Java 25 y herramientas fijadas por versión y *hash* (FR-014).
-- [ ] T002 `docker/compose.yaml` con perfiles `dev`, `test-unit`, `test-integration`, `test-hardened`, `test-e2e`, `docs`, `build-linux` y `Makefile` con `verify`, `test-unit`, `test-integration`, `test-hardened`, `test-e2e`, `test-mutation`, `test-aws`, `aws-emulator-up`, `dev-web`, `bench`, `db-up`, `docs` y `build-linux` (FR-015; coincide con el `Makefile` de `plan.md`). Salida verificable: cada target corre en el contenedor `dev` y `make help` los lista a todos.
+- [ ] T002 `docker/compose.yaml` con perfiles `dev`, `test-unit`, `test-integration`, `test-hardened`, `test-e2e`, `docs` y `build-linux` y `Makefile` con `verify`, `test-unit`, `test-integration`, `test-hardened`, `test-e2e`, `test-mutation`, `test-aws`, `aws-emulator-up`, `dev-web`, `bench`, `db-up`, `docs`, `build-linux`, `dev`, `build-windows` y `test-legacy-sqlserver` (FR-015, FR-036; coincide con el `Makefile` de `plan.md`). Salida verificable: cada target corre en el contenedor `dev` y `make help` los lista a todos.
 - [ ] T003 Correr la app Linux en Docker con noVNC para desarrollo (FR-016).
 - [ ] T004 Compilación cruzada del instalador NSIS con `cargo-xwin` en Docker, marcada experimental (FR-015).
 - [ ] T005 `docs/docker-excepciones.md` con cada componente que no corre en Docker y su alternativa (FR-017).
@@ -43,6 +43,9 @@
 ## Fase 6: Documentación (Art. XVII)
 - [ ] T019 `.claude/agents/doc-writer.md` (Haiku) y `doc-writer-arquitectura.md` (Sonnet) (FR-025).
 - [ ] T020 Esqueleto de `docs/onboarding.md`, `arquitectura.md`, `glosario.md`, `pruebas.md`, `docker.md` y un `README.md` por módulo (FR-023), escritos por esos agentes.
+
+## Fase 7: Validación local sin costo (FR-036)
+- [ ] T028 Validación local sin costo (FR-036): targets `make dev` (`tauri dev` con los sidecars `core` y `engine`), `make build-linux` y `make build-windows` (instaladores sin firmar), `make test-legacy-sqlserver` (VM creadas por script en Hyper-V con SQL Server Developer para 2014 y 2016, Express para 2008, 2008 R2 y 2012, e ISOs de evaluación de Windows Server); `docs/docker-excepciones.md` con el sustituto local de cada excepción; el camino en `docs/onboarding.md`. Salida verificable: en un PC limpio con solo Docker (Linux) o Docker Desktop con Hyper-V (Windows 11 Pro), siguiendo `docs/onboarding.md` o `quickstart.md`, `make verify`, `make test-integration`, `make test-aws`, `make test-e2e`, `make dev` y `make build-linux`/`make build-windows` funcionan sin cuentas ni pagos; en Windows con Hyper-V, `make test-legacy-sqlserver` construye las VM. Salida real registrada en `docs/PROGRESS.md`.
 
 ## Dependencias
 Fase 1 antes que cualquier código (T021 antes de activar los jobs de publicación en CI). T022 antes de la primera tarea de UI (feature 010). Fases 2 a 6 en paralelo con las Fases 1–2 de 001 (Preparación y Fundacional); T012–T016 antes de la primera prueba de migración (feature 007).

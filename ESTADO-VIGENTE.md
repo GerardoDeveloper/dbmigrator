@@ -48,6 +48,8 @@ Los agentes empujan siempre a la rama `gerardo`. Gerardo fusiona `gerardo` → `
 
 GitHub Actions (`.github/workflows/`): CI en cada PR, análisis de seguridad semanal, nightly con motores fuera de Docker, release por tag con firma, SBOM y procedencia SLSA, y publicación en AWS S3 + CloudFront por OIDC con aprobación humana. Las pruebas que tocan AWS corren contra **AWS Emulator**, nunca contra una cuenta real (015 FR-026). Detalle en `docs/ci-cd.md`.
 
+**Desarrollo sin costo** (decisión del usuario, 2026-12-13): los builds salen sin firmar hasta el primer release público (el certificado Authenticode se compra entonces); los runners propios son PC del usuario, solo para `nightly.yml`; las cuentas de nube usan créditos gratuitos; el presupuesto de minutos de Actions (~2.000 por mes) está en `docs/ci-cd.md`. Todo (la app y las pruebas) corre en el PC del usuario; GitHub se usa solo para versionar (rama `gerardo`) y Actions es un espejo que no hace falta para validar (015 FR-036).
+
 ## Orden de lectura
 
 1. Este archivo.

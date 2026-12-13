@@ -20,6 +20,7 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 - **Auditoría integral hecha (2026-12-13)** y aplicadas sus correcciones: detalle en `REVISION.md` (última sección) y `docs/DECISIONS.md`.
 - `ROADMAP.md` reordenado por dependencias reales; MongoDB obligatorio en la Etapa 10; Etapa 11 con tareas propias.
 - CI/CD corregido (ramas, `release.yml`, nightly, activación por job, `test-aws`, guarda de AWS). actionlint, zizmor, shellcheck y `terraform validate` pasan, corridos **fuera** del contenedor `dev` (todavía no existe).
+- **Costo cero y validación local** (decisión del usuario): todo corre en su PC; GitHub solo versiona (rama `gerardo`) y Actions es un espejo con ~2.000 min/mes (015 FR-036, `docs/ci-cd.md`). Certificado y cuenta de AWS recién antes del primer release público.
 - **Próxima etapa: la 0 de `ROADMAP.md`**. El hilo «Arrancar la Etapa 0» trabaja en `docker/`, `Makefile` y spikes.
 
 ## Archivos en uso
@@ -43,7 +44,7 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 ## Qué cambió (última sesión)
 
 - **Auditoría**: ≈95 hallazgos entre features, constitución, ROADMAP, `CLAUDE.md` y CI. Se aplicaron los que no cambian el objetivo.
-- **Constitución 1.6.2** (parche de redacción, ADR-0005): Java/Javadoc en el Art. IX, regla de privacidad en el Art. V, precedencia aclarada.
+- **Constitución 1.6.2** (parche de redacción, ADR-0016): Java/Javadoc en el Art. IX, regla de privacidad en el Art. V, precedencia aclarada.
 - **Ramas**: los agentes suben a `gerardo`; Gerardo fusiona a `develop`; `master` es estable y de ahí salen los tags. CI escucha las tres.
 - **Privacidad**: la regla del `User-Agent` rige para agentes y para la app (015 FR-035, T026).
 - **015**: tareas nuevas T025 (FR-034), T026 (FR-035) y T027 (secretos y escáneres); T002 suma `db-up`, `docs` y `build-linux`.
@@ -75,7 +76,7 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
    - Aplicar `infra/aws/` con Terraform.
    - Crear los environments `production` (con revisor obligatorio) y `release-build` (con las claves de firma).
    - Reemplazar `@REEMPLAZAR-USUARIO` en `.github/CODEOWNERS`.
-   - Gestionar las compras de la Etapa 0: certificado Authenticode, GPG, runner Hyper-V, cuentas de nube y *jars* de licencia.
+   - Etapa 0 sin costo: crear las claves GPG y del updater, preparar la PC con Hyper-V (SQL Server Developer/Express e ISOs de evaluación) y registrar las PCs propias como runners. El certificado Authenticode y la cuenta de AWS de `infra/aws/` se compran o abren antes del primer release público.
 2. **Etapa 0, entorno**: 015 T001–T005 y T021 (AWS Emulator; confirmar CloudFront y RDS). Crea `docker/dev/Dockerfile`, `docker/compose.yaml` con sus perfiles y el `Makefile` con `verify`, `test-unit`, `test-integration`, `test-hardened`, `test-e2e`, `test-mutation`, `test-aws`, `aws-emulator-up`, `dev-web` y `bench`.
 3. **Etapa 0, spikes**: 012 S1–S7; 011 T001, T003 y T024; 014 T002 y T003. Cada uno se cierra con un ADR en `docs/DECISIONS.md`.
 4. Repetir actionlint, zizmor y `terraform validate` dentro del contenedor `dev` (L-001).

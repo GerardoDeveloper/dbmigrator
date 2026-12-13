@@ -9,6 +9,8 @@
 - Las pruebas de migración corren en el perfil `test-hardened` (servidores configurados como en producción: TLS obligatorio, usuarios con mínimo privilegio, auditoría activa).
 - Cada etapa termina con un tag `vX.Y.Z` que pasa por el pipeline de release (`docs/ci-cd.md`); la publicación la aprueba siempre una persona.
 - Los motores que no corren en Docker (SQL Server 2008–2016, Db2 z/OS e IBM i, Teradata, funciones solo de Windows) se prueban en los runners propios del workflow `nightly` (`docs/docker-excepciones.md`).
+- **Desarrollo sin costo** (decisión del usuario, 2026-12-13): todo el desarrollo y las pruebas de todas las etapas son sin costo. El presupuesto de minutos de GitHub Actions (repo privado, ~2.000 por mes) se controla según `docs/ci-cd.md`, «Presupuesto de minutos».
+- **Validación local** (decisión del usuario, 2026-12-13; 015 FR-036): los criterios de salida de cada etapa se demuestran localmente en el PC del usuario. GitHub Actions es un espejo, no un requisito. El código se versiona en GitHub, en la rama `gerardo`.
 
 ## Etapa 0: spikes, entorno y compras
 
@@ -20,15 +22,17 @@ Resuelve lo que hoy es incierto antes de escribir código de producto.
 | Drivers Go | 011 T001 (TLS con SQL Server 2008 R2), T003 (mínimos de `go-mssqldb`), T024 (bombeo mixto frente a directo) |
 | Sidecar Java | 014 T002 (runtime `jlink`), T003 (dos `ojdbc` en cargadores aislados) |
 | Docker y CI | 015 T001–T005 (contenedor `dev`, `compose.yaml`, `Makefile`, noVNC, NSIS experimental, excepciones), 015 T021 (AWS Emulator para las pruebas que tocan AWS) y activación de `.github/workflows/` |
-| Compras y cuentas (**las hace una persona**) | Certificado Authenticode, clave GPG para Linux, claves del updater, cuenta de AWS con la infraestructura de `infra/aws/`, runner Windows con Hyper-V y licencias de evaluación de SQL Server, runner de benchmarks (NC-007.9), cuentas de nube para la corrida mensual (NC-013.6), *jars* de licencia que aporta el usuario (SAP ASE, Db2 Connect) |
+| Cuentas y equipos (**sin costo; los hace una persona**) | Claves GPG para Linux y del updater (`gpg`, `tauri signer`, gratuitas; NC-011.6). Runners `hyperv` y `bench` (NC-007.9) en PC propios: Windows 11 Pro trae Hyper-V; el de benchmarks necesita dos equipos en red de 1 Gbps. SQL Server Express 2008 R2 a 2016 en VM, con ISOs de evaluación de Windows Server (180 días, recreadas desde scripts) y sin suscripción de Visual Studio. Windows ARM64 usa runners ARM64 alojados por GitHub cuando haga falta. Cuentas de nube con créditos gratuitos (Etapa 7). Runners solo para `nightly.yml`. *Jars* de licencia que aporta el usuario (SAP ASE, Db2 Connect) en la Etapa 8 |
 
-**Salida**: ADR de cada spike en `docs/DECISIONS.md`; `make verify` corre en el contenedor `dev` aunque no haya producto; los jobs de CI se activan **por job según sus propias entradas** (`hashFiles`, ver `docs/ci-cd.md`): al cerrar la etapa `detect` informa `has-code=true` y están en verde los jobs cuyas entradas ya existen (`workflows-lint` y `verify` en el contenedor `dev`); el resto se activa cuando aparecen sus archivos; `actionlint` y `terraform validate` corridos dentro del contenedor `dev` sin hallazgos; `make test-aws` contra AWS Emulator en verde (015 T021); la persona responsable confirma que tiene claves y cuentas.
+> **Antes del primer release público** (no bloquea ninguna etapa): el certificado Authenticode (SSL.com OV/IV con firma en la nube eSigner, ≈ USD 309/año; Azure Artifact Signing no está disponible en Argentina) y la cuenta de AWS de `infra/aws/`. Hasta entonces los builds son sin firmar, válidos para pruebas.
+
+**Salida**: ADR de cada spike en `docs/DECISIONS.md`; `make verify` corre en el contenedor `dev` aunque no haya producto; los jobs de CI se activan **por job según sus propias entradas** (`hashFiles`, ver `docs/ci-cd.md`): al cerrar la etapa `detect` informa `has-code=true` y están en verde los jobs cuyas entradas ya existen (`workflows-lint` y `verify` en el contenedor `dev`); el resto se activa cuando aparecen sus archivos; `actionlint` y `terraform validate` corridos dentro del contenedor `dev` sin hallazgos; `make test-aws` contra AWS Emulator en verde (015 T021); la persona responsable confirma que están creadas las claves GPG y del updater, que los PC propios están registrados como runners y que `make test-aws` funciona. Además, `make dev` muestra la ventana de la app (cuando exista 012 S1) y el `Makefile` tiene los targets de 015 FR-036.
 
 ## Etapa 1: fundación
 
 Features **001** (plataforma), **012** (shell Tauri y sidecars Node), **015** (calidad y Docker) y la base de la **010** (sistema de diseño), en este orden interno: 012 Fase 1 → 001 Fases 1–2 (Preparación y Fundacional, T001–T015) → 015 completa → 010 Fases 1–2 (T001–T005: i18n, tokens, tema y componentes base, de los que dependen las tareas de UI de 002, 003, 006, 007 y 009) → 012 Fases 2–3. `theme.ts` lo crean 001 T014 y 010 T004: **010 T004 es su dueña**; 001 T014 solo agrega layout base, recursos i18n y el manejador de errores, y consume ese tema.
 
-**Salida**: la app abre en Windows x64/ARM64 y Linux x64/ARM64; `core` y `engine` corren como sidecars supervisados; CSP, capacidades y entorno mínimo verificados; instaladores firmados salen del pipeline de release a un bucket de prueba; mutación con umbral activo.
+**Salida**: la app abre en Windows x64/ARM64 y Linux x64/ARM64; `core` y `engine` corren como sidecars supervisados; CSP, capacidades y entorno mínimo verificados; instaladores **sin firmar** salen del pipeline de release a un bucket de prueba (la firma Authenticode se verifica cuando se compre el certificado, antes del primer release público); mutación con umbral activo. La app abre desde `make dev` y desde un instalador sin firmar construido localmente (`make build-linux`).
 
 ## Etapa 2: trazabilidad y conexiones
 
@@ -64,6 +68,10 @@ Feature **010** (UI en `es-AR`, accesibilidad, ECharts, Material Symbols), lo qu
 
 Feature **013**, bloque nube (NC-013.7; T003–T005): variantes administradas de los motores núcleo con sus restricciones (sin superusuario, TLS forzado, límites de conexiones). El perfil `aws-rds-db2` de T003 es de Db2 y va en la Etapa 8.
 
+**Cuentas con créditos gratuitos** para la corrida mensual real (NC-013.6): AWS (USD 200 por 6 meses), Azure (USD 200 por 30 días, más la oferta gratuita de Azure SQL Database) y GCP (USD 300 por 90 días). Se abren solo cuando hacen falta y el script destruye todo al terminar cada corrida.
+
+**Db2 en RDS queda fuera del plan sin costo**: tiene costo de licencia de IBM. Db2 se prueba en Docker o en el runner propio; la decisión se toma antes de la Etapa 8.
+
 **Salida**: tests de contrato con las restricciones emuladas en cada PR y la primera corrida real mensual aprobada (NC-013.6). **Hito v1.1**.
 
 ## Etapa 8: sidecar Java y motores empresariales
@@ -85,6 +93,15 @@ De la 013 (T009–T011): **Firebird** y **SAP HANA** (`go-hdb`) en el sidecar Go
 De la 013 (T012–T015): **Access** (UCanAccess/Jackcess, origen y destino; 014 T013), **Excel** (Apache POI; 014 T014), **dBase/FoxPro** (`.dbf` con memo y página de códigos; lenguaje según los gates de 011) y **MongoDB** (NC-004.6), que es **obligatorio**: el usuario decidió el sistema completo, sin MVP; lo cubren las tareas MongoDB de 013. Además, 002 T035 (TraceStore externo, NC-002.10), que necesita el `DdlDialect` de los plugins.
 
 **Salida**: migración de archivos a cualquier base y de vuelta donde el formato lo permita; MongoDB con su mapeo documental; el TraceStore externo pasa su suite. **Hito v2.2: sistema completo.**
+
+## Antes del primer release público
+
+Pasos que hace una persona antes del primer tag de release. No bloquean las etapas de desarrollo.
+
+- **Certificado Authenticode** (SSL.com OV/IV con firma en la nube eSigner, ≈ USD 309/año). Se carga en el environment `release-build`; a partir de ahí los builds salen firmados. Ver `docs/ci-cd.md`, «Firma de los builds».
+- **Cuenta de AWS con `infra/aws/`**: completar `backend.tf` y `terraform.tfvars` y correr `terraform apply` (`docs/ci-cd.md`, «Puesta en marcha», punto 1).
+- **Environments** `production` y `release-build`, reglas de `develop`, `master` y tags, y `CODEOWNERS` (reemplazar `@REEMPLAZAR-USUARIO`).
+- **Verificar la firma** del instalador con el certificado real antes de publicar.
 
 ## Etapa 11: campaña final de pruebas y endurecimiento
 

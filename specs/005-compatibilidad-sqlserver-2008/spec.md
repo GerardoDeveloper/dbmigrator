@@ -124,7 +124,8 @@ Como operador quiero que los textos y fechas antiguos lleguen íntegros.
 
 ## Supuestos
 
-- Las imágenes/instaladores de VM para 2008–2016 los provee el equipo (§29.9); las imágenes Docker oficiales existen solo desde 2017 y corren en cada PR; 2008–2016 corren nightly y antes de cada release.
+- Las imágenes/instaladores de VM para 2008–2016 se arman en la PC del usuario con Hyper-V a partir de scripts, con ediciones gratuitas e ISOs de evaluación (§29.9; ver el supuesto siguiente y 015 FR-036); las imágenes Docker oficiales existen solo desde 2017 y corren en cada PR; 2008–2016 corren nightly y antes de cada release.
+- Las VM de 2008–2016 usan ediciones gratuitas: **SQL Server Developer** para 2014 y 2016 (donde exista, NC-005.3) y **Express** para 2008, 2008 R2 y 2012; además, las ISOs de evaluación de Windows Server (180 días; se recrean desde los scripts). No hay suscripción de Visual Studio. Los límites de Express (no incluye algunas funciones, por ejemplo SQL Server Agent, y tiene un tope de tamaño de 10 GB) aplican solo a esas tres versiones. Las pruebas que necesitan una función que Express no tiene se marcan y se documentan como excepción.
 
 ## Aclaraciones (todas resueltas)
 

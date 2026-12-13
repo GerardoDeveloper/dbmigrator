@@ -2,6 +2,8 @@
 
 > Para quién: cualquiera que toque `.github/`, `infra/` o `scripts/ci/`. Si sos junior, leé primero «Cómo fluye un cambio»; si sos senior, «Controles de seguridad» y «Puesta en marcha».
 
+CI repite los mismos targets de `make` que corren en el PC (`make verify`, `make test-integration`, `make test-aws`, `make test-e2e`). Es un espejo: nada exige GitHub Actions para validar un cambio. Una corrida en rojo, o salteada por falta de minutos, no bloquea el trabajo si la corrida local está en verde y registrada en `docs/PROGRESS.md` (015 FR-036).
+
 ## Cómo fluye un cambio
 
 ```
@@ -12,13 +14,15 @@ agentes ──push──► gerardo ──CI en cada push──► PR gerardo �
                                                                               ▼
 master (estable, predeterminada) ──► CI + Security (CodeQL x5, OSV-Scanner, Scorecard)   ·   Nightly: mutación, benchmarks, SQL Server 2008–2016
         │
-tag vX.Y.Z (lo crea una persona desde master) ──► Release: CI completo → build firmado ×4 plataformas → SBOM + procedencia SLSA
+tag vX.Y.Z (lo crea una persona desde master) ──► Release: CI completo → build ×4 plataformas (firmado cuando exista el certificado; ver «Firma de los builds») → SBOM + procedencia SLSA
         │
         ▼  aprobación de una persona (environment «production»)
      Publicación en S3 + CloudFront (OIDC) → prueba de humo → GitHub Release
 ```
 
 Flujo de ramas: los agentes empujan **siempre** a `gerardo`; Gerardo fusiona `gerardo` → `develop`; `master` es la rama estable y predeterminada; los tags de release `v*.*.*` los crea una persona desde `master`. CI corre en los PR y en cada push a `gerardo`, `develop` y `master`. El *rollback* se dispara desde un ref de tag. Los PR de Dependabot apuntan a `develop`.
+
+Reglas de costo (detalle en «Presupuesto de minutos»): el job de Windows corre solo en `develop`, `master`, tags y a mano; `integration` y `e2e-linux` no corren en el push a `gerardo` (los cubre el PR `gerardo` → `develop`); un push nuevo a `gerardo` o un PR cancela la corrida anterior de la misma rama.
 
 ### Activación por job
 
@@ -28,10 +32,10 @@ Los jobs de `ci.yml` no dependen de un interruptor global: cada uno se **activa 
 
 | Archivo | Cuándo corre | Qué hace |
 |---|---|---|
-| `ci.yml` | PR, push a `gerardo`, `develop` y `master`, cola de merge; también lo llama `release.yml` | `make verify` en Docker, integración contra servidores endurecidos por motor, E2E Linux, pruebas en Windows (fuera de Docker), búsqueda de secretos, revisión de dependencias y licencias, análisis de los workflows con zizmor, Trivy |
+| `ci.yml` | PR, push a `gerardo`, `develop` y `master`, cola de merge; también lo llama `release.yml` | `make verify` en Docker, integración contra servidores endurecidos por motor, E2E Linux, pruebas en Windows (fuera de Docker; solo en `develop`, `master`, tags y a mano), búsqueda de secretos, revisión de dependencias y licencias, análisis de los workflows con zizmor, Trivy |
 | `security.yml` | Push a `develop` y `master`, lunes 04:17 UTC, manual | CodeQL para Actions, TS, Go, Java y Rust; OSV-Scanner; OpenSSF Scorecard |
-| `nightly.yml` | Todos los días 03:41 UTC, manual | Mutación por lenguaje, benchmarks en el hardware de referencia y SQL Server 2008–2016 en VMs Hyper-V |
-| `release.yml` | Tag `vX.Y.Z` | Build firmado, SBOM CycloneDX, procedencia, aprobación humana, publicación, prueba de humo, GitHub Release |
+| `nightly.yml` | Domingos 03:41 UTC (semanal), manual | Mutación por lenguaje, benchmarks en el hardware de referencia (runner `bench`) y SQL Server 2008–2016 en VMs Hyper-V (runner `hyperv`) |
+| `release.yml` | Tag `vX.Y.Z` | Build (firmado cuando exista el certificado; hasta entonces, sin firmar), SBOM CycloneDX, procedencia, aprobación humana, publicación, prueba de humo, GitHub Release |
 | `rollback.yml` | Manual, lanzado desde un ref de tag, con aprobación | Reapunta el manifiesto del updater a una versión ya publicada |
 
 ## Controles de seguridad
@@ -59,12 +63,33 @@ Los jobs de `ci.yml` no dependen de un interruptor global: cada uno se **activa 
 
 1. **Infraestructura**: copiá `infra/aws/backend.tf.example` como `backend.tf` y `terraform.tfvars.example` como `terraform.tfvars`, completalos y corré `terraform init && terraform plan && terraform apply`. Los dos archivos completos no se suben al repositorio.
 2. **Environment `production`** (Settings → Environments): revisor obligatorio (vos u otra persona), «Prevent self-review», ramas y tags permitidos solo `v*.*.*`. Variables (no secretos), con las salidas de Terraform: `AWS_RELEASE_ROLE_ARN`, `AWS_REGION`, `RELEASES_BUCKET`, `CLOUDFRONT_DISTRIBUTION_ID`, `RELEASES_BASE_URL`.
-3. **Environment `release-build`**: tags permitidos solo `v*.*.*`. Secretos: `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, `WINDOWS_SIGNING_CONFIG` (preferentemente firma en la nube con HSM, como Azure Trusted Signing; nunca un `.pfx` en el repositorio) y `LINUX_GPG_PRIVATE_KEY`. **Pendiente para cuando exista `build-release.sh`**: los secretos de firma se le dan solo a un paso de firma separado, no al paso de compilación, para que el código del build nunca los vea.
+3. **Environment `release-build`**: tags permitidos solo `v*.*.*`. Secretos: `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, `WINDOWS_SIGNING_CONFIG` (firma en la nube con HSM, por ejemplo eSigner; nunca un `.pfx` en el repositorio) y `LINUX_GPG_PRIVATE_KEY`. `WINDOWS_SIGNING_CONFIG` se carga recién cuando se compre el certificado (ver «Firma de los builds»). **Pendiente para cuando exista `build-release.sh`**: los secretos de firma se le dan solo a un paso de firma separado, no al paso de compilación, para que el código del build nunca los vea.
 4. **Reglas de las ramas `develop` y `master`** (rulesets; `master` es la predeterminada): PR obligatorio con una aprobación, revisión de CODEOWNERS, checks de `CI` obligatorios, historial lineal, commits firmados, sin *force push*. `gerardo` no tiene ruleset: es la rama de trabajo de los agentes. Reemplazá `@REEMPLAZAR-USUARIO` en `.github/CODEOWNERS`.
 5. **Tags**: ruleset que solo deja crear tags `v*` a la persona responsable, siempre desde `master`.
 6. **Ajustes de Actions**: solo acciones permitidas explícitamente, «Require approval for all outside collaborators», `GITHUB_TOKEN` de solo lectura por defecto.
 7. **Seguridad del repositorio**: Dependabot alerts, secret scanning con *push protection* y code scanning activados.
-8. **Runners propios** (`hyperv`, `bench`): efímeros (una VM nueva por job), en una red sin acceso a producción, asignados solo a este repositorio.
+8. **Runners propios** (`hyperv`, `bench`): efímeros (una VM nueva por job), en una red sin acceso a producción, asignados solo a este repositorio. Son PC del usuario (Windows 11 Pro trae Hyper-V); el de benchmarks necesita dos equipos en red de 1 Gbps (NC-007.9). Solo los usa `nightly.yml`. Windows ARM64 usa runners ARM64 alojados por GitHub cuando haga falta.
+
+## Firma de los builds
+
+Hasta el primer release público, el build sale **sin firmar**. Es válido para pruebas. Los pasos de firma de `release.yml` deben correr sin certificado: si `WINDOWS_SIGNING_CONFIG` no existe, `scripts/ci/build-release.sh` omite la firma de Authenticode y deja el instalador sin firmar. Ese script todavía no existe (Etapa 1), así que esta regla es el comportamiento requerido. Las claves GPG y del updater (`gpg`, `tauri signer`) son gratuitas, y las crea una persona (NC-011.6).
+
+Cuando se compre el certificado, una persona carga `WINDOWS_SIGNING_CONFIG` en el environment `release-build` (punto 3 de «Puesta en marcha»). El workflow no cambia. Antes del primer release público, la firma se verifica con el certificado real.
+
+## Presupuesto de minutos (repo privado, ~2.000/mes)
+
+El plan de GitHub da unos 2.000 minutos por mes al repositorio privado. Se gasta así:
+
+- Cada job consume minutos según su duración. Los jobs en Windows consumen el doble.
+- Los runners propios (`bench`, `hyperv`) no consumen minutos. Por eso los benchmarks y SQL Server 2008–2016 corren ahí.
+- `nightly.yml` corre una vez por semana (domingo 03:41 UTC), no todos los días.
+- El job de Windows solo corre en `develop`, `master`, tags y a mano. No corre en PR ni en `gerardo`.
+- `integration` y `e2e-linux` no corren en el push a `gerardo`. Los cubre el PR `gerardo` → `develop`.
+- Un push nuevo a `gerardo` cancela la corrida anterior. Un PR también la cancela.
+
+**Cómo estimar**: minutos por corrida de cada job, sumados, por la cantidad de corridas esperadas en el mes. Los jobs de Windows se cuentan dobles. Antes de activar un job nuevo, anotá su duración promedio y multiplicala por sus corridas esperadas.
+
+**Quién decide**: si el consumo mensual se acerca al límite, una persona decide qué recortar. Los agentes no disparan corridas manuales: `gh workflow run` está denegado para ellos.
 
 ## Pruebas contra AWS Emulator
 
