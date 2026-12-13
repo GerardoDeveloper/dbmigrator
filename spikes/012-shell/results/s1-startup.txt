@@ -1,0 +1,18 @@
+WebKitGTK: 2.52.6 | glibc: 2.39 | Ubuntu 24.04.5 LTS
+serie fria: 15 corridas (ms desde el lanzamiento)
+  main_start             mediana=     53  min=    47  max=    61  n=15
+  setup_done             mediana=    175  min=   165  max=   200  n=15
+  page_load_finished     mediana=    801  min=   782  max=   818  n=15
+  first_heartbeat_rust   mediana=    235  min=   224  max=   268  n=15
+  ui_first_heartbeat     mediana=   1000  min=   971  max=  1259  n=15
+serie caliente: 15 corridas (ms desde el lanzamiento)
+  main_start             mediana=     24  min=    23  max=    28  n=15
+  setup_done             mediana=    103  min=   101  max=   113  n=15
+  page_load_finished     mediana=    691  min=   682  max=   701  n=15
+  first_heartbeat_rust   mediana=    132  min=   126  max=   141  n=15
+  ui_first_heartbeat     mediana=    854  min=   847  max=   895  n=15
+dbus-daemon[2869]: [session uid=0 pid=2869] org.freedesktop.DBus.Error.AccessDenied: Failed to set fd limit to 65536: Operation not permitted
+
+(dbm-spike-shell:2870): dbind-WARNING **: 20:07:23.061: AT-SPI: Error retrieving accessibility bus address: org.freedesktop.DBus.Error.ServiceUnknown: The name org.a11y.Bus was not provided by any .service files
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering

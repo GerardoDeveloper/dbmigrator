@@ -23,7 +23,7 @@ engine (Node) ─┬─ drivers TS en proceso
 | Artículo | Estado | Nota |
 |---|---|---|
 | IX. Documentación por función | ✅ | Javadoc + `check:docs` |
-| XII. Lenguajes por fortaleza | ✅ con enmienda 1.5.0 | Sidecars: Go y Java; se retira el binario nativo (NC-014.5) |
+| XII. Lenguajes por fortaleza | ✅ (enmienda 1.5.0, vigente en la constitución 1.6.2) | Sidecars: Go y Java; se retira el binario nativo (NC-014.5) |
 | Licencias (001 FR-027) | ✅ | Excepción GPLv2 + Classpath Exception solo para el runtime (NC-014.2) |
 
 ## Riesgos

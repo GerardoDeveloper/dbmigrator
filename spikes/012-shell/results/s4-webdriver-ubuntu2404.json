@@ -1,0 +1,112 @@
+[
+ {
+  "id": "S1-latido-llega-a-la-UI",
+  "pass": true,
+  "detail": {}
+ },
+ {
+  "id": "S4-ipc-ping-permitido",
+  "pass": true,
+  "detail": {
+   "name": "ping",
+   "ok": true,
+   "value": "\"pong\""
+  }
+ },
+ {
+  "id": "S4-ipc-comandos-prohibidos-rechazados",
+  "pass": true,
+  "detail": {
+   "total": 14,
+   "aceptados": [],
+   "ejemplos": [
+    {
+     "name": "evil",
+     "error": "Command evil not allowed by ACL",
+     "ok": false
+    },
+    {
+     "name": "plugin:fs|read_text_file",
+     "error": "Command plugin:fs|read_text_file not allowed by ACL",
+     "ok": false
+    },
+    {
+     "name": "plugin:event|emit",
+     "error": "Command plugin:event|emit not allowed by ACL",
+     "ok": false
+    }
+   ]
+  }
+ },
+ {
+  "id": "S4-webview-sin-node-ni-global-tauri",
+  "detail": {
+   "process": "undefined",
+   "module": "undefined",
+   "tauriGlobal": "undefined",
+   "require": "undefined",
+   "Buffer": "undefined",
+   "tauriInternals": "object"
+  },
+  "pass": true
+ },
+ {
+  "id": "S4-devtools-ausentes-release",
+  "pass": true,
+  "detail": {
+   "name": "inspector_enabled",
+   "ok": true,
+   "value": "false"
+  }
+ },
+ {
+  "id": "S4-csp-sin-unsafe-inline",
+  "pass": true,
+  "detail": {
+   "header": "font-src 'self'; object-src 'none'; img-src 'self' data:; default-src 'self'; style-src 'self' 'nonce-329995844905966190446697914828937253507'; connect-src ipc: http://ipc.localhost; script-src 'self' 'sha256-lE/XNxUjLhnPk7SD5tgc+WH4wY1aJRee9WKJsBBfwp8='; base-uri 'none'; frame-src 'none'; form-action 'none'",
+   "evalBlocked": true,
+   "inlineStyleElementApplied": false,
+   "inlineScriptRan": false,
+   "styleAttrApplied": false
+  }
+ },
+ {
+  "id": "S4-csp-eval-bloqueado",
+  "pass": true,
+  "detail": {
+   "evalBlocked": true
+  }
+ },
+ {
+  "id": "S4-material-cdk-overlays-sin-violaciones",
+  "pass": true,
+  "detail": {
+   "inesperadas": [],
+   "violacionesDeEstiloEnAtributo": 1,
+   "duranteOverlays": 0,
+   "estiloEnlazadoAplicado": "rgb(0, 128, 128)",
+   "estiloEstaticoAplicado": false
+  }
+ },
+ {
+  "id": "S4-navegacion-y-ventanas-bloqueadas",
+  "pass": true,
+  "detail": {
+   "blankIsNull": true,
+   "originBefore": "tauri://localhost",
+   "popupIsNull": true,
+   "originAfter": "tauri://localhost",
+   "handles": 1,
+   "peticionesRecibidasPorElServidorLocal": [],
+   "navigation_denied": 1,
+   "new_window_denied": 1
+  }
+ },
+ {
+  "id": "S4-control-sin-nonce-bloquea-estilos",
+  "pass": true,
+  "detail": {
+   "styleSrcElemViolations": 14
+  }
+ }
+]

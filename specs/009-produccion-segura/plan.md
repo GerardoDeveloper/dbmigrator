@@ -16,7 +16,7 @@ Agregar las políticas y controles de producción de §22 (clasificación de ent
 
 | Principio | Estado |
 |---|---|
-| VII. Operación segura sobre producción | ⚠️ NC-009.1, NC-009.2 |
+| VII. Operación segura sobre producción | ✅ NC-009.1 y NC-009.2 (resueltas) |
 | VI. Trazabilidad | ✅ |
 
 ## Estructura de la documentación

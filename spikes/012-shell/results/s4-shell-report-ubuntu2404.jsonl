@@ -1,0 +1,12 @@
+{"epoch_ms":1797192449107.1995,"event":"main_start"}
+{"epoch_ms":1797192449209.2488,"event":"sidecar_spawned","pid":99}
+{"epoch_ms":1797192449209.2905,"event":"setup_done"}
+{"epoch_ms":1797192449239.0273,"event":"first_heartbeat_rust"}
+{"epoch_ms":1797192449782.82,"event":"page_load","state":"Started"}
+{"epoch_ms":1797192449806.1018,"event":"page_load","state":"Finished"}
+{"epoch_ms":1797192450210.122,"event":"ui_first_heartbeat","seq":1,"ui_ms":428.0}
+{"epoch_ms":1797192451193.514,"event":"navigation_denied","scheme":"http"}
+{"epoch_ms":1797192453200.0896,"event":"new_window_denied","scheme":"http"}
+{"epoch_ms":1797192454761.2273,"event":"page_load","state":"Started"}
+{"epoch_ms":1797192454767.9287,"event":"page_load","state":"Finished"}
+{"epoch_ms":1797192454848.1946,"event":"ui_first_heartbeat","seq":1,"ui_ms":89.0}

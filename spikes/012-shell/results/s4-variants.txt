@@ -1,0 +1,6 @@
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 4.87s
+== debug, capacidad mínima (inspector esperado: true) ==
+{"inspector":"OK true","emitTo":"ERR event.emit_to not allowed. Permissions associated with this command: core:event:allow-emit-to, core:event:default","listen":"ERR event.listen not allowed. Permissions associated with this command: core:event:allow-listen, core:event:default","emit":"ERR event.emit not allowed. Permissions associated with this command: core:event:allow-emit, core:event:default"}
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.96s
+== debug, variante con core:event:allow-listen (listen OK, emit denegado esperado) ==
+{"inspector":"OK true","emitTo":"ERR event.emit_to not allowed. Permissions associated with this command: core:event:allow-emit-to, core:event:default","listen":"OK listen","emit":"ERR event.emit not allowed. Permissions associated with this command: core:event:allow-emit, core:event:default"}

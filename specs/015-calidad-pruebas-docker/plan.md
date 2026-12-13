@@ -3,15 +3,19 @@
 **Feature**: `015-calidad-pruebas-docker` · **Spec**: `spec.md` · **Investigación**: `research.md`
 
 ## Resumen
-Requisitos transversales que se aplican **desde la Fase 0** de la feature 001 y en todas las siguientes. No agregan funcionalidad: cambian cómo se escribe, prueba, revisa, documenta y ejecuta todo.
+Requisitos transversales que se aplican **desde las Fases 1–2** de la feature 001 (Preparación y Fundacional) y en todas las siguientes. No agregan funcionalidad: cambian cómo se escribe, prueba, revisa, documenta y ejecuta todo.
 
 ## Estructura nueva en el repositorio
 
 ```
 .devcontainer/devcontainer.json
+.claude/settings.json           # permisos: permite el ciclo, bloquea publicación y firma (FR-031)
+.claude/commands/
+  autocorregir.md               # ciclo de autocorrección, /autocorregir (FR-029)
 .claude/agents/
   code-reviewer.md              # revisión (Sonnet)
   test-breaker.md               # pruebas adversariales (Sonnet)
+  verify-runner.md              # corre pruebas y lee logs, solo informa (Haiku)
   doc-writer.md                 # documentación de rutina (Haiku)
   doc-writer-arquitectura.md    # arquitectura y ADR (Sonnet)
 .github/pull_request_template.md
@@ -24,18 +28,28 @@ docker/
 docs/ (nuevos, sin tocar el texto fuente conservado)
   onboarding.md · arquitectura.md · glosario.md · code-review-checklist.md
   pruebas.md · docker.md · docker-excepciones.md · SECURITY.md (mapeo OWASP)
-Makefile                        # verify, test-* (incl. test-aws), dev-web, aws-emulator-up, bench, docs, build-*
+Makefile                        # verify, test-* (incl. test-aws), dev-web, aws-emulator-up, db-up, bench, docs, build-linux
 ```
 
 ## Flujo por tarea (agentes)
 
-```
-desarrollador ──código + pruebas propias──► test-breaker ──fallos──► desarrollador
-      ▲                                         │ (sin fallos nuevos)
-      └────────────── cambios ◄── code-reviewer ◄┘
-                                     │ aprobado + CI verde
-                                     ▼
-                         doc-writer (Haiku/Sonnet) ──► fusión
+```mermaid
+flowchart TD
+    P["Agente principal (orquestador)"] -->|"delega tareas aisladas (FR-033)"| S["Subagentes: verify-runner, Explore, test-breaker, code-reviewer, doc-writer"]
+    D["Desarrollador: código + pruebas propias"] --> A{"Ciclo de autocorrección /autocorregir (FR-029 a FR-031)"}
+    A -->|"falla, hasta 5 intentos"| A
+    A -->|"mediocre (FR-034)"| R["Rehacer desde la especificación: lección primero, una vez por tarea"]
+    R --> A
+    A -->|"corte: 5 intentos o 3 veces el mismo error"| H["Pedir ayuda a una persona; registrar en handoff.md y PROGRESS.md"]
+    A -->|"verde"| T["test-breaker intenta romper el código"]
+    T -->|"fallos"| A
+    T -->|"ronda sin fallos nuevos"| V["make verify en Docker, con evidencia"]
+    V --> C["code-reviewer"]
+    C -->|"rehacer"| R
+    C -->|"cambios"| A
+    C -->|"aprobado + CI verde"| W["doc-writer (Haiku) o doc-writer-arquitectura (Sonnet)"]
+    W --> L["PROGRESS.md, handoff.md y lecciones en CLAUDE.md"]
+    L --> M["Fusión: PR de gerardo a develop"]
 ```
 
 ## Herramientas por lenguaje
@@ -50,13 +64,17 @@ desarrollador ──código + pruebas propias──► test-breaker ──fallos
 | Dependencias | OSV-Scanner | `govulncheck` | OWASP Dependency-Check | `cargo audit`, `cargo deny` |
 | Documentación | TSDoc + `check:docs` | GoDoc + `check:docs` | Javadoc + `check:docs` | rustdoc + `check:docs` |
 
-Transversal: Semgrep o CodeQL, gitleaks, Trivy, SBOM CycloneDX, Toxiproxy, Samba AD.
+Transversal: Semgrep o CodeQL, gitleaks (en `make verify`) y TruffleHog (en CI), Trivy, SBOM CycloneDX, Toxiproxy, Samba AD.
 
 ## Constitution Check
 | Artículo | Estado |
 |---|---|
 | XIII a XVII (nuevos, 1.6.0) | Se crean con esta feature |
 | Flujo por tarea y alcance del Art. XVII (1.6.1) | Cumple: FR-029 a FR-034 implementan el flujo enmendado; sin desvíos |
+| Privacidad del usuario, Art. V (1.6.2) | Cumple: FR-035 la implementa con `check:forbidden`, la lista de revisión y los agentes; sin desvíos |
+| Documentación por función con Java (1.6.2) | Cumple: `check:docs` cubre Javadoc (T008) |
+
+Versión de la constitución verificada: **1.6.2** (`docs/adr/0016-enmiendas-constitucion-1-6.md`).
 | IX (documentación por función) | Ajustado: comentarios en español de Argentina (reemplaza NC-011.2) |
 | VIII (pruebas primero) | Reforzado por XIV |
 

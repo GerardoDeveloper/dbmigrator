@@ -18,7 +18,7 @@ Implementar los casos de uso de planificación de §5 (`IntrospectSchema`, `Sugg
 | Principio | Estado |
 |---|---|
 | VI. Intención previa | ✅ hash del plan |
-| X. Alcance exacto | ⚠️ NC-006.1/006.3 |
+| X. Alcance exacto | ✅ NC-006.1 (modelo de filtro) y NC-006.3 (campos de opciones) resueltas en `spec.md` |
 | XI. UX segura | ✅ |
 
 ## Estructura de la documentación

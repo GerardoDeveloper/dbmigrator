@@ -1,0 +1,16 @@
+WebKitGTK: 2.50.4 | glibc: 2.35 | Ubuntu 22.04.5 LTS
+serie fria: 15 corridas (ms desde el lanzamiento)
+  main_start             mediana=     49  min=    38  max=   194  n=15
+  setup_done             mediana=    151  min=   129  max=   289  n=15
+  page_load_finished     mediana=    262  min=   207  max=   370  n=15
+  first_heartbeat_rust   mediana=    218  min=   190  max=   352  n=15
+  ui_first_heartbeat     mediana=    447  min=   316  max=   589  n=15
+serie caliente: 15 corridas (ms desde el lanzamiento)
+  main_start             mediana=     23  min=    23  max=    27  n=15
+  setup_done             mediana=     96  min=    93  max=    99  n=15
+  page_load_finished     mediana=    170  min=   164  max=   183  n=15
+  first_heartbeat_rust   mediana=    124  min=   120  max=   137  n=15
+  ui_first_heartbeat     mediana=    331  min=   279  max=   371  n=15
+dbus-daemon[2919]: [session uid=0 pid=2919] org.freedesktop.DBus.Error.AccessDenied: Failed to set fd limit to 65536: Operation not permitted
+
+(dbm-spike-shell:2920): dbind-WARNING **: 20:04:11.839: AT-SPI: Error retrieving accessibility bus address: org.freedesktop.DBus.Error.ServiceUnknown: The name org.a11y.Bus was not provided by any .service files

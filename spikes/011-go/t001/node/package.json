@@ -1,0 +1,8 @@
+{
+  "name": "dbm-spike-t001-tedious",
+  "private": true,
+  "type": "module",
+  "description": "Spike T001: conexion minima con tedious desde el Node oficial 24.21.0",
+  "engines": { "node": "24.21.0" },
+  "dependencies": { "tedious": "20.4.4" }
+}

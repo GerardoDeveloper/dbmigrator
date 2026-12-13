@@ -1,0 +1,6 @@
+# Artefactos locales: no se versionan (regla del brief: sin binarios ni node_modules).
+bin/
+node_modules/
+*.exe
+*.test
+tmp/

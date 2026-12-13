@@ -5,7 +5,7 @@
 
 ## Resumen
 
-Extender el plugin de SQL Server para 2008+: detección de versión, TLS legacy acotado, SQL sin funciones modernas, mapeo de tipos específico, lectura consistente por snapshot y una matriz de pruebas dedicada.
+Etapa 4 de `ROADMAP.md`. Extender el plugin de SQL Server (dialecto y mapeo en TS) y su driver Go para 2008+: detección de versión, TLS legacy acotado, SQL sin funciones modernas, mapeo de tipos específico, lectura consistente por snapshot y una matriz de pruebas dedicada.
 
 ## Contexto técnico
 
@@ -17,7 +17,7 @@ Extender el plugin de SQL Server para 2008+: detección de versión, TLS legacy 
 
 | Principio | Estado |
 |---|---|
-| V. Seguridad | ⚠️ TLS legacy (acotado y auditado) |
+| V. Seguridad | ✅ TLS legacy acotado por perfil y auditado (el sidecar no relaja TLS por su cuenta, 011 T016) |
 | VII. Producción | ✅ snapshot para lectura consistente |
 
 ## Estructura de la documentación
@@ -32,11 +32,10 @@ specs/005-compatibilidad-sqlserver-2008/
 ## Estructura del código fuente
 
 ```text
-src/plugins/mssql/                       # estructura interna según §5
+src/plugins/mssql/                       # TS: solo dialecto y mapeo (manifest, version, introspection, ddl, types, errors)
 src/plugins/mssql/version/features.ts    # MssqlFeatures + resolveFeatures (§29.2)
 src/plugins/mssql/introspection/queries/ # QuerySet base 2008 + fragmentos opcionales (§29.2)
-src/plugins/mssql/connection/            # TLS heredado, TDS, NTLM, instancias con nombre
-src/plugins/mssql/reader/                # keyset TOP (@n), TEXTSIZE, snapshot (§29.4, §29.5)
 src/plugins/mssql/types/                 # codec y matriz §29.6
+drivers/go/mssql/                        # Go (011 T015–T017, T030): TLS heredado, TDS, NTLM/SSPI/Kerberos, instancias con nombre, lector keyset TOP (@n), TEXTSIZE, snapshot (§29.4, §29.5) y carga masiva
 tests/integration/                       # matriz mssql §29.9 (subcarpeta propuesta)
 ```

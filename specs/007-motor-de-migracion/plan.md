@@ -18,8 +18,8 @@ Implementar el motor en el proceso `engine-host`: máquina de estados del Run, p
 | Principio | Estado |
 |---|---|
 | IV. Memoria O(1) | ✅ |
-| VI. Trazabilidad | ⚠️ NC-002.3 (datos de lote) |
-| VII. Producción | ⚠️ NC-007.5 (staging-swap) |
+| VI. Trazabilidad | ✅ NC-002.3 resuelta: `batch` obligatorio con columnas de recuperación |
+| VII. Producción | ✅ NC-007.5 resuelta: reglas de staging-swap en `spec.md` |
 
 ## Estructura de la documentación
 

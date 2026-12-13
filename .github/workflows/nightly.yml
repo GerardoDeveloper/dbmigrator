@@ -5,15 +5,40 @@ name: Nightly
 
 on:
   schedule:
-    - cron: "41 3 * * *"
+    # Semanal (domingo) y no diaria: el repo privado tiene ~2.000 minutos de Actions por mes.
+    # bench y legacy-sqlserver corren en PCs propias (self-hosted) y no consumen esos minutos.
+    - cron: "41 3 * * 0"
   workflow_dispatch:
 
 permissions: {}
 
 jobs:
+  # hashFiles no está disponible en el `if` de un job: se detecta en un job previo.
+  # Mientras no exista el Makefile, los jobs nocturnos se saltean en vez de fallar.
+  detect:
+    name: Detectar código
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      has-code: ${{ steps.check.outputs.has-code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: check
+        run: |
+          if [ -f Makefile ] && [ -f docker/compose.yaml ]; then
+            echo "has-code=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has-code=false" >> "$GITHUB_OUTPUT"
+          fi
+
   mutation:
     name: Mutation testing (${{ matrix.lang }})
-    if: github.ref == 'refs/heads/main'
+    needs: detect
+    if: github.ref_name == github.event.repository.default_branch && needs.detect.outputs.has-code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     permissions:
@@ -33,7 +58,8 @@ jobs:
 
   bench:
     name: Benchmarks en el hardware de referencia (NC-007.9)
-    if: github.ref == 'refs/heads/main'
+    needs: detect
+    if: github.ref_name == github.event.repository.default_branch && needs.detect.outputs.has-code == 'true'
     runs-on: [self-hosted, linux, bench]
     timeout-minutes: 360
     permissions:
@@ -46,7 +72,8 @@ jobs:
 
   legacy-sqlserver:
     name: SQL Server 2008–2016 en VM Hyper-V (NC-005.3)
-    if: github.ref == 'refs/heads/main'
+    needs: detect
+    if: github.ref_name == github.event.repository.default_branch && needs.detect.outputs.has-code == 'true'
     runs-on: [self-hosted, windows, hyperv]
     timeout-minutes: 360
     permissions:

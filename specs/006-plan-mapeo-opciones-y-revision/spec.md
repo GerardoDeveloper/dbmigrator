@@ -118,7 +118,7 @@ Como operador quiero ver y decidir qué objetos programáticos se migran, se tra
 - El plan es inmutable una vez confirmado; editar crea una versión nueva.
 - Existen los canales `presets:*`; dónde se almacenan los presets es NC-006.5.
 
-## Aclaraciones pendientes
+## Aclaraciones (todas resueltas)
 
 - [RESUELTO 2026-12-12 (opción recomendada): NC-006.1 — Por defecto, **constructor visual sobre el AST** restringido de §9.12. Modo avanzado opcional: SQL libre validado con el parser del dialecto, solo expresiones de lectura y **sin subconsultas**; las subconsultas se habilitan solo con una opción explícita de modo avanzado y con chequeo de `EXPLAIN` (`QueryPlanInspector`).]
 - [RESUELTO 2026-12-12: NC-006.2 — `FilterExpression` = unión discriminada Zod: `{ kind: "ast", expr }` (esquema recursivo con `z.lazy`, 1:1 con el tipo de §9.12) | `{ kind: "sql", sql, dialect }`. El tipo TypeScript se deriva con `z.infer`. Que el modo `sql` esté habilitado por defecto o no depende de NC-006.1.]

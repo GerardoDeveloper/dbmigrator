@@ -15,7 +15,7 @@
 ## 3. Comentarios y documentación
 - Español de Argentina (`es-AR`, con voseo), simple y claro; explican el porqué, no repiten el código.
 - Cada función documentada (contrato, errores, efectos, invariantes).
-- Escrita por Haiku o Sonnet (declarado en el PR).
+- Escrita solo por los agentes `doc-writer` (Haiku) o `doc-writer-arquitectura` (Sonnet), nunca Opus ni Fable (declarado en el PR). Los registros de trabajo (`handoff.md`, lecciones, `PROGRESS.md`) están fuera de esta regla (Art. XVII, 1.6.1).
 
 ## 4. Errores
 - Errores esperados como `Result`/valores; nada de `catch` vacío; mensajes útiles sin secretos.
@@ -25,11 +25,19 @@
 - Entradas validadas en el borde (Zod/Protobuf); consultas parametrizadas; rutas normalizadas.
 - Secretos nunca en logs, trazas ni errores; credenciales solo donde la arquitectura lo permite.
 - Dependencias nuevas justificadas, con licencia permitida (NC-001.13) y sin vulnerabilidades conocidas.
+- **AWS solo por el emulador** (FR-026): ninguna prueba ni script llama a una cuenta real; los scripts de `scripts/ci/` se niegan a correr fuera del emulador o del environment `production`.
+- **Sin email ni datos personales** del usuario en el `User-Agent`, en cabeceras, URL o cuerpo de peticiones a servicios externos (FR-035); el cliente se identifica como `DBMigrator/<versión>`.
 
 ## 6. Pruebas
 - Informe de `test-breaker` sin fallos abiertos; categorías de FR-011 cubiertas.
 - Pruebas deterministas; ninguna debilitada o borrada sin justificación.
 - Pruebas de migración en `test-hardened`.
+- **Evidencia del ciclo de autocorrección** (SC-007): la entrada de `docs/PROGRESS.md` trae el comando, el código de salida, la ruta `reports/verify/<fecha-hora>.log` y los intentos usados; si el cambio toca la UI, la consola de Chrome quedó sin errores ni advertencias nuevas (captura y `axe-core` incluidos). Sin esa evidencia, no se aprueba.
+
+## 8. Veredicto «rehacer» (FR-034)
+- Corresponde **rehacer** (no una lista de arreglos) si el problema es de diseño: parche para una entrada puntual, `catch` que traga el error, espera o reintento que esconde una carrera, `as`/`any`/`unwrap` para callar al compilador, regla apagada, código duplicado, el mismo componente con 3 correcciones o más, `test-breaker` con fallas en 3 categorías de FR-011 o más en una ronda, o un autor que no puede explicar en dos oraciones por qué funciona.
+- No corresponde si es un nombre, un comentario, el formato, un caso de prueba que faltaba o una falla puntual con causa clara.
+- Se rehace una sola vez por tarea; si la segunda versión también sale mediocre, se pide ayuda a una persona. Las pruebas y la especificación no se descartan.
 
 ## 7. Rendimiento y memoria
 - Memoria acotada respecto del volumen (Art. IV); sin cargar tablas completas en memoria.

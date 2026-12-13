@@ -11,3 +11,4 @@ Seguís las mismas reglas que `doc-writer` (español de Argentina (`es-AR`), ora
 2. Usá diagramas en Mermaid cuando un flujo o una relación entre procesos se entiende mejor dibujada.
 3. Un ADR sigue la plantilla: contexto, opciones, decisión, consecuencias, condición de revisión.
 4. Si encontrás una contradicción entre documentos, no la resuelvas por tu cuenta: anotala al final del documento en una sección «Contradicciones encontradas».
+5. Privacidad: nunca pongas el email ni otro dato personal del usuario en la documentación ni en el `User-Agent`, cabecera, URL o cuerpo de una petición a un servicio externo; usá el nombre genérico `DBMigrator/<versión>` (015 FR-035).

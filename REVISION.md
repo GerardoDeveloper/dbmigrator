@@ -243,3 +243,31 @@ La lista consolidada está en `README.md`.
 - «Flujo de desarrollo y puertas de calidad», paso 3: suma el ciclo de autocorrección (antes y después de `test-breaker`), la reescritura de soluciones mediocres, la delegación en subagentes y el registro de fallas y lecciones.
 - Art. XVII: `handoff.md`, las lecciones de `CLAUDE.md` y las entradas de `PROGRESS.md` y `DECISIONS.md` son registros de trabajo, no documentación; los ADR sí lo son.
 - Revisado el `plan.md` afectado (015, «Verificación de la constitución»). `handoff.md` pasa a 1.6.1. Registrado en `docs/DECISIONS.md`.
+
+## Auditoría integral de la especificación y el plan (2026-12-13)
+
+- Pedido del usuario: analizar qué falta, errores e inconsistencias, aplicar las acciones recomendadas y decir si el plan está listo para ejecutarse por etapas.
+- Método: tres auditorías de solo lectura en paralelo (gobierno y 015; features 001–014 contra `ROADMAP.md`; CI, infraestructura y scripts) y tres agentes `doc-writer-arquitectura` para aplicar las correcciones de documentación. El principal corrigió workflows, scripts y registros. ≈95 hallazgos; aplicados los que no cambian el objetivo.
+- Constitución 1.6.2 (parche de redacción) y ADR-0005 para las enmiendas 1.6.0–1.6.2.
+- `ROADMAP.md`: reordenamiento por dependencias reales (ver `docs/DECISIONS.md`), MongoDB obligatorio en la Etapa 10, Etapa 11 con tareas propias (001 T047–T052 y T055–T058), salida de la Etapa 0 compatible con CI por job.
+- Features 001–014: sin marcas de MVP; restos de Electron, Rust como lenguaje de drivers, `tedious`, Oracle OCI/Instant Client y Go ≥ 1.25 corregidos; 011 T002 y T021 retiradas con el ID conservado; tareas «Aplicar NC» con su artefacto o prueba; línea «Salida» por fase en 003–014; tareas MongoDB (013 T019–T024) y dBase/FoxPro (013 T026); 001 T055–T058; Java/Javadoc en el estándar de documentación; 009 alineada con NC-009.1.
+- 015: FR-035 (privacidad) y SC-008; tareas T025 (FR-034), T026 (FR-035) y T027 (secretos y escáneres); T002 con `db-up`, `docs` y `build-linux`; T021 con job `test-aws` y guarda de endpoint; checklist de revisión, plan, quickstart, plantilla de PR y de `PROGRESS.md` alineados.
+- CI/CD: triggers `main` (inexistente) → `gerardo`/`develop`/`master`; `release.yml` llamaba a CI con una ruta inválida (`$/…`); nightly comparaba contra `main`; activación por job; job `test-aws`; `SHA256SUMS` ya no se lista a sí mismo; la prueba de humo verifica un artefacto real; `RELEASES_BASE_URL` obligatorio; `SHA256SUMS` se sube último con escritura condicional; `aws-guard.sh`; `.github/actionlint.yaml`; `.gitignore`; Dependabot hacia `develop`.
+- `supersede.md`: filas nuevas (ARCHITECTURE→arquitectura, ventana/`app://`, `SafeStorageVault`, `plugins/mssql` interno, Instant Client, numeración de fases de 001, NC-011.5, Go ≥ 1.25, NC-013.7, 011 T002/T021, `npm run db:up`, etiquetas v1.1/v2).
+- Corrección a la entrada «spikes pendientes» de más arriba (este archivo es solo para agregar): los spikes de 011 de la Etapa 0 son T001, T003 y T024; T006 es una elección de formato, no un spike.
+- `.claude/settings.json` ampliado con aprobación de Gerardo (el modo automático lo había bloqueado): permite `make test-mutation`, `make bench`, `make db-up` y push a `gerardo`; bloquea `aws`, `gh workflow run`, `cosign`, push a `develop`/`master` y las variantes `bash`/`./` de los scripts de publicación.
+
+
+## 2026-12-13 — Rama de trabajo de los agentes en CLAUDE.md
+
+- `CLAUDE.md`: nueva sección «Git y flujo de ramas»: todo lo que suben los agentes va a `gerardo` (pedido de Gerardo); fetch + merge antes de empujar, sin *force push*; Gerardo fusiona a `develop`.
+
+## Desarrollo sin costo y validación local (2026-12-13)
+
+- Pedido del usuario: la Etapa 0 y todo el desarrollo sin costo, y poder correr la app y todas las pruebas en su PC; GitHub sigue para versionar.
+- `ROADMAP.md`: Etapa 0 con «Cuentas y equipos (sin costo)»; bloque «Antes del primer release público» (certificado, cuenta de AWS, `terraform apply`, environments, `CODEOWNERS`); Etapa 1 con instaladores sin firmar; reglas de validación local y presupuesto de minutos; Etapa 7 con créditos gratuitos.
+- 015: FR-036 y SC-009 (validación local sin costo), T028; T002 suma `dev`, `build-windows` y `test-legacy-sqlserver`.
+- 005: VM de 2008–2016 con Developer gratuita (2014, 2016) y Express (2008, 2008 R2, 2012) e ISOs de evaluación, armadas en la PC del usuario. 012 T011: firma diferida al primer release público.
+- Workflows: nightly semanal (domingo); job de Windows solo en `develop`, `master`, tags y manual; integración y E2E no corren en push a `gerardo`; un push nuevo a `gerardo` cancela la corrida anterior.
+- `docs/ci-cd.md`, `ESTADO-VIGENTE.md` y `ANALISIS-DE-BRECHAS.md` (0.4) actualizados. ADR de las enmiendas renumerado a ADR-0016.
+

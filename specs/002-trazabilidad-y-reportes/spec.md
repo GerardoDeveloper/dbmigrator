@@ -134,7 +134,7 @@ Como administrador quiero ajustar el nivel de detalle y la retención de trazas,
 - Un único proceso main por instalación escribe en el TraceStore local; la ejecución multinodo (v2) usará un TraceStore central.
 - La clave HMAC por instalación se crea en el primer uso y vive en el `SecretVault` (feature 003).
 
-## Aclaraciones pendientes
+## Aclaraciones (todas resueltas)
 
 - [RESUELTO 2026-12-12: NC-002.1 — `plan.created_by` pasa a `TEXT REFERENCES operator(id)`.]
 - [RESUELTO 2026-12-12: NC-002.2 — Orden ejecutable de creación: catálogos → `operator`, `host_environment`, `connection_endpoint` → `plan`, `plan_version` → `migration_run` → `run_option`, `run_confirmation`, `run_state_transition` → **`error_record`** → `run_phase` → **`run_table`** → `ddl_statement` → `column_mapping` → `table_chunk` → `chunk_attempt` → `batch` → `row_reject` → `validation_check` → `validation_result` → `event` → `event_attribute` → muestras y decisiones → `security_event` → `report`. Un test crea el esquema con `PRAGMA foreign_keys = ON` y falla si alguna referencia apunta a una tabla aún no creada.]

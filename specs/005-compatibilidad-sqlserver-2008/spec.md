@@ -5,7 +5,7 @@
 **Estado**: Borrador
 **Entrada**: *DBMigrator — Especificación de Ejecución v5.1.0* (§29.1–§29.10; Fase 4 de §18)
 
-> **Fuente normativa**: `implementation-details/sqlserver-2008-en-adelante.md` (§29, texto sin modificar). El plugin se llama `mssql` (`src/plugins/mssql`) y usa el driver `tedious` (vía `mssql`). Todo lo de esta feature vive exclusivamente en ese plugin, salvo el campo genérico `tls.allowLegacyProtocols` y la capability `database_snapshot` (documentados en `DECISIONS.md`, §29.10).
+> **Fuente normativa**: `implementation-details/sqlserver-2008-en-adelante.md` (§29, texto sin modificar). El plugin se llama `mssql` (`src/plugins/mssql`) y **solo** contiene el dialecto y el mapeo (versión, consultas de introspección, tipos, DDL). El plano de datos (conexión, TLS, TDS, NTLM/SSPI/Kerberos, lectura y carga masiva) corre en el sidecar Go `dbm-driver-go` con `go-mssqldb`, en `drivers/go/mssql/` (NC-011.1; el texto original con `tedious` está reemplazado, ver `.specify/memory/supersede.md`). Todo lo de esta feature vive exclusivamente en esos dos lugares, salvo el campo genérico `tls.allowLegacyProtocols` y la capability `database_snapshot` (documentados en `DECISIONS.md`, §29.10).
 
 ## Escenarios de usuario y pruebas *(obligatorio)*
 
@@ -119,14 +119,15 @@ Como operador quiero que los textos y fechas antiguos lleguen íntegros.
 ## Criterios de éxito *(obligatorio)*
 
 - **SC-001**: Se cumplen los criterios `AC-F4-SQL2008-*` de §29.10: migración 2008 (sin parche TLS, por túnel SSH) → RDS PostgreSQL 16 con L0–L7 en verde o advertencias LOSSY explicadas; igual desde 2008 R2–2016 con TLS 1.2 `verify-full`; ningún texto truncado ni mal decodificado; el DDL y las consultas de introspección se ejecutan sin error de sintaxis en cada versión.
-- **SC-002**: Ningún archivo fuera de `src/plugins/mssql` se modificó para soportar estas versiones, salvo `tls.allowLegacyProtocols` y la capability `database_snapshot`.
+- **SC-002**: Ningún archivo fuera de `src/plugins/mssql` y `drivers/go/mssql` se modificó para soportar estas versiones, salvo `tls.allowLegacyProtocols` y la capability `database_snapshot`.
 - **SC-003**: Toda conexión con TLS heredado o `trustServerCertificate` deja `security_event` e insignia roja.
 
 ## Supuestos
 
-- Las imágenes/instaladores de VM para 2008–2016 los provee el equipo (§29.9); las imágenes Docker oficiales existen solo desde 2017 y corren en cada PR; 2008–2016 corren nightly y antes de cada release.
+- Las imágenes/instaladores de VM para 2008–2016 se arman en la PC del usuario con Hyper-V a partir de scripts, con ediciones gratuitas e ISOs de evaluación (§29.9; ver el supuesto siguiente y 015 FR-036); las imágenes Docker oficiales existen solo desde 2017 y corren en cada PR; 2008–2016 corren nightly y antes de cada release.
+- Las VM de 2008–2016 usan ediciones gratuitas: **SQL Server Developer** para 2014 y 2016 (donde exista, NC-005.3) y **Express** para 2008, 2008 R2 y 2012; además, las ISOs de evaluación de Windows Server (180 días; se recrean desde los scripts). No hay suscripción de Visual Studio. Los límites de Express (no incluye algunas funciones, por ejemplo SQL Server Agent, y tiene un tope de tamaño de 10 GB) aplican solo a esas tres versiones. Las pruebas que necesitan una función que Express no tiene se marcan y se documentan como excepción.
 
-## Aclaraciones pendientes
+## Aclaraciones (todas resueltas)
 
 - [RESUELTO 2026-12-12 (opción recomendada): NC-005.1 — Se agrega SQL Server 2016 a la insignia «fuera de soporte» (su soporte extendido terminó el 14 de julio de 2026). La tabla de §29.1 pasa a ser **dato**, con fecha de fin de soporte por versión en el modelo de §29.2, y la insignia se calcula comparando con la fecha actual; actualizar la tabla es un cambio de datos, no de código.]
 - [RESUELTO 2026-12-12 (opción recomendada): NC-005.2 — Verificado: Go rechaza certificados firmados con SHA-1 desde 1.18 y retiró la opción `x509sha1` en 1.24. Salida: **fijar la huella SHA-256 del certificado del servidor** por perfil. El usuario la ve y la confirma la primera vez (como TOFU); a partir de ahí la conexión acepta ese certificado exacto y ningún otro, sin activar TLS 1.0/1.1. Se muestra con insignia ámbar «certificado heredado fijado» y queda en la traza.]

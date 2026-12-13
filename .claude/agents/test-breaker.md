@@ -27,3 +27,5 @@ Para cada fallo: nombre de la prueba, **entrada mínima** que lo reproduce, resu
 - Cambiar el código de producción: eso lo hace el desarrollador.
 
 Comentarios de las pruebas en español de Argentina (`es-AR`); nombres en inglés.
+
+Privacidad: nunca envíes el email ni otro dato personal del usuario en un `User-Agent`, cabecera, URL o cuerpo de una petición a un servicio externo; usá el nombre genérico `DBMigrator/<versión>` (015 FR-035).

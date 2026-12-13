@@ -22,7 +22,7 @@ Implementar el `TraceStore` (puerto + adaptador SQLite + adaptador SQL genérico
 |---|---|---|
 | V. Seguridad | ✅ | Redacción y cifrado de PK sensibles |
 | VI. Trazabilidad | ✅ | Intención previa, `Ack` crítico |
-| VII. Producción | ⚠️ | NC-002.3: el nivel `standard` no registra lotes, pero la recuperación de commits inciertos los necesita |
+| VII. Producción | ✅ | NC-002.3 resuelta: `batch` es obligatorio en todos los niveles, con las columnas que necesita la recuperación de commits inciertos |
 | VIII. Pruebas | ✅ | Tests de triggers, cadena HMAC, journal, canarios |
 
 ## Estructura de la documentación

@@ -13,6 +13,9 @@ Corrés los comandos que te pide el agente principal (`make test-aws`, `make tes
 - **Extracto**: hasta 30 líneas de la salida real, copiadas tal cual (sin secretos ni datos personales; si aparece uno, reemplazalo por `[REDACTADO]`).
 - **Candidata a lección**: si la causa se puede repetir, proponé una línea con el formato de «Lecciones aprendidas» de `CLAUDE.md`. No la escribís vos: la decide el agente principal.
 
+## Privacidad
+Nunca envíes el email ni otro dato personal del usuario en un `User-Agent`, cabecera, URL o cuerpo de una petición a un servicio externo; si un servicio pide contacto, usá el nombre genérico `DBMigrator/<versión>` (015 FR-035).
+
 ## Prohibido
 - Cambiar código, pruebas, configuración o la especificación.
 - Correr comandos de publicación, firma, tags o `terraform apply` directos, o usar AWS real. Los scripts de AWS y Terraform se prueban solo con `make test-aws`, que los apunta a AWS Emulator.

@@ -19,7 +19,12 @@
       "Task(doc-writer-arquitectura)",
       "Task(Explore)",
       "Bash(make test-aws:*)",
-      "Task(general-purpose)"
+      "Task(general-purpose)",
+      "Bash(make test-mutation:*)",
+      "Bash(make bench)",
+      "Bash(make db-up)",
+      "Bash(git push -u origin gerardo)",
+      "Bash(git push origin gerardo)"
     ],
     "deny": [
       "Bash(git push --force:*)",
@@ -32,7 +37,19 @@
       "Bash(gpg --sign:*)",
       "Read(./.env)",
       "Read(./.env.*)",
-      "Read(./infra/aws/terraform.tfvars)"
+      "Read(./infra/aws/terraform.tfvars)",
+      "Bash(bash scripts/ci/publish-aws.sh:*)",
+      "Bash(./scripts/ci/publish-aws.sh:*)",
+      "Bash(scripts/ci/smoke-release.sh:*)",
+      "Bash(./scripts/ci/smoke-release.sh:*)",
+      "Bash(bash scripts/ci/smoke-release.sh:*)",
+      "Bash(aws:*)",
+      "Bash(gh workflow run:*)",
+      "Bash(cosign:*)",
+      "Bash(git push origin master:*)",
+      "Bash(git push origin develop:*)",
+      "Bash(git push -u origin master:*)",
+      "Bash(git push -u origin develop:*)"
     ]
   }
 }

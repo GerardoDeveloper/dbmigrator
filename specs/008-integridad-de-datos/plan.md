@@ -17,7 +17,7 @@ Implementar la codificación canónica, el digest por chunk (ordenado, multiset,
 
 | Principio | Estado |
 |---|---|
-| III. Integridad numérica/temporal | ⚠️ NC-008.2, NC-008.3 |
+| III. Integridad numérica/temporal | ✅ NC-008.2 y NC-008.3 (resueltas) |
 | IV. Memoria O(1) | ✅ |
 | VIII. Pruebas primero | ✅ |
 
