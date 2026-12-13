@@ -1,0 +1,3 @@
+Ubuntu 22.04.5 LTS glibc 2.35 webkit2gtk-4.1 2.50.4
+glibc máximo requerido por /cache/target/release/dbm-spike-shell: GLIBC_2.34
+glibc máximo requerido por Node oficial: GLIBC_2.28

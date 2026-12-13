@@ -1,0 +1,4 @@
+AppImage: 122759672 bytes
+corrida 1: ui_first_heartbeat = 2090 ms
+corrida 2: ui_first_heartbeat = 1088 ms
+corrida 3: ui_first_heartbeat = 1083 ms

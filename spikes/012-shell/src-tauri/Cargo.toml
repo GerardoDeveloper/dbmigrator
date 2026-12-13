@@ -1,0 +1,32 @@
+[package]
+name = "dbm-spike-shell"
+version = "0.0.1"
+description = "Spike 012 (S1/S2/S4): shell Tauri 2 mínimo con sidecar Node"
+edition = "2021"
+rust-version = "1.77"
+publish = false
+
+[lib]
+name = "dbm_spike_shell_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+# Sin la feature `devtools` a propósito: en release no debe existir el inspector (S4).
+tauri = { version = "2", features = [] }
+tauri-plugin-single-instance = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+# Solo para la sonda `inspector_enabled` (S4): leer el ajuste real del WebView en Linux.
+[target.'cfg(target_os = "linux")'.dependencies]
+webkit2gtk = "3"

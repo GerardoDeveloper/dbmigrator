@@ -1,0 +1,13 @@
+# T003: por qué el cargador de ojdbc no se descarga (corridas reales, JDK 25.0.5.1, sesión 2026-12-13)
+# Metodo: abrir IsolatedDriver, close() (anula DriverManager + desregistra MBean + cierra URLClassLoader),
+#         soltar referencias, System.gc() hasta 20 veces y mirar una WeakReference al cargador.
+oracle.jdbc.OracleDriver (ojdbc8 19.28)   collected=false   (con close() completo)
+oracle.jdbc.OracleDriver (ojdbc11 23.26)  collected=false   (con close() completo)
+org.hsqldb.jdbc.JDBCDriver (control)      collected=true    (mismo IsolatedDriver.close())
+# Sin anular el registro, el control HSQLDB queda anclado por DriverManager (prueba withoutDeregisterDriverManagerPinsTheLoader).
+# Raíces descartadas una por una: DriverManager.registeredDrivers vacío tras close(); sin hilos nuevos;
+# sin loggers de java.util.logging; MBean com.oracle.jdbc:type=diagnosability desregistrado (existe y ancla, pero no es la única raíz).
+# Volcado de heap (HotSpotDiagnosticMXBean.dumpHeap) y búsqueda de referencias desde fuera del cargador:
+#   ThreadPoolExecutor.threadFactory -> oracle.jdbc.replay.driver.TxnFailoverManagerImpl$1   (alcanzable desde raíces,
+#   vía Executors$AutoShutdownDelegatedExecutorService + limpiador del JDK)
+# => el ejecutor de un hilo que ojdbc crea en su inicialización estática usa una fábrica de hilos de su propio cargador.

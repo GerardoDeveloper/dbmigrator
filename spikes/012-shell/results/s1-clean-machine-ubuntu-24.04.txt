@@ -1,0 +1,20 @@
+imagen limpia: Ubuntu 24.04.5 LTS
+sin Node del sistema (el sidecar trae el suyo)
+instalado: db-migrator-spike 0.0.1 con dependencias: libwebkit2gtk-4.1-0, libgtk-3-0
+WebKitGTK: 2.52.6-0ubuntu0.24.04.2 | glibc: 2.39 | Ubuntu 24.04.5 LTS
+serie fria: 10 corridas (ms desde el lanzamiento)
+  main_start             mediana=     50  min=    48  max=    56  n=10
+  setup_done             mediana=    166  min=   159  max=   201  n=10
+  page_load_finished     mediana=    785  min=   775  max=   824  n=10
+  first_heartbeat_rust   mediana=    224  min=   214  max=   267  n=10
+  ui_first_heartbeat     mediana=    984  min=   961  max=  1253  n=10
+serie caliente: 10 corridas (ms desde el lanzamiento)
+  main_start             mediana=     23  min=    23  max=    25  n=10
+  setup_done             mediana=    100  min=    98  max=   103  n=10
+  page_load_finished     mediana=    680  min=   675  max=   694  n=10
+  first_heartbeat_rust   mediana=    126  min=   122  max=   130  n=10
+  ui_first_heartbeat     mediana=    842  min=   832  max=   859  n=10
+
+(dbm-spike-shell:4763): dbind-WARNING **: 20:12:38.377: AT-SPI: Error retrieving accessibility bus address: org.freedesktop.DBus.Error.ServiceUnknown: The name org.a11y.Bus was not provided by any .service files
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering

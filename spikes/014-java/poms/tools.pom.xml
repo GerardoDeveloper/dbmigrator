@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Runner de JUnit (un solo jar) para correr la prueba de T003 sin Maven ni Gradle. -->
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>dbm.spike</groupId><artifactId>tools</artifactId><version>0</version><packaging>pom</packaging>
+  <dependencies>
+    <dependency><groupId>org.junit.platform</groupId><artifactId>junit-platform-console-standalone</artifactId><version>6.0.3</version></dependency>
+  </dependencies>
+</project>

@@ -1,0 +1,17 @@
+== WebDriver (tauri-driver 2.x + Usage: WebKitWebDriver options) ==
+sesión creada
+latido listo: true
+PASA  S1-latido-llega-a-la-UI
+PASA  S4-ipc-ping-permitido
+PASA  S4-ipc-comandos-prohibidos-rechazados
+PASA  S4-webview-sin-node-ni-global-tauri
+PASA  S4-devtools-ausentes-release
+PASA  S4-csp-sin-unsafe-inline
+PASA  S4-csp-eval-bloqueado
+PASA  S4-material-cdk-overlays-sin-violaciones
+PASA  S4-navegacion-y-ventanas-bloqueadas
+PASA  S4-control-sin-nonce-bloquea-estilos
+== instancia única ==
+segunda instancia: salida=0 tras 30 ms
+procesos dbm-spike-shell vivos: 1
+eventos second_instance_blocked en la primera: 1

@@ -1,0 +1,5 @@
+Ubuntu 22.04.5 LTS glibc 2.35 webkit2gtk-4.1 2.50.4
+glibc máximo requerido por /cache/target/release/dbm-spike-shell: GLIBC_2.39
+glibc máximo requerido por Node oficial: GLIBC_2.28
+/tmp/x/usr/bin/dbm-spike-shell: /lib/x86_64-linux-gnu/libc.so.6: version `GLIBC_2.39' not found (required by /tmp/x/usr/bin/dbm-spike-shell)
+/tmp/x/usr/bin/dbm-spike-shell: /lib/x86_64-linux-gnu/libc.so.6: version `GLIBC_2.39' not found (required by /tmp/x/usr/bin/dbm-spike-shell)

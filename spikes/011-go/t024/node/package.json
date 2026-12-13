@@ -1,0 +1,8 @@
+{
+  "name": "dbm-spike-t024-mixed-writer",
+  "private": true,
+  "type": "module",
+  "description": "Spike T024: escritor TypeScript de la ruta mixta (lee marcos de Go por stdin, escribe en PostgreSQL)",
+  "engines": { "node": "24.21.0" },
+  "dependencies": { "pg": "8.23.1", "pg-copy-streams": "7.0.0" }
+}

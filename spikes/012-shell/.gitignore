@@ -1,0 +1,10 @@
+# Artefactos de los spikes: nada de esto va al repo (viven en volúmenes de Docker o se regeneran).
+dist/
+app/node_modules/
+app/dist/
+app/.angular/
+src-tauri/target/
+src-tauri/gen/
+src-tauri/binaries/
+src-tauri/sidecar-dist/
+*.log

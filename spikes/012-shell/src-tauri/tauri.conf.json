@@ -1,0 +1,28 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "DBMigratorSpike",
+  "version": "0.0.1",
+  "identifier": "ar.dbmigrator.spike012",
+  "build": {
+    "frontendDist": "../app/dist/app/browser"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'",
+      "capabilities": ["main-minimal"]
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["deb", "rpm", "appimage"],
+    "category": "DeveloperTool",
+    "shortDescription": "Spike 012",
+    "longDescription": "Spike 012 de DBMigrator: shell Tauri 2 con sidecar Node.",
+    "icon": ["icons/icon.png", "icons/icon.ico"],
+    "externalBin": ["binaries/dbm-node"],
+    "resources": { "sidecar-dist/": "sidecar/" },
+    "linux": { "deb": { "depends": [] } }
+  }
+}

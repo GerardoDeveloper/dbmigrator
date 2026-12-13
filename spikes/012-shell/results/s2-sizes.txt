@@ -1,0 +1,36 @@
+== binarios ==
+4808136 /cache/target/release/dbm-spike-shell
+ELF 64-bit LSB executable, x86-64, version 1 (GNU/Linux), dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2, B
+126595440 /work/src-tauri/binaries/dbm-node-x86_64-unknown-linux-gnu
+== node strip (informativo; cambia el hash del binario oficial) ==
+108512048 node stripped
+== sidecar-dist (core.js + better-sqlite3) ==
+2309153 /work/src-tauri/sidecar-dist
+2275768 /work/src-tauri/sidecar-dist/node_modules/better-sqlite3/prebuilds/linux-x64.node
+== bundles ==
+122759672 /cache/target/release/bundle/appimage/DBMigratorSpike_0.0.1_amd64.AppImage
+49054956 /cache/target/release/bundle/deb/DBMigratorSpike_0.0.1_amd64.deb
+49059570 /cache/target/release/bundle/rpm/DBMigratorSpike-0.0.1-1.x86_64.rpm
+== deb: contenido ==
+126595440 usr/bin/dbm-node
+4808136 usr/bin/dbm-spike-shell
+2275768 usr/lib/DBMigratorSpike/sidecar/node_modules/better-sqlite3/prebuilds/linux-x64.node
+194696 usr/lib/DBMigratorSpike/gstreamer-1.0/libgsttauriasset.so
+7243 usr/lib/DBMigratorSpike/sidecar/node_modules/better-sqlite3/lib/methods/table.js
+5683 usr/lib/DBMigratorSpike/sidecar/node_modules/better-sqlite3/lib/database.js
+2855 usr/lib/DBMigratorSpike/sidecar/node_modules/better-sqlite3/lib/methods/transaction.js
+2731 usr/lib/DBMigratorSpike/sidecar/node_modules/better-sqlite3/lib/binding.js
+2380 usr/lib/DBMigratorSpike/sidecar/node_modules/better-sqlite3/lib/methods/backup.js
+2185 usr/lib/DBMigratorSpike/sidecar/core.js
+1932 usr/lib/DBMigratorSpike/sidecar/node_modules/better-sqlite3/lib/methods/aggregate.js
+1838 usr/lib/DBMigratorSpike/sidecar/node_modules/better-sqlite3/package.json
+ Package: db-migrator-spike
+ Installed-Size: 130841
+ Depends: libwebkit2gtk-4.1-0, libgtk-3-0
+== rpm ==
+size=133908275 name=db-migrator-spike
+libgtk-3.so.0()(64bit)
+libwebkit2gtk-4.1.so.0()(64bit)
+rpmlib(CompressedFileNames) <= 3.0.4-1
+rpmlib(FileDigests) <= 4.6.0-1
+rpmlib(PayloadFilesHavePrefix) <= 4.0-1

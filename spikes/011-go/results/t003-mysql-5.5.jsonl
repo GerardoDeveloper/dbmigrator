@@ -1,0 +1,3 @@
+{"schema":"dbm-spike-t003/v1","engine":"mysql","driver":"go-sql-driver/mysql","driver_version":"v1.9.3","server_version":"5.5.62","case":"plain","ok":true,"detail":{"bigint_unsigned":"18446744073709551615","datetime6_error":"sin DATETIME(6) en este servidor","decimal":"12345678901234567890.1234567890","ssl_cipher":"","types_ok":"true"}}
+{"schema":"dbm-spike-t003/v1","engine":"mysql","driver":"go-sql-driver/mysql","driver_version":"v1.9.3","case":"tls-skip-verify","ok":false,"error":"unexpected EOF"}
+{"schema":"dbm-spike-t003/v1","engine":"mysql","driver":"go-sql-driver/mysql","driver_version":"v1.9.3","case":"tls-min10","ok":false,"error":"unexpected EOF"}
