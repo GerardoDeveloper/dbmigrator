@@ -94,7 +94,7 @@ Como operador quiero migrar colecciones MongoDB hacia o desde motores relacional
 - Los drivers de cada motor se aíslan en su plugin y en el proceso motor.
 - Las versiones soportadas son las de la matriz de CI; las demás se declaran «no probadas».
 
-## Aclaraciones pendientes
+## Aclaraciones (todas resueltas)
 
 - [RESUELTO 2026-12-12: NC-004.1 — Se amplía el contrato con puertos **opcionales**, cada uno detrás de una *capability* y con Null Object si falta (§4.5):
 `SnapshotManager` (`begin(mode)` → token, `attach(token)` por worker, `release()`) · `BackupProvider` (`plan(tablas)`, `execute()`, `verify()`; el mecanismo por motor sigue en NC-007.6) · `AtomicRenamer` (`swap(stage, final, old)`, `undoSwap()`; materializa la capability `atomicRename`) · `QueryPlanInspector` (`explainChunkQuery(sql)` → usa índice, filas estimadas, plan crudo) · `RowCounter` (`count(tabla, filtro?)` → exacto o estimado) · `PermissionProbe` (`probe(lado, estrategia)` → privilegios faltantes) · `ProgrammableObjects` (`list()`, `exportDdl(obj)`, `deploy(obj)`) · `CollationInspector` (`findCollisions(origen, destino, muestra)`) · `StagingMerger` (`merge(stage, destino, claves, columnas)`), más `TargetLock` y `objectDependencies` (FR-011). Los de plano de datos (`SnapshotManager`, `RowCounter`, `StagingMerger`) se proyectan también al protocolo de la 011 para motores en Go.]

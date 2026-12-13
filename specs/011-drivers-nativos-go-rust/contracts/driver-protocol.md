@@ -1,6 +1,6 @@
 # Contrato del protocolo de drivers (propuesta v1)
 
-> **Estado**: propuesta para clarificar (NC-011.3, NC-011.4). Fija **propiedades obligatorias**, no el formato definitivo de bytes. El contrato fuente es `DialectPlugin` de §7.1; este protocolo es su proyección sobre un proceso externo.
+> **Estado**: vigente; las aclaraciones NC-011.3 (puerto `DriverTransport`) y NC-011.4 (Protobuf) están resueltas. El formato definitivo de bytes se confirma con el spike T006. Fija **propiedades obligatorias**, no el formato definitivo de bytes. El contrato fuente es `DialectPlugin` de §7.1; este protocolo es su proyección sobre un proceso externo.
 
 ## Corte control plane / data plane
 

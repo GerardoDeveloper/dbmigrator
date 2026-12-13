@@ -21,7 +21,7 @@ Implementar el `SecretVault` (almacén de claves del SO + contraseña maestra; N
 |---|---|
 | V. Seguridad por defecto | ✅ |
 | VII. Producción | ✅ confirmación reforzada |
-| XI. UX segura | ⚠️ NC-003.1 (frase de confirmación) |
+| XI. UX segura | ✅ NC-003.1 resuelta: se escribe el nombre exacto de la base destino; en producción destructiva, además se mantiene 3 s (ver `spec.md`) |
 
 ## Estructura de la documentación
 
@@ -39,7 +39,7 @@ specs/003-conexiones-y-credenciales/
 src/application/ports/SecretVault.ts                  # (§5)
 src/application/use-cases/profiles/                   # SaveProfile, TestConnection, DeleteProfile (§5)
 src/application/use-cases/planning/ConfirmPlan.ts     # (§5)
-src/infrastructure/secrets/                           # SafeStorageVault, MasterPasswordVault (§5)
+src/infrastructure/secrets/                           # ShellKeystoreVault (clave maestra que custodia el shell en el almacén de claves del SO y entrega a `core` una vez por sesión por la tubería shell⇄core, 012 FR-007), MasterPasswordVault (respaldo; reemplaza a `SafeStorageVault`, NC-012.2)
 src/infrastructure/app-db/                            # perfiles, settings, drafts (§5)
 src/infrastructure/ssh-tunnel/                        # (propuesto)
 src/main/ipc/controllers/                             # profiles:*, vault:* (§5, §12.1)

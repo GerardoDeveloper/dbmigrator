@@ -1,12 +1,12 @@
 # DBMigrator — Especificación en formato Spec-kit (SDD)
 
-Conversión de *DBMigrator — Especificación de Ejecución v5.1.0* (2.882 líneas) al formato de [github/spec-kit](https://github.com/github/spec-kit). **Todo el texto técnico original se conservó sin modificar** (archivos con encabezado «Fuente: … Texto sin modificar»); lo redactado a mano son `constitution.md`, `CLAUDE.md`, y por feature `spec.md`, `plan.md`, `quickstart.md`, `tasks.md` (y algunos `data-model.md`). Las inconsistencias del original **no se corrigieron** en el texto fuente: se marcaron como `[NEEDS CLARIFICATION: NC-x.y]` y hoy están todas resueltas (`[RESUELTO …]`, 99 en total). Los archivos redactados a mano pasaron por una revisión contra el original (ver [REVISION.md](REVISION.md)).
+Conversión de *DBMigrator — Especificación de Ejecución v5.1.0* (2.882 líneas) al formato de [github/spec-kit](https://github.com/github/spec-kit). **Todo el texto técnico original se conservó sin modificar** (archivos con encabezado «Fuente: … Texto sin modificar»); lo redactado a mano son `constitution.md`, `CLAUDE.md`, `handoff.md`, `ROADMAP.md`, `ESTADO-VIGENTE.md`, `.claude/` (agentes, comandos y permisos), `.github/` (workflows, plantilla de PR, Dependabot), `infra/` (Terraform de AWS), `scripts/` (scripts de CI) y por feature `spec.md`, `plan.md`, `quickstart.md`, `tasks.md` (y algunos `data-model.md`). Las inconsistencias del original **no se corrigieron** en el texto fuente: se marcaron como `[NEEDS CLARIFICATION: NC-x.y]` y hoy están todas resueltas (`[RESUELTO …]`, 99 en total). Los archivos redactados a mano pasaron por una revisión contra el original (ver [REVISION.md](REVISION.md)).
 
 ## Cómo usarlo en un repositorio
 
 ```bash
 specify init . --ai claude   # crea .specify/ y los comandos
-# copiar encima: .specify/memory/ , specs/ , docs/ , CLAUDE.md
+# copiar encima: .specify/memory/ , specs/ , docs/ , CLAUDE.md , handoff.md , ROADMAP.md , ESTADO-VIGENTE.md , .claude/ , .github/ , infra/ , scripts/
 ```
 
 Luego, en Claude Code: `/speckit-clarify` (o `/speckit.clarify` en versiones anteriores) por feature, `/speckit-plan`, `/speckit-tasks`, `/speckit-analyze`, `/speckit-implement`.

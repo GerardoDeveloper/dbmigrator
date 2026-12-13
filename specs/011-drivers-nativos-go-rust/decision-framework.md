@@ -69,7 +69,7 @@ SQL Server (todas las versiones) va a Go. El resto de la tabla sigue siendo hip�
 # ADR-D-<motor>: lenguaje del driver
 Fecha · Estado (propuesto/aceptado/reemplazado) · Autor (agente/humano)
 ## Versiones objetivo del motor
-## Candidatos evaluados (TS / Go / Rust, con versión exacta del driver y fecha de consulta)
+## Candidatos evaluados (TS / Go / Java, con versión exacta del driver y fecha de consulta)
 ## Gates G1–G5 (resultado + enlace a la evidencia: test, log, build)
 ## Puntaje (tabla completa)
 ## Decisión y desempate aplicado

@@ -36,6 +36,7 @@ jobs:
           role-session-name: dbmigrator-rollback
       - name: Reapuntar latest.json
         env:
+          DBM_DEPLOY_ENVIRONMENT: production
           BUCKET: ${{ vars.RELEASES_BUCKET }}
           DISTRIBUTION_ID: ${{ vars.CLOUDFRONT_DISTRIBUTION_ID }}
           VERSION: ${{ inputs.version }}

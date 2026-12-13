@@ -1,4 +1,6 @@
-# Integración continua: corre en cada PR, en cada push a main y en la cola de merge.
+# Integración continua: corre en cada PR, en cada push a gerardo, develop y master, y en la cola de merge.
+# Flujo de ramas: los agentes suben a gerardo; Gerardo fusiona gerardo → develop; master es la rama estable
+# de donde salen los tags de release (docs/ci-cd.md).
 # Todo lo que se puede correr en Docker corre en Docker (constitución, Art. XV).
 # Las acciones están fijadas por SHA de commit; Dependabot las actualiza (ver dependabot.yml).
 name: CI
@@ -6,7 +8,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [gerardo, develop, master]
   merge_group:
   workflow_call:
 
@@ -18,7 +20,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Mientras el repositorio tenga solo la especificación, los jobs de código se saltean.
+  # Cada job de código se activa solo cuando existen sus propias entradas (015 T021, ROADMAP Etapa 0):
+  # así la salida de la Etapa 0 deja CI en verde aunque todavía no haya app, motores ni scripts de Windows.
   detect:
     name: Detectar código
     runs-on: ubuntu-24.04
@@ -27,17 +30,22 @@ jobs:
       contents: read
     outputs:
       has-code: ${{ steps.check.outputs.has-code }}
+      has-app: ${{ steps.check.outputs.has-app }}
+      has-windows: ${{ steps.check.outputs.has-windows }}
+      has-aws: ${{ steps.check.outputs.has-aws }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - id: check
         run: |
-          if [ -f Makefile ] && [ -f docker/compose.yaml ]; then
-            echo "has-code=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "has-code=false" >> "$GITHUB_OUTPUT"
-          fi
+          flag() { if "$@"; then echo true; else echo false; fi; }
+          {
+            echo "has-code=$(flag test -f Makefile -a -f docker/compose.yaml)"
+            echo "has-app=$(flag test -f Makefile -a -f package.json -a -f src-tauri/Cargo.toml)"
+            echo "has-windows=$(flag test -f .nvmrc -a -f drivers/go/go.mod -a -f src-tauri/rust-toolchain.toml -a -f scripts/ci/verify-windows.ps1)"
+            echo "has-aws=$(flag grep -q '^test-aws:' Makefile)"
+          } >> "$GITHUB_OUTPUT"
 
   workflows-lint:
     name: Seguridad de los workflows (zizmor)
@@ -114,7 +122,8 @@ jobs:
 
   integration:
     name: Integración contra servidores endurecidos
-    needs: verify
+    needs: [detect, verify]
+    if: needs.detect.outputs.has-app == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     permissions:
@@ -134,7 +143,8 @@ jobs:
 
   e2e-linux:
     name: E2E Linux (xvfb + tauri-driver, Docker)
-    needs: verify
+    needs: [detect, verify]
+    if: needs.detect.outputs.has-app == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
@@ -148,7 +158,7 @@ jobs:
   windows:
     name: Pruebas en Windows (fuera de Docker; ver docs/docker-excepciones.md)
     needs: detect
-    if: needs.detect.outputs.has-code == 'true'
+    if: needs.detect.outputs.has-windows == 'true'
     runs-on: windows-2025
     timeout-minutes: 60
     permissions:
@@ -174,6 +184,21 @@ jobs:
       - name: Unitarias y E2E en Windows (WebView2, SSPI, Credential Manager)
         shell: pwsh
         run: ./scripts/ci/verify-windows.ps1
+
+  test-aws:
+    name: Pruebas de AWS contra AWS Emulator (nunca una cuenta real; 015 FR-026)
+    needs: [detect, verify]
+    if: needs.detect.outputs.has-aws == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: make test-aws (fuerza el endpoint del emulador)
+        run: make test-aws
 
   scan-images:
     name: Escaneo de imágenes y configuración (Trivy)

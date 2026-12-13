@@ -16,7 +16,7 @@ Consolidar el sistema de diseño, la accesibilidad, la i18n y las pantallas tran
 
 | Principio | Estado |
 |---|---|
-| XI. UX segura/accesible/i18n | ⚠️ NC-010.1 |
+| XI. UX segura/accesible/i18n | ✅ NC-010.1 (resuelta) |
 
 ## Estructura de la documentación
 

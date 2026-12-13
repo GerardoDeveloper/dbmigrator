@@ -18,7 +18,7 @@ concurrency:
 jobs:
   ci:
     name: CI completo
-    uses: $/.github/workflows/ci.yml
+    uses: ./.github/workflows/ci.yml
     permissions:
       contents: read
       pull-requests: write
@@ -117,7 +117,9 @@ jobs:
           find dist -type f ! -name '*.json' -print0 | while IFS= read -r -d '' f; do
             gh attestation verify "$f" --repo "$REPO"
           done
-          (cd dist && find . -type f -exec sha256sum {} + | sort -k2 > SHA256SUMS)
+          # Se escribe fuera de dist/ y después se mueve: si no, el archivo se lista a sí mismo.
+          (cd dist && find . -type f ! -name SHA256SUMS -exec sha256sum {} + | sort -k2 > ../SHA256SUMS)
+          mv SHA256SUMS dist/SHA256SUMS
       - name: Credenciales de AWS por OIDC (sin claves fijas)
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
@@ -129,11 +131,14 @@ jobs:
           BUCKET: ${{ vars.RELEASES_BUCKET }}
           DISTRIBUTION_ID: ${{ vars.CLOUDFRONT_DISTRIBUTION_ID }}
           VERSION: ${{ github.ref_name }}
+          RELEASES_BASE_URL: ${{ vars.RELEASES_BASE_URL }}
+          DBM_DEPLOY_ENVIRONMENT: production
         run: ./scripts/ci/publish-aws.sh
       - name: Prueba de humo contra la URL pública
         env:
           BASE_URL: ${{ vars.RELEASES_BASE_URL }}
           VERSION: ${{ github.ref_name }}
+          DBM_DEPLOY_ENVIRONMENT: production
         run: ./scripts/ci/smoke-release.sh
       - name: GitHub Release
         env:

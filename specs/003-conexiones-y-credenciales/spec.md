@@ -124,7 +124,7 @@ Como operador quiero exportar e importar perfiles sin secretos, o con secretos s
 - El original no define recuperación de la contraseña maestra (ver NC-003.5).
 - Los tests de §9.9 (axe, teclado, contraste, no filtración de secretos, doble confirmación de producción, origen=destino, TLS inválido, timeout, cancelación) son obligatorios.
 
-## Aclaraciones pendientes
+## Aclaraciones (todas resueltas)
 
 - [RESUELTO 2026-12-12 (opción recomendada): NC-003.1 — Regla única: **(a)** cualquier escritura sobre un destino `production` o cualquier acción destructiva (en cualquier entorno) exige escribir el **nombre exacto de la base destino**; **(b)** si se dan las dos cosas (producción y destructiva), además una segunda acción: mantener presionado el botón 3 s. La palabra fija `MIGRAR` desaparece (el nombre de la base es más difícil de escribir por inercia). Vale también para NC-009.5.]
 - [RESUELTO 2026-12-12: NC-003.2 — **Sí en v1, completa, en el sidecar Go** (`go-mssqldb`). `authMethod` para SQL Server: `password | ntlm | kerberos | windows_integrated | none`. `windows_integrated` = SSPI con el usuario de la sesión de Windows (sin secreto guardado; solo en equipos Windows). `kerberos` = en Linux, con *ticket* de `kinit` (caché de credenciales) o *keytab* elegido por el usuario; el vault guarda la ruta, nunca el contenido. `ntlm` = dominio\usuario + contraseña en el vault. Las pruebas necesitan un dominio de pruebas (Active Directory) junto a las VM de NC-005.3.]`), pero la misma sección dice que la autenticación integrada no se soporta en v1. ¿`kerberos` es realmente soportado (con usuario/contraseña) o debe quitarse?]

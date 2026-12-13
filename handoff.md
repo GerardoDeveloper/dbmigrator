@@ -2,7 +2,7 @@
 
 > Ayuda memoria para el próximo agente. Leelo **antes** que cualquier otro archivo y actualizalo **al terminar** cada sesión: reescribí las secciones con el estado nuevo (no agregues historia; la historia va en `REVISION.md` y `docs/PROGRESS.md`). Mantenelo en una pantalla.
 
-**Última actualización**: 2026-12-13 · **Fase del proyecto**: especificación completa; todavía no hay código.
+**Última actualización**: 2026-12-13 · **Fase del proyecto**: especificación completa y auditada; todavía no hay código.
 
 ## Objetivo
 
@@ -16,23 +16,23 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 
 ## Dónde me quedé
 
-- Especificación cerrada: features 001 a 015, constitución 1.6.1 y 99 aclaraciones (`NC-x.y`) **todas resueltas**.
-- Hecha la revisión general del proyecto y aplicadas sus correcciones (secciones 1 y 2).
-- Creados `ROADMAP.md` (etapas 0 a 11) y `ESTADO-VIGENTE.md`.
-- CI/CD listo en `.github/workflows/`, con publicación en AWS S3 + CloudFront.
-- Las pruebas que tocan AWS usan **AWS Emulator** (015 FR-026 a FR-028, tarea T021).
-- **Próxima etapa: la 0 de `ROADMAP.md`** (spikes, entorno Docker y compras), que todavía no empezó.
+- Especificación cerrada: features 001 a 015, **constitución 1.6.2** y 99 aclaraciones (`NC-x.y`) todas resueltas.
+- **Auditoría integral hecha (2026-12-13)** y aplicadas sus correcciones: detalle en `REVISION.md` (última sección) y `docs/DECISIONS.md`.
+- `ROADMAP.md` reordenado por dependencias reales; MongoDB obligatorio en la Etapa 10; Etapa 11 con tareas propias.
+- CI/CD corregido (ramas, `release.yml`, nightly, activación por job, `test-aws`, guarda de AWS). actionlint, zizmor, shellcheck y `terraform validate` pasan, corridos **fuera** del contenedor `dev` (todavía no existe).
+- **Próxima etapa: la 0 de `ROADMAP.md`**. El hilo «Arrancar la Etapa 0» trabaja en `docker/`, `Makefile` y spikes.
 
 ## Archivos en uso
 
 | Archivo | Para qué |
 |---|---|
 | `ESTADO-VIGENTE.md` | Lo que rige hoy, en una página. Punto de entrada |
-| `.specify/memory/constitution.md` | Reglas no negociables (Arts. I–XVII) |
+| `.specify/memory/constitution.md` | Reglas no negociables (Arts. I–XVII), versión 1.6.2 |
+| `.claude/` | Agentes (`verify-runner`, `test-breaker`, `code-reviewer`, `doc-writer*`), comando `/autocorregir` y permisos |
 | `.specify/memory/supersede.md` | Índice de precedencia: qué texto viejo quedó reemplazado |
 | `ROADMAP.md` | Etapas, orden y criterios de salida |
 | `CLAUDE.md` | Reglas para agentes |
-| `docs/DECISIONS.md` | Índice de ADRs (0002 Tauri, 0003 Java, 0004 CI/CD) y decisiones de alcance |
+| `docs/DECISIONS.md` | Índice de ADRs (0002 Tauri, 0003 Java, 0004 CI/CD, 0005 enmiendas 1.6.x) y decisiones de alcance |
 | `docs/PROGRESS.md` | Bitácora con la salida real de `make verify` (vacía) |
 | `docs/ci-cd.md` | Workflows, controles de seguridad y puesta en marcha |
 | `specs/011-drivers-nativos-go-rust/asignacion-de-lenguajes.md` | Qué lenguaje va en cada componente y motor |
@@ -42,15 +42,13 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 
 ## Qué cambió (última sesión)
 
-- **Matriz de lenguajes**: SQL Server, en todas sus versiones, pasó a Go (con HANA y Firebird). Oracle 12.1+ va en TS (Thin) y las versiones anteriores a 12.1 en Java (`ojdbc8`). Se corrigieron los planes de 004 y 005.
-- **`make verify`**, dentro de Docker, es el comando paraguas. `npm run verify` es solo su parte TS/Angular.
-- **Constitución**: la tabla de restricciones ahora lista Go, Java, Rust, TS 6.0, Docker y CI/CD. Las enmiendas ya quedaron registradas en `DECISIONS.md`.
-- **`supersede.md`** se movió de la carpeta 012 a `.specify/memory/`. En la ruta vieja queda un aviso.
-- **Archivos nuevos**: `ROADMAP.md`, `ESTADO-VIGENTE.md`, `docs/PROGRESS.md`, `docs/DECISIONS.md`, `docs/adr/0004-ci-cd-y-despliegue.md`, `docs/ci-cd.md` y este `handoff.md`.
-- **CI/CD**:
-  - Workflows `ci`, `security`, `nightly`, `release` y `rollback`, más `dependabot.yml` y `CODEOWNERS`.
-  - Terraform en `infra/aws/`.
-  - Scripts `scripts/ci/publish-aws.sh` y `smoke-release.sh`.
+- **Auditoría**: ≈95 hallazgos entre features, constitución, ROADMAP, `CLAUDE.md` y CI. Se aplicaron los que no cambian el objetivo.
+- **Constitución 1.6.2** (parche de redacción, ADR-0005): Java/Javadoc en el Art. IX, regla de privacidad en el Art. V, precedencia aclarada.
+- **Ramas**: los agentes suben a `gerardo`; Gerardo fusiona a `develop`; `master` es estable y de ahí salen los tags. CI escucha las tres.
+- **Privacidad**: la regla del `User-Agent` rige para agentes y para la app (015 FR-035, T026).
+- **015**: tareas nuevas T025 (FR-034), T026 (FR-035) y T027 (secretos y escáneres); T002 suma `db-up`, `docs` y `build-linux`.
+- **Features 001–014**: sin MVP, sin restos de Electron, Rust-driver, `tedious` ni OCI; «Salida» por fase; tareas de MongoDB y dBase/FoxPro en 013; 001 T055–T058 para la Etapa 11.
+- **CI/CD**: ver la fila 2026-12-13 de `docs/DECISIONS.md`; nuevo `scripts/ci/aws-guard.sh`, `.github/actionlint.yaml` y `.gitignore`.
 
 ## Qué falló y por qué
 
@@ -58,16 +56,18 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 
 | Sección del proyecto | Archivo o carpeta | Qué falló | Por qué | Qué hacer |
 |---|---|---|---|---|
-| CI/CD: validación de workflows | `.github/workflows/*.yml` | No se corrió actionlint | El entorno bloqueó la descarga del binario | Correrlo localmente: `actionlint .github/workflows/*.yml` |
-| Infraestructura (AWS) | `infra/aws/*.tf` | No se corrió `terraform validate` | Terraform no estaba instalado en el entorno | `cd infra/aws && terraform init -backend=false && terraform validate` |
-| CI/CD: jobs de código | `.github/workflows/ci.yml` (job `detect`) | Los jobs de lint, pruebas, Windows y Trivy se saltean | **A propósito**: `detect` exige `Makefile` y `docker/compose.yaml`, que todavía no existen | Se activan solos cuando se crean en la Etapa 0 (015 T001–T002) |
-| CI/CD: release | `scripts/ci/` | Faltan `build-release.sh`, `verify-windows.ps1`, `legacy-sqlserver.ps1` y `make-updater-manifest.mjs`, que llaman los workflows | Dependen del código real, que todavía no existe | Crearlos en la Etapa 1 |
+| CI/CD: validación de workflows | `.github/workflows/*.yml` | actionlint marcaba las etiquetas `bench` y `hyperv` | Son runners propios y no estaban declarados | Resuelto con `.github/actionlint.yaml`. Repetir actionlint y zizmor dentro del contenedor `dev` al cerrar la Etapa 0 (L-001) |
+| Infraestructura (AWS) | `infra/aws/*.tf` | `terraform init` no llegaba a `registry.terraform.io` | La red del entorno del agente lo bloquea | Validado con un espejo local del provider (aws 6.75.0): válido. Repetir dentro de `dev` y versionar `.terraform.lock.hcl` en la Etapa 0 |
+| CI/CD: release | `.github/workflows/release.yml` | Llamaba a CI con `uses: $/…` (ruta inválida) y los triggers usaban `main`, que no existe | Error de redacción al crear los workflows | Corregido; no queda acción |
+| Permisos de agentes | `.claude/settings.json` | No se pudieron ampliar los permisos | El modo automático bloquea que un agente cambie sus propios permisos | **Lo decide Gerardo**: ver la propuesta en el hilo de la auditoría |
+| CI/CD: release | `scripts/ci/` | Faltan `build-release.sh`, `verify-windows.ps1`, `legacy-sqlserver.ps1` y `make-updater-manifest.mjs` | Dependen del código real | Crearlos en la Etapa 1 (tabla de entradas faltantes en `docs/ci-cd.md`) |
+| CI/CD: seguridad | `.github/workflows/security.yml` | CodeQL de Go, Java y Rust va a fallar mientras no haya código | No tiene activación por lenguaje | Agregar `detect` por lenguaje cuando se active en la Etapa 0 |
 
 **Secciones sin fallas** (verificadas en la última sesión):
-- Workflows: YAML válido y zizmor 1.33 sin hallazgos.
-- Scripts de CI: `bash -n` sin errores.
-- Especificación: 99 aclaraciones definidas y ninguna referencia huérfana.
-- Enlaces internos del README y de los documentos nuevos: sin enlaces rotos.
+- Workflows: actionlint 1.7.12 y zizmor 1.33.1 sin hallazgos.
+- Scripts de CI: `bash -n` y shellcheck sin hallazgos; `aws-guard.sh` probado (rechaza destino real y `localhost.evil.com`, acepta emulador y `production`).
+- Terraform: `terraform validate` válido.
+- Especificación: enlaces relativos de todos los `.md` resuelven (0 rotos); ningún archivo congelado modificado.
 
 ## Siguientes pasos
 
@@ -78,7 +78,7 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
    - Gestionar las compras de la Etapa 0: certificado Authenticode, GPG, runner Hyper-V, cuentas de nube y *jars* de licencia.
 2. **Etapa 0, entorno**: 015 T001–T005 y T021 (AWS Emulator; confirmar CloudFront y RDS). Crea `docker/dev/Dockerfile`, `docker/compose.yaml` con sus perfiles y el `Makefile` con `verify`, `test-unit`, `test-integration`, `test-hardened`, `test-e2e`, `test-mutation`, `test-aws`, `aws-emulator-up`, `dev-web` y `bench`.
 3. **Etapa 0, spikes**: 012 S1–S7; 011 T001, T003 y T024; 014 T002 y T003. Cada uno se cierra con un ADR en `docs/DECISIONS.md`.
-4. Correr actionlint y `terraform validate`, y corregir lo que aparezca.
+4. Repetir actionlint, zizmor y `terraform validate` dentro del contenedor `dev` (L-001).
 5. Al cerrar la Etapa 0, seguir con la Etapa 1 de `ROADMAP.md` (001 + 012 + 015).
 
 ## Recordatorios para agentes

@@ -3,7 +3,7 @@
 **Rama**: `001-fundacion-plataforma` | **Fecha**: 2026-12-12 | **Spec**: [spec.md](spec.md)
 **Entrada**: especificación de la feature, constitución del proyecto.
 
-> **Reemplazo parcial (feature 012)**: Electron se sustituye por Tauri 2 + sidecars Node. Donde este plan nombre `electron-vite`, `electron-builder`, `utilityProcess`, `preload` o *fuses*, manda `specs/012-shell-tauri-y-sidecar-node/supersede.md`.
+> **Reemplazo parcial (feature 012)**: Electron se sustituye por Tauri 2 + sidecars Node. Donde este plan nombre `electron-vite`, `electron-builder`, `utilityProcess`, `preload` o *fuses*, manda `.specify/memory/supersede.md` (índice único de precedencia).
 
 ## Resumen
 
@@ -11,7 +11,7 @@ Montar el esqueleto de la aplicación de escritorio DBMigrator: monolito modular
 
 ## Contexto técnico
 
-**Lenguaje/versión**: TypeScript estricto (`strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`, `useUnknownInCatchVariables`) — versión por verificar (NC-001.4)
+**Lenguaje/versión**: TypeScript estricto (`strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`, `useUnknownInCatchVariables`) — TypeScript 6.0.x fijado (NC-001.4, resuelta)
 **Dependencias principales**: Tauri 2.x, Angular 22.x + Material/CDK + NgRx Signals, `@angular/build`, Zod 4, `pino`, `better-sqlite3`, bundler de Tauri
 **Almacenamiento**: SQLite local (`dbmigrator.db` = App DB; `trace/trace.db` = TraceStore — feature 002)
 **Pruebas**: Vitest (proyectos `unit`, `native`, `contract`, `integration`, `chaos`, `bench`), fast-check, Stryker, Playwright, axe, Toxiproxy, Docker
@@ -23,7 +23,7 @@ Montar el esqueleto de la aplicación de escritorio DBMigrator: monolito modular
 
 ## Verificación de la constitución
 
-*PUERTA: debe pasar antes de la investigación de Fase 0. Re-verificar tras el diseño.*
+*PUERTA: verificada contra la constitución 1.6.2. Re-verificar tras el diseño.*
 
 | Principio | Estado | Nota |
 |---|---|---|
@@ -32,7 +32,7 @@ Montar el esqueleto de la aplicación de escritorio DBMigrator: monolito modular
 | VI. Trazabilidad | ✅ | Escritor único en main; `Ack` de persistencia |
 | VIII. Pruebas primero | ✅ | Proyectos de test y umbrales desde la Fase 0 |
 | IX. Clean Code | ✅ | Reglas de lint con `--max-warnings=0` |
-| X. Alcance exacto | ⚠️ | Hay 12 aclaraciones pendientes (ver spec.md) antes de fijar stack |
+| X. Alcance exacto | ✅ | Las 13 aclaraciones NC-001.x están resueltas en spec.md; el stack está fijado |
 
 ## Estructura de la documentación (esta feature)
 
@@ -73,7 +73,7 @@ dbmigrator/
 
 ## Fases de diseño
 
-- **Fase 0 (investigación)**: `research.md` ya contiene las decisiones de stack y alternativas (el original eligió Electron+Node; la feature 012 lo reemplaza por Tauri + sidecar Node). Pendiente: resolver NC-001.1 a NC-001.4 y NC-001.11.
+- **Fase 0 (investigación)**: `research.md` ya contiene las decisiones de stack y alternativas (el original eligió Electron+Node; la feature 012 lo reemplaza por Tauri + sidecar Node). NC-001.1 a NC-001.13 están resueltas (ver `spec.md`); no queda nada pendiente.
 - **Fase 1 (diseño)**: `data-model.md` (identificadores, estados, esquema canónico, valores canónicos, App DB), `contracts/` (Zod e IPC), `quickstart.md`.
 
 ## Seguimiento de complejidad

@@ -103,7 +103,7 @@ Como equipo quiero checklists de UX y pruebas con usuarios documentadas, para so
 
 - Los gráficos y los íconos usan librerías compatibles con Angular (reemplazo de las librerías React del original).
 
-## Aclaraciones pendientes
+## Aclaraciones (todas resueltas)
 
 - [RESUELTO 2026-12-12 (opción recomendada): NC-010.1 — Íconos: **Material Symbols** con `mat-icon` (licencia Apache-2.0, coherente con Angular Material). Gráficos: **Apache ECharts** con `ngx-echarts` (Apache-2.0, con soporte ARIA). ECharts también renderiza SVG en Node, así que el mismo gráfico sirve para el reporte HTML y, como SVG, para el PDF en Rust.]
 - [RESUELTO 2026-12-12, confirmada por el usuario el 2026-12-13: NC-010.2 — **Español de Argentina (`es-AR`, con voseo)** es el único idioma de v1 en UI, reportes, ayuda y mensajes de error, y también en comentarios y documentación del código (feature 015). Fechas, números y tamaños con formato `es-AR` (coma decimal). Los catálogos quedan preparados para agregar otros idiomas (NC-010.4).]

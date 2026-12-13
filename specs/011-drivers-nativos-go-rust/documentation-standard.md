@@ -1,6 +1,6 @@
 # Estándar de documentación de funciones (obligatorio)
 
-**Regla**: toda función, método, *closure* con nombre, constructor y *handler* que el agente cree o modifique lleva documentación en el mismo commit, **incluidas las privadas**, en TypeScript, Go y Rust. Una función sin documentar no pasa `verify`.
+**Regla**: toda función, método, *closure* con nombre, constructor y *handler* que el agente cree o modifique lleva documentación en el mismo commit, **incluidas las privadas**, en TypeScript, Go, Java y Rust (Java en el sidecar de la feature 014; Rust en el shell y el PDF). Una función sin documentar no pasa `verify`.
 
 Objetivo: que un desarrollador entienda **qué garantiza** la función, **qué le exige** al llamador, **cómo falla** y **por qué existe**, sin leer el cuerpo.
 
@@ -50,6 +50,29 @@ func (r *Reader) ReadBatch(ctx context.Context, chunk Chunk) (*Batch, error) {
 - El comentario empieza con el **nombre** de la función (convención de GoDoc). Documentar también las funciones no exportadas.
 - Herramientas: `revive` (regla `exported` y `package-comments`) cubre lo exportado; **para lo no exportado no hay regla estándar**, por lo que `check:docs` incluye un verificador propio basado en `go/ast` (T012). `go vet` y `staticcheck` siguen obligatorios.
 
+## Java — Javadoc
+
+Aplica a `drivers/jvm/` (feature 014 FR-009). Misma regla: todo método, constructor, clase, interfaz, `record` y *lambda* con nombre, **incluidos los privados y los de paquete**.
+
+```java
+/**
+ * Lee el siguiente lote de filas del chunk usando paginación por clave.
+ *
+ * <p>Memoria O(batchSize): nunca acumula filas entre llamadas. Los enteros de 64 bits y los
+ * decimales salen como texto decimal, nunca como {@code double}.
+ *
+ * @param chunk rango de claves a leer; {@code lower} exclusivo, {@code upper} inclusivo
+ * @param signal cancela la lectura; al abortar se cierra el {@code ResultSet} del servidor
+ * @return el lote (como máximo {@code batchSize} filas) o {@code null} si el chunk terminó
+ * @throws SourceReadException si el servidor corta la conexión (no reintentable)
+ */
+Batch readBatch(Chunk chunk, CancellationSignal signal) throws SourceReadException {
+```
+
+- El primer párrafo es el resumen; después van el contrato, `@param`, `@return` y `@throws` para cada excepción (también las no verificadas que el código lanza a propósito). No se repiten los tipos.
+- Herramientas: compilación con `-Xlint:all -Werror` y `javadoc -Xdoclint:all -private` (el grupo `missing` queda activo y alcanza a los miembros privados), más Checkstyle con `MissingJavadocMethod`, `MissingJavadocType`, `JavadocMethod` y `JavadocParagraph` en el análisis estático de Gradle (014 FR-010). Los ejemplos en `{@snippet}` se compilan en el build.
+- Para las *lambdas* con nombre (asignadas a una variable o campo) la regla de Checkstyle no alcanza: se asigna a un método con nombre y se documenta el método.
+
 ## Rust — rustdoc
 
 ```rust
@@ -80,6 +103,7 @@ pub async fn read_batch(&mut self, chunk: &Chunk) -> Result<Option<Batch>, Drive
 |---|---|---|
 | TS | ESLint con las reglas de arriba | falta doc, falta `@param`/`@returns`/`@throws` declarado en el código |
 | Go | `revive` + verificador `go/ast` propio | cualquier `func` sin comentario que empiece por su nombre |
+| Java | `javadoc -Xdoclint:all -private` + Checkstyle (`MissingJavadocMethod`, `MissingJavadocType`, `JavadocMethod`) dentro de Gradle `check` (014 FR-009 y FR-010) | falta el Javadoc, falta `@param`/`@return`/`@throws` declarado en el código o un `{@snippet}` no compila |
 | Rust | `cargo clippy -- -D warnings` con los lints de arriba + `cargo test --doc` | falta doc o el ejemplo no compila |
 | Protocolo | verificador de `.proto` (T012) | mensaje o campo sin comentario |
 

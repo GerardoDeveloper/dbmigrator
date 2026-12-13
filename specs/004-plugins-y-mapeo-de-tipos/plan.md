@@ -5,7 +5,7 @@
 
 ## Resumen
 
-Definir el contrato `DialectPlugin` (+ manifest/capabilities), el registro de plugins, la suite de contract tests compartida, el modelo de tipos canónicos y la matriz de mapeo; implementar los plugins SQLite y PostgreSQL primero (Fase 3), luego MySQL/MariaDB (4), SQL Server y Oracle (5) y MongoDB (14, opcional).
+Definir el contrato `DialectPlugin` (+ manifest/capabilities), el registro de plugins, la suite de contract tests compartida, el modelo de tipos canónicos y la matriz de mapeo; implementar los plugins SQLite y PostgreSQL primero (Fase 3), luego MySQL/MariaDB (4), SQL Server (solo dialecto y mapeo; su plano de datos va en el sidecar Go, 011) y Oracle (5), y MongoDB en la Etapa 10 (NC-004.6, tareas MongoDB de 013).
 
 ## Contexto técnico
 
@@ -19,7 +19,7 @@ Definir el contrato `DialectPlugin` (+ manifest/capabilities), el registro de pl
 | Principio | Estado |
 |---|---|
 | II. Plugins/Open-Closed | ✅ (NC-004.1 amplía el contrato) |
-| III. Integridad numérica/temporal | ⚠️ NC-004.4 |
+| III. Integridad numérica/temporal | ✅ NC-004.4 resuelta: nanosegundos y sin `nchar`/`nvarchar` canónicos (ver `spec.md` y `supersede.md`) |
 | VIII. Pruebas primero | ✅ |
 
 ## Estructura de la documentación
@@ -39,7 +39,7 @@ specs/004-plugins-y-mapeo-de-tipos/
 ## Estructura del código fuente
 
 ```text
-src/plugins/{postgres,mysql,mssql,oracle,sqlite,mongodb}/   # estructura interna: manifest.ts, connection/, introspection/, reader/, writer/, ddl/, types/, errors/, probes/, hashing/, index.ts (§5)
+src/plugins/{postgres,mysql,mssql,oracle,sqlite,mongodb}/   # estructura interna: manifest.ts, connection/, introspection/, reader/, writer/, ddl/, types/, errors/, probes/, hashing/, index.ts (§5). En `mssql` solo viven dialecto y mapeo (manifest, ddl, types, errors); conexión, lector y escritor están en `drivers/go/mssql` (011); `mongodb` es de la Etapa 10
 src/plugins/_template/                                      # §7.6
 src/plugins/registry.ts
 src/application/ports/dialect/                              # puertos (§5)

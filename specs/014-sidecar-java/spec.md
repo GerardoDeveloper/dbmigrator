@@ -46,7 +46,7 @@ Como operador quiero migrar Oracle anterior a 12.1 (por ejemplo 11.2) con el dri
 - **UserProvidedArtifact**: ruta, nombre, versión, SHA-256, confirmado por, fecha.
 
 ## Criterios de éxito *(obligatorio)*
-- **SC-001**: Db2 LUW, Informix y Teradata conectan en un equipo sin clientes nativos instalados.
+- **SC-001**: Db2 LUW, Informix y Teradata conectan en un equipo sin clientes nativos instalados (Db2 LUW e Informix se demuestran en la Etapa 8; Teradata en la Etapa 9, con su prueba en el entorno propio documentado).
 - **SC-002**: La suite de conformidad pasa idéntica contra Go y Java (mismos vectores dorados).
 - **SC-003**: Si la JVM falla, ningún motor que no la use se ve afectado.
 

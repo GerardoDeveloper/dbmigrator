@@ -7,7 +7,8 @@ description: "Lista de tareas de la feature 001 — Fundación de la plataforma"
 **Entrada**: documentos de `specs/001-fundacion-plataforma/`
 **Prerrequisitos**: plan.md, spec.md; research.md, data-model.md, contracts/ e implementation-details/ como referencia
 **Pruebas**: obligatorias (constitución VIII): se escriben primero y deben fallar antes de implementar
-**Origen**: Fases 0, 1, 13 y 15 de §18. Los IDs `AC-F<fase>-<n>` se numeran según el orden de aparición en «Aceptación» (asignación hecha en la conversión).
+**Origen**: Fases 0, 1, 13 y 15 de §18. Los IDs `AC-F<fase>-<n>` (usados también por 002: `AC-F0-*`, `AC-F2-*`, `AC-F10-*`, `AC-F15-*`) se definen en las líneas «Aceptación» de `docs/02-plan-por-fases-original.md` (Fase 0, Fase 2, Fase 10 y Fase 15) y se numeran según el orden de aparición de cada criterio dentro de su fase (asignación hecha en la conversión; texto fuente congelado).
+**Etapas**: cada fase de este archivo cae en las Etapas 1 (Fases 1–8 de aquí) y 11 (Fase 10 de aquí) de `ROADMAP.md`.
 
 ## Formato: `- [ ] T### [P?] [US#] Descripción con ruta`
 - **[P]**: paralelizable (archivos distintos, sin dependencias)
@@ -23,7 +24,7 @@ description: "Lista de tareas de la feature 001 — Fundación de la plataforma"
 - [ ] T006 [P] Configurar `vitest.config.ts` (proyectos `unit`, `native`, `contract`, `integration`, `chaos`, `bench`), `stryker.config.mjs`, `playwright.config.ts`, `knip.json`
 - [ ] T007 [P] Crear `scripts/check-forbidden.ts` (TODO, FIXME, `.only`, `.skip`, `console.log`, `@ts-ignore`, `eslint-disable` sin justificación, nombres de motores fuera de `src/plugins`) y `scripts/test-inventory.ts` (con `ts-morph`; genera `docs/TEST_MATRIX.md`)
 - [ ] T008 [P] Crear los scripts de `package.json` de §5.1 y `docker/docker-compose.test.yml` con *healthchecks*
-- [ ] T009 [P] Crear `docs/` (ARCHITECTURE.md con diagramas C4, DECISIONS.md, PROGRESS.md, SECURITY.md, IDEAS.md) y copiar `CLAUDE.md`
+- [ ] T009 [P] Crear `docs/` (`arquitectura.md` con diagramas C4 —nombre de 015 FR-023—, DECISIONS.md, PROGRESS.md, SECURITY.md, IDEAS.md) y mantener `CLAUDE.md` alineado con la constitución y con `ESTADO-VIGENTE.md` (ya existe; no se copia de nuevo). **Salida**: `check:docs` pasa (existen los archivos y `CLAUDE.md` enlaza la constitución) y el cotejo de `CLAUDE.md` contra `ESTADO-VIGENTE.md` queda registrado en `docs/PROGRESS.md`
 
 ---
 
@@ -33,14 +34,14 @@ description: "Lista de tareas de la feature 001 — Fundación de la plataforma"
 - [ ] T011 [P] Definir puertos `Clock`, `IdGenerator`, `Logger` en `src/application/ports/` y adaptadores en `src/infrastructure/` (+ `FakeClock`, `SequentialIdGenerator`)
 - [ ] T012 [P] Implementar identificadores tipados y UUID v7 (`src/domain/value-objects/`, §6.1)
 - [ ] T013 Definir `RUN_STATUSES`, `TERMINAL_STATUSES` en `src/domain/run/RunStatus.ts` (fuente única, §6.3) *(depende de NC-007.1)*
-- [ ] T014 Crear tema Angular Material/CDK con tokens de §27.2 en `src/renderer/app/theme.ts`, recursos i18n en `src/renderer/i18n/` (mecanismo: NC-010.4), layout base de §27.3 y manejador de errores global del renderer en `src/renderer/app/`
+- [ ] T014 Crear el tema Angular Material/CDK con tokens de §27.2 (`src/renderer/app/theme.ts` es **propiedad de 010 T004**: acá solo se consume, no se crea dos veces), recursos i18n en `src/renderer/i18n/` (mecanismo: NC-010.4), layout base de §27.3 y manejador de errores global del renderer en `src/renderer/app/`
 - [ ] T015 Crear `src/main/composition-root.ts` y `src/engine-host/composition-root.ts` (DI manual)
 
 **Checkpoint**: base lista; las historias pueden comenzar.
 
 ---
 
-## Fase 3: Historia 1 — Esqueleto con arquitectura verificada (P1) 🎯 MVP
+## Fase 3: Historia 1 — Esqueleto con arquitectura verificada (P1) — Etapa 1
 
 **Objetivo**: ventana + motor con *heartbeat* + arquitectura que se hace cumplir sola.
 **Prueba independiente**: SC-001.
@@ -50,7 +51,7 @@ description: "Lista de tareas de la feature 001 — Fundación de la plataforma"
 - [ ] T017 [P] [US1] Test de lint: `if (engine === …)` e imports de drivers fuera de `src/plugins` fallan en `tests/unit/architecture/no-engine-conditionals.test.ts`
 
 ### Implementación
-- [ ] T018 [US1] Crear `src/main/index.ts`, `windows.ts`, `security.ts` (ventana, `app://`)
+- [ ] T018 [US1] Crear `src/main/index.ts` (entrypoint del sidecar `core`: arranque ordenado y cableado del relay con el shell) y `security.ts` (validación de canal y payload). La ventana, el protocolo propio de la aplicación que sirve el *build* y su CSP son del shell Rust (`src-tauri/`, feature 012 FR-004 y T001), no de `core`
 - [ ] T019 [US1] Crear `src/engine-host/main.ts` (entrypoint del sidecar `engine`) y `heartbeat.ts` (latido cada 2 s)
 - [ ] T020 [US1] Crear `src/renderer/app/tauri-bridge.ts` (único módulo que importa `@tauri-apps/api`) exponiendo la API mínima *(reemplaza el preload; ver feature 012 T004)*
 - [ ] T021 [US1] Configurar `angular.json` (renderer) y los entrypoints de `core`, `engine-host` y workers *(resuelve NC-001.3; ver feature 012)*
@@ -68,7 +69,7 @@ description: "Lista de tareas de la feature 001 — Fundación de la plataforma"
 
 ### Implementación
 - [ ] T025 [US2] Implementar `src/engine-host/protocol.ts` (mensajes Zod versionados, §12.2) y `src/main/supervisor/EngineSupervisor.ts` (lanzar, heartbeat a 2 s, 30 s sin latido = colgado, máx. 3 reinicios en 30 min; §15.4)
-- [ ] T026 [US2] Manejar `render-process-gone` recargando la ventana en `src/main/windows.ts`
+- [ ] T026 [US2] Resincronizar la UI cuando el WebView se cierra o se cuelga: el shell (`src-tauri/`, supervisión de 012 FR-001/T005) recrea la ventana y `core` reenvía el último *snapshot* del Run por el relay (`src/main/ipc/`). Prueba: E2E que mata el WebView y verifica que el Run en curso no se interrumpe (SC-006)
 - [ ] T027 [US2] Implementar escritor único y `Ack` crítico (stub de `TraceWriter` hasta la feature 002) en `src/main/` *(depende de 002)*
 
 ---
@@ -88,7 +89,7 @@ description: "Lista de tareas de la feature 001 — Fundación de la plataforma"
 
 ## Fase 6: Historia 4 — Puertas de calidad (P2)
 
-- [ ] T033 [P] [US4] Workflow `.github/workflows/ci.yml` (matriz de SO × Node según NC-001.1; PR: lint, typecheck, depcruise, knip, unit, contract PG+SQLite, inventario, build, E2E de humo)
+- [ ] T033 [P] [US4] Completar y activar el workflow `.github/workflows/ci.yml` (ya existe; matriz de SO × Node según NC-001.1; PR: lint, typecheck, depcruise, knip, unit, contract PG+SQLite, inventario, build, E2E de humo)
 - [ ] T034 [P] [US4] Configurar umbrales de cobertura por capa (§16.8) en `vitest.config.ts` y *mutation score* en `stryker.config.mjs`
 - [ ] T035 [US4] Configurar job de integración con Docker y E2E en ambos SO (Linux con `xvfb-run`)
 - [ ] T036 [US4] Definir `npm run verify` única (NC-001.5 resuelta; es la parte TS/Angular de `make verify`) y Husky pre-push
@@ -98,7 +99,7 @@ description: "Lista de tareas de la feature 001 — Fundación de la plataforma"
 ## Fase 7: Historia 5 — Empaquetado, firma y release (P2) — *Fase 13 original*
 
 - [ ] T037 [P] [US5] Configuración del bundler de Tauri (NSIS/MSI; AppImage/deb/rpm según S1) con `externalBin` para Node y drivers; x64 y arm64
-- [ ] T038 [P] [US5] `.github/workflows/release.yml` (build por SO/arquitectura en runners nativos, firma, SHA-256, SBOM CycloneDX, borrador de release)
+- [ ] T038 [P] [US5] Completar y activar `.github/workflows/release.yml` (ya existe; build por SO/arquitectura en runners nativos, firma, SHA-256, SBOM CycloneDX, borrador de release)
 - [ ] T039 [US5] Smoke tests de instalación en las distribuciones de NC-012.1 con `xvfb`; instalación/arranque/desinstalación en Windows 10/11
 - [ ] T040 [US5] Escribir `docs/USER_GUIDE.md`
 
@@ -120,14 +121,20 @@ description: "Lista de tareas de la feature 001 — Fundación de la plataforma"
 
 ---
 
-## Fase 10: Cierre — campaña final de testing (Fase 15 original) y pulido
+## Fase 10: Cierre — campaña final de testing (Fase 15 original) y pulido — Etapa 11
 
-- [ ] T047 Ejecutar `test:inventory` y completar tests de **cada** función/método con las 10 técnicas de §16.2 hasta no dejar símbolos sin cubrir (AC-F15-1)
-- [ ] T048 Completar property-based tests (codificación canónica, orden, chunking, batching, Merkle, mapeo de tipos) *(coordinar con 004, 007, 008)*
-- [ ] T049 Ejecutar Stryker sobre todo `src/` y matar mutantes sobrevivientes hasta cumplir §16.8 (AC-F15-2)
-- [ ] T050 Ejecutar integración (matriz de pares), contract, caos y E2E (§16.6) en Linux y Windows; ejecutar bench de volumen y comparar con línea base
-- [ ] T051 Corregir defectos **en el código** (nunca ajustando tests) con un test de regresión por defecto
-- [ ] T052 Validar `quickstart.md` de las 10 features y completar `docs/TEST_MATRIX.md` sin huecos (AC-F15-3: 0 tests saltados)
+Las tareas T047–T052 son la campaña final de la Etapa 11 de `ROADMAP.md` (las únicas que dependen de todas las features); T055–T058 la completan.
+
+- [ ] T047 *(Etapa 11)* Ejecutar `test:inventory` y completar tests de **cada** función/método con las 10 técnicas de §16.2 hasta no dejar símbolos sin cubrir (AC-F15-1)
+- [ ] T048 *(Etapa 11)* Completar property-based tests (codificación canónica, orden, chunking, batching, Merkle, mapeo de tipos) *(coordinar con 004, 007, 008)*
+- [ ] T049 *(Etapa 11)* Ejecutar Stryker sobre todo `src/` y matar mutantes sobrevivientes hasta cumplir §16.8 (AC-F15-2)
+- [ ] T050 *(Etapa 11)* Ejecutar integración (matriz de pares), contract, caos y E2E (§16.6) en Linux y Windows; ejecutar bench de volumen y comparar con línea base
+- [ ] T051 *(Etapa 11)* Corregir defectos **en el código** (nunca ajustando tests) con un test de regresión por defecto. **Salida**: cada defecto de T047–T050 tiene su test de regresión nombrado en `docs/PROGRESS.md`; el diff de la etapa no modifica, saltea ni borra ningún test existente (`check:forbidden` y revisión de `code-reviewer`); `make verify` en verde
+- [ ] T052 *(Etapa 11)* Validar `quickstart.md` de las 15 features y completar `docs/TEST_MATRIX.md` sin huecos (AC-F15-3: 0 tests saltados)
+- [ ] T055 *(Etapa 11)* Matriz completa origen × destino de **todos** los motores (núcleo, nube, Java, Go, formatos de escritorio y MongoDB) en el perfil `test-hardened`, con integridad L1/L2 en cada par. **Salida**: `docs/TEST_MATRIX.md` lista cada par con resultado; 0 pares sin ejecutar o saltados; los pares que no corren en Docker salen del workflow `nightly` en runners propios (`docs/docker-excepciones.md`) y su salida real queda en `docs/PROGRESS.md`
+- [ ] T056 *(Etapa 11)* Pruebas de carga contra los objetivos de NC-007.9 en el **hardware de referencia**, incluyendo preparar y documentar el *runner* de referencia (especificación, aprovisionamiento y versión fijada; lo adquiere una persona, ver ROADMAP Etapa 0). Reutiliza los *benchmarks* de 007 T027. **Salida**: informe en `docs/PERFORMANCE.md` con filas/s, CPU y memoria pico por escenario contra cada objetivo de NC-007.9 y contra la línea base; ningún objetivo incumplido sin ADR
+- [ ] T057 *(Etapa 11)* Revisión final de OWASP ASVS 5.0 nivel 2 según `docs/SECURITY.md`, con evidencia por requisito aplicable. El pentest externo lo contrata **una persona**; el agente solo prepara el alcance y corrige hallazgos. **Salida**: tabla ASVS completa en `docs/SECURITY.md` (requisito, control, prueba); cero hallazgos críticos o altos abiertos; los del pentest quedan registrados al recibirse
+- [ ] T058 *(Etapa 11)* Revisión de toda la documentación para perfiles junior, semi senior y senior por `doc-writer-arquitectura` (Art. XVII). **Salida**: informe de revisión con los huecos por perfil, todos corregidos; `check:docs` en verde; cada documento de FR-026 tiene lector objetivo, porqué y contrato
 
 ---
 
@@ -140,10 +147,10 @@ description: "Lista de tareas de la feature 001 — Fundación de la plataforma"
 
 - Preparación (Fase 1) → Fundacional (Fase 2) → historias en orden de prioridad (US1, US2, US3 → US4, US5 → US6, US7) → Cierre.
 - US2 depende parcialmente de la feature 002 (TraceStore) para el `Ack` real; usar un doble hasta entonces.
-- La campaña final (T047–T052) solo se ejecuta cuando todas las features 002–010 estén completas.
+- La campaña final (T047–T052 y T055–T058, Etapa 11) solo se ejecuta cuando todas las features 001–015 estén completas (ROADMAP: las Etapas 6, 7 y 10 la preceden).
 
 ## Estrategia de implementación
 
-1. MVP: Fases 1–2 + US1; validar SC-001.
+1. Etapa 1 (ROADMAP): Fases 1–2 + US1; validar SC-001. No hay recorte de alcance: el resto de las historias sigue en la misma etapa.
 2. Incrementar con US2/US3 (seguridad y aislamiento) antes de abrir las demás features.
 3. No marcar una fase como completa sin `make verify` en verde y la salida registrada en `docs/PROGRESS.md`.

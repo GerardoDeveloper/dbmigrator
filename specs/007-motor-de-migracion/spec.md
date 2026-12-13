@@ -142,7 +142,7 @@ Como operador quiero revertir una migración fallida o parcial, para dejar el de
 - Un Run migra de un origen a un destino por vez (multi-nodo se pospone a v2).
 - Los motores aportan primitivas de snapshot/lectura consistente según sus *capabilities*.
 
-## Aclaraciones pendientes
+## Aclaraciones (todas resueltas)
 
 - [RESUELTO 2026-12-12: NC-007.1 — Se mantienen los 23 estados de §6.3. Transiciones (todas validadas en `src/domain/run/`; cualquier otra es error de programación):
 `draft ⇄ validated ⇄ confirmed → preflight`; `preflight → ready_to_run | failed | cancelled`; `ready_to_run → running | cancelled`; `running ⇄ throttled`; `running|throttled ⇄ paused`; `running|throttled|paused → cancelling → cancelled`; `running|throttled → commit_uncertain`; `commit_uncertain → resuming` (evidencia suficiente) `| manual_intervention_required`; tras una caída, `running|throttled|paused|validating|cancelling|resuming → recovery_required`; `recovery_required → resuming | commit_uncertain | failed`; `failed|cancelled → resuming → running | failed`; `running → validating → completed | completed_with_warnings | failed`; `completed|completed_with_warnings|failed|cancelled → rollback_pending` (solo si la estrategia admite rollback, §9.11); `rollback_pending → rolling_back |` estado previo; `rolling_back → rolled_back | rollback_failed`; `rollback_failed → rolling_back | manual_intervention_required`; `manual_intervention_required → resuming | failed` (con evidencia registrada y confirmación tipada).

@@ -5,7 +5,7 @@
 ## Reglas para todas las etapas
 
 - Una etapa se cierra solo con **todos** sus criterios de salida demostrados por pruebas y con la salida real de `make verify` registrada en `docs/PROGRESS.md`.
-- En cada tarea: `test-breaker` intenta romper el código, `make verify` corre en Docker, `code-reviewer` aprueba y `doc-writer` documenta (constitución, Arts. XIII–XVII).
+- En cada tarea: código con sus pruebas → **ciclo de autocorrección** (`/autocorregir`, hasta cero errores; una solución mediocre se descarta y se rehace desde la especificación, una sola vez por tarea: «Rigor, no parches») → `test-breaker` intenta romper el código, con el ciclo de autocorrección sobre sus hallazgos → `make verify` corre en Docker → `code-reviewer` aprueba → `doc-writer` o `doc-writer-arquitectura` documenta (constitución, flujo de desarrollo y Arts. XIII–XVII; detalle en `CLAUDE.md` y 015 FR-029 a FR-034).
 - Las pruebas de migración corren en el perfil `test-hardened` (servidores configurados como en producción: TLS obligatorio, usuarios con mínimo privilegio, auditoría activa).
 - Cada etapa termina con un tag `vX.Y.Z` que pasa por el pipeline de release (`docs/ci-cd.md`); la publicación la aprueba siempre una persona.
 - Los motores que no corren en Docker (SQL Server 2008–2016, Db2 z/OS e IBM i, Teradata, funciones solo de Windows) se prueban en los runners propios del workflow `nightly` (`docs/docker-excepciones.md`).
@@ -22,74 +22,79 @@ Resuelve lo que hoy es incierto antes de escribir código de producto.
 | Docker y CI | 015 T001–T005 (contenedor `dev`, `compose.yaml`, `Makefile`, noVNC, NSIS experimental, excepciones), 015 T021 (AWS Emulator para las pruebas que tocan AWS) y activación de `.github/workflows/` |
 | Compras y cuentas (**las hace una persona**) | Certificado Authenticode, clave GPG para Linux, claves del updater, cuenta de AWS con la infraestructura de `infra/aws/`, runner Windows con Hyper-V y licencias de evaluación de SQL Server, runner de benchmarks (NC-007.9), cuentas de nube para la corrida mensual (NC-013.6), *jars* de licencia que aporta el usuario (SAP ASE, Db2 Connect) |
 
-**Salida**: ADR de cada spike en `docs/DECISIONS.md`; `make verify` corre en el contenedor `dev` aunque no haya producto; el job `detect` de CI pasa a `has-code=true`; la persona responsable confirma que tiene claves y cuentas.
+**Salida**: ADR de cada spike en `docs/DECISIONS.md`; `make verify` corre en el contenedor `dev` aunque no haya producto; los jobs de CI se activan **por job según sus propias entradas** (`hashFiles`, ver `docs/ci-cd.md`): al cerrar la etapa `detect` informa `has-code=true` y están en verde los jobs cuyas entradas ya existen (`workflows-lint` y `verify` en el contenedor `dev`); el resto se activa cuando aparecen sus archivos; `actionlint` y `terraform validate` corridos dentro del contenedor `dev` sin hallazgos; `make test-aws` contra AWS Emulator en verde (015 T021); la persona responsable confirma que tiene claves y cuentas.
 
 ## Etapa 1: fundación
 
-Features **001** (plataforma), **012** (shell Tauri y sidecars Node) y **015** (calidad y Docker), en ese orden interno: 012 Fase 1 → 001 Fases 0–1 → 015 completa → 012 Fases 2–3.
+Features **001** (plataforma), **012** (shell Tauri y sidecars Node), **015** (calidad y Docker) y la base de la **010** (sistema de diseño), en este orden interno: 012 Fase 1 → 001 Fases 1–2 (Preparación y Fundacional, T001–T015) → 015 completa → 010 Fases 1–2 (T001–T005: i18n, tokens, tema y componentes base, de los que dependen las tareas de UI de 002, 003, 006, 007 y 009) → 012 Fases 2–3. `theme.ts` lo crean 001 T014 y 010 T004: **010 T004 es su dueña**; 001 T014 solo agrega layout base, recursos i18n y el manejador de errores, y consume ese tema.
 
 **Salida**: la app abre en Windows x64/ARM64 y Linux x64/ARM64; `core` y `engine` corren como sidecars supervisados; CSP, capacidades y entorno mínimo verificados; instaladores firmados salen del pipeline de release a un bucket de prueba; mutación con umbral activo.
 
 ## Etapa 2: trazabilidad y conexiones
 
-Features **002** (TraceStore, reportes, PDF en Rust) y **003** (conexiones, bóveda, proxy y CA corporativos).
+Features **002** (TraceStore, reportes, PDF en Rust) y **003** (conexiones, bóveda, CA corporativas del SO: 003 FR-014). El proxy corporativo no es parte de la 003: lo cubre 012 FR-017 (el updater usa el proxy y el almacén de certificados del SO) y se entrega en la Etapa 1. La tarea 002 T035 (TraceStore externo) va en la Etapa 10.
 
 **Salida**: un Run vacío deja traza completa con HMAC por Run; el PDF se genera desde el proceso hijo; las credenciales viven en el almacén del SO con contraseña maestra de respaldo; pruebas de canarios sin fugas.
 
 ## Etapa 3: plugins y sidecar Go
 
-Feature **004** (contrato `DialectPlugin`, mapeo de tipos) y feature **011** completa (protocolo Protobuf, sidecar `dbm-driver-go`, documentación por función).
+Feature **004** (contrato `DialectPlugin`, mapeo de tipos; el plugin SQL Server, 004 T013, va en la Etapa 4), feature **011** (protocolo Protobuf, sidecar `dbm-driver-go`, documentación por función; las tareas de SQL Server T014–T017 y T030 van en la Etapa 4) y la codificación canónica de **008**: T002 (`docs/CANONICAL_ENCODING.md`), T004 (`CanonicalEncoder` con vectores) y T006 (contract test de vectores), junto con 001 T054 (`tests/golden/`) y 011 T025–T026 (plan de conversión y codificación canónica en Go contra `tests/golden/`).
 
 **Salida**: PostgreSQL, MySQL/MariaDB, SQLite y Oracle 12.1+ (TS) pasan la suite de conformidad; el sidecar Go levanta, responde al protocolo y muere al cerrarse `stdin`; codificación canónica idéntica en TS y Go contra `tests/golden/`.
 
 ## Etapa 4: SQL Server completo y motor de migración
 
-Features **005** (SQL Server 2008 en adelante, ahora en Go), **006** (plan, mapeo y revisión) y **007** (motor de migración).
+Features **005** (SQL Server 2008 en adelante, ahora en Go), **006** (plan, mapeo y revisión) y **007** (motor de migración), más las tareas de SQL Server que no entran en la Etapa 3: 004 T013 (plugin `mssql`) y 011 T014–T017 (ADR, paquete `mssql`, integración con 005, empaquetado) y T030 (autenticación integrada).
 
 **Salida**: SQL Server 2008 a 2025 con autenticación SQL, Windows (SSPI) y Kerberos/NTLM; migración de punta a punta entre todos los motores de la Etapa 3 más SQL Server, con *staging-swap*, reanudación y la máquina de estados completa.
 
 ## Etapa 5: integridad y producción segura
 
-Features **008** (integridad de datos, digests L1/L2) y **009** (producción segura: bloqueo del destino, backup, parada de emergencia, ventanas de mantenimiento, runbook de corte).
+Features **008** (integridad de datos, digests L1/L2; lo que no se hizo en la Etapa 3) y **009** (producción segura: bloqueo del destino, backup, parada de emergencia, ventanas de mantenimiento, runbook de corte).
 
 **Salida**: verificación de integridad en todos los pares de motores; las pruebas de `test-hardened` cubren cortes, caídas de red y `commit_uncertain`.
 
 ## Etapa 6: experiencia de usuario
 
-Feature **010** (UI en `es-AR`, accesibilidad, ECharts, Material Symbols).
+Feature **010** (UI en `es-AR`, accesibilidad, ECharts, Material Symbols), lo que no se hizo en la Etapa 1: Fases 3–7, pulido y brechas N2 (T006–T015).
 
 **Salida**: flujo completo desde la UI con pruebas E2E en Windows y Linux; auditoría de accesibilidad sin fallos bloqueantes. **Hito v1.0** (motores núcleo: PostgreSQL, MySQL/MariaDB, SQL Server todas las versiones, Oracle 12.1+, SQLite).
 
 ## Etapa 7: motores en la nube
 
-Feature **013**, bloque nube (NC-013.7): variantes administradas de los motores núcleo con sus restricciones (sin superusuario, TLS forzado, límites de conexiones).
+Feature **013**, bloque nube (NC-013.7; T003–T005): variantes administradas de los motores núcleo con sus restricciones (sin superusuario, TLS forzado, límites de conexiones). El perfil `aws-rds-db2` de T003 es de Db2 y va en la Etapa 8.
 
 **Salida**: tests de contrato con las restricciones emuladas en cada PR y la primera corrida real mensual aprobada (NC-013.6). **Hito v1.1**.
 
 ## Etapa 8: sidecar Java y motores empresariales
 
-Feature **014** completa (`dbm-driver-jvm`, cargadores aislados, runtime `jlink`) y, de la 013: **Db2/Informix** (JCC e Informix JDBC), **SAP ASE** (jConnect aportado por el usuario) y **Oracle anterior a 12.1** (`ojdbc8`).
+Feature **014** salvo Teradata (T011, Etapa 9) y Access y Excel (T013 y T014, Etapa 10): `dbm-driver-jvm`, cargadores aislados, runtime `jlink`, empaquetado y drivers de Db2 (T008), Informix (T009), SAP ASE (T010) y Oracle anterior a 12.1 (T012, `ojdbc8`). De la 013: **Db2/Informix** (JCC e Informix JDBC), **SAP ASE** (jConnect aportado por el usuario), **Oracle anterior a 12.1** y el perfil de servicio `aws-rds-db2` (013 T003).
+
+**Dependencia**: necesita el Load Governor de la 007 (el tope de heap de la JVM se ata a él, 014 T016), así que arranca cuando cierra la Etapa 4, no antes.
 
 **Salida**: la suite de conformidad corre igual contra TS, Go y Java; Db2 z/OS e IBM i probados en el runner propio con el *jar* de licencia. **Hito v2.0**.
 
 ## Etapa 9: Firebird, SAP HANA y Teradata
 
-De la 013: **Firebird** y **SAP HANA** (`go-hdb`) en el sidecar Go; **Teradata** (JDBC oficial descargado a pedido) en el sidecar Java.
+De la 013 (T009–T011): **Firebird** y **SAP HANA** (`go-hdb`) en el sidecar Go; **Teradata** (JDBC oficial descargado a pedido, 014 T011) en el sidecar Java.
 
 **Salida**: los tres motores pasan conformidad, integridad y `test-hardened`; Teradata con su prueba en el entorno propio documentado. **Hito v2.1**.
 
 ## Etapa 10: formatos de escritorio y MongoDB
 
-De la 013: **Access** (UCanAccess/Jackcess, origen y destino), **Excel** (Apache POI), **dBase/FoxPro** (`.dbf` con memo y página de códigos; lenguaje según los gates de 011) y **MongoDB** (NC-004.6).
+De la 013 (T012–T015): **Access** (UCanAccess/Jackcess, origen y destino; 014 T013), **Excel** (Apache POI; 014 T014), **dBase/FoxPro** (`.dbf` con memo y página de códigos; lenguaje según los gates de 011) y **MongoDB** (NC-004.6), que es **obligatorio**: el usuario decidió el sistema completo, sin MVP; lo cubren las tareas MongoDB de 013. Además, 002 T035 (TraceStore externo, NC-002.10), que necesita el `DdlDialect` de los plugins.
 
-**Salida**: migración de archivos a cualquier base y de vuelta donde el formato lo permita; MongoDB con su mapeo documental. **Hito v2.2: sistema completo.**
+**Salida**: migración de archivos a cualquier base y de vuelta donde el formato lo permita; MongoDB con su mapeo documental; el TraceStore externo pasa su suite. **Hito v2.2: sistema completo.**
 
 ## Etapa 11: campaña final de pruebas y endurecimiento
 
-- Matriz completa origen × destino de todos los motores en `test-hardened`.
-- Pruebas de carga contra los objetivos de rendimiento (NC-007.9) en el hardware de referencia.
-- Revisión OWASP ASVS 5.0 nivel 2 completa y pentest externo (lo contrata una persona).
-- Documentación para perfiles junior, semi senior y senior revisada por `doc-writer-arquitectura`.
+Campaña final de la 001 (T047–T052, que solo corre con 002–010 completas, más las tareas nuevas T055–T058):
+
+- 001 T047–T052: inventario y tests de cada función con las 10 técnicas, propiedades, Stryker sobre todo `src/`, integración/contract/caos/E2E en Linux y Windows, corrección de defectos en el código y `TEST_MATRIX.md` sin huecos.
+- 001 T055: matriz completa origen × destino de todos los motores en `test-hardened`.
+- 001 T056: pruebas de carga contra los objetivos de rendimiento (NC-007.9) en el hardware de referencia.
+- 001 T057: revisión OWASP ASVS 5.0 nivel 2 completa y pentest externo (lo contrata una persona).
+- 001 T058: documentación para perfiles junior, semi senior y senior revisada por `doc-writer-arquitectura`.
 
 **Salida**: cero hallazgos críticos o altos abiertos; publicación en el canal estable aprobada por la persona responsable.
 
@@ -97,9 +102,9 @@ De la 013: **Access** (UCanAccess/Jackcess, origen y destino), **Excel** (Apache
 
 ```
 0 → 1 → 2 → 3 → 4 → 5 → 6 → 7
-                3 → 8 → 9 → 10
+                    4 → 8 → 9 → 10
           (5 y 8 deben estar cerradas antes de 9)
 6, 7, 10 → 11
 ```
 
-La Etapa 8 puede empezar en paralelo con la 4 si hay capacidad, porque solo depende del protocolo de la Etapa 3.
+La Etapa 8 depende del protocolo de la Etapa 3 y del Load Governor de la 007 (Etapa 4): arranca cuando cierra la 4 y puede correr en paralelo con las Etapas 5, 6 y 7 si hay capacidad. No se adelanta a la 4.

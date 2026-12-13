@@ -1,10 +1,10 @@
 # Plan de implementación: Shell Tauri 2 con sidecar Node
 
 **Rama**: `012-shell-tauri-y-sidecar-node` | **Fecha**: 2026-12-12 | **Spec**: [spec.md](spec.md)
-**Depende de**: nada para los spikes. **Reemplaza** la Fase 0/1 de la feature 001 donde esta usa Electron (ver `.specify/memory/supersede.md`). Debe estar resuelta antes de implementar 001 Fases 1–5 y 15, y antes de las partes de 002 (PDF) y 003 (vault) que dependían de Electron.
+**Depende de**: nada para los spikes. **Reemplaza** la Fase 0/1 de la feature 001 donde esta usa Electron (ver `.specify/memory/supersede.md`). Debe estar resuelta antes de implementar 001 Fases 1–5 (preparación a hardening del WebView), Fase 7 (empaquetado, firma y release) y Fase 10 (cierre), según la numeración de `specs/001-fundacion-plataforma/tasks.md`, y antes de las partes de 002 (PDF) y 003 (vault) que dependían de Electron.
 
 ## Resumen
-Un shell Rust mínimo (Tauri 2) aloja el Angular en el WebView del SO y supervisa un sidecar Node (`core`) que contiene lo que era el proceso `main`. `core` lanza el sidecar `engine` (Node, con `worker_threads`) y, opcionalmente, drivers Go (feature 011). Se verifica primero con **spikes** y recién después se reescriben los documentos de 001.
+Un shell Rust mínimo (Tauri 2) aloja el Angular en el WebView del SO y supervisa un sidecar Node (`core`) que contiene lo que era el proceso `main`. `core` lanza el sidecar `engine` (Node, con `worker_threads`) y, según los motores del Run, los sidecars de drivers Go (feature 011) y Java (feature 014). Se verifica primero con **spikes** y recién después se reescriben los documentos de 001.
 
 ## Modelo de procesos (reemplaza §4.6)
 
@@ -25,7 +25,9 @@ Un shell Rust mínimo (Tauri 2) aloja el Angular en el WebView del SO y supervis
                 │ mensajes enmarcados (credenciales solo en StartRun/ResumeRun)
 ┌───────────────┴──────────── ENGINE (Node 24, sidecar) ────────────┐
 │ Orquestador del Run · chunks · Load Governor · worker_threads       │
-│  └─ sidecar Go: drivers legacy, bombeo directo, Probe, túnel SSH    │
+│  ├─ dbm-driver-go: SQL Server, HANA, Firebird; bombeo, Probe, SSH   │
+│  └─ dbm-driver-jvm (Java 25, jlink): Db2, Informix, ASE, Teradata,  │
+│     Oracle < 12.1, Access, Excel (feature 014)                      │
 └────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -46,17 +48,17 @@ Qué hace cada lenguaje y por qué: `specs/011-drivers-nativos-go-rust/asignacio
 | `src-tauri/` (nuevo) | Rust; no importa nada de `src/`; comparte solo el esquema de mensajes generado desde `src/shared/contracts/` (NC-012.5) |
 
 ## Contexto técnico
-**Lenguajes**: TypeScript estricto (core, engine, renderer), Rust (shell, mínimo), Go (drivers, feature 011).
+**Lenguajes**: TypeScript estricto (core, engine, renderer), Rust (shell y PDF, mínimo), Go (drivers, feature 011), Java 25 (drivers JDBC, feature 014).
 **Dependencias**: Tauri 2.x, Angular 22.x + Material/CDK + NgRx Signals, Zod 4, `pino`, `better-sqlite3` (sobre Node normal), Node 24.21.0 oficial.
 **Pruebas**: Vitest con Node normal (sin `ELECTRON_RUN_AS_NODE`); tests Rust del shell (`cargo test`); E2E de la app construida (WebDriver para Tauri: verificar en S4); canarios de fugas; prueba de procesos huérfanos.
 **Plataforma**: Windows 10 1809+/11 y Server 2016+ (x64), Windows 10+/11 ARM64 (Node: ARM64 es *Tier 2*) y Linux según NC-012.1 (x64, ARM64). Pruebas en Windows 10 22H2 y 11.
 **Restricciones**: Art. II (matriz), III–VI, IX (documentación en Rust también).
 
-## Verificación de la constitución (v1.2.0)
+## Verificación de la constitución (v1.6.2)
 | Principio | Estado | Nota |
 |---|---|---|
 | II. Arquitectura limpia | ✅ con ajuste | Matriz ajustada arriba; NC-012.5 resuelta (comandos tipados generados) |
-| V. Seguridad por defecto | ⚠ pendiente | FR-004 y FR-006 requieren spikes S3–S4 |
+| V. Seguridad por defecto | ✅ con verificación en Etapa 0 | FR-004 y FR-006 quedan demostrados por los spikes S3–S4 (ROADMAP, Etapa 0); hasta entonces cada fila de FR-004 figura «a verificar» |
 | IX. Clean Code + documentación | ✅ | Aplica a Rust |
 | X. Alcance exacto | ✅ | Solo se reemplaza lo listado en `.specify/memory/supersede.md` |
 | XII. Drivers políglotas | ✅ | El shell Rust y su maquetador PDF (proceso hijo del mismo binario) no son sidecars de drivers; mantenidos por agentes con guía y gates (NC-011.6) |
@@ -64,7 +66,7 @@ Qué hace cada lenguaje y por qué: `specs/011-drivers-nativos-go-rust/asignacio
 ## Seguimiento de complejidad
 | Desviación | Por qué | Alternativa rechazada |
 |---|---|---|
-| Tres lenguajes (TS, Rust, Go) | Tauri exige Rust; Go para drivers legacy; TS conserva lo especificado | Reescribir el núcleo en Rust: costo alto sin beneficio medido (decisión del usuario, opción 1) |
+| Cuatro lenguajes (TS, Rust, Go, Java) | Tauri exige Rust (shell y PDF, nunca drivers); Go y Java para los drivers de la matriz de `asignacion-de-lenguajes.md`; TS conserva lo especificado | Reescribir el núcleo en Rust: costo alto sin beneficio medido (decisión del usuario, opción 1) |
 | Dos procesos Node + shell | Aislamiento de §4.6 | Un solo proceso: un fallo del motor tumba el plano de control |
 
 ## Riesgos

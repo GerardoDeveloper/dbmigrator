@@ -108,7 +108,7 @@ Como auditor quiero que los digests, raíces de Merkle y el resumen final lleven
 - La validación respeta el Load Governor (feature 007/009).
 - Los niveles L3, L5, L6 y L7 se ejecutan del lado del servidor de cada base.
 
-## Aclaraciones pendientes
+## Aclaraciones (todas resueltas)
 
 - [RESUELTO 2026-12-12: NC-008.1 — **Sí, el modelo de amenaza incluye a alguien que modifica el destino a propósito.** Cada Run genera una clave secreta (32 bytes, en `core`, nunca en disco en claro ni en la traza). El *hash* de fila pasa a ser HMAC-SHA256 con esa clave, tanto en el digest *multiset* (suma de HMAC) como en el *ordenado* (HMAC sobre el flujo). Sin la clave no se pueden fabricar filas con el mismo digest. La clave viaja a `engine` y al sidecar Go como las credenciales (solo en `StartRun`/`ResumeRun` y en `digest_spec` de `CopyChunk`). El `ServerSideHasher` (MD5/HASHBYTES del servidor) no puede usar la clave: sus resultados se marcan «solo errores accidentales» en el reporte. Los vectores dorados (`tests/golden/`) usan una clave de prueba fija.]
 - [RESUELTO 2026-12-12: NC-008.2 — En *passthrough* (mismo motor y misma versión mayor, mapeo identidad), L1 usa un **digest nativo**: HMAC (NC-008.1) sobre los bytes nativos de cada fila tal como los entrega el driver en modo binario. Es comparable porque ambos lados hablan el mismo formato. L2 usa `ServerSideHasher` en ambos lados cuando existe y, si no, relee el destino con el mismo digest nativo. El tipo de digest (`native`) queda registrado por chunk y en el reporte. Si alguna condición no se cumple, el chunk usa la codificación canónica.]

@@ -6,7 +6,7 @@
 Sumar motores y formatos sin tocar el núcleo: cada uno entra como plugin (`DialectPlugin`) o, en la nube, como perfil de servicio sobre un plugin existente. El lenguaje de cada driver lo decide el marco de la 011.
 
 ## Contexto técnico
-- **Plugins nuevos** (TS, plano de control): `db2` (con variante `informix` vía DRDA), `sybase-ase`, `hana`, `teradata`, `firebird`, `access`, `dbf`, `excel`.
+- **Plugins nuevos** (TS, plano de control): `db2` (con variante `informix` vía DRDA), `sybase-ase`, `hana`, `teradata`, `firebird`, `access`, `dbf`, `excel` y `mongodb` (Etapa 10).
 - **Plano de datos** según ADR por motor: en proceso (TS), sidecar Go (011) o sidecar Java (014).
 - **Capabilities nuevas**: `fileBased` (formatos de escritorio), `serviceProfiles` (nube), `tokenAuth` (IAM/Entra ID).
 - **Puertos afectados**: `ConnectionFactory` (rutas de archivo y tokens), `TargetLock` (bloqueo de archivo), `BackupProvider` (copia de archivo / sin respaldo nativo en nube), `PermissionProbe` (roles de servicio).
@@ -23,7 +23,7 @@ engine ─┬─ drivers TS en proceso (motores modernos con driver Node maduro)
 ## Constitution Check
 | Artículo | Estado | Nota |
 |---|---|---|
-| XII. Lenguajes por fortaleza | ✅ | Sidecars Go y Java (constitución 1.5.0, feature 014) |
+| XII. Lenguajes por fortaleza | ✅ | Sidecars Go y Java (constitución 1.6.2, feature 014) |
 | Dependencias y licencias (001 FR-027) | ✅ | Drivers fuera de la lista no se redistribuyen: los aporta el usuario o se descargan a pedido (FR-009) |
 | Integridad (008) | ✅ | Tipos nuevos entran a la codificación canónica y a los vectores dorados antes de declararse soportados |
 

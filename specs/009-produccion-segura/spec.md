@@ -40,7 +40,7 @@ Como DBA quiero programar ventanas permitidas por día y hora con zona horaria I
 Como operador quiero un botón de parada de emergencia siempre visible, para frenar la escritura de inmediato.
 
 **Escenarios de aceptación**:
-1. **Dado** un Run activo, **cuando** pulso «Parada de emergencia», **entonces** pide un solo clic de confirmación (nunca frase tipada), detiene en menos de 10 s, revierte el lote en curso y deja todo trazado (§22.6, §27.7).
+1. **Dado** un Run activo, **cuando** pulso «Parada de emergencia», **entonces** pide un solo clic de confirmación (nunca frase tipada), detiene en menos de 10 s, no envía lotes nuevos, aborta lo no confirmado (rollback de lo que no tiene `COMMIT` enviado) y deja todo trazado. Si un lote con `COMMIT` ya enviado no responde a tiempo, queda `commit_uncertain` (el Run termina `commit_uncertain`, que se reconcilia al reanudar o con intervención; no `cancelled`), sin reintento automático, y la UI nunca lo muestra como «revertido» (NC-009.1; §22.6, §27.7).
 2. **Dado** una sesión Wayland sin `globalShortcut`, **cuando** uso la app, **entonces** el atajo dentro de la ventana siempre está disponible y el global solo donde el SO lo permite.
 3. **Dado** la parada, **cuando** se registra, **entonces** queda en `security_event` y en `run_confirmation`/trazas del Run.
 
@@ -108,7 +108,7 @@ Como responsable del cambio quiero una checklist de producción registrada y una
 - La responsabilidad de congelar el origen en `frozen_source` es del operador; la app solo exige confirmarlo.
 - La lectura desde réplica es una recomendación, no el valor por defecto.
 
-## Aclaraciones pendientes
+## Aclaraciones (todas resueltas)
 
 - [RESUELTO 2026-12-12: NC-009.1 — *(Se deriva de §9.10 y NC-007.2.)* La parada de emergencia garantiza en < 10 s: (1) no se envía ningún lote nuevo; (2) los lotes sin `COMMIT` enviado se abortan (rollback de su transacción); (3) para los lotes con `COMMIT` ya enviado se espera la respuesta hasta agotar el plazo y, si no llega, el lote queda `commit_uncertain`. Por lo tanto «revierte el lote en curso» de §22.6 se lee «aborta lo no confirmado». Estado final: `cancelled` si no quedó ningún lote incierto; `commit_uncertain` si quedó alguno (se reconcilia al reanudar o con intervención). La UI dice cuántos lotes quedaron inciertos y nunca muestra «revertido» para ellos.]
 - [RESUELTO 2026-12-12: NC-009.2 — **Confirmación del operador + verificación técnica de mejor esfuerzo.** Al empezar y al terminar el Run se toman, por tabla, los conteos L0 y un marcador de cambios del motor: `MAX(rowversion)` si la tabla tiene esa columna y `sys.dm_db_index_usage_stats.last_user_update` (SQL Server); contadores `n_tup_ins/upd/del` de `pg_stat_user_tables` (PostgreSQL); `MAX(ORA_ROWSCN)` o `DBA_TAB_MODIFICATIONS` (Oracle); `CHECKSUM TABLE` opcional (MySQL/MariaDB). Si algún marcador cambió, el Run termina `completed_with_warnings`, las tablas afectadas se marcan en el reporte («el origen cambió durante la migración») y la validación L1/L2 de esas tablas pierde su garantía. Donde el motor no ofrece marcador, el reporte dice que la congelación solo está confirmada por el operador.]
