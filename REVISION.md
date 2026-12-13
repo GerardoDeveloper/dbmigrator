@@ -257,3 +257,7 @@ La lista consolidada está en `README.md`.
 - Corrección a la entrada «spikes pendientes» de más arriba (este archivo es solo para agregar): los spikes de 011 de la Etapa 0 son T001, T003 y T024; T006 es una elección de formato, no un spike.
 - `.claude/settings.json` ampliado con aprobación de Gerardo (el modo automático lo había bloqueado): permite `make test-mutation`, `make bench`, `make db-up` y push a `gerardo`; bloquea `aws`, `gh workflow run`, `cosign`, push a `develop`/`master` y las variantes `bash`/`./` de los scripts de publicación.
 
+
+## 2026-12-13 — Rama de trabajo de los agentes en CLAUDE.md
+
+- `CLAUDE.md`: nueva sección «Git y flujo de ramas»: todo lo que suben los agentes va a `gerardo` (pedido de Gerardo); fetch + merge antes de empujar, sin *force push*; Gerardo fusiona a `develop`.

@@ -76,6 +76,11 @@ El agente principal es el **orquestador**: guarda el plan, toma las decisiones y
 
 **Lo que vuelve se verifica**: un «pasa» sin la salida real no cuenta. `verify-runner` guarda la salida completa en `reports/verify/<fecha-hora>.log`; la evidencia para `docs/PROGRESS.md` es el comando, el código de salida, su resumen y esa ruta. Las fallas que encuentre un subagente las registra el principal en `handoff.md` y, si corresponde, como lección en `CLAUDE.md`: el principal es el único que escribe en esos dos archivos, para que no se pisen. `handoff.md`, las lecciones y las entradas de `PROGRESS.md` y `DECISIONS.md` son registros de trabajo del agente, no documentación en el sentido del Art. XVII: los puede escribir el agente principal, sea cual sea su modelo.
 
+## Git y flujo de ramas
+- **Todo lo que subas a GitHub va a la rama `gerardo`**, por defecto y sin excepción salvo que una persona pida otra cosa (pedido de Gerardo, 2026-12-13). Gerardo fusiona `gerardo` → `develop` cuando corresponde; `master` es la rama estable y de ella salen los tags de release, que crea una persona.
+- Antes de empujar: `git fetch origin gerardo` y, si la rama remota avanzó (otro agente o hilo empujó), `git merge --no-edit origin/gerardo`. Nunca *force push* ni *rebase* sobre `gerardo`, `develop` o `master`.
+- No abras PR contra `develop` ni `master` ni fusiones nada por tu cuenta: eso lo decide Gerardo. Detalle del flujo y de CI en `docs/ci-cd.md`.
+
 ## Entorno
 - Shell: **Tauri 2** (Rust, mínimo y sin lógica de negocio). La lógica TypeScript corre en sidecars Node 24.21.0 oficiales (`core` y `engine`); el WebView no tiene Node. Electron ya no se usa (ADR-0002; ver `specs/012-shell-tauri-y-sidecar-node/supersede.md`).
 - Los tests que cargan `better-sqlite3` corren con el Node normal 24.21.0: `npx vitest run --project <p>`.
