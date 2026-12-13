@@ -1,0 +1,60 @@
+# Plan de implementación: Motor de migración
+
+**Rama**: `007-motor-de-migracion` | **Fecha**: 2026-12-12 | **Spec**: [spec.md](spec.md)
+**Depende de**: 001, 002, 004, 006
+
+## Resumen
+
+Implementar el motor en el proceso `engine-host`: máquina de estados del Run, planificador de chunks *keyset*, pipeline con *backpressure*, estrategias de escritura (staging-swap por defecto), idempotencia y recuperación, gobernadores de carga y memoria, robustez/contingencias, rollback y la pantalla de ejecución.
+
+## Contexto técnico
+
+**Lenguaje**: TypeScript estricto; `worker_threads` para CPU intensiva (codificación canónica, hashing)
+**Pruebas**: unit del dominio (máquina de estados), contract (Upserter, chunker), caos (SIGKILL, Toxiproxy, disco lleno), property-based (chunking, batching), bench de volumen
+**Restricciones**: memoria O(1); escritor único de trazas (main); eventos críticos con `Ack`
+
+## Verificación de la constitución
+
+| Principio | Estado |
+|---|---|
+| IV. Memoria O(1) | ✅ |
+| VI. Trazabilidad | ⚠️ NC-002.3 (datos de lote) |
+| VII. Producción | ⚠️ NC-007.5 (staging-swap) |
+
+## Estructura de la documentación
+
+```text
+specs/007-motor-de-migracion/
+├── spec.md · plan.md · quickstart.md · tasks.md
+├── data-model.md
+├── research.md                                  # §9.4
+├── contracts/interfaz-migration-engine.md       # §9.1
+└── implementation-details/
+    ├── fases-pipeline-y-rendimiento.md          # §9 (2, 3, 5, 7, 8)
+    ├── recuperacion-idempotencia-y-rollback.md  # §9.10, 9.11, 15.6
+    ├── robustez-y-contingencias.md              # §15.1–15.5
+    ├── ejecucion-y-barra-de-progreso.md         # §11.8
+    └── ux-ejecucion.md                          # §27.5 Ejecución
+```
+
+## Estructura del código fuente
+
+```text
+src/domain/run/                              # RunStatus, RunStateMachine (§5)
+src/domain/chunk/                            # (§5)
+src/application/use-cases/execution/         # StartRun, PauseRun, ResumeRun, CancelRun, RollbackRun (§5)
+src/application/pipeline/                    # (§5)
+src/application/policies/                    # LoadGovernor, … (§5)
+src/application/preflight/                   # reglas de preflight (§5)
+src/engine-host/{main.ts,composition-root.ts,protocol.ts,heartbeat.ts,worker-pool/}   # (§5)
+src/main/supervisor/                         # supervisor y watchdogs (§5, §15.4)
+src/renderer/features/execution/             # (§5)
+# Subcarpetas para chunker/escritores/recuperación dentro de application/ o engine-host/: (propuesto)
+```
+
+## Seguimiento de complejidad
+
+| Desviación | Por qué | Alternativa rechazada |
+|---|---|---|
+| Idempotencia por lote + `commit_uncertain` | Commits con respuesta perdida | Reintentar a ciegas duplica filas |
+| Gobernadores adaptativos | Proteger producción | Parámetros fijos degradan sistemas vivos |

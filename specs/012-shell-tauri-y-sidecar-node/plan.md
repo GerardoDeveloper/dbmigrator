@@ -1,0 +1,76 @@
+# Plan de implementación: Shell Tauri 2 con sidecar Node
+
+**Rama**: `012-shell-tauri-y-sidecar-node` | **Fecha**: 2026-12-12 | **Spec**: [spec.md](spec.md)
+**Depende de**: nada para los spikes. **Reemplaza** la Fase 0/1 de la feature 001 donde esta usa Electron (ver `.specify/memory/supersede.md`). Debe estar resuelta antes de implementar 001 Fases 1–5 y 15, y antes de las partes de 002 (PDF) y 003 (vault) que dependían de Electron.
+
+## Resumen
+Un shell Rust mínimo (Tauri 2) aloja el Angular en el WebView del SO y supervisa un sidecar Node (`core`) que contiene lo que era el proceso `main`. `core` lanza el sidecar `engine` (Node, con `worker_threads`) y, opcionalmente, drivers Go (feature 011). Se verifica primero con **spikes** y recién después se reescriben los documentos de 001.
+
+## Modelo de procesos (reemplaza §4.6)
+
+```
+┌──────────── WEBVIEW (WebView2 / WebKitGTK) ───────────────────────┐
+│ Angular 22 — sin Node. Solo `tauri-bridge.ts` → comandos permitidos │
+└───────────────▲──────────────────────────────────────────────────┘
+                │ comandos Tauri (lista cerrada, capacidades mínimas)
+┌───────────────┴──────────── SHELL (Rust, src-tauri) ──────────────┐
+│ Ventana · relay validado · supervisor de `core` · instancia única   │
+│ Clave del vault (almacén del SO) · updater · maquetador PDF (hijo)  │
+└───────────────▲──────────────────────────────────────────────────┘
+                │ mensajes enmarcados + Zod + protocolVersion
+┌───────────────┴──────────── CORE (Node 24, sidecar) ──────────────┐
+│ Composition root · controladores IPC · Supervisor del engine         │
+│ TraceStore (único escritor) · SecretVault · Settings · ReportBuilder │
+└───────────────▲──────────────────────────────────────────────────┘
+                │ mensajes enmarcados (credenciales solo en StartRun/ResumeRun)
+┌───────────────┴──────────── ENGINE (Node 24, sidecar) ────────────┐
+│ Orquestador del Run · chunks · Load Governor · worker_threads       │
+│  └─ sidecar Go: drivers legacy, bombeo directo, Probe, túnel SSH    │
+└────────────────────────────────────────────────────────────────────┘
+```
+
+Un **único binario Node** se lanza con dos puntos de entrada (`core.js`, `engine.js`): una sola descarga verificada por plataforma, menos peso (NC-012.6).
+
+**Quién supervisa a quién**: el shell vigila a `core` (reinicio y clasificación); `core` lanza y vigila a `engine`; `engine` lanza y vigila a los drivers (contrato de la 011; §15.4 intacto). Si el shell muere, todos mueren con él (FR-008).
+
+Qué hace cada lenguaje y por qué: `specs/011-drivers-nativos-go-rust/asignacion-de-lenguajes.md` (constitución, Art. XII).
+
+## Ajuste de la matriz de §4.2
+
+| Capa | Cambio |
+|---|---|
+| `domain`, `application`, `infrastructure`, `plugins`, `engine-host`, `shared` | **Sin cambios** |
+| `main` | Pasa a ser el entrypoint de `core` (`src/main/`); sigue siendo el único que compone todo salvo `renderer` |
+| `preload` | **Desaparece** |
+| `renderer` | Importa solo `shared` **y** el adaptador `tauri-bridge.ts` (única importación permitida de `@tauri-apps/api`) |
+| `src-tauri/` (nuevo) | Rust; no importa nada de `src/`; comparte solo el esquema de mensajes generado desde `src/shared/contracts/` (NC-012.5) |
+
+## Contexto técnico
+**Lenguajes**: TypeScript estricto (core, engine, renderer), Rust (shell, mínimo), Go (drivers, feature 011).
+**Dependencias**: Tauri 2.x, Angular 22.x + Material/CDK + NgRx Signals, Zod 4, `pino`, `better-sqlite3` (sobre Node normal), Node 24.21.0 oficial.
+**Pruebas**: Vitest con Node normal (sin `ELECTRON_RUN_AS_NODE`); tests Rust del shell (`cargo test`); E2E de la app construida (WebDriver para Tauri: verificar en S4); canarios de fugas; prueba de procesos huérfanos.
+**Plataforma**: Windows 10 1809+/11 y Server 2016+ (x64), Windows 10+/11 ARM64 (Node: ARM64 es *Tier 2*) y Linux según NC-012.1 (x64, ARM64). Pruebas en Windows 10 22H2 y 11.
+**Restricciones**: Art. II (matriz), III–VI, IX (documentación en Rust también).
+
+## Verificación de la constitución (v1.2.0)
+| Principio | Estado | Nota |
+|---|---|---|
+| II. Arquitectura limpia | ✅ con ajuste | Matriz ajustada arriba; NC-012.5 resuelta (comandos tipados generados) |
+| V. Seguridad por defecto | ⚠ pendiente | FR-004 y FR-006 requieren spikes S3–S4 |
+| IX. Clean Code + documentación | ✅ | Aplica a Rust |
+| X. Alcance exacto | ✅ | Solo se reemplaza lo listado en `.specify/memory/supersede.md` |
+| XII. Drivers políglotas | ✅ | El shell Rust y su maquetador PDF (proceso hijo del mismo binario) no son sidecars de drivers; mantenidos por agentes con guía y gates (NC-011.6) |
+
+## Seguimiento de complejidad
+| Desviación | Por qué | Alternativa rechazada |
+|---|---|---|
+| Tres lenguajes (TS, Rust, Go) | Tauri exige Rust; Go para drivers legacy; TS conserva lo especificado | Reescribir el núcleo en Rust: costo alto sin beneficio medido (decisión del usuario, opción 1) |
+| Dos procesos Node + shell | Aislamiento de §4.6 | Un solo proceso: un fallo del motor tumba el plano de control |
+
+## Riesgos
+- **R-1**: Un equipo sin actualizaciones de WebKitGTK queda por debajo del mínimo de Angular 22 (NC-012.8): se detecta al arrancar (SC-005).
+- **R-2**: Procesos huérfanos tras un cierre forzado (SC-002).
+- **R-3**: Empaquetado de `better-sqlite3` como módulo nativo junto al Node del sidecar y reinstalación NSIS (issue conocido).
+- **R-4**: Dos renderizadores del reporte (HTML en TS, PDF en Rust) pueden divergir: mismo esquema JSON y tests *golden* (FR-015).
+- **R-5**: Un `console.log` o librería que escriba en `stdout` corrompe el protocolo: FR-005 (a) y (b).
+- **R-6**: El código Rust crece (shell, vault, PDF, updater, comandos generados) y lo mantienen agentes de IA: el conocimiento vive en `src-tauri/CLAUDE.md`, el toolchain fijado y los gates de CI (NC-011.6). Una persona custodia claves y aprueba releases.

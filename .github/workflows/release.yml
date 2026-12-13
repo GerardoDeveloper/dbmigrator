@@ -1,0 +1,144 @@
+# Release y despliegue continuo.
+# Flujo: tag v*.*.* → CI completo → build firmado por plataforma con SBOM y procedencia (SLSA)
+#        → aprobación humana (environment "production") → publicación en la nube (AWS S3 + CloudFront)
+#        → prueba de humo → GitHub Release.
+# Las claves de firma viven SOLO en environments protegidos; la nube se accede por OIDC, sin claves fijas.
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    name: CI completo
+    uses: $/.github/workflows/ci.yml
+    permissions:
+      contents: read
+      pull-requests: write
+
+  build:
+    name: Build ${{ matrix.target }}
+    needs: ci
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    environment: release-build
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { target: windows-x64, runner: windows-2025 }
+          - { target: windows-arm64, runner: windows-11-arm }
+          - { target: linux-x64, runner: ubuntu-22.04 }
+          - { target: linux-arm64, runner: ubuntu-22.04-arm }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Sin caché en release: evita envenenamiento de caché entre ramas.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: drivers/go/go.mod
+          cache: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+      - name: Toolchain de Rust
+        run: rustup show
+        working-directory: src-tauri
+      - name: Build de sidecars (Go, JVM con jlink) y app Tauri, con firma
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          WINDOWS_SIGNING_CONFIG: ${{ secrets.WINDOWS_SIGNING_CONFIG }}
+          LINUX_GPG_PRIVATE_KEY: ${{ secrets.LINUX_GPG_PRIVATE_KEY }}
+        run: ./scripts/ci/build-release.sh "$TARGET"
+      - name: SBOM CycloneDX
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          path: dist/${{ matrix.target }}
+          format: cyclonedx-json
+          output-file: dist/${{ matrix.target }}/sbom.cdx.json
+          upload-artifact: false
+      - name: Procedencia firmada (SLSA) de cada artefacto
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/${{ matrix.target }}/*
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist-${{ matrix.target }}
+          path: dist/${{ matrix.target }}
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    name: Publicar en la nube (requiere aprobación humana)
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # Reglas del environment: revisor humano obligatorio, solo tags v*.*.* (NC-011.6).
+    environment:
+      name: production
+      url: ${{ vars.RELEASES_BASE_URL }}
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: dist-*
+          path: dist
+      - name: Verificar procedencia y checksums antes de publicar
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          find dist -type f ! -name '*.json' -print0 | while IFS= read -r -d '' f; do
+            gh attestation verify "$f" --repo "$REPO"
+          done
+          (cd dist && find . -type f -exec sha256sum {} + | sort -k2 > SHA256SUMS)
+      - name: Credenciales de AWS por OIDC (sin claves fijas)
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_RELEASE_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: dbmigrator-release
+      - name: Subir artefactos versionados y, al final, el manifiesto del updater
+        env:
+          BUCKET: ${{ vars.RELEASES_BUCKET }}
+          DISTRIBUTION_ID: ${{ vars.CLOUDFRONT_DISTRIBUTION_ID }}
+          VERSION: ${{ github.ref_name }}
+        run: ./scripts/ci/publish-aws.sh
+      - name: Prueba de humo contra la URL pública
+        env:
+          BASE_URL: ${{ vars.RELEASES_BASE_URL }}
+          VERSION: ${{ github.ref_name }}
+        run: ./scripts/ci/smoke-release.sh
+      - name: GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ github.ref_name }}
+        run: |
+          mapfile -t files < <(find dist -type f)
+          gh release create "$VERSION" --verify-tag --generate-notes "${files[@]}"

@@ -1,0 +1,67 @@
+# Pruebas largas que no entran en cada PR: mutación, benchmarks y motores que no corren en Docker.
+# Los runners propios (self-hosted) SOLO se usan aquí, nunca en pull requests:
+# un PR de un fork podría ejecutar código arbitrario en esa máquina.
+name: Nightly
+
+on:
+  schedule:
+    - cron: "41 3 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  mutation:
+    name: Mutation testing (${{ matrix.lang }})
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        lang: [ts, go, java, rust]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Mutación con umbral que no puede bajar (Art. XIV)
+        env:
+          LANG_TARGET: ${{ matrix.lang }}
+        run: make test-mutation LANG_TARGET="$LANG_TARGET"
+
+  bench:
+    name: Benchmarks en el hardware de referencia (NC-007.9)
+    if: github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, linux, bench]
+    timeout-minutes: 360
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: make bench
+
+  legacy-sqlserver:
+    name: SQL Server 2008–2016 en VM Hyper-V (NC-005.3)
+    if: github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, windows, hyperv]
+    timeout-minutes: 360
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        version: ["2008", "2008r2", "2012", "2014", "2016"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: VM recreada desde Packer, pruebas endurecidas y VM destruida
+        shell: pwsh
+        env:
+          SQL_VERSION: ${{ matrix.version }}
+        run: ./scripts/ci/legacy-sqlserver.ps1 -Version $env:SQL_VERSION

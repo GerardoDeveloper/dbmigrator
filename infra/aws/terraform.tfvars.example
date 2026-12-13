@@ -1,0 +1,4 @@
+bucket_name       = "dbmigrator-releases-REEMPLAZAR"
+github_repository = "REEMPLAZAR-ORG/dbmigrator"
+# domain_name         = "releases.ejemplo.com.ar"
+# acm_certificate_arn = "arn:aws:acm:us-east-1:000000000000:certificate/REEMPLAZAR"

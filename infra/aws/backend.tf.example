@@ -1,0 +1,11 @@
+# Copiá este archivo como backend.tf y completalo. El estado tiene ARNs e IDs: va cifrado,
+# con versionado y bloqueo. No lo subas al repositorio con datos reales de otra cuenta.
+terraform {
+  backend "s3" {
+    bucket       = "REEMPLAZAR-bucket-de-estado-terraform"
+    key          = "dbmigrator/releases.tfstate"
+    region       = "sa-east-1"
+    encrypt      = true
+    use_lockfile = true
+  }
+}
