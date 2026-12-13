@@ -5,7 +5,9 @@ name: Nightly
 
 on:
   schedule:
-    - cron: "41 3 * * *"
+    # Semanal (domingo) y no diaria: el repo privado tiene ~2.000 minutos de Actions por mes.
+    # bench y legacy-sqlserver corren en PCs propias (self-hosted) y no consumen esos minutos.
+    - cron: "41 3 * * 0"
   workflow_dispatch:
 
 permissions: {}

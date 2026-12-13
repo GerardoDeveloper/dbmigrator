@@ -1,4 +1,4 @@
-# ADR-0005: Enmiendas 1.6.0, 1.6.1 y 1.6.2 de la constitución
+# ADR-0016: Enmiendas 1.6.0, 1.6.1 y 1.6.2 de la constitución
 
 > Para quién: quien necesite saber por qué la constitución llegó a la versión 1.6.2 y qué cambió en cada paso. No hace falta conocer las features; sí haber leído `.specify/memory/constitution.md`.
 

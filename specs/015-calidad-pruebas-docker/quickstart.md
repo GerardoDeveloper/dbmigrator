@@ -15,3 +15,7 @@
 10. **Delegación (FR-033)**: pedirle a `verify-runner` que corra `make test-unit` con una falla sembrada. Devuelve resultado, comando con código de salida, `archivo:línea`, un extracto real de hasta 30 líneas y la ruta `reports/verify/<fecha-hora>.log`; `git status` confirma que **no editó** nada.
 11. **Rigor (FR-034)**: forzar un caso mediocre (p. ej. un `catch` que traga el error para pasar una prueba). `code-reviewer` devuelve el veredicto **rehacer**; la entrada de `docs/PROGRESS.md` trae «reescritura: sí» con el motivo, y una segunda reescritura de la misma tarea hace fallar el control de T025.
 12. **Privacidad (FR-035)**: agregar un fixture con `User-Agent: nombre@dominio.com`: `check:forbidden` falla. La prueba del cliente HTTP de la app confirma que el `User-Agent` saliente es `DBMigrator/<versión>`.
+
+## Validación local sin costo (FR-036)
+
+13. En el PC propio, sin cuentas ni pagos y sin GitHub Actions: `make verify`, `make test-integration`, `make test-aws`, `make test-e2e` y `make dev` corren en local. `make build-linux` (o `make build-windows`) deja un instalador sin firmar. En Windows con Hyper-V, `make test-legacy-sqlserver` crea las VM de SQL Server 2008–2016. Las excepciones están en `docs/docker-excepciones.md`.

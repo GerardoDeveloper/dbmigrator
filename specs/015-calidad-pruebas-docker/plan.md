@@ -74,7 +74,7 @@ Transversal: Semgrep o CodeQL, gitleaks (en `make verify`) y TruffleHog (en CI),
 | Privacidad del usuario, Art. V (1.6.2) | Cumple: FR-035 la implementa con `check:forbidden`, la lista de revisión y los agentes; sin desvíos |
 | Documentación por función con Java (1.6.2) | Cumple: `check:docs` cubre Javadoc (T008) |
 
-Versión de la constitución verificada: **1.6.2** (`docs/adr/0005-enmiendas-constitucion-1-6.md`).
+Versión de la constitución verificada: **1.6.2** (`docs/adr/0016-enmiendas-constitucion-1-6.md`).
 | IX (documentación por función) | Ajustado: comentarios en español de Argentina (reemplaza NC-011.2) |
 | VIII (pruebas primero) | Reforzado por XIV |
 

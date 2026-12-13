@@ -29,6 +29,7 @@ Formato: `[ID] [P?] [Historia] descripción`. Cada tarea trae sus tests y su doc
 - [ ] T009 [P] Matriz de CI en runners nativos (Windows x64/ARM64, Linux x64/ARM64); build de los instaladores.
 - [ ] T010 Manifiesto de *hashes* generado en el build y verificación en shell, `core` y `engine` (FR-014); reinstalación y actualización que reemplazan sidecars.
 - [ ] T011 Firma (Authenticode, que incluye el runtime Java y `dbm-driver-jvm`; GPG de repositorio; SHA-256 de AppImage; clave del updater con respaldo), SBOM y `cargo-deny`/`cargo audit` además de `npm audit`/`osv-scanner`.
+  - *Nota (2026-12-13, decisión del usuario)*: la firma Authenticode se activa antes del primer release público, no en la Etapa 1. Hasta entonces el pipeline produce builds sin firmar. La salida de la Etapa 1 se verifica con una firma de prueba o con la ruta de firma omitida, documentada en `docs/ci-cd.md` («Firma de los builds»). No se usa ninguna clave de firma real en esta tarea. Las claves GPG y del updater siguen siendo de una persona (NC-011.6).
 
 **Salida**: Historia 3 demostrada (instalador que funciona en una máquina limpia sin Node, Go ni Java); FR-010 y FR-014 con su verificación; SC-004 y SC-005 comprobados en las plataformas de la matriz.
 

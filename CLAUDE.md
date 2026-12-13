@@ -27,7 +27,7 @@ Contexto persistente para Claude Code. Resumen de las reglas de las secciones 4.
 - **Alcance**: implementar exactamente lo especificado; ideas a `docs/IDEAS.md`; ambigüedad → opción más segura y simple + ADR.
 
 ## Verificación
-`make verify` (dentro de Docker) es el comando paraguas: corre `npm run verify` y los equivalentes de Go (`go vet`, `golangci-lint`, `go test`), Java (Gradle `check`) y Rust (`cargo clippy`, `cargo test`), más `check:docs`. `npm run verify` = parte TS/Angular: lint + typecheck + depcruise + knip + unit + test:inventory + check:forbidden (§28.1/§28.5; §5.1 agrega `test:native`: ver NC-001.5). Registrar la **salida real** en `docs/PROGRESS.md`. No declarar «hecho» sin ejecutarlo.
+`make verify` (dentro de Docker) es el comando paraguas: corre `npm run verify` y los equivalentes de Go (`go vet`, `golangci-lint`, `go test`), Java (Gradle `check`) y Rust (`cargo clippy`, `cargo test`), más `check:docs`. `npm run verify` = parte TS/Angular: lint + typecheck + depcruise + knip + unit + test:inventory + check:forbidden (§28.1/§28.5; §5.1 agrega `test:native`: ver NC-001.5). Registrar la **salida real** en `docs/PROGRESS.md`. No declarar «hecho» sin ejecutarlo. Todo se valida **en local**, en la PC del usuario y sin cuentas pagas (015 FR-036); GitHub Actions es un espejo y no hace falta para validar.
 
 ## Ciclo de autocorrección (015 FR-029 a FR-031)
 Después de cada cambio, corregí vos mismo hasta que no queden errores. Comando: `/autocorregir`.

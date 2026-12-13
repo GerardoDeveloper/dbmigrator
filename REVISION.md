@@ -261,3 +261,13 @@ La lista consolidada está en `README.md`.
 ## 2026-12-13 — Rama de trabajo de los agentes en CLAUDE.md
 
 - `CLAUDE.md`: nueva sección «Git y flujo de ramas»: todo lo que suben los agentes va a `gerardo` (pedido de Gerardo); fetch + merge antes de empujar, sin *force push*; Gerardo fusiona a `develop`.
+
+## Desarrollo sin costo y validación local (2026-12-13)
+
+- Pedido del usuario: la Etapa 0 y todo el desarrollo sin costo, y poder correr la app y todas las pruebas en su PC; GitHub sigue para versionar.
+- `ROADMAP.md`: Etapa 0 con «Cuentas y equipos (sin costo)»; bloque «Antes del primer release público» (certificado, cuenta de AWS, `terraform apply`, environments, `CODEOWNERS`); Etapa 1 con instaladores sin firmar; reglas de validación local y presupuesto de minutos; Etapa 7 con créditos gratuitos.
+- 015: FR-036 y SC-009 (validación local sin costo), T028; T002 suma `dev`, `build-windows` y `test-legacy-sqlserver`.
+- 005: VM de 2008–2016 con Developer gratuita (2014, 2016) y Express (2008, 2008 R2, 2012) e ISOs de evaluación, armadas en la PC del usuario. 012 T011: firma diferida al primer release público.
+- Workflows: nightly semanal (domingo); job de Windows solo en `develop`, `master`, tags y manual; integración y E2E no corren en push a `gerardo`; un push nuevo a `gerardo` cancela la corrida anterior.
+- `docs/ci-cd.md`, `ESTADO-VIGENTE.md` y `ANALISIS-DE-BRECHAS.md` (0.4) actualizados. ADR de las enmiendas renumerado a ADR-0016.
+
