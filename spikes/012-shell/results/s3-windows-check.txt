@@ -1,0 +1,4 @@
+== cargo check --target x86_64-pc-windows-msvc
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.47s
+== cargo check --target aarch64-pc-windows-msvc
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.44s

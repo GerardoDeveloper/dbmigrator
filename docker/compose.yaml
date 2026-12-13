@@ -1,0 +1,218 @@
+# Entorno Docker de DBMigrator (015 T002 y T021, FR-015 y FR-027). Se usa con `docker compose -f docker/compose.yaml ...`
+# o, más cómodo, con `make`. Perfiles: dev, test-unit, test-integration, test-hardened, test-e2e, docs y build-linux.
+# El servicio `dev` también corre sin pedir el perfil (`run --rm dev ...` lo activa solo): así lo llama CI.
+#
+# Variables opcionales del anfitrión (todas tienen valor por defecto):
+#   DBM_UID / DBM_GID      uid:gid con el que corre el contenedor (CI usa 1001; por defecto 1000, el del usuario `dev`).
+#   DBM_EXTRA_CA_FILE      CA del proxy como secreto de build (solo desarrollo detrás de un proxy; nunca queda en la imagen).
+#   DBM_BUILD_NETWORK      red del build: `host` detrás de ciertos proxies; por defecto `default`.
+#   HTTPS_PROXY, NO_PROXY  se pasan al build (no quedan en la imagen).
+#   DBM_TEST_PASSWORD      contraseña de las bases de prueba (solo local; el valor por defecto no sirve fuera de esta red).
+
+name: dbmigrator
+
+x-dev-build: &dev-build
+  context: ./dev
+  dockerfile: Dockerfile
+  network: ${DBM_BUILD_NETWORK:-default}
+  secrets: [extra_ca]
+  args:
+    HTTPS_PROXY: ${HTTPS_PROXY:-}
+    https_proxy: ${HTTPS_PROXY:-}
+    NO_PROXY: ${NO_PROXY:-}
+    no_proxy: ${NO_PROXY:-}
+
+# Base de todos los servicios que corren código del repo: misma imagen, repo montado en /work, sin privilegios.
+x-dev-base: &dev-base
+  image: dbmigrator-dev:local
+  build: *dev-build
+  user: "${DBM_UID:-1000}:${DBM_GID:-1000}"
+  working_dir: /work
+  volumes:
+    - ..:/work
+    - dbm-cache:/cache
+  environment: &dev-env
+    DBM_IN_CONTAINER: "1"
+    HOME: /home/dev
+    DBM_TEST_PASSWORD: ${DBM_TEST_PASSWORD:-Dbm-Test-Only-1a}
+    DBM_PG_URL: postgres://postgres:${DBM_TEST_PASSWORD:-Dbm-Test-Only-1a}@postgres:5432/postgres
+    DBM_MYSQL_HOST: mysql
+    DBM_MARIADB_HOST: mariadb
+    DBM_SQLSERVER_HOST: sqlserver
+    # AWS: solo el emulador (nunca credenciales reales; las del anfitrión no se reenvían). Ver scripts/ci/aws-guard.sh.
+    AWS_ENDPOINT_URL: https://aws-emulator:9297
+    AWS_ACCESS_KEY_ID: dbm-emulator
+    AWS_SECRET_ACCESS_KEY: dbm-emulator
+    AWS_REGION: us-east-1
+  networks: [dbm-test]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+services:
+  # ---- Contenedor de desarrollo ----
+  dev:
+    <<: *dev-base
+    profiles: [dev]
+    command: ["bash"]
+    # Servidor de Angular de `make dev-web` (015 T022). Solo se publica con `run --service-ports`.
+    ports: ["127.0.0.1:4200:4200"]
+
+  # ---- Un servicio por perfil de prueba; el Makefile los usa a través de `dev` (mismo contenedor, otro comando) ----
+  test-unit:
+    <<: *dev-base
+    profiles: [test-unit]
+    command: ["make", "test-unit"]
+  test-integration:
+    <<: *dev-base
+    profiles: [test-integration]
+    command: ["make", "test-integration"]
+    depends_on:
+      postgres: {condition: service_healthy}
+      mysql: {condition: service_healthy}
+      mariadb: {condition: service_healthy}
+      sqlserver: {condition: service_healthy}
+      aws-emulator: {condition: service_healthy}
+  test-hardened:
+    <<: *dev-base
+    profiles: [test-hardened]
+    command: ["make", "test-hardened"]
+    depends_on:
+      postgres: {condition: service_healthy}
+      mysql: {condition: service_healthy}
+      mariadb: {condition: service_healthy}
+      sqlserver: {condition: service_healthy}
+      aws-emulator: {condition: service_healthy}
+  test-e2e:
+    <<: *dev-base
+    profiles: [test-e2e]
+    command: ["xvfb-run", "--auto-servernum", "make", "test-e2e"]
+  docs:
+    <<: *dev-base
+    profiles: [docs]
+    command: ["make", "docs"]
+  build-linux:
+    <<: *dev-base
+    profiles: [build-linux]
+    command: ["make", "build-linux"]
+
+  # ---- Motores de prueba: imágenes oficiales fijadas por digest (tag en el comentario). Red privada `dbm-test`; los puertos se
+  # publican solo en 127.0.0.1 y en puertos altos para no chocar con motores locales. ----
+  # NOTA: acá corren con la configuración por defecto de cada imagen. La configuración endurecida del perfil `test-hardened`
+  # (TLS, mínimo privilegio, auditoría, CA privada) llega con 015 T012 a T016 y reemplaza estas definiciones por las de docker/hardened/<motor>/.
+  postgres: # postgres:17
+    image: postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+    profiles: [test-integration, test-hardened]
+    environment:
+      POSTGRES_PASSWORD: ${DBM_TEST_PASSWORD:-Dbm-Test-Only-1a}
+    ports: ["127.0.0.1:15432:5432"]
+    networks: [dbm-test]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  mysql: # mysql:8.4
+    image: mysql@sha256:32e5836cf9530d670b55a27114f647c7d6bca27efacb87b47f83b41e7362c378
+    profiles: [test-integration, test-hardened]
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DBM_TEST_PASSWORD:-Dbm-Test-Only-1a}
+    ports: ["127.0.0.1:13306:3306"]
+    networks: [dbm-test]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  mariadb: # mariadb:11.4
+    image: mariadb@sha256:221c31c85c2243416cd7067326bc803694243bcf1d1edd3e655bee3e3124a476
+    profiles: [test-integration, test-hardened]
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DBM_TEST_PASSWORD:-Dbm-Test-Only-1a}
+    ports: ["127.0.0.1:13307:3306"]
+    networks: [dbm-test]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  sqlserver: # mcr.microsoft.com/mssql/server:2022-latest (SQL Server 2022)
+    image: mcr.microsoft.com/mssql/server@sha256:aa8b3d8c1fcfbc2613c30c9f47df4cdb83cca7d1af3793809be23d9268dc8aff
+    profiles: [test-integration, test-hardened]
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${DBM_TEST_PASSWORD:-Dbm-Test-Only-1a}
+    ports: ["127.0.0.1:11433:1433"]
+    networks: [dbm-test]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q 'SELECT 1' -b -o /dev/null"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+      start_period: 20s
+
+  # ---- AWS Emulator (FR-026 a FR-028): el nombre del servicio lo exige scripts/ci/aws-guard.sh ----
+  aws-emulator:
+    build:
+      context: ./aws-emulator
+      network: ${DBM_BUILD_NETWORK:-default}
+      args:
+        AWS_EMULATOR_RPM_URL_X86_64:
+        AWS_EMULATOR_RPM_SHA256_X86_64:
+        AWS_EMULATOR_RPM_URL_AARCH64:
+        AWS_EMULATOR_RPM_SHA256_AARCH64:
+    image: dbmigrator-aws-emulator:local
+    profiles: [test-integration, test-hardened]
+    user: "1000:1000"
+    mem_limit: 2g
+    memswap_limit: 2g
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      EMULATOR_TELEMETRY: "off"
+    command: ["-p", "9297"]
+    # Solo en 127.0.0.1 (FR-027): sin la dirección, Docker abriría el emulador a toda la red.
+    ports: ["127.0.0.1:9297:9297"]
+    volumes:
+      # Credenciales y CA autofirmado que genera el emulador; el CLI de prueba los lee de acá (AWS_CA_BUNDLE).
+      - aws-emulator-state:/home/emulator/.aws/emulator
+    networks: [dbm-test]
+    healthcheck:
+      # Prueba de puerto (la imagen mínima no trae curl); la salud real (/__admin/health) la chequea make test-aws con el CA.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9297"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  # CLI de AWS para las pruebas de humo: comparte la red del emulador (127.0.0.1:9297 es el emulador) y no lleva credenciales reales.
+  aws-cli:
+    image: amazon/aws-cli@sha256:7c55c4b0a46756763006bc78766dcbcbb30f1642f26a5ec73b31af255bff12bd # amazon/aws-cli 2.43.7
+    profiles: [test-integration, test-hardened]
+    network_mode: "service:aws-emulator"
+    entrypoint: ["bash"]
+    working_dir: /work
+    volumes:
+      - ..:/work:ro
+      - aws-emulator-state:/home/emulator/.aws/emulator:ro
+    environment:
+      AWS_ENDPOINT_URL: ${AWS_ENDPOINT_URL:-https://127.0.0.1:9297}
+      AWS_ACCESS_KEY_ID: dbm-emulator
+      AWS_SECRET_ACCESS_KEY: dbm-emulator
+      AWS_REGION: us-east-1
+    depends_on:
+      aws-emulator: {condition: service_healthy}
+
+networks:
+  # Red privada de las pruebas: los motores y el emulador se ven entre sí por nombre; hacia afuera solo los puertos de 127.0.0.1.
+  dbm-test: {}
+
+volumes:
+  dbm-cache: {}
+  aws-emulator-state: {}
+
+secrets:
+  extra_ca:
+    file: ${DBM_EXTRA_CA_FILE:-/dev/null}

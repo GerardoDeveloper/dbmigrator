@@ -1,0 +1,4 @@
+src-tauri/binaries/
+src-tauri/marker.txt
+src-tauri/gen/
+src-tauri/target/
