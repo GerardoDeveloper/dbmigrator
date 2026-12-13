@@ -74,3 +74,13 @@
 - Resultados clave: Tauri 2.13 + Angular 22.3 abre bajo xvfb y el latido llega (447 ms en frío en 22.04); CSP sin `unsafe-inline` con Material; 0 huérfanos en 100 ciclos con watchdog en `engine`; PDF con `krilla` (20 000 filas, 848 páginas, 2,9 s, 44 MiB); `go-mssqldb` necesita `GODEBUG=tlsrsakex=1` para TLS 1.0 y `tedious` también llega con modo legacy; PostgreSQL queda en TS (directo 0,84×/1,27× filas/s, no llega a 1,5×); runtime `jlink` de 62,8 MiB y arranque de 98 ms con caché AOT; dos `ojdbc` conviven aislados pero sus cargadores no se descargan.
 - Comando: los scripts de cada `spikes/*/README.md`; todos con salida 0 salvo los casos negativos a propósito
 - Pendiente: corridas de la persona en Windows 10/11 x64 y ARM64, Server 2019, Linux ARM64, Debian, Fedora y contra SQL Server 2008 R2 (scripts listos en cada README); revisión legal de redistribución de JCC, Teradata y ojdbc; decisiones abiertas listadas en `docs/DECISIONS.md`.
+
+### 2026-12-13 · 015/T001–T002 · Correcciones de la revisión de `code-reviewer`
+- Etapa: 0
+- Agente: principal (Opus) · Revisó: code-reviewer (Sonnet), veredicto «cambios» sin bloqueantes · Rompió: no aplica
+- Qué se hizo: los 4 hallazgos importantes. (1) El gate `has-aws` de `ci.yml` buscaba `pendiente.invalid` en todo el Dockerfile y nunca se iba a activar: ahora mira solo los `ARG` de las URL. (2) CI pasa `DBM_UID`/`DBM_GID` del runner al contenedor. (3) `aws-cli` en compose corre sin root, sin capacidades, con `no-new-privileges` y con el *endpoint* del emulador fijo (no lo toma del anfitrión). (4) El compilador de Rust queda fijado por el SHA-256 del manifiesto de su canal; los paquetes de `apt` quedan como excepción registrada en `docs/DECISIONS.md`. Menores: `curl --proto =https --tlsv1.2` en las descargas verificadas y borrado del volumen de estado del emulador al terminar `test-aws`.
+- Comando: `docker build` de la imagen `dev` y `make verify` dentro de ella con espejo local de Terraform (L-001)
+- Código de salida: 0 y 0
+- Log completo: `reports/verify/<fecha-hora>-post-review.log` (local)
+- Salida de `make verify`: `rustc 1.97.0`; ok: actionlint, terraform, shellcheck, lecciones y su prueba; «verify: todos los controles que corresponden a esta etapa pasaron».
+- Pendiente: menores de la revisión sin aplicar (servicios de perfil de compose sin uso, ancla `&dev-env` sin uso, `runArgs` del devcontainer, renombres en `install-tool.sh`, arreglo en `verify.sh`): van con 015 T003/T011.

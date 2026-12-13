@@ -194,11 +194,16 @@ services:
     network_mode: "service:aws-emulator"
     entrypoint: ["bash"]
     working_dir: /work
+    user: "1000:1000"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     volumes:
       - ..:/work:ro
       - aws-emulator-state:/home/emulator/.aws/emulator:ro
     environment:
-      AWS_ENDPOINT_URL: ${AWS_ENDPOINT_URL:-https://127.0.0.1:9297}
+      # Fijo a propósito: nunca se toma del anfitrión, para que este contenedor no pueda apuntar a AWS real (FR-026).
+      AWS_ENDPOINT_URL: https://127.0.0.1:9297
+      HOME: /tmp
       AWS_ACCESS_KEY_ID: dbm-emulator
       AWS_SECRET_ACCESS_KEY: dbm-emulator
       AWS_REGION: us-east-1

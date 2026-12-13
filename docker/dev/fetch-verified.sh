@@ -5,7 +5,7 @@
 set -eu
 [ "$#" -eq 3 ] || { echo "Uso: fetch-verified.sh <url> <sha256> <destino>" >&2; exit 2; }
 url=$1; sha=$2; dest=$3
-curl -fsSL --retry 3 -o "$dest" "$url"
+curl -fsSL --proto =https --tlsv1.2 --retry 3 -o "$dest" "$url"
 if ! echo "$sha  $dest" | sha256sum -c - >/dev/null 2>&1; then
   echo "SHA-256 no coincide para $url (esperado $sha, obtenido $(sha256sum "$dest" | cut -d' ' -f1))" >&2
   rm -f "$dest"

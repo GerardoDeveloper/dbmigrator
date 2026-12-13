@@ -27,6 +27,8 @@ smoke_test() {
 # stop_emulator: baja el emulador y descarta su estado (vive en memoria; FR-027).
 stop_emulator() {
   "${compose[@]}" rm -sf -v aws-emulator >/dev/null 2>&1 || true
+  # El volumen guarda el CA y la configuración del emulador: se borra para que la próxima corrida no use un CA viejo.
+  docker volume rm dbmigrator_aws-emulator-state >/dev/null 2>&1 || true
 }
 
 case "${1:-}" in

@@ -26,6 +26,8 @@ case "$1" in
     fetch "https://static.rust-lang.org/rustup/archive/${RUSTUP_VERSION}/${RUST_A}-unknown-linux-gnu/rustup-init" RUSTUP
     # rustup-init decide qué hacer según el nombre con el que se lo invoca: tiene que llamarse rustup-init.
     mv "$pkg" "$tmp/rustup-init" && chmod +x "$tmp/rustup-init"
+    # El manifiesto del canal tiene que ser el fijado: rustup verifica cada componente contra los hashes que lista.
+    fetch-verified.sh "https://static.rust-lang.org/dist/channel-rust-${RUST_VERSION}.toml" "$RUST_MANIFEST_SHA256" "$tmp/channel.toml"
     "$tmp/rustup-init" -y --no-modify-path --profile minimal --default-toolchain "$RUST_VERSION" -c clippy -c rustfmt ;;
   go)
     fetch "https://proxy.golang.org/golang.org/toolchain/@v/v0.0.1-go${GO_VERSION}.linux-${GH_A}.zip" GO

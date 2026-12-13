@@ -48,7 +48,7 @@ jobs:
             echo "has-windows=$(flag test -f .nvmrc -a -f drivers/go/go.mod -a -f src-tauri/rust-toolchain.toml -a -f scripts/ci/verify-windows.ps1)"
             # test-aws se activa cuando existe el target y el RPM de AWS Emulator ya está fijado (sin el marcador
             # pendiente.invalid en docker/aws-emulator/Dockerfile); fijarlo es tarea de una persona (015 T021).
-            echo "has-aws=$(flag sh -c "grep -q '^test-aws:' Makefile && ! grep -q 'pendiente.invalid' docker/aws-emulator/Dockerfile")"
+            echo "has-aws=$(flag sh -c "grep -q '^test-aws:' Makefile && ! grep -Eq '^ARG AWS_EMULATOR_RPM_URL_[A-Z0-9_]+=.*pendiente\\.invalid' docker/aws-emulator/Dockerfile")"
           } >> "$GITHUB_OUTPUT"
 
   workflows-lint:
@@ -122,7 +122,7 @@ jobs:
           persist-credentials: false
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: make verify dentro del contenedor de desarrollo
-        run: docker compose -f docker/compose.yaml run --rm dev make verify
+        run: DBM_UID="$(id -u)" DBM_GID="$(id -g)" docker compose -f docker/compose.yaml run --rm dev make verify
 
   integration:
     name: Integración contra servidores endurecidos
