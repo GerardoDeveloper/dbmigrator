@@ -1,0 +1,39 @@
+# Actualizaciones de dependencias. La espera (cooldown) evita tomar versiones recién publicadas,
+# que es cuando suelen detectarse los paquetes comprometidos (OWASP Top 10:2025 A03).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    groups:
+      actions: { patterns: ["*"] }
+
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    open-pull-requests-limit: 10
+    groups:
+      angular: { patterns: ["@angular/*", "@angular-eslint/*"] }
+      dev-tooling: { dependency-type: development }
+
+  - package-ecosystem: gomod
+    directory: /drivers/go
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+
+  - package-ecosystem: gradle
+    directory: /drivers/jvm
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+
+  - package-ecosystem: cargo
+    directory: /src-tauri
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+
+  - package-ecosystem: docker
+    directories: ["/docker/dev", "/docker/hardened/*"]
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }

@@ -1,0 +1,38 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(make verify)",
+      "Bash(make test-unit:*)",
+      "Bash(make test-integration:*)",
+      "Bash(make test-hardened:*)",
+      "Bash(make test-e2e:*)",
+      "Bash(make dev-web:*)",
+      "Bash(make aws-emulator-up)",
+      "Bash(docker compose logs:*)",
+      "Bash(docker compose ps:*)",
+      "Bash(git diff:*)",
+      "Bash(git status)",
+      "Task(verify-runner)",
+      "Task(test-breaker)",
+      "Task(code-reviewer)",
+      "Task(doc-writer)",
+      "Task(doc-writer-arquitectura)",
+      "Task(Explore)",
+      "Bash(make test-aws:*)",
+      "Task(general-purpose)"
+    ],
+    "deny": [
+      "Bash(git push --force:*)",
+      "Bash(git tag:*)",
+      "Bash(gh release:*)",
+      "Bash(scripts/ci/publish-aws.sh:*)",
+      "Bash(terraform apply:*)",
+      "Bash(minisign:*)",
+      "Bash(signtool:*)",
+      "Bash(gpg --sign:*)",
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(./infra/aws/terraform.tfvars)"
+    ]
+  }
+}

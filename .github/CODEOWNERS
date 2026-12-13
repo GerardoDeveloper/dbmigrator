@@ -1,0 +1,7 @@
+# Una persona (no un agente) aprueba cambios en el pipeline, la infraestructura y la seguridad (NC-011.6).
+# REEMPLAZAR «@REEMPLAZAR-USUARIO» por el usuario de GitHub del responsable antes de activar la regla.
+/.github/            @REEMPLAZAR-USUARIO
+/infra/              @REEMPLAZAR-USUARIO
+/scripts/ci/         @REEMPLAZAR-USUARIO
+/docs/SECURITY.md    @REEMPLAZAR-USUARIO
+/.specify/memory/    @REEMPLAZAR-USUARIO
