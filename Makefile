@@ -14,11 +14,11 @@ RUN_DEV = $(HOST_USER) $(COMPOSE) run --rm dev make $@ $(FORWARD_VARS)
 DB_SERVICES := postgres mysql mariadb sqlserver
 
 .DEFAULT_GOAL := help
-.PHONY: help verify test-unit test-integration test-hardened test-e2e test-mutation test-aws aws-emulator-up dev-web bench db-up docs build-linux
+.PHONY: help verify test-unit test-integration test-hardened test-e2e test-mutation test-aws aws-emulator-up dev dev-web bench db-up docs build-linux build-windows test-legacy-sqlserver
 
 help: ## Lista los targets
 	@printf 'Targets de DBMigrator (todo corre en Docker; ver docker/compose.yaml):\n\n'
-	@printf '  %-18s %s\n' \
+	@printf '  %-22s %s\n' \
 	  verify 'Controles de la etapa: actionlint, terraform, shellcheck, lecciones y lo que exista del producto' \
 	  test-unit 'Pruebas unitarias (pendiente: 001 T006/T008)' \
 	  test-integration 'Pruebas de integración contra los motores (pendiente)' \
@@ -27,11 +27,14 @@ help: ## Lista los targets
 	  test-mutation 'Pruebas de mutación (pendiente: 015 T010)' \
 	  test-aws 'Prueba de humo contra AWS Emulator, nunca AWS real (015 T021)' \
 	  aws-emulator-up 'Levanta AWS Emulator en 127.0.0.1:9297 (015 T021)' \
+	  dev 'App de escritorio con tauri dev y los sidecars core y engine (pendiente: 012 T001-T002, 015 T003/T028)' \
 	  dev-web 'Angular con IPC simulado en 127.0.0.1:4200 (pendiente: 015 T022)' \
 	  bench 'Benchmarks (pendiente)' \
 	  db-up 'Levanta PostgreSQL, MySQL, MariaDB y SQL Server 2022 de prueba' \
 	  docs 'Genera la documentación (pendiente: 015 T020)' \
-	  build-linux 'Compila los binarios Linux sobre Ubuntu 22.04 (pendiente: feature 012)' \
+	  build-linux 'Instaladores Linux sin firmar sobre Ubuntu 22.04 (pendiente: feature 012)' \
+	  build-windows 'Instalador NSIS sin firmar: nativo en Windows o cargo-xwin experimental (pendiente: 015 T004/T028)' \
+	  test-legacy-sqlserver 'SQL Server 2008-2016 en VM Hyper-V creadas por script, solo Windows (pendiente: 015 T028)' \
 	  help 'Esta lista'
 
 ifneq ($(DBM_IN_CONTAINER),1)
@@ -39,11 +42,11 @@ ifneq ($(DBM_IN_CONTAINER),1)
 
 # test-integration y test-hardened van a necesitar `make db-up` antes (los motores viven en el anfitrión de Docker); se agrega
 # cuando existan las pruebas, para no bajar imágenes de varios GB para un target que hoy falla.
-verify test-unit test-integration test-hardened test-e2e test-mutation bench docs build-linux:
+verify test-unit test-integration test-hardened test-e2e test-mutation bench docs build-linux build-windows:
 	@$(RUN_DEV)
 
-# El servidor de Angular publica su puerto (solo 127.0.0.1:4200) con --service-ports.
-dev-web:
+# El servidor de Angular (127.0.0.1:4200) y, más adelante, noVNC de `make dev` publican sus puertos con --service-ports.
+dev dev-web:
 	@$(HOST_USER) $(COMPOSE) run --rm --service-ports dev make $@
 
 # Motores de prueba (PostgreSQL, MySQL, MariaDB, SQL Server 2022) en el perfil test-integration; puertos solo en 127.0.0.1.
@@ -56,6 +59,11 @@ aws-emulator-up:
 
 test-aws:
 	@bash scripts/dev/aws-emulator.sh test
+
+# Corre en el anfitrión Windows con Hyper-V (no en Docker): crea las VM de SQL Server 2008-2016 por script con ediciones
+# gratuitas (FR-036, docs/docker-excepciones.md).
+test-legacy-sqlserver:
+	@bash scripts/dev/pending.sh $@ "015 T028 (VM Hyper-V por script con SQL Server Express/Developer e ISOs de evaluación de Windows Server)"
 
 else
 # ---- Dentro del contenedor: corren directo ----
@@ -73,6 +81,8 @@ test-e2e:
 	@bash scripts/dev/pending.sh $@ "015 T011 y T022 (tauri-driver y Playwright en el perfil test-e2e)"
 test-mutation:
 	@bash scripts/dev/pending.sh $@ "015 T010 (mutación por lenguaje)"
+dev:
+	@bash scripts/dev/pending.sh $@ "012 T001 y T002 (src-tauri/ y los sidecars core y engine) y 015 T003/T028 (noVNC)"
 dev-web:
 	@bash scripts/dev/pending.sh $@ "015 T022 (Angular con IPC simulado) sobre el renderer de la feature 010"
 bench:
@@ -81,9 +91,11 @@ docs:
 	@bash scripts/dev/pending.sh $@ "015 T020 (esqueleto de documentación) y T008 (check:docs)"
 build-linux:
 	@bash scripts/dev/pending.sh $@ "la feature 012 (shell Tauri en src-tauri/)"
+build-windows:
+	@bash scripts/dev/pending.sh $@ "015 T004 (cargo-xwin, experimental) y T028; el camino principal es el PC Windows del usuario"
 
-# Estos tres necesitan Docker del anfitrión: dentro del contenedor no tienen sentido.
-db-up aws-emulator-up test-aws:
+# Estos necesitan el anfitrión (Docker o Hyper-V): dentro del contenedor no tienen sentido.
+db-up aws-emulator-up test-aws test-legacy-sqlserver:
 	@echo "make $@ corre en el anfitrión (necesita Docker): ejecutalo fuera del contenedor dev." >&2; exit 1
 
 endif

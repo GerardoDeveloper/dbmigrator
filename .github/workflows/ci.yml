@@ -46,7 +46,9 @@ jobs:
             echo "has-code=$(flag test -f Makefile -a -f docker/compose.yaml)"
             echo "has-app=$(flag test -f Makefile -a -f package.json -a -f src-tauri/Cargo.toml)"
             echo "has-windows=$(flag test -f .nvmrc -a -f drivers/go/go.mod -a -f src-tauri/rust-toolchain.toml -a -f scripts/ci/verify-windows.ps1)"
-            echo "has-aws=$(flag grep -q '^test-aws:' Makefile)"
+            # test-aws se activa cuando existe el target y el RPM de AWS Emulator ya está fijado (sin el marcador
+            # pendiente.invalid en docker/aws-emulator/Dockerfile); fijarlo es tarea de una persona (015 T021).
+            echo "has-aws=$(flag sh -c "grep -q '^test-aws:' Makefile && ! grep -q 'pendiente.invalid' docker/aws-emulator/Dockerfile")"
           } >> "$GITHUB_OUTPUT"
 
   workflows-lint:

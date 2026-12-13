@@ -2,7 +2,7 @@
 
 > Ayuda memoria para el próximo agente. Leelo **antes** que cualquier otro archivo y actualizalo **al terminar** cada sesión: reescribí las secciones con el estado nuevo (no agregues historia; la historia va en `REVISION.md` y `docs/PROGRESS.md`). Mantenelo en una pantalla.
 
-**Última actualización**: 2026-12-13 · **Fase del proyecto**: especificación completa y auditada; todavía no hay código.
+**Última actualización**: 2026-12-13 · **Fase del proyecto**: Etapa 0 en curso; entorno Docker y spikes hechos en Linux x64, todavía sin código de producto.
 
 ## Objetivo
 
@@ -16,12 +16,11 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 
 ## Dónde me quedé
 
-- Especificación cerrada: features 001 a 015, **constitución 1.6.2** y 99 aclaraciones (`NC-x.y`) todas resueltas.
-- **Auditoría integral hecha (2026-12-13)** y aplicadas sus correcciones: detalle en `REVISION.md` (última sección) y `docs/DECISIONS.md`.
-- `ROADMAP.md` reordenado por dependencias reales; MongoDB obligatorio en la Etapa 10; Etapa 11 con tareas propias.
-- CI/CD corregido (ramas, `release.yml`, nightly, activación por job, `test-aws`, guarda de AWS). actionlint, zizmor, shellcheck y `terraform validate` pasan, corridos **fuera** del contenedor `dev` (todavía no existe).
-- **Costo cero y validación local** (decisión del usuario): todo corre en su PC; GitHub solo versiona (rama `gerardo`) y Actions es un espejo con ~2.000 min/mes (015 FR-036, `docs/ci-cd.md`). Certificado y cuenta de AWS recién antes del primer release público.
-- **Próxima etapa: la 0 de `ROADMAP.md`**. El hilo «Arrancar la Etapa 0» trabaja en `docker/`, `Makefile` y spikes.
+- Especificación cerrada y auditada (constitución 1.6.2). Rama de trabajo: **`gerardo`** (regla en `CLAUDE.md`, «Git y flujo de ramas»).
+- **Entorno (015 T001, T002, T005)**: contenedor `dev` (Ubuntu 22.04, toolchains con hash en `docker/dev/tools.lock`), `docker/compose.yaml` con sus siete perfiles, `Makefile` con todos los targets de T002 (los que necesitan código todavía fallan a propósito diciendo qué tarea los habilita) y `docs/docker-excepciones.md` con el sustituto local de cada excepción (FR-036).
+- **`make verify` en Docker pasa** (actionlint, terraform, shellcheck, control de lecciones). Acá terraform necesitó un espejo local del proveedor (L-001); en CI usa el registro real.
+- **Spikes hechos en Linux x64**: 012 S1–S6 (ADR-0005 a 0010; S7 = sección «Validación por spikes» en ADR-0002), 011 T001/T003/T024 (ADR-0011 a 0013), 014 T002/T003 (ADR-0014, 0015). Todos «Propuesto»: falta que Gerardo los acepte y las corridas de Windows, ARM64 y SQL Server 2008 R2 (scripts listos en cada `spikes/*/README.md`).
+- **AWS Emulator**: Dockerfile y servicio listos, pero el RPM no está fijado (este entorno no llega a `downloads.aws.com`). El job `test-aws` de CI queda apagado hasta fijarlo.
 
 ## Archivos en uso
 
@@ -33,8 +32,10 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 | `.specify/memory/supersede.md` | Índice de precedencia: qué texto viejo quedó reemplazado |
 | `ROADMAP.md` | Etapas, orden y criterios de salida |
 | `CLAUDE.md` | Reglas para agentes |
-| `docs/DECISIONS.md` | Índice de ADRs (0002 Tauri, 0003 Java, 0004 CI/CD, 0005 enmiendas 1.6.x) y decisiones de alcance |
-| `docs/PROGRESS.md` | Bitácora con la salida real de `make verify` (vacía) |
+| `docs/DECISIONS.md` | Índice de ADRs (0002 Tauri, 0003 Java, 0004 CI/CD, 0005–0015 spikes de la Etapa 0, 0016 enmiendas 1.6.x) y decisiones de alcance |
+| `docs/PROGRESS.md` | Bitácora con la salida real de `make verify` |
+| `Makefile`, `docker/`, `scripts/dev/` | Entorno de la Etapa 0; `make help` lista los targets |
+| `spikes/` | Código y resultados de los spikes (no es producto: `verify` no lo incluye) |
 | `docs/ci-cd.md` | Workflows, controles de seguridad y puesta en marcha |
 | `specs/011-drivers-nativos-go-rust/asignacion-de-lenguajes.md` | Qué lenguaje va en cada componente y motor |
 | `REVISION.md` | Historial de cambios a la especificación, solo para agregar al final |
@@ -43,13 +44,10 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 
 ## Qué cambió (última sesión)
 
-- **Auditoría**: ≈95 hallazgos entre features, constitución, ROADMAP, `CLAUDE.md` y CI. Se aplicaron los que no cambian el objetivo.
-- **Constitución 1.6.2** (parche de redacción, ADR-0016): Java/Javadoc en el Art. IX, regla de privacidad en el Art. V, precedencia aclarada.
-- **Ramas**: los agentes suben a `gerardo`; Gerardo fusiona a `develop`; `master` es estable y de ahí salen los tags. CI escucha las tres.
-- **Privacidad**: la regla del `User-Agent` rige para agentes y para la app (015 FR-035, T026).
-- **015**: tareas nuevas T025 (FR-034), T026 (FR-035) y T027 (secretos y escáneres); T002 suma `db-up`, `docs` y `build-linux`.
-- **Features 001–014**: sin MVP, sin restos de Electron, Rust-driver, `tedious` ni OCI; «Salida» por fase; tareas de MongoDB y dBase/FoxPro en 013; 001 T055–T058 para la Etapa 11.
-- **CI/CD**: ver la fila 2026-12-13 de `docs/DECISIONS.md`; nuevo `scripts/ci/aws-guard.sh`, `.github/actionlint.yaml` y `.gitignore`.
+- Entorno Docker, `Makefile` y `docs/docker-excepciones.md` (ver arriba). `infra/aws/.terraform.lock.hcl` versionado.
+- `ci.yml`: `has-aws` exige además que el RPM de AWS Emulator esté fijado (sin `pendiente.invalid`).
+- `CLAUDE.md`: sección «Git y flujo de ramas» (todo a `gerardo`) y lecciones L-002 a L-008; L-001 sube a 2.
+- ADR-0005 a ADR-0015 nuevos; ADR-0002 con la validación por spikes; filas nuevas en `docs/DECISIONS.md`, incluidas las decisiones abiertas para Gerardo.
 
 ## Qué falló y por qué
 
@@ -57,30 +55,22 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 
 | Sección del proyecto | Archivo o carpeta | Qué falló | Por qué | Qué hacer |
 |---|---|---|---|---|
-| CI/CD: validación de workflows | `.github/workflows/*.yml` | actionlint marcaba las etiquetas `bench` y `hyperv` | Son runners propios y no estaban declarados | Resuelto con `.github/actionlint.yaml`. Repetir actionlint y zizmor dentro del contenedor `dev` al cerrar la Etapa 0 (L-001) |
-| Infraestructura (AWS) | `infra/aws/*.tf` | `terraform init` no llegaba a `registry.terraform.io` | La red del entorno del agente lo bloquea | Validado con un espejo local del provider (aws 6.75.0): válido. Repetir dentro de `dev` y versionar `.terraform.lock.hcl` en la Etapa 0 |
-| CI/CD: release | `.github/workflows/release.yml` | Llamaba a CI con `uses: $/…` (ruta inválida) y los triggers usaban `main`, que no existe | Error de redacción al crear los workflows | Corregido; no queda acción |
-| Permisos de agentes | `.claude/settings.json` | El modo automático bloqueó ampliar los permisos | Un agente no cambia sus propios permisos sin aprobación | Aprobado por Gerardo el 2026-12-13 y aplicado; no queda acción |
-| CI/CD: release | `scripts/ci/` | Faltan `build-release.sh`, `verify-windows.ps1`, `legacy-sqlserver.ps1` y `make-updater-manifest.mjs` | Dependen del código real | Crearlos en la Etapa 1 (tabla de entradas faltantes en `docs/ci-cd.md`) |
-| CI/CD: seguridad | `.github/workflows/security.yml` | CodeQL de Go, Java y Rust va a fallar mientras no haya código | No tiene activación por lenguaje | Agregar `detect` por lenguaje cuando se active en la Etapa 0 |
-
-**Secciones sin fallas** (verificadas en la última sesión):
-- Workflows: actionlint 1.7.12 y zizmor 1.33.1 sin hallazgos.
-- Scripts de CI: `bash -n` y shellcheck sin hallazgos; `aws-guard.sh` probado (rechaza destino real y `localhost.evil.com`, acepta emulador y `production`).
-- Terraform: `terraform validate` válido.
-- Especificación: enlaces relativos de todos los `.md` resuelven (0 rotos); ningún archivo congelado modificado.
+| Infraestructura (AWS) | `infra/aws/` vía `make verify` | `terraform init` no llega a `registry.terraform.io` | El proxy del entorno del agente no resuelve ese host | Verificado con espejo local (`TF_CLI_CONFIG_FILE`). En CI y en la PC de Gerardo usa el registro real (L-001) |
+| Docker: AWS Emulator | `docker/aws-emulator/Dockerfile` | No se pudo fijar el RPM ni correr `make test-aws` | `downloads.aws.com`, la API de GitHub de ese repo y `public.ecr.aws` no son alcanzables desde acá | Persona: bajar los RPM LTS versionados, fijar URL y SHA-256 (`docker/aws-emulator/README.md`) y correr `make test-aws` |
+| Docker: imagen `dev` | `docker/dev/install-tool.sh`, `docker/aws-emulator/Dockerfile` | `rustup-init` con otro nombre y `ADD --checksum` con ARG vacío | rustup decide por el nombre del ejecutable; BuildKit resuelve `ADD` antes de los `RUN` | Corregido (L-007) |
+| Entorno del agente | Docker del host | «No space left on device» en builds de spikes | Imágenes y volúmenes de los spikes llenaron el disco | Limpieza hecha; mirar `docker system df` antes (L-008) |
+| Spikes 012 S1 | `spikes/012-shell/` | Binario de 24.04 no arranca en 22.04 | Piso de glibc de la máquina de build | `dev` sobre 22.04 (L-002) |
+| Spikes 011 T001/T003 | `spikes/011-go/` | EOF en TLS legacy y drivers que subían de versión solos | Defaults de Go ≥ 1.22/1.23 y `go mod tidy` | `GODEBUG` explícito y pines con `go get mod@vX` (L-005) |
+| Spikes 014 T003 | `spikes/014-java/` | Los cargadores de ojdbc no se descargan | ojdbc ancla su cargador (MBean y ejecutor estático) | Cargador por jar con vida de proceso (L-006); afecta 014 T007 |
+| Pendientes de persona | `spikes/*/README.md` | Windows, ARM64, Debian/Fedora y SQL Server 2008 R2 sin correr | No hay ese hardware ni acceso a esos espejos acá | Correr los scripts listos y devolver los `results/` |
+| CI/CD: release | `scripts/ci/` | Faltan `build-release.sh`, `verify-windows.ps1`, `legacy-sqlserver.ps1` y `make-updater-manifest.mjs` | Dependen del código real | Crearlos en la Etapa 1 |
 
 ## Siguientes pasos
 
-1. **Persona responsable (no un agente)**:
-   - Aplicar `infra/aws/` con Terraform.
-   - Crear los environments `production` (con revisor obligatorio) y `release-build` (con las claves de firma).
-   - Reemplazar `@REEMPLAZAR-USUARIO` en `.github/CODEOWNERS`.
-   - Etapa 0 sin costo: crear las claves GPG y del updater, preparar la PC con Hyper-V (SQL Server Developer/Express e ISOs de evaluación) y registrar las PCs propias como runners. El certificado Authenticode y la cuenta de AWS de `infra/aws/` se compran o abren antes del primer release público.
-2. **Etapa 0, entorno**: 015 T001–T005 y T021 (AWS Emulator; confirmar CloudFront y RDS). Crea `docker/dev/Dockerfile`, `docker/compose.yaml` con sus perfiles y el `Makefile` con `verify`, `test-unit`, `test-integration`, `test-hardened`, `test-e2e`, `test-mutation`, `test-aws`, `aws-emulator-up`, `dev-web` y `bench`.
-3. **Etapa 0, spikes**: 012 S1–S7; 011 T001, T003 y T024; 014 T002 y T003. Cada uno se cierra con un ADR en `docs/DECISIONS.md`.
-4. Repetir actionlint, zizmor y `terraform validate` dentro del contenedor `dev` (L-001).
-5. Al cerrar la Etapa 0, seguir con la Etapa 1 de `ROADMAP.md` (001 + 012 + 015).
+1. **Gerardo (persona)**: revisar y aceptar o corregir los ADR-0005 a 0015 y las decisiones abiertas de `docs/DECISIONS.md` (formato Linux del updater, `Channel` core→UI, cargador de `ojdbc`, PAC del updater); fijar el RPM de AWS Emulator; correr los scripts de Windows, ARM64 y SQL Server 2008 R2 de `spikes/*/README.md`; revisión legal de JCC, Teradata y ojdbc; claves GPG y del updater; PC con Hyper-V.
+2. **Agente, resto de la Etapa 0**: 015 T003 (noVNC), T004 (NSIS con `cargo-xwin`), T021 completa (fidelidad de publish/rollback/terraform contra el emulador), T024 (prueba de `verify-runner` con falla sembrada) y T028; `code-reviewer` sobre `docker/`, `Makefile` y `scripts/dev/`; zizmor dentro de `dev`.
+3. Cerrar los ADR con los resultados que devuelva Gerardo y pasar la Etapa 0 a «cerrada» en `docs/PROGRESS.md`.
+4. Después, la Etapa 1 de `ROADMAP.md` (012 Fase 1 → 001 Fases 0–1 → 015 → 012 Fases 2–3).
 
 ## Recordatorios para agentes
 

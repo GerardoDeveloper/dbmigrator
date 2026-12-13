@@ -271,3 +271,10 @@ La lista consolidada está en `README.md`.
 - Workflows: nightly semanal (domingo); job de Windows solo en `develop`, `master`, tags y manual; integración y E2E no corren en push a `gerardo`; un push nuevo a `gerardo` cancela la corrida anterior.
 - `docs/ci-cd.md`, `ESTADO-VIGENTE.md` y `ANALISIS-DE-BRECHAS.md` (0.4) actualizados. ADR de las enmiendas renumerado a ADR-0016.
 
+
+## 2026-12-13 — Etapa 0: entorno Docker y spikes
+
+- 015 T001/T002/T005: contenedor `dev`, `compose.yaml`, `Makefile` (con `dev`, `build-windows` y `test-legacy-sqlserver`) y `docs/docker-excepciones.md` (con la sección de FR-036).
+- ADR-0002: sección «Validación por spikes» (012 S7). ADR-0005 a ADR-0015 nuevos (Propuesto).
+- `ci.yml`: `has-aws` requiere el RPM de AWS Emulator fijado. `infra/aws/.terraform.lock.hcl` versionado.
+- `CLAUDE.md`: lecciones L-002 a L-008; L-001 pasa a 2.
