@@ -1,0 +1,11 @@
+== sidecar instalado (/usr/bin/dbm-node + recursos)
+{"type":"hello","node":"v24.21.0","arch":"x64","platform":"linux","sqlite":{"ok":true,"version":"3.54.1"},"pid":26}
+{"type":"heartbeat","seq":1,"ts":1797192810845}
+== dbm-node no depende de libs fuera de glibc/libstdc++:
+linux-vdso.so.1 libdl.so.2 libstdc++.so.6 libm.so.6 libgcc_s.so.1 libpthread.so.0 libc.so.6 /lib64/ld-linux-x86-64.so.2 
+== AppImage: ¿lleva WebKitGTK adentro?
+squashfs-root/usr/share/doc/libwebkit2gtk-4.1-0
+squashfs-root/usr/lib/libwebkit2gtk-4.1.so.0
+AppImage extraída: 373M
+== runtime de AppImage usado
+617aa77314d57c8b8e4fae9c3f0b35af7b30d5529cb69e98f64f92510ed98a46

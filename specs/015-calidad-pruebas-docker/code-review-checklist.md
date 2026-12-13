@@ -1,0 +1,43 @@
+# Lista de revisión de código
+
+> Para el agente `code-reviewer` y cualquier persona que revise. Al implementarse la feature 015 se copia a `docs/code-review-checklist.md`. Complementa el Anexo D del texto fuente (§25.4).
+
+## 1. Diseño y simplicidad
+- ¿Resuelve el problema con el diseño más simple que funciona? ¿Hay abstracciones, capas o patrones sin un problema concreto detrás?
+- ¿Respeta la arquitectura hexagonal y la matriz de imports (§4.2)?
+- ¿Cada clase o módulo tiene una sola responsabilidad (S)? ¿Se extiende sin modificar lo existente (O)? ¿Las implementaciones son intercambiables (L)? ¿Las interfaces son chicas (I)? ¿Depende de abstracciones, inyectadas por constructor (D)?
+
+## 2. Clean Code
+- Nombres en inglés que revelan intención; sin abreviaturas crípticas.
+- Límites: funciones ≤ 40 líneas y ≤ 3 parámetros, complejidad ≤ 10, archivos ≤ 300 líneas, anidamiento ≤ 3.
+- Sin código muerto, duplicado ni comentado; sin `TODO` en una tarea cerrada.
+
+## 3. Comentarios y documentación
+- Español de Argentina (`es-AR`, con voseo), simple y claro; explican el porqué, no repiten el código.
+- Cada función documentada (contrato, errores, efectos, invariantes).
+- Escrita solo por los agentes `doc-writer` (Haiku) o `doc-writer-arquitectura` (Sonnet), nunca Opus ni Fable (declarado en el PR). Los registros de trabajo (`handoff.md`, lecciones, `PROGRESS.md`) están fuera de esta regla (Art. XVII, 1.6.1).
+
+## 4. Errores
+- Errores esperados como `Result`/valores; nada de `catch` vacío; mensajes útiles sin secretos.
+- Condiciones excepcionales manejadas (OWASP Top 10:2025 A10).
+
+## 5. Seguridad
+- Entradas validadas en el borde (Zod/Protobuf); consultas parametrizadas; rutas normalizadas.
+- Secretos nunca en logs, trazas ni errores; credenciales solo donde la arquitectura lo permite.
+- Dependencias nuevas justificadas, con licencia permitida (NC-001.13) y sin vulnerabilidades conocidas.
+- **AWS solo por el emulador** (FR-026): ninguna prueba ni script llama a una cuenta real; los scripts de `scripts/ci/` se niegan a correr fuera del emulador o del environment `production`.
+- **Sin email ni datos personales** del usuario en el `User-Agent`, en cabeceras, URL o cuerpo de peticiones a servicios externos (FR-035); el cliente se identifica como `DBMigrator/<versión>`.
+
+## 6. Pruebas
+- Informe de `test-breaker` sin fallos abiertos; categorías de FR-011 cubiertas.
+- Pruebas deterministas; ninguna debilitada o borrada sin justificación.
+- Pruebas de migración en `test-hardened`.
+- **Evidencia del ciclo de autocorrección** (SC-007): la entrada de `docs/PROGRESS.md` trae el comando, el código de salida, la ruta `reports/verify/<fecha-hora>.log` y los intentos usados; si el cambio toca la UI, la consola de Chrome quedó sin errores ni advertencias nuevas (captura y `axe-core` incluidos). Sin esa evidencia, no se aprueba.
+
+## 8. Veredicto «rehacer» (FR-034)
+- Corresponde **rehacer** (no una lista de arreglos) si el problema es de diseño: parche para una entrada puntual, `catch` que traga el error, espera o reintento que esconde una carrera, `as`/`any`/`unwrap` para callar al compilador, regla apagada, código duplicado, el mismo componente con 3 correcciones o más, `test-breaker` con fallas en 3 categorías de FR-011 o más en una ronda, o un autor que no puede explicar en dos oraciones por qué funciona.
+- No corresponde si es un nombre, un comentario, el formato, un caso de prueba que faltaba o una falla puntual con causa clara.
+- Se rehace una sola vez por tarea; si la segunda versión también sale mediocre, se pide ayuda a una persona. Las pruebas y la especificación no se descartan.
+
+## 7. Rendimiento y memoria
+- Memoria acotada respecto del volumen (Art. IV); sin cargar tablas completas en memoria.

@@ -1,0 +1,25 @@
+# T002 linux-x64 2026-12-13 openjdk version "25.0.5.1" 2026-11-17 LTS
+jdeps --print-module-deps: java.base,java.desktop,java.management,java.rmi,java.scripting,java.sql.rowset,jdk.net,jdk.security.jgss,jdk.unsupported
+módulos agregados a mano (TLS por servicio): jdk.crypto.ec
+tamaño runtime jlink (bytes): 65874165
+tamaño JDK completo (bytes):  263610074
+tamaño jars de drivers (bytes): 16015818
+tamaño runtime jlink + CDS por defecto (bytes): 95058165
+tamaño caché AOT (bytes): 23154688
+A JVM vacía (sin cargar drivers) | pared_ms crudos: 124 117 111 111 118 115 118 116 105 107 113
+A JVM vacía (sin cargar drivers) | MEDIANA pared_ms=115 rss_tras_cargar_kb=44428 rss_reposo_kb=45088
+B 4 drivers, sin AOT | pared_ms crudos: 267 260 235 236 255 234 236 243 248 242 257
+B 4 drivers, sin AOT | MEDIANA pared_ms=243 rss_tras_cargar_kb=69768 rss_reposo_kb=69992
+A2 JVM vacía, runtime con CDS por defecto | pared_ms crudos: 54 49 48 47 49 60 49 50 56 53 53
+A2 JVM vacía, runtime con CDS por defecto | MEDIANA pared_ms=50 rss_tras_cargar_kb=44160 rss_reposo_kb=44540
+B2 4 drivers, sin AOT, runtime con CDS por defecto | pared_ms crudos: 173 165 158 199 158 164 157 160 156 156 162
+B2 4 drivers, sin AOT, runtime con CDS por defecto | MEDIANA pared_ms=160 rss_tras_cargar_kb=68720 rss_reposo_kb=68900
+C 4 drivers, con AOT | pared_ms crudos: 124 103 106 101 91 92 98 96 98 93 98
+C 4 drivers, con AOT | MEDIANA pared_ms=98 rss_tras_cargar_kb=57716 rss_reposo_kb=60552
+D 4 drivers, AOT + SerialGC + Xmx256m | pared_ms crudos: 94 93 90 87 87 100 101 95 100 90 88
+D 4 drivers, AOT + SerialGC + Xmx256m | MEDIANA pared_ms=93 rss_tras_cargar_kb=55992 rss_reposo_kb=58272
+RESULT {"drivers":4,"loadMs":47,"rssAfterLoadKb":57572,"rssIdleKb":58036,"java":"25.0.5.1+2-LTS"}
+# Tamaños comprimidos (tar.gz, bytes; el runtime ya viene comprimido con zip-6 de jlink):
+# runtime jlink: 40074522
+# jars de drivers: 14826528
+# caché AOT: 6064481

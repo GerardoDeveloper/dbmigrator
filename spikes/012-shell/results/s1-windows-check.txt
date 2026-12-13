@@ -1,0 +1,9 @@
+info: downloading 2 components
+== cargo check --target x86_64-pc-windows-msvc
+warning: dbm-spike-shell@0.0.1: GNU compiler is not supported for this target
+warning: dbm-spike-shell@0.0.1: GNU compiler is not supported for this target
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.74s
+== cargo check --target aarch64-pc-windows-msvc
+warning: dbm-spike-shell@0.0.1: GNU compiler is not supported for this target
+warning: dbm-spike-shell@0.0.1: GNU compiler is not supported for this target
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.76s

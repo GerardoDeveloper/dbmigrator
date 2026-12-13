@@ -1,0 +1,43 @@
+# Vuelve a apuntar el manifiesto del updater a una versión anterior ya publicada.
+# No borra nada: los artefactos de cada versión son inmutables en el bucket.
+name: Rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Versión publicada a la que se vuelve (ej. v1.2.3)"
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  rollback:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Validar el formato de la versión
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Versión inválida: $VERSION"; exit 1; }
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_RELEASE_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: dbmigrator-rollback
+      - name: Reapuntar latest.json
+        env:
+          DBM_DEPLOY_ENVIRONMENT: production
+          BUCKET: ${{ vars.RELEASES_BUCKET }}
+          DISTRIBUTION_ID: ${{ vars.CLOUDFRONT_DISTRIBUTION_ID }}
+          VERSION: ${{ inputs.version }}
+        run: ./scripts/ci/publish-aws.sh --rollback

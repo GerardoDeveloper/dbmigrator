@@ -1,0 +1,2 @@
+{"schema":"dbm-spike-t003/v1","engine":"mongodb","driver":"mongo-driver/v2","driver_version":"v2.3.1","server_version":"4.0.28","case":"connect-and-roundtrip","ok":true,"detail":{"decimal128":"12345678901234567890.123456789","int64":"9223372036854775807","wire_max":"\u003cnil\u003e"}}
+{"schema":"dbm-spike-t003/v1","engine":"mongodb","driver":"mongo-driver/v1","driver_version":"v1.17.9","server_version":"4.0.28","case":"connect-and-roundtrip","ok":true,"detail":{"decimal128":"12345678901234567890.123456789","int64":"9223372036854775807","wire_max":"\u003cnil\u003e"}}

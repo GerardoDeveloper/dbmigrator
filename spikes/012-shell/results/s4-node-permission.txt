@@ -1,0 +1,16 @@
+node v24.21.0
+--- A: lectura de la carpeta del script y del módulo (sin worker, sin hijos, sin addons)
+{"flags":"--permission --allow-fs-read=/work/scripts/node-permission --allow-fs-read=/cache/sidecar-npm","permissionApi":"object","leerEnAllowList":"OK","leerEtcPasswd":"ERR_ACCESS_DENIED","escribirTmp":"ERR_ACCESS_DENIED","spawnEcho":"ERR_ACCESS_DENIED","worker":"ERR_ACCESS_DENIED","addonBetterSqlite3":"OK","redLoopbackConnect":"permitido (falló por: ECONNREFUSED)","stdoutEscritura":"OK","envLectura":"OK","addonLeeFueraDeLaLista":"ERR_DLOPEN_DISABLED"}
+>>> sin archivo nativo fuera de las listas
+--- B: A + --allow-worker
+{"flags":"--permission --allow-fs-read=/work/scripts/node-permission --allow-fs-read=/cache/sidecar-npm --allow-worker","permissionApi":"object","leerEnAllowList":"OK","leerEtcPasswd":"ERR_ACCESS_DENIED","escribirTmp":"ERR_ACCESS_DENIED","spawnEcho":"ERR_ACCESS_DENIED","worker":"OK","addonBetterSqlite3":"OK","redLoopbackConnect":"permitido (falló por: ECONNREFUSED)","stdoutEscritura":"OK","envLectura":"OK","addonLeeFueraDeLaLista":"ERR_DLOPEN_DISABLED"}
+>>> sin archivo nativo fuera de las listas
+--- C: B + --allow-addons (better-sqlite3)
+{"flags":"--permission --allow-fs-read=/work/scripts/node-permission --allow-fs-read=/cache/sidecar-npm --allow-worker --allow-addons","permissionApi":"object","leerEnAllowList":"OK","leerEtcPasswd":"ERR_ACCESS_DENIED","escribirTmp":"ERR_ACCESS_DENIED","spawnEcho":"ERR_ACCESS_DENIED","worker":"OK","addonBetterSqlite3":"OK","redLoopbackConnect":"permitido (falló por: ECONNREFUSED)","stdoutEscritura":"OK","envLectura":"OK","addonLeeFueraDeLaLista":"ERR_ACCESS_DENIED","addonEscribeFueraConAttach":"OK"}
+>>> archivo creado FUERA de las listas por el addon nativo: /var/tmp/native-escape-probe.db
+--- D: C + --allow-child-process (engine lanza drivers)
+{"flags":"--permission --allow-fs-read=/work/scripts/node-permission --allow-fs-read=/cache/sidecar-npm --allow-worker --allow-addons --allow-child-process","permissionApi":"object","leerEnAllowList":"OK","leerEtcPasswd":"ERR_ACCESS_DENIED","escribirTmp":"ERR_ACCESS_DENIED","spawnEcho":"OK","worker":"OK","addonBetterSqlite3":"OK","redLoopbackConnect":"permitido (falló por: ECONNREFUSED)","stdoutEscritura":"OK","envLectura":"OK","addonLeeFueraDeLaLista":"ERR_ACCESS_DENIED","addonEscribeFueraConAttach":"OK","hijoNodeHeredaRestricciones":"hereda (denegado)"}
+>>> archivo creado FUERA de las listas por el addon nativo: /var/tmp/native-escape-probe.db
+--- E: D + --allow-fs-write=/tmp
+{"flags":"--permission --allow-fs-read=/work/scripts/node-permission --allow-fs-read=/cache/sidecar-npm --allow-fs-write=/tmp --allow-worker --allow-addons --allow-child-process","permissionApi":"object","leerEnAllowList":"OK","leerEtcPasswd":"ERR_ACCESS_DENIED","escribirTmp":"OK","spawnEcho":"OK","worker":"OK","addonBetterSqlite3":"OK","redLoopbackConnect":"permitido (falló por: ECONNREFUSED)","stdoutEscritura":"OK","envLectura":"OK","addonLeeFueraDeLaLista":"ERR_ACCESS_DENIED","addonEscribeFueraConAttach":"OK","hijoNodeHeredaRestricciones":"hereda (denegado)"}
+>>> archivo creado FUERA de las listas por el addon nativo: /var/tmp/native-escape-probe.db

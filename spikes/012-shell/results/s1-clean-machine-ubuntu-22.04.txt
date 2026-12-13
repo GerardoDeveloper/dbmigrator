@@ -1,0 +1,18 @@
+imagen limpia: Ubuntu 22.04.5 LTS
+sin Node del sistema (el sidecar trae el suyo)
+instalado: db-migrator-spike 0.0.1 con dependencias: libwebkit2gtk-4.1-0, libgtk-3-0
+WebKitGTK: 2.50.4-0ubuntu0.22.04.1 | glibc: 2.35 | Ubuntu 22.04.5 LTS
+serie fria: 10 corridas (ms desde el lanzamiento)
+  main_start             mediana=     42  min=    35  max=    71  n=10
+  setup_done             mediana=    146  min=   116  max=   179  n=10
+  page_load_finished     mediana=    253  min=   191  max=   295  n=10
+  first_heartbeat_rust   mediana=    206  min=   173  max=   315  n=10
+  ui_first_heartbeat     mediana=    378  min=   311  max=   512  n=10
+serie caliente: 10 corridas (ms desde el lanzamiento)
+  main_start             mediana=     23  min=    22  max=    25  n=10
+  setup_done             mediana=     92  min=    87  max=   112  n=10
+  page_load_finished     mediana=    164  min=   155  max=   188  n=10
+  first_heartbeat_rust   mediana=    118  min=   114  max=   140  n=10
+  ui_first_heartbeat     mediana=    315  min=   272  max=   356  n=10
+
+(dbm-spike-shell:4468): dbind-WARNING **: 20:11:52.289: AT-SPI: Error retrieving accessibility bus address: org.freedesktop.DBus.Error.ServiceUnknown: The name org.a11y.Bus was not provided by any .service files

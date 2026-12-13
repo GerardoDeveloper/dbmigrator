@@ -1,0 +1,14 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main-events",
+  "description": "Variante del spike S4 (no se usa en el build normal): permite escuchar eventos pero no emitirlos.",
+  "windows": ["main"],
+  "permissions": [
+    "allow-ping",
+    "allow-subscribe-heartbeat",
+    "allow-report-ready",
+    "allow-inspector-enabled",
+    "core:event:allow-listen",
+    "core:event:allow-unlisten"
+  ]
+}

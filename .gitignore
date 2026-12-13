@@ -1,0 +1,14 @@
+# Salidas de verify-runner y reportes locales (015 FR-033): la evidencia va a docs/PROGRESS.md
+# como ruta y resumen, no como log versionado.
+reports/
+# Secretos y estado local de Terraform (infra/aws): nunca se versionan.
+.env
+.env.*
+infra/aws/terraform.tfvars
+infra/aws/.terraform/
+*.tfstate
+*.tfstate.*
+# Dependencias y builds.
+node_modules/
+dist/
+target/

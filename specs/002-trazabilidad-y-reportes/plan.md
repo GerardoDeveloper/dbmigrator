@@ -1,0 +1,63 @@
+# Plan de implementación: Trazabilidad completa y reportes
+
+**Rama**: `002-trazabilidad-y-reportes` | **Fecha**: 2026-12-12 | **Spec**: [spec.md](spec.md)
+**Depende de**: 001 (puertos, IPC, protocolo, App DB)
+
+## Resumen
+
+Implementar el `TraceStore` (puerto + adaptador SQLite + adaptador SQL genérico), el `TraceWriter` con lotes/journal/`Ack`, el DDL normalizado de §23.3 con triggers *append-only* y cadena HMAC, los casos de uso de reporte (`BuildReport`, `ExportReport`, `VerifyReportSignature`) con sus renderizadores, y las pantallas de Resultados e Historial.
+
+## Contexto técnico
+
+**Lenguaje/versión**: TypeScript estricto
+**Dependencias principales**: `better-sqlite3`, `pino`, Zod 4; PDF: maquetador Rust como proceso hijo del shell (feature 012, FR-015), que recibe el modelo del reporte ya redactado en el mismo esquema JSON que usa el HTML
+**Almacenamiento**: `userData/trace/trace.db` (WAL), archivos rotados `trace-<fecha>.db`, *journal* `trace-journal-<runId>.ndjson`
+**Pruebas**: Vitest `native` (SQLite real con el Node 24.21.0 empaquetado), contract tests del `TraceStore`, E2E de Resultados/Historial, tests de «canarios» para fuga de secretos
+**Tipo de proyecto**: módulo de infraestructura + casos de uso + pantallas Angular
+**Restricciones**: escritor único (main); sin datos de filas ni secretos; HTML del reporte sin scripts ni recursos externos
+
+## Verificación de la constitución
+
+| Principio | Estado | Nota |
+|---|---|---|
+| V. Seguridad | ✅ | Redacción y cifrado de PK sensibles |
+| VI. Trazabilidad | ✅ | Intención previa, `Ack` crítico |
+| VII. Producción | ✅ | NC-002.3 resuelta: `batch` es obligatorio en todos los niveles, con las columnas que necesita la recuperación de commits inciertos |
+| VIII. Pruebas | ✅ | Tests de triggers, cadena HMAC, journal, canarios |
+
+## Estructura de la documentación
+
+```text
+specs/002-trazabilidad-y-reportes/
+├── spec.md · plan.md · quickstart.md · tasks.md
+├── data-model.md                       # §23 completo (DDL, niveles, retención, vistas)
+└── implementation-details/
+    ├── reporte-final.md                # §24
+    └── pantallas-resultados-historial-y-diagnostico.md   # §11.9, §11.10, §15.7
+```
+
+## Estructura del código fuente
+
+```text
+src/application/ports/TraceStore.ts
+src/application/use-cases/reporting/{BuildReport,ExportReport,VerifyReportSignature}.ts
+src/infrastructure/trace-store/sqlite/       # adaptador por defecto + migraciones SQL
+src/infrastructure/trace-store/sql-generic/  # BD externa vía plugin (DdlDialect)
+src/infrastructure/crypto/                   # HMAC, SHA-256
+src/main/ipc/controllers/{reports,history,trace}.ts
+src/renderer/features/{results,history}/
+```
+
+## Decisiones de diseño relevantes
+
+- Catálogos sembrados desde constantes (`RUN_STATUSES`, etc.) con test de coincidencia.
+- Triggers `trg_security_no_update/no_delete` y `trg_transition_no_update` (SQLite); en adaptadores externos, equivalentes por dialecto.
+- Vistas de *read model* (CQRS liviano) para reportes e historial; los casos de uso de escritura no dependen de ellas.
+- Rotación firmada del archivo: el primer `security_event` del nuevo archivo referencia el último HMAC del anterior.
+
+## Seguimiento de complejidad
+
+| Desviación | Por qué se necesita | Alternativa rechazada |
+|---|---|---|
+| Journal local además de SQLite | «No se migran datos sin trazabilidad» ante `trace.db` caído | Abortar el Run perdería el avance |
+| Adaptador SQL genérico | Auditoría corporativa centralizada | Solo SQLite no cubre el requisito opcional de §23.1 |

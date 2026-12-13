@@ -1,0 +1,5 @@
+# Configuración de actionlint: etiquetas de los runners propios (self-hosted) que usa nightly.yml.
+self-hosted-runner:
+  labels:
+    - bench
+    - hyperv

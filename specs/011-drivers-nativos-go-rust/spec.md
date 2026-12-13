@@ -1,0 +1,84 @@
+# Especificación de Feature: Drivers en sidecars Go y Java, decisión por motor y documentación por función
+
+> El directorio conserva el nombre `011-drivers-nativos-go-rust` por historia; Rust ya no es lenguaje de drivers (Art. XII, NC-014.5).
+
+**Rama de feature**: `011-drivers-nativos-go-rust`
+**Creada**: 2026-12-12
+**Estado**: Borrador — **feature añadida después de la conversión; no existe en el spec original v5.1.0** (extiende §2.2, §7.1 y FR-006 de 001)
+**Entrada**: pedido del usuario: investigar los drivers más maduros para bases legacy y el lenguaje en que están escritos; permitir que el agente decida por motor entre TypeScript y un sidecar (Go o Java); revisar la arquitectura para mantenibilidad; exigir documentación en cada función.
+
+> Evidencia: `research.md`. Método de decisión: `decision-framework.md`. Revisión: `architecture-review.md`. Contrato: `contracts/driver-protocol.md`. Documentación: `documentation-standard.md`.
+
+## Escenarios de usuario y pruebas *(obligatorio)*
+
+### Historia 1 — Elegir el lenguaje del driver con criterio y evidencia (P1)
+Como responsable del producto quiero que, para cada motor, el agente compare TS y los sidecars Go y Java con los mismos *gates* y puntaje y deje un ADR, para que la elección sea defendible y revisable.
+
+**Prueba independiente**: para SQL Server legacy el agente produce `docs/adr/drivers/mssql.md` completo (gates G1–G5 con enlaces a evidencia, puntaje, desempate).
+
+**Escenarios**:
+1. **Dado** un motor sin ADR, **cuando** el agente va a escribir su driver, **entonces** primero completa el ADR; sin ADR `verify` falla (`check:forbidden`).
+2. **Dado** un driver que falla un gate, **cuando** se evalúa, **entonces** queda eliminado aunque tenga el mejor puntaje.
+3. **Dado** que el mejor sidecar (Go o Java) supera a TS por 10 puntos o menos, y TS pasó todos los gates, **cuando** se desempata, **entonces** se elige TS y se registra por qué (el costo de un proceso y un protocolo extra es real). Entre sidecars, Go es el valor por defecto si existe un driver Go puro, oficial o mantenido; Java cuando el driver de referencia del fabricante es JDBC tipo 4 y el de Go requiere cgo, cliente nativo, está archivado o no existe (`decision-framework.md`, Paso 3).
+4. **Dado** un motor que funciona en TS sin fallar gates, **cuando** se aplica el marco, **entonces** no se migra.
+
+### Historia 2 — Conectar a un motor legacy con un sidecar (P1)
+Como operador quiero migrar desde un SQL Server 2008 R2 con TLS 1.0 sin cambiar la configuración de mi equipo.
+
+**Prueba independiente**: la suite de conformidad pasa contra el sidecar Go y contra el driver TS con los mismos casos; la conexión legacy respeta las condiciones de la feature 005.
+
+**Escenarios**:
+1. **Dado** el modo heredado desactivado, **cuando** el servidor solo habla TLS 1.0, **entonces** falla con el diagnóstico de 005 y el sidecar no relaja TLS por su cuenta.
+2. **Dado** el modo heredado activado bajo las condiciones de 005, **cuando** se conecta, **entonces** funciona en Windows y Linux (x64 y ARM64) con igual resultado.
+3. **Dado** que el sidecar muere a mitad de una escritura, **cuando** el supervisor lo detecta, **entonces** el resultado se clasifica `commit_uncertain`/`recovery_required`, sin reintento automático.
+
+### Historia 3 — Entender y mantener el código (P1)
+Como desarrollador que llega al proyecto quiero que cada función diga qué garantiza, qué exige y cómo falla.
+
+**Prueba independiente**: `make verify` falla al agregar una función sin documentación en TS, Go, Java y Rust (Rust solo en el shell y el PDF).
+
+**Escenarios**:
+1. **Dado** una función privada sin doc, **cuando** corre `check:docs`, **entonces** falla con archivo y línea.
+2. **Dado** un ejemplo `///` o TSDoc que no compila, **cuando** corre su test de doc, **entonces** falla.
+3. **Dado** un PR, **cuando** se revisa, **entonces** el checklist pregunta si un desarrollador nuevo usaría la función solo con su doc.
+
+## Requisitos *(obligatorio)*
+
+- **FR-001**: Existe un protocolo versionado entre `engine-host` y los sidecars (`contracts/driver-protocol.md`) y una suite de conformidad caja negra única para todos los lenguajes.
+- **FR-002**: Cada motor tiene un ADR de lenguaje con gates G1–G5, puntaje y condición de revisión antes de implementarse su driver.
+- **FR-003**: Go es el sidecar por defecto cuando hay driver Go puro; Java cuando el driver de referencia del fabricante es JDBC tipo 4 (feature 014, ADR-0003). Rust no es sidecar de drivers.
+- **FR-004**: Se permiten como máximo dos lenguajes de sidecar y un binario por lenguaje.
+- **FR-005**: Las credenciales solo viajan en `Connect`; ni `argv`, ni entorno, ni `stderr`, ni archivos. La imposibilidad de garantizar el borrado de memoria se documenta como limitación.
+- **FR-006**: Los sidecars no contienen lógica de negocio, no reintentan y no escriben en `trace.db`.
+- **FR-007**: Toda función, método y *closure* con nombre (público o privado) en TS, Go, Java y Rust lleva documentación según `documentation-standard.md`, y `check:docs` forma parte de `make verify`.
+- **FR-008**: Cada directorio de motor y de sidecar tiene `README.md` con propósito, límites, enlace a su ADR y comando de pruebas.
+- **FR-009**: El protocolo preserva `bigint`, decimales, fechas sin zona, binarios y codificación de texto sin pasar por flotante (Art. III).
+- **FR-010**: Un motor tiene **una** implementación activa de driver; no coexisten TS y sidecar para el mismo motor y versión.
+- **FR-011**: La cadena de suministro de cada sidecar usa dependencias bloqueadas (lockfile), análisis de vulnerabilidades en CI, SBOM y binarios firmados junto con la app.
+- **FR-012**: Cada responsabilidad se asigna según `asignacion-de-lenguajes.md`; las decisiones (estrategia, mapeo, reintentos, clasificación) quedan en TypeScript.
+- **FR-013**: El sidecar Go implementa el bombeo directo (`CopyChunk`) con plan de conversión declarativo de conjunto cerrado y *digest* L1 con la codificación canónica de 008; TS y Go comparten vectores dorados y la suite de conformidad los compara.
+- **FR-014**: Para motores atendidos por el sidecar, el sondeo de conexión (`Probe`) y el túnel SSH se ejecutan en el sidecar; la política de *host keys* se decide y guarda en `core`.
+- **FR-015**: La autenticación integrada de Windows (NC-003.2, aprobada para v1) se implementa para SQL Server en el sidecar Go (`go-mssqldb`: SSPI en Windows; Kerberos o NTLM en Linux), sin credenciales en disco salvo *keytab* elegido por el usuario.
+
+## Criterios de éxito
+
+- **SC-001**: La suite de conformidad pasa al 100 % en todos los drivers activos, con los mismos casos.
+- **SC-002**: La conexión a SQL Server 2008 R2 con TLS legacy funciona en las 4 plataformas objetivo o queda registrada como limitación con evidencia.
+- **SC-003**: 0 funciones sin documentación según `check:docs`; 0 ejemplos de doc que no compilan.
+- **SC-004**: Migrar 10× la memoria del sidecar no excede su tope (O(1)).
+
+## Casos límite
+
+- El driver TS y el mejor sidecar quedan a 10 puntos o menos: TS (desempate). Entre Go y Java con driver Go puro disponible: Go.
+- Un driver o su licencia cambian de versión o de condiciones (por ejemplo, el JDBC de un fabricante): la condición de revisión del ADR dispara una nueva evaluación.
+- Un sidecar viejo con una app nueva: el host rechaza por `protocol_version`.
+- Servidor con versión anterior a la declarada en `engine_versions_tested`: se avisa «no probado», no se promete soporte.
+
+## Aclaraciones (todas resueltas)
+
+- [RESUELTO 2026-12-12: NC-011.1 — **SQL Server entero (todas las versiones) va al sidecar Go**: un solo driver, autenticación integrada (NC-003.2) y misma pila TLS para 2008 y para versiones modernas. El resto sigue en TypeScript salvo que falle un gate (candidatos a evaluar: MongoDB ≤ 4.0, MySQL 5.x; Oracle quedó cerrado por NC-014.3). PostgreSQL pasa a Go solo por la regla de bombeo (T024/T029). El plugin `mssql` en TS conserva DDL, mapeo y *capabilities*; su plano de datos usa el protocolo de la 011.]
+- [RESUELTO 2026-12-12, revisada 2026-12-13 por pedido del usuario (feature 015): NC-011.2 — **Código en inglés; comentarios y documentación del código en español de Argentina (`es-AR`, con voseo)**, simples, claros y cortos. La interfaz y los reportes usan el mismo idioma (`es-AR`, NC-010.2).]
+- [RESUELTO 2026-12-12 (opción recomendada): NC-011.3 — Sí: se agrega `application/ports/DriverTransport` y su adaptador `infrastructure/driver-ipc`, inyectado desde el composition root a los plugins que usan sidecar (ver NC-004.10). La matriz de §4.2 se amplía con esa arista.]
+- [RESUELTO 2026-12-12 (opción recomendada): NC-011.4 — **Protobuf** para el protocolo `engine` ⇄ drivers: esquemas en `drivers/proto`, detección de rupturas en CI (`buf breaking`) y generación para TS y Go. Entre procesos TS (`core` ⇄ `engine`) siguen los mensajes JSON con Zod (012 FR-005). Se confirma con el spike T006.]
+- [RESUELTO 2026-12-12 (opción recomendada): NC-011.5 — **No se redistribuye Oracle Instant Client.** Se priorizan drivers sin cliente nativo (modo Thin de `node-oracledb` para 12.1+, `go-ora` para el resto si pasa los gates *(reemplazado por NC-014.3: Oracle anterior a 12.1 va en Java con `ojdbc8`, sin `go-ora`)*). Si un caso exige OCI, el usuario instala Instant Client por su cuenta y la app lo detecta y lo usa.]
+- [RESUELTO 2026-12-12: NC-011.6 — **El código lo mantienen agentes de IA**, sin un responsable humano por lenguaje. Como ninguna persona conserva el conocimiento, este queda en el repositorio: (1) una guía para agentes por lenguaje (`src-tauri/CLAUDE.md`, `drivers/go/CLAUDE.md`, `drivers/jvm/CLAUDE.md`) con comandos, convenciones y checks; (2) toolchains fijados (`rust-toolchain.toml`, directiva `toolchain` de `go.mod`); (3) gates de CI obligatorios para fusionar: `clippy -D warnings`, `cargo deny`, `golangci-lint`, `govulncheck`, `check:docs`, suite de conformidad y vectores dorados; (4) cada decisión de lenguaje en un ADR. **Lo que no se delega a un agente**: la custodia de las claves de firma y del updater, y la aprobación de cada release, que quedan en una persona (012 T015).]

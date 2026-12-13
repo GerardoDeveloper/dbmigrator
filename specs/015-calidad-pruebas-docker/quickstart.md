@@ -1,0 +1,21 @@
+# Quickstart: validar la feature 015
+
+1. En un equipo con solo Docker y Git: `docker compose run --rm dev make verify` → todo en verde (SC-001).
+2. Introducir a propósito un error de límite en una función (p. ej. `<` en vez de `<=`): la suite de mutación o el agente `test-breaker` lo detecta.
+3. Correr una migración PostgreSQL → SQL Server en `test-hardened`: TLS obligatorio con CA privada, usuario sin privilegios de administrador, Toxiproxy cortando la conexión a mitad. La migración se recupera o falla con un error claro, nunca con datos corruptos.
+4. Abrir `docs/onboarding.md`: un desarrollador junior entiende cómo arrancar sin ayuda.
+5. Revisar un PR: la plantilla pide aprobación del revisor, CI verde y el modelo que escribió la documentación (Haiku o Sonnet).
+
+## Validación de FR-026 a FR-035
+
+6. **AWS solo por el emulador (FR-026 a FR-028)**: `make aws-emulator-up && make test-aws` pasa. Después, `AWS_ENDPOINT_URL=https://s3.amazonaws.com scripts/ci/publish-aws.sh` (o `make test-aws` con ese endpoint) **se niega a correr** con código distinto de cero y sin haber llamado a AWS. Con el endpoint del emulador, corre.
+7. **Ciclo de autocorrección (FR-029 a FR-031)**: sembrar un error en una función (p. ej. invertir una comparación), correr `/autocorregir` y comprobar que el agente corrige el **código** (no la prueba), vuelve a correr lo que falló y termina con `make verify` en verde. Sembrar uno que no se pueda arreglar: debe cortar a los 5 intentos o a la tercera repetición del mismo error y anotar lo probado en `handoff.md` y `docs/PROGRESS.md`.
+8. **UI en el navegador (FR-030)**: con un cambio en `src/renderer/`, el ciclo corre `make dev-web`, deja captura y registro de consola en `reports/`, y la consola queda sin errores ni advertencias nuevas; cierra con `make test-e2e`.
+9. **Memoria viva (FR-032)**: agregar a «Lecciones aprendidas» de `CLAUDE.md` una línea con formato roto, un número repetido o un email: `make verify` falla en cada caso. Una lección bien formada pasa.
+10. **Delegación (FR-033)**: pedirle a `verify-runner` que corra `make test-unit` con una falla sembrada. Devuelve resultado, comando con código de salida, `archivo:línea`, un extracto real de hasta 30 líneas y la ruta `reports/verify/<fecha-hora>.log`; `git status` confirma que **no editó** nada.
+11. **Rigor (FR-034)**: forzar un caso mediocre (p. ej. un `catch` que traga el error para pasar una prueba). `code-reviewer` devuelve el veredicto **rehacer**; la entrada de `docs/PROGRESS.md` trae «reescritura: sí» con el motivo, y una segunda reescritura de la misma tarea hace fallar el control de T025.
+12. **Privacidad (FR-035)**: agregar un fixture con `User-Agent: nombre@dominio.com`: `check:forbidden` falla. La prueba del cliente HTTP de la app confirma que el `User-Agent` saliente es `DBMigrator/<versión>`.
+
+## Validación local sin costo (FR-036)
+
+13. En el PC propio, sin cuentas ni pagos y sin GitHub Actions: `make verify`, `make test-integration`, `make test-aws`, `make test-e2e` y `make dev` corren en local. `make build-linux` (o `make build-windows`) deja un instalador sin firmar. En Windows con Hyper-V, `make test-legacy-sqlserver` crea las VM de SQL Server 2008–2016. Las excepciones están en `docs/docker-excepciones.md`.
