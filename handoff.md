@@ -63,6 +63,8 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 | Spikes 011 T001/T003 | `spikes/011-go/` | EOF en TLS legacy y drivers que subían de versión solos | Defaults de Go ≥ 1.22/1.23 y `go mod tidy` | `GODEBUG` explícito y pines con `go get mod@vX` (L-005) |
 | Spikes 014 T003 | `spikes/014-java/` | Los cargadores de ojdbc no se descargan | ojdbc ancla su cargador (MBean y ejecutor estático) | Cargador por jar con vida de proceso (L-006); afecta 014 T007 |
 | Pendientes de persona | `spikes/*/README.md` | Windows, ARM64, Debian/Fedora y SQL Server 2008 R2 sin correr | No hay ese hardware ni acceso a esos espejos acá | Correr los scripts listos y devolver los `results/` |
+| CI: secretos | `.github/workflows/ci.yml` | TruffleHog falló: «unknown extension: objectformat» | El repo usa objetos SHA-256 y TruffleHog (go-git) no los soporta | Reemplazado por gitleaks fijado por digest; `.gitleaksignore` para claves falsas de pruebas |
+| CI: `make verify` | `docker/compose.yaml` | El build de `dev` en CI pedía `--allow=fs.read=/dev/null` | El secreto opcional apuntaba a `/dev/null` y bake no lee fuera del proyecto sin permiso | Archivo vacío `docker/dev/no-extra-ca.pem` por defecto |
 | CI/CD: release | `scripts/ci/` | Faltan `build-release.sh`, `verify-windows.ps1`, `legacy-sqlserver.ps1` y `make-updater-manifest.mjs` | Dependen del código real | Crearlos en la Etapa 1 |
 
 ## Siguientes pasos

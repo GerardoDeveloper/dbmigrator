@@ -80,9 +80,14 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: trufflesecurity/trufflehog@4ef51f69ca6347aaa76a5e64a87eac9c0c909f71 # v3.100.1
-        with:
-          extra_args: --results=verified,unknown
+      # gitleaks sobre toda la historia. No se usa TruffleHog: el repositorio usa objetos SHA-256 (`git rev-parse
+      # --show-object-format`) y TruffleHog (go-git) no puede abrirlo ("unknown extension: objectformat"). gitleaks usa el
+      # git del sistema. Excepciones revisadas a mano en .gitleaksignore (por ejemplo, claves falsas sembradas en pruebas).
+      - name: gitleaks (historia completa)
+        run: >-
+          docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/repo -w /repo
+          ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+          git --redact --no-banner --exit-code 1 /repo
 
   dependency-review:
     name: Revisión de dependencias nuevas

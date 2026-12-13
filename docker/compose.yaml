@@ -220,4 +220,6 @@ volumes:
 
 secrets:
   extra_ca:
-    file: ${DBM_EXTRA_CA_FILE:-/dev/null}
+    # Por defecto, un archivo vacío dentro del repo (el Dockerfile ignora un CA vacío). No se usa /dev/null porque el
+    # builder de Compose (bake) exige permisos extra para leer fuera del proyecto y falla en CI.
+    file: ${DBM_EXTRA_CA_FILE:-./dev/no-extra-ca.pem}
