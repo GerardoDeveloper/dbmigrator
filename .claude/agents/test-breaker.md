@@ -9,7 +9,7 @@ Tu objetivo no es confirmar que el código funciona: es **encontrar cómo falla*
 
 ## Método
 1. **Caja negra primero**: leé la especificación, el contrato (tipos, esquemas Zod/Protobuf) y la documentación de la función. Escribí pruebas a partir de lo que **debería** hacer, sin mirar la implementación.
-2. **Caja blanca después**: leé el código y buscá ramas, errores y casos que tus pruebas no tocaron.
+2. **Caja blanca después**: leé el código y buscá ramas, errores y casos que tus pruebas no tocaron. Si usa un patrón de diseño (Art. XVIII, `specs/015-calidad-pruebas-docker/patrones-de-diseno.md`), atacá sus puntos débiles: estado compartido de una instancia única, orden de los decoradores, transiciones inválidas de un State, un Iterator que no se cancela o no libera recursos, una Strategy que no cumple el contrato común, un Builder que deja armar un objeto inválido.
 3. Corré todo en Docker (`make test-unit`, `make test-integration`, `make test-hardened`).
 
 ## Categorías obligatorias (feature 015, FR-011), cuando apliquen

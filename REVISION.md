@@ -278,3 +278,10 @@ La lista consolidada está en `README.md`.
 - ADR-0002: sección «Validación por spikes» (012 S7). ADR-0005 a ADR-0015 nuevos (Propuesto).
 - `ci.yml`: `has-aws` requiere el RPM de AWS Emulator fijado. `infra/aws/.terraform.lock.hcl` versionado.
 - `CLAUDE.md`: lecciones L-002 a L-008; L-001 pasa a 2.
+
+## 2026-12-14 — Enmienda 1.7.0: patrones de diseño
+
+- Pedido de Gerardo: que los agentes usen patrones de diseño (creacionales, estructurales y de comportamiento; ejemplos: Singleton, Factory, Repository, CQRS) y que elijan el más acorde a cada solución e implementación.
+- Constitución 1.7.0 (menor): Art. XVIII nuevo; Art. XIII ajustado (los patrones del catálogo no requieren ADR). Art. II sin cambios: la instancia única se crea en el *composition root* y se inyecta.
+- 015: FR-037, SC-010, T029; FR-003 remite a FR-037; plan verificado contra 1.7.0; punto de patrones en `code-review-checklist.md`; guía `patrones-de-diseno.md` y ADR-0017 escritos por `doc-writer-arquitectura` (Sonnet).
+- `CLAUDE.md` (regla crítica), `code-reviewer`, `test-breaker`, `ESTADO-VIGENTE.md`, `ROADMAP.md`, `handoff.md` y `docs/DECISIONS.md` actualizados. Pendiente: los `plan.md` de 001–014 re-verifican el Art. XVIII en su próximo `/speckit-plan`.

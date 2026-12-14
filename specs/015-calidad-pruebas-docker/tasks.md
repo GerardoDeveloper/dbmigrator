@@ -34,6 +34,9 @@
 - [ ] T015 [P] Generadores de datos adversariales (FR-022).
 - [ ] T016 Hacer que la suite de integración y la de migración usen `test-hardened` por defecto (FR-019).
 
+## Patrones de diseño (Art. XVIII)
+- [ ] T029 Patrones elegidos por el problema (FR-037): regla de `check:forbidden` o de lint contra singletons globales (`getInstance` e instancia estática mutable en TypeScript y Java, `gochecknoglobals` en golangci-lint, `static mut` y `lazy_static`/`OnceLock` con estado mutable en Rust), con excepción explícita para el *composition root*; punto de patrones en `code-review-checklist.md` (encaje, ningún patrón sin problema, formas prohibidas, ADR cuando corresponde); la regla repetida en `code-reviewer` y `test-breaker`; `patrones-de-diseno.md` copiado a `docs/` junto con la lista de revisión (T007). Salida verificable: un fixture por lenguaje con un singleton global hace fallar `make verify`; una instancia única creada en el *composition root* e inyectada pasa; `grep -l "patrones-de-diseno" .claude/agents/*.md` lista `code-reviewer.md` y `test-breaker.md`.
+
 ## Fase 5: Seguridad (Art. XVI)
 - [ ] T017 `docs/SECURITY.md` con el mapeo ASVS 5.0 nivel 2, Top 10:2025 y CWE Top 25 → prueba (FR-018).
 - [ ] T018 SAST, dependencias, secretos, imágenes y SBOM en CI (FR-018).

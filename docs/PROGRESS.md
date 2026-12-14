@@ -84,3 +84,11 @@
 - Log completo: `reports/verify/<fecha-hora>-post-review.log` (local)
 - Salida de `make verify`: `rustc 1.97.0`; ok: actionlint, terraform, shellcheck, lecciones y su prueba; «verify: todos los controles que corresponden a esta etapa pasaron».
 - Pendiente: menores de la revisión sin aplicar (servicios de perfil de compose sin uso, ancla `&dev-env` sin uso, `runArgs` del devcontainer, renombres en `install-tool.sh`, arreglo en `verify.sh`): van con 015 T003/T011.
+
+### 2026-12-14 · 015/FR-037 · Constitución 1.7.0: patrones de diseño (Art. XVIII)
+- Etapa: 0 (especificación)
+- Agente: principal (Opus) para constitución, spec 015, `CLAUDE.md`, agentes y registros · Documentó: guía `specs/015-calidad-pruebas-docker/patrones-de-diseno.md` y ADR-0017 por doc-writer-arquitectura (Sonnet) · Rompió: no aplica (sin código)
+- Qué se hizo: Art. XVIII (el agente elige el patrón más acorde a cada problema, o ninguno; formas prohibidas; ADR solo si agrega capa, almacén o infraestructura); Art. XIII ajustado; 015 FR-037, SC-010, T029; punto en la lista de revisión; `code-reviewer` y `test-breaker`.
+- Comando: `make verify` (vía verify-runner) · Código de salida: 2, **por entorno**: el build de la imagen `dev` no llega al proxy del anfitrión (`curl: (7) Failed to connect to 127.0.0.1:<puerto>` al bajar Node). Log: `reports/verify/2026-12-14_04-17-41.log` (local).
+- Controles que aplican a este cambio, corridos fuera del contenedor: `python3 scripts/dev/check-lessons.py` → «8 lección(es) en CLAUDE.md, formato y límites correctos», salida 0; `scripts/dev/test-check-lessons.sh` → salida 0.
+- Pendiente: `make verify` completo en Docker con red al proxy (L-001); los `plan.md` de 001–014 re-verifican el Art. XVIII en su próximo `/speckit-plan`.
