@@ -234,3 +234,5 @@ jobs:
           scanners: vuln,misconfig,secret
           severity: HIGH,CRITICAL
           exit-code: "1"
+          # Excepciones con motivo y vencimiento, solo de spikes/ (aprobadas el 2026-12-18).
+          trivyignores: .trivyignore.yaml
