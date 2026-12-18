@@ -2,7 +2,7 @@
 
 > Ayuda memoria para el próximo agente. Leelo **antes** que cualquier otro archivo y actualizalo **al terminar** cada sesión: reescribí las secciones con el estado nuevo (no agregues historia; la historia va en `REVISION.md` y `docs/PROGRESS.md`). Mantenelo en una pantalla.
 
-**Última actualización**: 2026-12-13 · **Fase del proyecto**: Etapa 0 en curso; entorno Docker y spikes hechos en Linux x64, todavía sin código de producto.
+**Última actualización**: 2026-12-18 · **Fase del proyecto**: Etapa 0 en curso; entorno Docker y spikes hechos en Linux x64, todavía sin código de producto.
 
 ## Objetivo
 
@@ -57,6 +57,11 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 
 | Sección del proyecto | Archivo o carpeta | Qué falló | Por qué | Qué hacer |
 |---|---|---|---|---|
+| CI/CD: Trivy (`ci.yml`) | `infra/aws/main.tf` | AWS-0011 (CloudFront sin WAF) y AWS-0132 (bucket sin CMK) | La infra no tenía WAF ni clave KMS propia | Agregados (WAF en us-east-1 con reputación de IP y límite por IP; CMK con rotación). Gerardo confirma en el hilo «Arreglar los pipelines de GitHub que fallan» |
+| CI/CD: Trivy y OSV-Scanner | `spikes/012-shell/` (Dockerfiles, `pdf-spike`, `src-tauri`, `s6-keystore`) y `spikes/011-go/go.mod` | Trivy (DS-0002, lopdf GHSA-6fj4) y OSV (mongo-driver/v2 GO-2026-5327 y crates sin mantenimiento) | Son hallazgos de los spikes, no del producto; el modo automático bloqueó excluirlos o exceptuarlos sin aprobación | Pendiente de Gerardo: excepciones puntuales con vencimiento o excluir `spikes/` |
+| Spike 011 T003 | `spikes/011-go/go.mod` | Subir mongo-driver/v2 a 2.4.2 (corrige GO-2026-5327) rompe MongoDB 4.0 | 2.4.x exige wire version 8 (MongoDB 4.2) | No se subió. Para el producto: MongoDB 4.0 va con mongo-driver v1.17.x; v2 ≥ 2.4.2 solo desde 4.2 (L-005) |
+| CI/CD: Security | `.github/workflows/security.yml` | Scorecard falla en push a `develop` | Solo acepta la rama predeterminada (`master`) | Corregido: el job corre solo en el programado o en `master` |
+| CI/CD: Dependabot | `.github/dependabot.yml` | Todas las actualizaciones fallaban con «not found» | Apuntaban a `package.json`, `drivers/`, `src-tauri/` y `docker/hardened/`, que todavía no existen | Entradas comentadas hasta crear cada manifiesto; Docker apunta a `docker/dev` y `docker/aws-emulator` |
 | Infraestructura (AWS) | `infra/aws/` vía `make verify` | `terraform init` no llega a `registry.terraform.io` | El proxy del entorno del agente no resuelve ese host | Verificado con espejo local (`TF_CLI_CONFIG_FILE`). En CI y en la PC de Gerardo usa el registro real (L-001) |
 | Docker: AWS Emulator | `docker/aws-emulator/Dockerfile` | No se pudo fijar el RPM ni correr `make test-aws` | `downloads.aws.com`, la API de GitHub de ese repo y `public.ecr.aws` no son alcanzables desde acá | Persona: bajar los RPM LTS versionados, fijar URL y SHA-256 (`docker/aws-emulator/README.md`) y correr `make test-aws` |
 | Docker: imagen `dev` | `docker/dev/install-tool.sh`, `docker/aws-emulator/Dockerfile` | `rustup-init` con otro nombre y `ADD --checksum` con ARG vacío | rustup decide por el nombre del ejecutable; BuildKit resuelve `ADD` antes de los `RUN` | Corregido (L-007) |

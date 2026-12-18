@@ -1,7 +1,11 @@
 # Actualizaciones de dependencias. La espera (cooldown) evita tomar versiones recién publicadas,
 # que es cuando suelen detectarse los paquetes comprometidos (OWASP Top 10:2025 A03).
-# Los PR van a develop (flujo gerardo → develop → master, docs/ci-cd.md). Los directorios que todavía
-# no existen (drivers/, src-tauri/, docker/) se activan solos cuando se crean en las Etapas 0 a 3.
+# Los PR van a develop (flujo gerardo → develop → master, docs/ci-cd.md).
+# Dependabot falla («<directorio> not found») si una entrada apunta a un directorio que todavía no
+# existe en develop. Por eso las entradas de npm, Go, Gradle y Cargo quedan comentadas: descomentá
+# cada una en el mismo commit que crea su manifiesto (package.json, drivers/go/go.mod,
+# drivers/jvm/build.gradle.kts, src-tauri/Cargo.toml) en las Etapas 1 a 3. Lo mismo con
+# /docker/hardened/*. Los spikes no llevan Dependabot: son experimentos cerrados.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -12,36 +16,36 @@ updates:
     groups:
       actions: { patterns: ["*"] }
 
-  - package-ecosystem: npm
-    directory: /
-    target-branch: develop
-    schedule: { interval: weekly }
-    cooldown: { default-days: 7 }
-    open-pull-requests-limit: 10
-    groups:
-      angular: { patterns: ["@angular/*", "@angular-eslint/*"] }
-      dev-tooling: { dependency-type: development }
-
-  - package-ecosystem: gomod
-    directory: /drivers/go
-    target-branch: develop
-    schedule: { interval: weekly }
-    cooldown: { default-days: 7 }
-
-  - package-ecosystem: gradle
-    directory: /drivers/jvm
-    target-branch: develop
-    schedule: { interval: weekly }
-    cooldown: { default-days: 7 }
-
-  - package-ecosystem: cargo
-    directory: /src-tauri
-    target-branch: develop
-    schedule: { interval: weekly }
-    cooldown: { default-days: 7 }
-
   - package-ecosystem: docker
-    directories: ["/docker/dev", "/docker/hardened/*"]
+    directories: ["/docker/dev", "/docker/aws-emulator"]
     target-branch: develop
     schedule: { interval: weekly }
     cooldown: { default-days: 7 }
+
+  # - package-ecosystem: npm
+  #   directory: /
+  #   target-branch: develop
+  #   schedule: { interval: weekly }
+  #   cooldown: { default-days: 7 }
+  #   open-pull-requests-limit: 10
+  #   groups:
+  #     angular: { patterns: ["@angular/*", "@angular-eslint/*"] }
+  #     dev-tooling: { dependency-type: development }
+
+  # - package-ecosystem: gomod
+  #   directory: /drivers/go
+  #   target-branch: develop
+  #   schedule: { interval: weekly }
+  #   cooldown: { default-days: 7 }
+
+  # - package-ecosystem: gradle
+  #   directory: /drivers/jvm
+  #   target-branch: develop
+  #   schedule: { interval: weekly }
+  #   cooldown: { default-days: 7 }
+
+  # - package-ecosystem: cargo
+  #   directory: /src-tauri
+  #   target-branch: develop
+  #   schedule: { interval: weekly }
+  #   cooldown: { default-days: 7 }
