@@ -1,4 +1,4 @@
-# ADR-0017: Patrones de diseño elegidos por el problema (enmienda 1.7.0)
+# ADR-0017: Patrones de diseño elegidos por el problema (enmiendas 1.7.0 y 1.7.1)
 
 > Para quién: quien necesite saber por qué la constitución exige elegir patrones de diseño por el problema y no por una lista fija, y cómo convive esa regla con la prohibición de singletons globales. Hace falta haber leído `.specify/memory/constitution.md` (Arts. II, XIII y XVIII) y `specs/015-calidad-pruebas-docker/patrones-de-diseno.md`.
 
@@ -42,3 +42,11 @@ La prohibición de singletons globales mutables **se mantiene**. Lo que está pe
 
 ## Condición de revisión
 Revisar este ADR si `code-reviewer` o `test-breaker` detectan sobrediseño recurrente por patrones sin problema, si las reglas de T029 dan falsos positivos sobre instancias únicas del composition root, o si una enmienda posterior cambia el Art. II o el Art. XIII.
+
+## Addendum 1.7.1 (2026-12-18)
+
+**Contexto**: Gerardo pidió que los agentes, al desarrollar, usen el patrón Strategy cuando sea necesario y pertinente, además de los otros patrones ya definidos.
+
+**Decisión**: el Art. XVIII nombra explícitamente a Strategy como el patrón a usar cuando un algoritmo o una política tiene dos o más variantes intercambiables que se eligen por configuración, *capabilities* o en ejecución. Se implementa por composición: interfaz común, una implementación por variante y selección en el composition root o por registro/*capabilities*, en lugar de `if`/`switch` acumulados o de herencia/Template Method. No se usa con una sola variante sin otra prevista (KISS/YAGNI). Las variantes cumplen el mismo contrato y comparten una suite de pruebas de contrato (Liskov, Art. II). La guía está en la sección 1.1 de `specs/015-calidad-pruebas-docker/patrones-de-diseno.md`.
+
+**Por qué es parche (1.7.1)**: precisa el Art. XVIII sin cambiar obligaciones de otros artículos, y Strategy ya estaba en el catálogo. No agrega capa, almacén ni infraestructura, así que no requiere ADR propio.

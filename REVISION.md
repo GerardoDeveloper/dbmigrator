@@ -285,3 +285,8 @@ La lista consolidada está en `README.md`.
 - Constitución 1.7.0 (menor): Art. XVIII nuevo; Art. XIII ajustado (los patrones del catálogo no requieren ADR). Art. II sin cambios: la instancia única se crea en el *composition root* y se inyecta.
 - 015: FR-037, SC-010, T029; FR-003 remite a FR-037; plan verificado contra 1.7.0; punto de patrones en `code-review-checklist.md`; guía `patrones-de-diseno.md` y ADR-0017 escritos por `doc-writer-arquitectura` (Sonnet).
 - `CLAUDE.md` (regla crítica), `code-reviewer`, `test-breaker`, `ESTADO-VIGENTE.md`, `ROADMAP.md`, `handoff.md` y `docs/DECISIONS.md` actualizados. Pendiente: los `plan.md` de 001–014 re-verifican el Art. XVIII en su próximo `/speckit-plan`.
+
+## 2026-12-18 — Enmienda 1.7.1: Strategy cuando es pertinente
+
+- Pedido de Gerardo: que el agente use Strategy cuando sea necesario y pertinente, además de los otros patrones.
+- Constitución 1.7.1 (parche: precisa el Art. XVIII; Strategy ya estaba en el catálogo). FR-037, `CLAUDE.md`, `code-review-checklist.md`, `code-reviewer`, plan de la 015, `ESTADO-VIGENTE.md`, `handoff.md` y `docs/DECISIONS.md` actualizados. Guía (sección 1.1) y addendum del ADR-0017 por `doc-writer-arquitectura` (Sonnet).

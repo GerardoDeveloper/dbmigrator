@@ -1,6 +1,6 @@
 # Guía de patrones de diseño
 
-> Para quién: cualquier persona o agente que diseñe un componente de DBMigrator, de junior a senior. Si recién empezás, leé las secciones 1 y 3. Si ya conocés los patrones, andá directo a las tablas de la sección 2. Regla de origen: Art. XVIII de la constitución (enmienda 1.7.0) y FR-037 de la feature 015; la decisión está en `docs/adr/0017-patrones-de-diseno.md`.
+> Para quién: cualquier persona o agente que diseñe un componente de DBMigrator, de junior a senior. Si recién empezás, leé las secciones 1 y 3. Si ya conocés los patrones, andá directo a las tablas de la sección 2. Regla de origen: Art. XVIII de la constitución (enmiendas 1.7.0 y 1.7.1) y FR-037 de la feature 015; la decisión está en `docs/adr/0017-patrones-de-diseno.md`.
 
 ## Qué es esta guía y qué no es
 
@@ -38,6 +38,47 @@ Tarea: cargar datos al destino con distintas estrategias (`staging_swap`, carga 
 4. Documentación de la interfaz: «Patrón: Strategy, porque la forma de carga varía y el orquestador no puede conocer cada una».
 
 Contraejemplo: un componente que formatea un solo mensaje de error. No varía nada. Una función alcanza; ningún patrón.
+
+## 1.1 Strategy: cuándo es pertinente
+
+Desde la enmienda 1.7.1, Strategy es el patrón a usar cuando un algoritmo o una política tiene **dos o más variantes intercambiables** que se eligen por configuración, *capabilities* o en ejecución. Se implementa por **composición**, no por `if`/`switch` acumulados ni por herencia o Template Method.
+
+**Señales de que hace falta**
+- Las variantes crecen o se espera que crezcan.
+- Hay `if`/`switch` sobre un tipo, un modo o una opción para elegir el algoritmo.
+- La misma función recibe un *flag* que cambia el algoritmo.
+- Las variantes se prueban por separado.
+
+**Señales de que no**
+- Hay una sola variante y no se prevé otra (KISS/YAGNI, Art. XIII).
+- La diferencia es un dato y no un comportamiento: un parámetro alcanza.
+
+**Cómo implementarla en DBMigrator**
+- La interfaz vive en `application/ports` o en el módulo dueño del algoritmo.
+- Las implementaciones se inyectan por constructor; la selección ocurre en el composition root, por *capabilities* o por un registro. Nunca por un `if` de motor (Art. II).
+- Todas las variantes cumplen el mismo contrato y pasan una **suite de contract tests compartida** (Liskov, Art. II).
+
+**Por lenguaje**
+- TypeScript: clases u objetos que implementan la interfaz.
+- Go: interfaz chica o tipo función.
+- Java: interfaz.
+- Rust: trait.
+
+**Dónde suele encajar** (orientativo, no es una asignación): estrategia de carga (`staging_swap` y otras), modos de consistencia, conversión de tipos, política del Load Governor, verificación de integridad por chunk y formato de reporte.
+
+```ts
+/** Patrón: Strategy, porque la forma de carga varía y el orquestador no debe conocerlas. */
+interface LoadStrategy {
+  readonly id: string;
+  supports(caps: TargetCapabilities): boolean;
+  load(table: TableRef, chunks: AsyncIterable<Chunk>, signal: AbortSignal): Promise<Result<void, LoadError>>;
+}
+
+/** Elige por capabilities, nunca por motor; el registro llega inyectado. */
+function selectLoadStrategy(all: readonly LoadStrategy[], caps: TargetCapabilities): LoadStrategy | undefined {
+  return all.find((s) => s.supports(caps));
+}
+```
 
 ## 2. Catálogo
 

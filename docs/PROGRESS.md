@@ -92,3 +92,9 @@
 - Comando: `make verify` (vía verify-runner) · Código de salida: 2, **por entorno**: el build de la imagen `dev` no llega al proxy del anfitrión (`curl: (7) Failed to connect to 127.0.0.1:<puerto>` al bajar Node). Log: `reports/verify/2026-12-14_04-17-41.log` (local).
 - Controles que aplican a este cambio, corridos fuera del contenedor: `python3 scripts/dev/check-lessons.py` → «8 lección(es) en CLAUDE.md, formato y límites correctos», salida 0; `scripts/dev/test-check-lessons.sh` → salida 0.
 - Pendiente: `make verify` completo en Docker con red al proxy (L-001); los `plan.md` de 001–014 re-verifican el Art. XVIII en su próximo `/speckit-plan`.
+
+### 2026-12-18 · 015/FR-037 · Constitución 1.7.1: Strategy cuando es pertinente
+- Etapa: 0 (especificación)
+- Agente: principal (Opus) para constitución, spec, `CLAUDE.md`, lista de revisión, agentes y registros · Documentó: sección 1.1 de `patrones-de-diseno.md` y addendum del ADR-0017 por doc-writer-arquitectura (Sonnet) · Rompió: no aplica (sin código)
+- Comando: `python3 scripts/dev/check-lessons.py` → «8 lección(es) en CLAUDE.md, formato y límites correctos», salida 0.
+- Pendiente: `make verify` completo en Docker; en este entorno el build de la imagen `dev` no llega al proxy (ver entrada del 2026-12-14).

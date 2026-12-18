@@ -16,7 +16,7 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 
 ## Dónde me quedé
 
-- Especificación cerrada y auditada (constitución 1.7.0). Rama de trabajo: **`gerardo`** (regla en `CLAUDE.md`, «Git y flujo de ramas»).
+- Especificación cerrada y auditada (constitución 1.7.1). Rama de trabajo: **`gerardo`** (regla en `CLAUDE.md`, «Git y flujo de ramas»).
 - **Entorno (015 T001, T002, T005)**: contenedor `dev` (Ubuntu 22.04, toolchains con hash en `docker/dev/tools.lock`), `docker/compose.yaml` con sus siete perfiles, `Makefile` con todos los targets de T002 (los que necesitan código todavía fallan a propósito diciendo qué tarea los habilita) y `docs/docker-excepciones.md` con el sustituto local de cada excepción (FR-036).
 - **`make verify` en Docker pasa** (actionlint, terraform, shellcheck, control de lecciones). Acá terraform necesitó un espejo local del proveedor (L-001); en CI usa el registro real.
 - **Spikes hechos en Linux x64**: 012 S1–S6 (ADR-0005 a 0010; S7 = sección «Validación por spikes» en ADR-0002), 011 T001/T003/T024 (ADR-0011 a 0013), 014 T002/T003 (ADR-0014, 0015). Todos «Propuesto»: falta que Gerardo los acepte y las corridas de Windows, ARM64 y SQL Server 2008 R2 (scripts listos en cada `spikes/*/README.md`).
@@ -27,7 +27,7 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 | Archivo | Para qué |
 |---|---|
 | `ESTADO-VIGENTE.md` | Lo que rige hoy, en una página. Punto de entrada |
-| `.specify/memory/constitution.md` | Reglas no negociables (Arts. I–XVIII), versión 1.7.0 |
+| `.specify/memory/constitution.md` | Reglas no negociables (Arts. I–XVIII), versión 1.7.1 |
 | `.claude/` | Agentes (`verify-runner`, `test-breaker`, `code-reviewer`, `doc-writer*`), comando `/autocorregir` y permisos |
 | `.specify/memory/supersede.md` | Índice de precedencia: qué texto viejo quedó reemplazado |
 | `ROADMAP.md` | Etapas, orden y criterios de salida |
@@ -44,6 +44,7 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 
 ## Qué cambió (última sesión)
 
+- **Constitución 1.7.1** (2026-12-18, pedido de Gerardo): el Art. XVIII nombra **Strategy** como el patrón a usar cuando un algoritmo o política tiene variantes intercambiables (composición, selección por *capabilities* o registro, *contract tests* compartidos). FR-037, `CLAUDE.md`, lista de revisión, `code-reviewer`, guía (sección 1.1) y addendum del ADR-0017.
 - **Constitución 1.7.0** (2026-12-14, pedido de Gerardo): Art. XVIII, patrones de diseño elegidos por el problema (el agente elige el más acorde, o ninguno; formas prohibidas como el Singleton global). 015 FR-037, SC-010 y T029; guía `specs/015-calidad-pruebas-docker/patrones-de-diseno.md`; ADR-0017. `make verify` de esta sesión quedó **pendiente por entorno** (el build de `dev` no llegó al proxy); `check-lessons` pasó fuera del contenedor. Los `plan.md` de 001–014 siguen verificados contra 1.6.2: re-verifican el Art. XVIII en su próximo `/speckit-plan`.
 - Entorno Docker, `Makefile` y `docs/docker-excepciones.md` (ver arriba). `infra/aws/.terraform.lock.hcl` versionado.
 - `ci.yml`: `has-aws` exige además que el RPM de AWS Emulator esté fijado (sin `pendiente.invalid`).
