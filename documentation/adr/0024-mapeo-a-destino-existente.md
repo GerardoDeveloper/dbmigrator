@@ -2,7 +2,7 @@
 
 > Para quién: quien implemente o revise la feature 019. Hace falta haber leído `documentation/specs/019-mapeo-a-destino-existente/spec.md` y la feature 006 (plan y mapeo).
 
-**Estado**: Propuesto (2026-12-19) · **Decisor**: pendiente de ratificar por Gerardo (la regla de tipos, NC-019.3, espera además su respuesta a la tarjeta de decisión). Redactado por el agente de documentación a partir del diseño del agente principal, por pedido de Gerardo (2026-12-19).
+**Estado**: Propuesto (2026-12-19) · **Decisor**: pendiente de ratificar por Gerardo; la regla de tipos (NC-019.3) ya la eligió él el 2026-12-19 («Compatible y sin pérdida»). Redactado por el agente de documentación a partir del diseño del agente principal, por pedido de Gerardo (2026-12-19).
 
 ## Contexto
 Gerardo pidió poder elegir tablas y columnas **tanto en el origen como en el destino**, porque a veces el destino no tiene los mismos nombres (el sistema se migró a otra tecnología o se renombraron campos), con un check en la interfaz y un aviso de que las columnas emparejadas deben ser del mismo tipo. Hoy 006 calcula el destino a partir del origen y solo permite renombrar con texto libre. Cuatro tensiones marcan el diseño.
@@ -23,7 +23,7 @@ Gerardo pidió poder elegir tablas y columnas **tanto en el origen como en el de
 3. Aceptar solo las sugerencias automáticas. Descartada: un nombre igual no garantiza el mismo significado.
 
 **Regla de tipos**
-1. **El tipo destino debe ser el mismo o contener al del origen sin pérdida; `LOSSY` y `UNSUPPORTED` bloquean.** Elegida (pendiente de la tarjeta de decisión).
+1. **El tipo destino debe ser el mismo o contener al del origen sin pérdida; `LOSSY` y `UNSUPPORTED` bloquean.** Elegida por Gerardo el 2026-12-19.
 2. Permitir `LOSSY` con reconocimiento explícito, como 006. Descartada por ahora: el pedido dice «mismo tipo». Es la alternativa si Gerardo la elige.
 3. Exigir tipo idéntico. Descartada: bloquearía `varchar(50)` → `varchar(100)` y `int` → `bigint`, que son seguros.
 
@@ -67,7 +67,7 @@ Gerardo pidió poder elegir tablas y columnas **tanto en el origen como en el de
 - 017 (incremental) sigue sin usar este modo.
 
 ## Condición de revisión
-Se revisa si (a) Gerardo no ratifica alguna de las aclaraciones NC-019.1 a NC-019.11 o elige reconocer `LOSSY` en la tarjeta de decisión; (b) aparece el pedido de transformaciones (idea I-010); (c) 017 necesita cargar sobre un destino existente; (d) un motor no puede introspeccionar el destino en solo lectura o no puede declarar la compatibilidad de un par (entonces el par queda bloqueado como «no verificable» o se amplía el contrato de 004); o (e) las pruebas por par de motores muestran falsos bloqueos frecuentes que justifiquen afinar la regla.
+Se revisa si (a) Gerardo no ratifica alguna de las aclaraciones NC-019.1 a NC-019.11; (b) aparece el pedido de transformaciones (idea I-010); (c) 017 necesita cargar sobre un destino existente; (d) un motor no puede introspeccionar el destino en solo lectura o no puede declarar la compatibilidad de un par (entonces el par queda bloqueado como «no verificable» o se amplía el contrato de 004); o (e) las pruebas por par de motores muestran falsos bloqueos frecuentes que justifiquen afinar la regla.
 
 ## Contradicciones encontradas
 Las de `documentation/specs/019-mapeo-a-destino-existente/spec.md`, sección «Contradicciones encontradas» (`LOSSY` en 006/004; renombrado de 006; estrategias de 006/007; NC-007.12 caso 5; huella de 007 FR-015; 008; 017).
