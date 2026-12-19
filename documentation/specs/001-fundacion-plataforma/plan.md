@@ -23,11 +23,12 @@ Montar el esqueleto de la aplicación de escritorio DBMigrator: monolito modular
 
 ## Verificación de la constitución
 
-*PUERTA: verificada contra la constitución 1.8.1 (Arts. I–XIX). Re-verificar tras el diseño.*
+*PUERTA: verificada contra la constitución 1.10.0 (Arts. I–XIX). Re-verificar tras el diseño.*
 
 | Principio | Estado | Nota |
 |---|---|---|
 | II. Arquitectura limpia/plugins | ✅ | Matriz de imports de §4.2 + dependency-cruiser |
+| II. Módulos genéricos y agnósticos (1.10.0, ADR-0023) | ✅ | `src/backend/lib/` (TS) no importa ninguna capa; lo importan `application`, `infrastructure`, `plugins`, `engine-host` y `main`, no `domain` ni `renderer`; regla de `depcruise` en T005 y control de 015 T033 |
 | V. Seguridad por defecto | ✅ | Hardening §10.1, IPC validado |
 | VI. Trazabilidad | ✅ | Escritor único en main; `Ack` de persistencia |
 | VIII. Pruebas primero | ✅ | Proyectos de test y umbrales desde la Fase 0 |
@@ -68,7 +69,8 @@ dbmigrator/
 ├─ src/
 │  ├─ frontend/   Angular (capa renderer): app/, features/, shared-ui/, i18n/, assets/
 │  └─ backend/    shared/ · domain/ · application/ · infrastructure/ · plugins/ · engine-host/ · main/ (TS)
-│                 drivers/{proto,go,jvm}/ (Go y Java) · shell/ (Tauri 2 en Rust, con el PDF)
+│                 lib/ (TS: módulos genéricos y agnósticos; no importa ninguna capa; ADR-0023)
+│                 drivers/{proto,go,jvm}/ (Go y Java; con internal/lib/ en Go y lib/ en Java) · shell/ (Tauri 2 en Rust, con el PDF; con crates/)
 ├─ tests/{unit,contract,integration,chaos,e2e,bench,fixtures}/
 ├─ documentation/  scripts/  docker/  build/  .github/workflows/
 └─ CLAUDE.md · angular.json · src/backend/shell/tauri.conf.json · tsconfig*.json · eslint.config.js · .nvmrc
