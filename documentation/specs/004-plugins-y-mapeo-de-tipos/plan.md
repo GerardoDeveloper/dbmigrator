@@ -21,6 +21,8 @@ Definir el contrato `DialectPlugin` (+ manifest/capabilities), el registro de pl
 | II. Plugins/Open-Closed | ✅ (NC-004.1 amplía el contrato) |
 | III. Integridad numérica/temporal | ✅ NC-004.4 resuelta: nanosegundos y sin `nchar`/`nvarchar` canónicos (ver `spec.md` y `supersede.md`) |
 | VIII. Pruebas primero | ✅ |
+| XVIII. Patrones de diseño (1.8.1) | ✅ Strategy en el corazón de la feature: un plugin de dialecto y un mapeo de tipos por motor, elegidos por registro o *capabilities*, con la misma suite de *contract tests*. Prohibida la Factory con `switch` por motor |
+| XIX. SDD/ODD (1.8.1) | ✅ Se construye por SDD; cambiar un puerto de `DialectPlugin` es cambiar un contrato y va por SDD (nunca por ODD) |
 
 ## Estructura de la documentación
 

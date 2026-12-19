@@ -1,19 +1,26 @@
 #!/usr/bin/env python3
 """Control de la memoria viva (015 FR-032, T023): valida la sección «Lecciones aprendidas» de CLAUDE.md.
 
-Reglas: cada línea de lección respeta el formato exacto, los números no se repiten, hay como máximo 40 y ninguna contiene
-patrones de secretos, emails ni rutas de equipos personales (FR-035).
+Reglas: cada línea de lección respeta el formato exacto, la fecha de «Origen» es una fecha real, los números no se repiten,
+hay como máximo 40, ninguna contiene patrones de secretos, emails ni rutas de equipos personales (FR-035) y toda lección
+con «Veces» >= 3 está citada por su número (por ejemplo «L-001») en documentation/DECISIONS.md: es la propuesta de
+promoción que exige CLAUDE.md («Límites»).
 
 Uso: check-lessons.py [ruta-al-CLAUDE.md]   (por defecto CLAUDE.md del directorio actual)
-Código de salida: 0 si todo cumple, 1 si hay incumplimientos (se listan uno por línea), 2 si falta el archivo o la sección.
+     DECISIONS.md se busca en <carpeta del CLAUDE.md>/documentation/DECISIONS.md.
+Código de salida: 0 si todo cumple, 1 si hay incumplimientos (se listan uno por línea), 2 si falta el archivo, la sección
+«Lecciones aprendidas» o su subsección «### Lista».
 """
+import datetime
 import re
 import sys
 from pathlib import Path
 
 MAX_LESSONS = 40
+PROMOTION_THRESHOLD = 3
 SECTION_HEADING = "## Lecciones aprendidas"
 LIST_HEADING = "### Lista"
+DECISIONS_RELATIVE = Path("documentation") / "DECISIONS.md"
 FIELD = r"([^·\n]+?)"
 LESSON_RE = re.compile(
     rf"^- \*\*L-(\d{{3}})\*\* · {FIELD} · Síntoma: {FIELD} · Causa: {FIELD} · Regla: {FIELD}"
@@ -36,26 +43,40 @@ FORBIDDEN = {
 }
 
 
-def extract_lesson_lines(text: str) -> list[tuple[int, str]] | None:
-    """Devuelve las líneas (número, texto) de la sección «Lista» de «Lecciones aprendidas».
+def extract_lesson_lines(text: str) -> tuple[list[tuple[int, str]] | None, str]:
+    """Devuelve las líneas (número, texto) de la subsección «### Lista» de «Lecciones aprendidas».
 
-    Parámetros: text, contenido completo de CLAUDE.md. Retorno: lista de pares, o None si no existe la sección.
-    Por qué: el control mira solo esa lista; el resto del archivo es prosa de reglas.
+    Parámetros: text, contenido completo de CLAUDE.md.
+    Retorno: (lista de pares, "") si existen la sección y la lista; (None, encabezado que falta) si no.
+    Por qué: el control mira solo esa lista; sin la lista no hay nada que validar y eso no puede pasar como «0 lecciones».
     """
-    lines = text.splitlines()
     in_section = in_list = False
-    found = False
+    found_section = found_list = False
     result: list[tuple[int, str]] = []
-    for number, line in enumerate(lines, start=1):
+    for number, line in enumerate(text.splitlines(), start=1):
         if line.startswith("## "):
             in_section = line.startswith(SECTION_HEADING)
-            found = found or in_section
+            found_section = found_section or in_section
             in_list = False
         elif in_section and line.startswith("### "):
             in_list = line.startswith(LIST_HEADING)
+            found_list = found_list or in_list
         elif in_section and in_list and line.strip():
             result.append((number, line))
-    return result if found else None
+    if not found_section:
+        return None, SECTION_HEADING
+    if not found_list:
+        return None, LIST_HEADING
+    return result, ""
+
+
+def is_real_date(value: str) -> bool:
+    """Indica si value (AAAA-MM-DD) es una fecha del calendario. Por qué: el formato solo no rechaza 2026-99-99."""
+    try:
+        datetime.date.fromisoformat(value)
+    except ValueError:
+        return False
+    return True
 
 
 def check_line(number: int, line: str) -> list[str]:
@@ -64,8 +85,11 @@ def check_line(number: int, line: str) -> list[str]:
     Parámetros: número de línea en el archivo y su texto. Retorno: lista de problemas (vacía si cumple).
     """
     problems = []
-    if not LESSON_RE.match(line):
+    match = LESSON_RE.match(line)
+    if not match:
         problems.append(f"línea {number}: no respeta el formato exacto de lección (CLAUDE.md, «Cómo escribir»)")
+    elif not is_real_date(match.group(6)):
+        problems.append(f"línea {number}: la fecha de «Origen» {match.group(6)} no existe en el calendario")
     for label, pattern in FORBIDDEN.items():
         if pattern.search(line):
             problems.append(f"línea {number}: contiene {label} (una lección dice la regla, no pega datos sensibles)")
@@ -90,18 +114,41 @@ def check_numbers_and_count(lines: list[tuple[int, str]]) -> list[str]:
     return problems
 
 
+def check_promotions(lines: list[tuple[int, str]], decisions: Path) -> list[str]:
+    """Valida que cada lección con «Veces» >= 3 esté citada por su número en DECISIONS.md (propuesta de promoción).
+
+    Parámetros: líneas de la lista y ruta de DECISIONS.md. Retorno: lista de problemas (vacía si cumple).
+    Errores: si DECISIONS.md no existe y alguna lección necesita la cita, lo informa como problema (no se puede verificar).
+    """
+    due = []
+    for number, line in lines:
+        match = LESSON_RE.match(line)
+        if match and int(match.group(8)) >= PROMOTION_THRESHOLD:
+            due.append((number, f"L-{match.group(1)}"))
+    if not due:
+        return []
+    text = decisions.read_text(encoding="utf-8") if decisions.is_file() else ""
+    return [
+        f"línea {number}: {lesson_id} llegó a «Veces: {PROMOTION_THRESHOLD}» o más y no está citada en {decisions}:"
+        " proponé su promoción ahí (CLAUDE.md, «Límites»)"
+        for number, lesson_id in due
+        if not re.search(rf"\b{lesson_id}\b", text)
+    ]
+
+
 def main(argv: list[str]) -> int:
     """Punto de entrada: lee el archivo, corre los controles e informa. Retorna el código de salida del proceso."""
     path = Path(argv[1] if len(argv) > 1 else "CLAUDE.md")
     if not path.is_file():
         print(f"check-lessons: no existe {path}", file=sys.stderr)
         return 2
-    lessons = extract_lesson_lines(path.read_text(encoding="utf-8"))
+    lessons, missing = extract_lesson_lines(path.read_text(encoding="utf-8"))
     if lessons is None:
-        print(f"check-lessons: {path} no tiene la sección «{SECTION_HEADING}»", file=sys.stderr)
+        print(f"check-lessons: {path} no tiene la sección «{missing}»", file=sys.stderr)
         return 2
     problems = [p for number, line in lessons for p in check_line(number, line)]
     problems += check_numbers_and_count(lessons)
+    problems += check_promotions(lessons, path.parent / DECISIONS_RELATIVE)
     for problem in problems:
         print(f"check-lessons: {path}: {problem}", file=sys.stderr)
     if not problems:

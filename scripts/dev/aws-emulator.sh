@@ -24,11 +24,25 @@ smoke_test() {
   "${compose[@]}" run --rm --no-deps aws-cli /work/scripts/dev/aws-smoke.sh
 }
 
-# stop_emulator: baja el emulador y descarta su estado (vive en memoria; FR-027).
+# state_volume: imprime el nombre real del volumen de estado del emulador según compose (respeta COMPOSE_PROJECT_NAME y el
+# `name:` de docker/compose.yaml en vez de suponer «dbmigrator_»). Errores: falla si compose no puede leer la configuración.
+state_volume() {
+  local project
+  project=$("${compose[@]}" config | sed -n 's/^name: *//p')
+  [ -n "$project" ] || return 1
+  echo "${project}_aws-emulator-state"
+}
+
+# stop_emulator: baja el emulador y descarta su estado (vive en memoria; FR-027). Corre en el trap EXIT: sigue aunque un
+# paso falle (puede no haber nada que bajar), pero avisa si el volumen sigue existiendo, porque guardaría un CA viejo.
 stop_emulator() {
+  local volume
   "${compose[@]}" rm -sf -v aws-emulator >/dev/null 2>&1 || true
+  volume=$(state_volume) || { echo "AVISO: no pude leer el nombre del volumen de estado del emulador" >&2; return 0; }
   # El volumen guarda el CA y la configuración del emulador: se borra para que la próxima corrida no use un CA viejo.
-  docker volume rm dbmigrator_aws-emulator-state >/dev/null 2>&1 || true
+  if docker volume inspect "$volume" >/dev/null 2>&1 && ! docker volume rm "$volume" >/dev/null; then
+    echo "AVISO: no pude borrar el volumen $volume; borralo a mano antes de la próxima corrida" >&2
+  fi
 }
 
 case "${1:-}" in

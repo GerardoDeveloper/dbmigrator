@@ -40,7 +40,7 @@ Validación con `pdfinfo`/`pdffonts`/`pdftotext` (`results/s5-validation.txt`): 
 7. Limitaciones del spike: el corte de líneas no usa *kerning* ni separa por sílabas; las celdas con una sola «palabra» larga (`NVARCHAR(MAX)`) se parten por carácter; no se probó RTL, imágenes ni gráficos; la comparación HTML-PDF (tests *golden*) es de la Etapa 1.
 
 ## Decisión propuesta
-Adoptar **`krilla` 0.8** para el maquetador (`--render-pdf` en el mismo binario del shell), con maquetación propia sobre un modelo JSON versionado (`schema_version`), tipografías embebidas, `RLIMIT_AS`/*job object* y tiempo máximo. Fijar la versión exacta en `Cargo.lock` y pasar `cargo deny` (licencias MIT/Apache). Crear `src-tauri/CLAUDE.md` (hecho en este spike: `spikes/012-shell/src-tauri/CLAUDE.md`, se mueve a `src-tauri/CLAUDE.md` en la Etapa 1).
+Adoptar **`krilla` 0.8** para el maquetador (`--render-pdf` en el mismo binario del shell), con maquetación propia sobre un modelo JSON versionado (`schema_version`), tipografías embebidas, `RLIMIT_AS`/*job object* y tiempo máximo. Fijar la versión exacta en `Cargo.lock` y pasar `cargo deny` (licencias MIT/Apache). Crear `src/backend/shell/CLAUDE.md` (hecho en este spike: `spikes/012-shell/src-tauri/CLAUDE.md`, se mueve a `src-tauri/CLAUDE.md` en la Etapa 1).
 
 ## Pendiente de persona
 - **Windows x64/ARM64**: compilar `spikes/012-shell/pdf-spike` (`cargo build --release`; `bench.rs` usa `wait4`/`RLIMIT_AS` solo de Unix, hay que portarlo a *job object* en la Etapa 1) y verificar que el PDF generado abre y se ve bien en Windows. Comando para generar un PDF a mano: `dbm-pdf-spike gen-report 5000 r.json` y `dbm-pdf-spike --render-pdf --engine krilla --font-dir <dir con DejaVuSans.ttf y DejaVuSans-Bold.ttf> --out r.pdf < r.json`.

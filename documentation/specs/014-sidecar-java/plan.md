@@ -23,8 +23,10 @@ engine (Node) ─┬─ drivers TS en proceso
 | Artículo | Estado | Nota |
 |---|---|---|
 | IX. Documentación por función | ✅ | Javadoc + `check:docs` |
-| XII. Lenguajes por fortaleza | ✅ (enmienda 1.5.0, vigente en la constitución 1.6.2) | Sidecars: Go y Java; se retira el binario nativo (NC-014.5) |
+| XII. Lenguajes por fortaleza | ✅ (enmienda 1.5.0, vigente en la constitución 1.8.1) | Sidecars: Go y Java; se retira el binario nativo (NC-014.5) |
 | Licencias (001 FR-027) | ✅ | Excepción GPLv2 + Classpath Exception solo para el runtime (NC-014.2) |
+| XVIII. Patrones de diseño | ✅ | Un cargador de clases aislado por driver (Registry de drivers por hash de jar, inyectado, sin `getInstance()` ni estático mutable); Adapter entre JDBC y el protocolo del sidecar; Strategy por driver para conversión de tipos y carga, con la suite de conformidad de la 011 |
+| XIX. SDD/ODD | ✅ | Se construye por SDD; el protocolo Protobuf y el contrato de carga de drivers son contratos. Un defecto del runtime `jlink` o de un jar va por ODD con una prueba que lo reproduce |
 
 ## Riesgos
 - **R-1**: Arranque y memoria de la JVM: caché AOT y tope de heap atado al governor; medir en el spike.

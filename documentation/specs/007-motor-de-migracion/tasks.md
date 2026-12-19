@@ -36,7 +36,7 @@ description: "Lista de tareas de la feature 007 — Motor de migración"
 
 ## Fase 4: Historia 2 — Pausa, reanudación y cancelación (P1)
 - [ ] T010 [P] [US2] Test de caos: SIGKILL en cada etapa → reanudación equivalente
-- [ ] T011 [US2] Implementar checkpoints, reanudación y resolución de `commit_uncertain` en `src/backend/application/use-cases/execution/` (ResumeRun) (recuperación detallada: propuesto)
+- [ ] T011 [US2] Implementar checkpoints, reanudación y resolución de `commit_uncertain` en `src/backend/application/use-cases/execution/` (ResumeRun) (recuperación detallada: propuesto; reglas de evidencia y ledger en NC-007.12, tareas T028–T033)
 
 **Salida**: SC-002 (tras SIGKILL en cualquier etapa, mismos conteos y hashes que una ejecución sin cortes).
 
@@ -82,6 +82,17 @@ description: "Lista de tareas de la feature 007 — Motor de migración"
 - [ ] T025 [P] Bloqueo de destino (FR-014): uso del puerto `TargetLock`, `TARGET_LOCKED` en preflight, renovación por latido, liberación y recuperación al reanudar; test de integración con dos Runs contra el mismo destino desde dos procesos.
 - [ ] T026 [P] Huella de esquema por tabla (FR-015) en `src/backend/domain/plan/`; chequeo antes de cada tabla, al reanudar y cada N chunks; test de caos que ejecuta un `ALTER TABLE` en el origen a mitad de la tabla.
 - [ ] T027 *Benchmarks* de FR-016 en `tests/bench/` con línea base guardada y umbral de regresión del 10 %. Estos *benchmarks* se reutilizan en la Etapa 11 (001 T056, pruebas de carga en el hardware de referencia). **Salida**: SC-004 en el entorno de desarrollo y falla de CI ante una regresión mayor al 10 %.
+
+## Reconciliación de `commit_uncertain` (NC-007.12)
+
+- [ ] T028 [P] [US2] Tests primero del ledger `dbm_batch_ledger`: creación en el esquema destino con `quoteIdent`, columnas de NC-007.12 y fila insertada en la misma transacción que las filas del lote (rollback de ambas si falla). Contract test común a todos los plugins transaccionales.
+- [ ] T029 [US2] Implementar creación y alta del ledger en el escritor (`src/backend/application/pipeline/`, puerto en `application/ports/`), registrado como objeto auxiliar en `ddl_statement`; visible en Revisión y en la confirmación del perfil «Seguro para producción»; baja al final solo sin lotes inciertos y con validación terminada (si no, se conserva).
+- [ ] T030 [US2] Implementar `BatchReconciler` (Strategy: ledger | evidencia por conteo y digest L1) en `src/backend/application/use-cases/execution/`: consulta por `idempotency_key`; sin ledger compara conteo y digest del rango; rango vacío solo cuenta como «no confirmado» si la estrategia escribe en tabla o *staging* creado por este Run; el resto → `manual_intervention_required`; tablas sin clave → `manual_intervention_required` o recarga (NC-008.4). Sin reenvío fuera de una reanudación iniciada por el operador.
+- [ ] T031 [P] [US2] Tests del respaldo sin ledger con motores no transaccionales (MyISAM, MongoDB *standalone*, dBase/FoxPro): coincide, rango vacío con tabla del Run, rango vacío con tabla preexistente y rango parcial.
+- [ ] T032 [P] [US2] Test de inyección de fallas por motor (`test-hardened`, Toxiproxy): cortar la conexión **después de enviado el `COMMIT` y antes de la respuesta**, con la transacción efectivamente confirmada y con ella revertida; en PostgreSQL, SQL Server, Oracle, MySQL/MariaDB InnoDB, SQLite y MongoDB con réplica. Verifica cero duplicados, cero pérdidas y que el lote nunca se reenvía en la misma ejecución.
+- [ ] T033 [US2] Test E2E de reanudación: con un lote incierto probado como no confirmado, el operador reanuda y el lote se reenvía una sola vez; con evidencia insuficiente el Run queda `manual_intervention_required`. Cierra FR-017 y los escenarios 4 a 6 de la historia 2.
+
+**Salida**: FR-017 demostrado por T028–T033 con fallas inyectadas en cada motor transaccional; ningún lote incierto se reenvía sin reanudación explícita.
 
 ## Dependencias
 US1 → US2 → US3 → (US5, US4) → US6 → US7. NC-007.1, NC-007.5 y NC-002.3 bloquean la implementación de T004, T014 y T005 respectivamente.

@@ -4,8 +4,8 @@
 
 ## Fase 0: Decisiones y spike — Etapa 0
 - [ ] T001 Registrar NC-014.1 a NC-014.5 (resueltas) y ADR-0003 en `documentation/DECISIONS.md`.
-- [ ] T002 Spike: runtime `jlink` con los módulos que usan JCC, Teradata JDBC, `ojdbc8` y UCanAccess; medir tamaño por plataforma, tiempo de arranque con y sin caché AOT, y memoria en reposo.
-- [ ] T003 Spike: dos versiones de `ojdbc` en cargadores de clases aislados dentro de un mismo proceso.
+- [ ] T002 *(parcial: medido en Linux x64, ADR-0014 «Propuesto»; faltan Linux ARM64, Windows x64 y Windows ARM64, de una persona — ver PROGRESS 2026-12-13)* Spike: runtime `jlink` con los módulos que usan JCC, Teradata JDBC, `ojdbc8` y UCanAccess; medir tamaño por plataforma, tiempo de arranque con y sin caché AOT, y memoria en reposo.
+- [x] T003 Spike: dos versiones de `ojdbc` en cargadores de clases aislados dentro de un mismo proceso.
 
 **Salida**: un ADR por spike en `documentation/DECISIONS.md` con los números medidos (tamaño, arranque, memoria) que definen NC-014.1; FR-003 con evidencia de aislamiento de dos `ojdbc`.
 

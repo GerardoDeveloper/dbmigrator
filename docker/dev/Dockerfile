@@ -8,6 +8,10 @@
 # sin el secreto (CI) el build funciona igual.
 FROM ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb
 
+# bash con pipefail para todo RUN: así `herramienta -version | sed -n 1p` falla si falla la herramienta. Se usa `sed -n 1p` y
+# no `head -1`: head cierra la tubería antes y, con pipefail, un SIGPIPE del escritor rompería el build.
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
 ARG TARGETARCH
 ENV DEBIAN_FRONTEND=noninteractive
 COPY tools.lock specify-cli.lock /usr/local/share/dbm/
@@ -40,8 +44,8 @@ RUN --mount=type=secret,id=extra_ca,required=false with-ca.sh install-tool.sh jd
 ENV RUSTUP_HOME=/opt/rustup CARGO_HOME=/opt/cargo
 RUN --mount=type=secret,id=extra_ca,required=false with-ca.sh install-tool.sh rust && /opt/cargo/bin/rustc --version
 RUN --mount=type=secret,id=extra_ca,required=false sh -c 'for t in actionlint terraform shellcheck golangci-lint gitleaks; do with-ca.sh install-tool.sh $t || exit 1; done' \
-    && actionlint -version | head -1 && terraform version | head -1 && shellcheck --version | sed -n 2p \
-    && golangci-lint --version | head -1 && gitleaks version
+    && actionlint -version | sed -n 1p && terraform version | sed -n 1p && shellcheck --version | sed -n 2p \
+    && golangci-lint --version | sed -n 1p && gitleaks version
 
 # GitHub Spec-kit (015 FR-040): CLI `specify` fijado por versión y hash, para `make speckit-init` y sus actualizaciones.
 # Los comandos /speckit-* ya están versionados en el repo (.claude/skills/ y .specify/): para usarlos no hace falta el CLI.

@@ -22,6 +22,8 @@ Implementar el `SecretVault` (almacén de claves del SO + contraseña maestra; N
 | V. Seguridad por defecto | ✅ |
 | VII. Producción | ✅ confirmación reforzada |
 | XI. UX segura | ✅ NC-003.1 resuelta: se escribe el nombre exacto de la base destino; en producción destructiva, además se mantiene 3 s (ver `spec.md`) |
+| XVIII. Patrones de diseño (1.8.1) | ✅ Adapter para el almacén de claves del SO (una implementación por plataforma, elegida en el *composition root*); Strategy para el método de autenticación solo si hay dos o más variantes con el mismo contrato. Sin Service Locator ni Singleton global |
+| XIX. SDD/ODD (1.8.1) | ✅ Se construye por SDD; un defecto del vault o del probador que cambia un contrato (puerto, IPC/Zod) corta a SDD |
 
 ## Estructura de la documentación
 

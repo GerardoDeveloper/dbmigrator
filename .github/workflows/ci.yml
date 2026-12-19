@@ -64,10 +64,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # zizmor fijado por versión exacta y SHA-256 de la rueda manylinux x86_64 de PyPI (ubuntu-24.04), en un venv aparte
+      # (pip --require-hashes; la rueda no tiene dependencias). Para subirlo: versión y hash nuevos de pypi.org/project/zizmor.
       - name: zizmor
+        env:
+          ZIZMOR_VERSION: "1.33.1"
+          ZIZMOR_SHA256: 49eb92a95347e7da58c3123e4d5b297dbb6fe8ecc328e9db68df14c08e25e151
         run: |
-          pipx install "zizmor==1.*"
-          zizmor --min-severity medium .github/workflows
+          python3 -m venv "$RUNNER_TEMP/zizmor"
+          printf 'zizmor==%s --hash=sha256:%s\n' "$ZIZMOR_VERSION" "$ZIZMOR_SHA256" > "$RUNNER_TEMP/zizmor.txt"
+          "$RUNNER_TEMP/zizmor/bin/pip" install --quiet --require-hashes --no-deps --only-binary :all: -r "$RUNNER_TEMP/zizmor.txt"
+          "$RUNNER_TEMP/zizmor/bin/zizmor" --min-severity medium .github/workflows
 
   secrets-scan:
     name: Búsqueda de secretos
@@ -82,12 +89,13 @@ jobs:
           persist-credentials: false
       # gitleaks sobre toda la historia. No se usa TruffleHog: el repositorio usa objetos SHA-256 (`git rev-parse
       # --show-object-format`) y TruffleHog (go-git) no puede abrirlo ("unknown extension: objectformat"). gitleaks usa el
-      # git del sistema. Excepciones revisadas a mano en .gitleaksignore (por ejemplo, claves falsas sembradas en pruebas).
+      # git del sistema. Reglas por defecto + excepciones acotadas por ruta y valor en .gitleaks.toml (por ejemplo, claves
+      # falsas sembradas en pruebas); se pasa con --config para no depender de la búsqueda automática.
       - name: gitleaks (historia completa)
         run: >-
           docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/repo -w /repo
           ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
-          git --redact --no-banner --exit-code 1 /repo
+          git --config /repo/.gitleaks.toml --redact --no-banner --exit-code 1 /repo
 
   dependency-review:
     name: Revisión de dependencias nuevas
@@ -144,11 +152,24 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        engine: [postgresql, mysql, mariadb, sqlserver-modern, oracle, sqlite]
+        # Solo motores con servicio en docker/compose.yaml (perfil test-hardened) o que no lo necesitan:
+        #   - sqlite es embebido: no levanta servicio (needs-db: false).
+        #   - oracle queda fuera hasta que exista su servicio endurecido (015 T012 a T016, docker/hardened/oracle/):
+        #     hoy compose no lo define y la celda fallaría siempre por entorno, no por el código.
+        include:
+          - { engine: postgresql, needs-db: true }
+          - { engine: mysql, needs-db: true }
+          - { engine: mariadb, needs-db: true }
+          - { engine: sqlserver-modern, needs-db: true }
+          - { engine: sqlite, needs-db: false }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Los motores viven en el anfitrión de Docker (CLAUDE.md, «Entorno»): se levantan antes de las pruebas.
+      - name: Motores de prueba (make db-up)
+        if: matrix.needs-db
+        run: make db-up
       - name: Pruebas en el perfil test-hardened
         env:
           ENGINE: ${{ matrix.engine }}
@@ -166,7 +187,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: make test-e2e
+      # El Makefile lo corre en el servicio `test-e2e` de compose, bajo xvfb-run (el servicio `dev` no tiene pantalla).
+      - name: E2E bajo xvfb en el perfil test-e2e
+        run: make test-e2e
 
   windows:
     name: Pruebas en Windows (fuera de Docker; ver documentation/docker-excepciones.md)
@@ -219,20 +242,38 @@ jobs:
 
   scan-images:
     name: Escaneo de imágenes y configuración (Trivy)
-    needs: verify
+    needs: [detect, verify]
+    if: needs.detect.outputs.has-code == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 45
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+      # 1) Repositorio: dependencias, configuración (Dockerfile, Terraform, compose) y secretos.
+      - name: Trivy sobre el repositorio (fs)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: fs
           scanners: vuln,misconfig,secret
           severity: HIGH,CRITICAL
           exit-code: "1"
           # Excepciones con motivo y vencimiento, solo de spikes/ (aprobadas el 2026-12-18).
+          trivyignores: .trivyignore.yaml
+      # 2) Imagen real: se construye la imagen `dev` (la misma que usa make verify) y se escanean sus paquetes del sistema
+      #    y los toolchains instalados. Sin caché de otra rama: el build sale de docker/dev con hashes fijados (tools.lock).
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build de la imagen dev
+        run: docker compose -f docker/compose.yaml build dev
+      - name: Trivy sobre la imagen dev
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: dbmigrator-dev:local
+          scanners: vuln,secret
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
           trivyignores: .trivyignore.yaml

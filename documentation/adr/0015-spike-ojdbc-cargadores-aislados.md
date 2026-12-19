@@ -27,7 +27,7 @@ Con un driver bien portado (HSQLDB, control) alcanza con anular el registro en `
 
 ## Decisión propuesta
 - **FR-003 se cumple con `URLClassLoader` por (driver, versión de jar)**, padre = cargador de plataforma, uso directo del `Driver` y nunca `DriverManager` desde la aplicación. Así conviven `ojdbc8` 19.x y `ojdbc11` 23.x (y, por extensión, un `ojdbc8` de 11.2.0.4 para NC-014.3, sin probar acá).
-- **No se promete descargar cargadores de Oracle**: cada cargador vive lo que viva el proceso del sidecar. Se cachea uno por hash de jar; cambiar o reemplazar un jar (T007, FR-004) o necesitar otro `ojdbc` distinto **reinicia el sidecar Java** (o sale a un proceso nuevo), no recarga en caliente. Esto debe quedar en el diseño de T007 y en `drivers/jvm/CLAUDE.md`.
+- **No se promete descargar cargadores de Oracle**: cada cargador vive lo que viva el proceso del sidecar. Se cachea uno por hash de jar; cambiar o reemplazar un jar (T007, FR-004) o necesitar otro `ojdbc` distinto **reinicia el sidecar Java** (o sale a un proceso nuevo), no recarga en caliente. Esto debe quedar en el diseño de T007 y en `src/backend/drivers/jvm/CLAUDE.md`.
 - Antes de cerrar un cargador (caso de otros drivers sí descargables), anular sus drivers desde una clase cargada **por ese mismo cargador** (`DriverManager.deregisterDriver` solo permite anular a quien puede ver el driver); está en `DriverDeregistrar`.
 - Costo de memoria de cada cargador Oracle: no se midió por separado (T002 mide los cuatro drivers juntos). Pendiente si el diseño termina con muchos `ojdbc` distintos por sesión.
 

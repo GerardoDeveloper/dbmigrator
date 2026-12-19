@@ -1,12 +1,14 @@
-#!/bin/sh
+#!/usr/bin/env bash
 # S6: almacén de claves del SO (crate keyring 4) con y sin Secret Service, y respaldo con contraseña maestra.
 # Corre en la imagen derivada (gnome-keyring + libsecret-tools):
 #   env -u HTTPS_PROXY -u https_proxy DR_IMAGE=dbm-spike012-s6 scripts/dr.sh scripts/s6-keystore-test.sh
-set -u
+# Estricto (set -euo pipefail): cada caso que espera un fallo lo informa con «salida=$?» dentro de su propio `sh -c`, que
+# termina en echo; los archivos de D-Bus se mueven solo si existen. Cualquier otro fallo corta el spike.
+set -euo pipefail
 export CARGO_TARGET_DIR=/cache/target-ks
 KS=/cache/target-ks/release/s6-keystore
 cd /tmp; rm -f master-key.json; export DBM_MASTER_FILE=/tmp/master-key.json
-echo "# $(. /etc/os-release; echo $PRETTY_NAME), gnome-keyring $(gnome-keyring-daemon --version | head -1)"
+echo "# $(. /etc/os-release; echo $PRETTY_NAME), gnome-keyring $(gnome-keyring-daemon --version | sed -n 1p)"
 
 echo; echo "== 1) Secret Service disponible y desbloqueado (gnome-keyring + dbus de sesión) =="
 dbus-run-session -- sh -c '
@@ -19,10 +21,15 @@ dbus-run-session -- sh -c '
 '
 
 echo; echo "== 2) D-Bus de sesión pero SIN Secret Service (se quitan los archivos de activación de D-Bus de gnome-keyring) =="
-mkdir -p /tmp/svc-off && mv /usr/share/dbus-1/services/org.freedesktop.secrets.service /usr/share/dbus-1/services/org.gnome.keyring.service /tmp/svc-off/ 2>/dev/null
+mkdir -p /tmp/svc-off
+for svc in org.freedesktop.secrets.service org.gnome.keyring.service; do
+  if [ -f "/usr/share/dbus-1/services/$svc" ]; then mv "/usr/share/dbus-1/services/$svc" /tmp/svc-off/; fi
+done
 dbus-run-session -- sh -c 'T=$(date +%s%3N); '$KS' probe; echo "salida=$? tras $(( $(date +%s%3N)-T )) ms"'
 
-mv /tmp/svc-off/*.service /usr/share/dbus-1/services/ 2>/dev/null
+for svc in /tmp/svc-off/*.service; do
+  if [ -f "$svc" ]; then mv "$svc" /usr/share/dbus-1/services/; fi
+done
 echo; echo "== 3) SIN D-Bus (servidor sin sesión gráfica, contenedor, SSH sin sesión) =="
 env -i PATH=/usr/bin:/bin sh -c 'T=$(date +%s%3N); '$KS' probe; echo "salida=$? tras $(( $(date +%s%3N)-T )) ms"'
 

@@ -29,6 +29,9 @@
 ### Decisión propuesta
 Adoptar `keyring` 4 (solo las tiendas del SO) + respaldo Argon2id/XChaCha20-Poly1305 con contraseña maestra, regla «cualquier error del SO → contraseña maestra» y entrega de la clave a `core` una sola vez por sesión (FR-007). La contraseña maestra la pide la UI y llega al shell por el canal tipado (en el spike se leyó de una variable de entorno solo para poder probarlo: **no** hacerlo en la aplicación, FR-006).
 
+### Alcance de lo que el shell toca (2026-12-19, NC-012.9)
+Se **mantiene** esta decisión. El único secreto que el shell lee y escribe en el almacén del SO es la **clave maestra** del vault (la clave que cifra las claves). Se la pasa a `core` una sola vez por la tubería enmarcada, no la guarda en ningún otro lado, nunca la registra y pone en cero el búfer (`zeroize`). Las credenciales de conexión no pasan por el shell, salvo como bytes opacos cuando el usuario las tipea (UI → shell → `core`, una vez por IPC, sin persistencia ni registro). Lo mismo vale para la contraseña maestra de respaldo. **Ningún secreto vuelve hacia el WebView.** Esto precisa, sin cambiarla, la regla de `CLAUDE.md` «secretos solo en `core`». Condición de revisión: si algún día `core` pudiera hablar con el almacén del SO sin el shell, la clave maestra dejaría de pasar por Rust.
+
 ## Parte 2: updater de Tauri (NC-012.7, FR-016)
 
 ### Qué se hizo

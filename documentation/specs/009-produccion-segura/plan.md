@@ -18,6 +18,8 @@ Agregar las políticas y controles de producción de §22 (clasificación de ent
 |---|---|
 | VII. Operación segura sobre producción | ✅ NC-009.1 y NC-009.2 (resueltas) |
 | VI. Trazabilidad | ✅ |
+| XVIII. Patrones de diseño (1.8.1) | ✅ Strategy para el rollback por estrategia de migración y para la política de la parada de emergencia; la lista de verificación previa al corte puede ser una cadena de controles si crece. Si una sola variante alcanza, no se aplica ningún patrón |
+| XIX. SDD/ODD (1.8.1) | ✅ Se construye por SDD; un cambio en el comportamiento de la parada de emergencia (NC-009.1) cambia el comportamiento esperado y va por SDD |
 
 ## Estructura de la documentación
 

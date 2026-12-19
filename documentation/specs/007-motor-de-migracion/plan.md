@@ -20,6 +20,8 @@ Implementar el motor en el proceso `engine-host`: máquina de estados del Run, p
 | IV. Memoria O(1) | ✅ |
 | VI. Trazabilidad | ✅ NC-002.3 resuelta: `batch` obligatorio con columnas de recuperación |
 | VII. Producción | ✅ NC-007.5 resuelta: reglas de staging-swap en `spec.md` |
+| XVIII. Patrones de diseño (1.8.1) | ✅ Es la feature con más variantes intercambiables: Strategy para la **carga** (INSERT, COPY, *bulk*), la **consistencia de lectura**, la política del Load Governor y la estrategia de rollback, cada una con la misma suite de *contract tests*; Pipeline lectura → conversión → escritura con memoria O(1); Unit of Work por chunk. Sin `if`/`switch` por motor |
+| XIX. SDD/ODD (1.8.1) | ✅ Se construye por SDD; un defecto local contra esta spec va por ODD, y cambiar el protocolo de chunks o el esquema de trazas corta a SDD |
 
 ## Estructura de la documentación
 
@@ -57,4 +59,5 @@ src/frontend/features/execution/             # (§5)
 | Desviación | Por qué | Alternativa rechazada |
 |---|---|---|
 | Idempotencia por lote + `commit_uncertain` | Commits con respuesta perdida | Reintentar a ciegas duplica filas |
+| Ledger `dbm_batch_ledger` en el destino (NC-007.12) | Evidencia atómica de que el lote se confirmó; `lastKey` solo no alcanza | Confiar en conteos sin ledger: ambiguo con filas preexistentes. Se mantiene como respaldo solo en motores no transaccionales. Patrón: Strategy (ledger \| evidencia por digest) |
 | Gobernadores adaptativos | Proteger producción | Parámetros fijos degradan sistemas vivos |

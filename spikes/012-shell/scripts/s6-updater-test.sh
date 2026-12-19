@@ -1,8 +1,10 @@
-#!/bin/sh
+#!/usr/bin/env bash
 # S6/T016: prueba el updater de Tauri contra un servidor HTTPS local, con y sin proxy de inspección TLS (mitmproxy).
 # Usa los artefactos de s6-build-updater.sh. Corre SIN el proxy del agente (todo es local):
 #   env -u HTTPS_PROXY -u https_proxy DR_IMAGE=dbm-spike012-s6 scripts/dr.sh scripts/s6-updater-test.sh
-set -u
+# Estricto (set -euo pipefail): los fallos esperados de la matriz (un caso que no conecta, un grep sin coincidencias) se
+# manejan explícitamente en cada línea; cualquier otro fallo corta el spike en vez de seguir con datos falsos.
+set -euo pipefail
 A=/cache/s6-artifacts; W=/tmp/s6w; BIN=$A/bin
 rm -rf $W; mkdir -p $W/srv $W/mitm; export DISPLAY=:99
 Xvfb :99 -screen 0 1024x768x24 >/dev/null 2>&1 & sleep 1
@@ -26,10 +28,10 @@ untrust() { rm -f "/usr/local/share/ca-certificates/$1.crt"; update-ca-certifica
 
 # run <nombre> <binario> [VAR=valor ...]: corre el updater en modo «descargar» y resume el informe.
 run() {
-  NAME=$1; EXE=$2; shift 2
+  NAME=$1; EXE=$2; CODE=0; shift 2
   rm -f $W/rep-$NAME.jsonl
   env -i PATH=/usr/bin:/bin HOME=/tmp DISPLAY=:99 DBM_S6_MODE=update DBM_S6_NO_INSTALL=1 DBM_S6_REPORT=$W/rep-$NAME.jsonl "$@" \
-    timeout 60 "$EXE" >/dev/null 2>&1; CODE=$?
+    timeout 60 "$EXE" >/dev/null 2>&1 || CODE=$?
   printf '%-34s salida=%s  ' "$NAME" "$CODE"
   python3 -I - $W/rep-$NAME.jsonl <<'PY'
 import json, sys
@@ -37,7 +39,8 @@ try:
     ev = [json.loads(l) for l in open(sys.argv[1])]
 except FileNotFoundError:
     print("sin informe"); sys.exit()
-last = ev[-1]
+if not ev:
+    print("informe vacío"); sys.exit()
 names = [e["event"] for e in ev]
 err = next((e["detail"]["error"] for e in ev if e["event"] == "error"), None)
 print("|".join(names), ("-> " + err[:150]) if err else "")
@@ -55,7 +58,8 @@ run D-proxy-CA-corp-en-almacen-SO $BIN/updater-rustls $PROXY
 run D2-proxy-solo-minusculas $BIN/updater-rustls https_proxy=http://127.0.0.1:8080
 run D4-proxy-muerto-prueba-de-que-lo-usa $BIN/updater-rustls HTTPS_PROXY=http://127.0.0.1:9
 run D3-proxy-y-NO_PROXY-del-host $BIN/updater-rustls $PROXY NO_PROXY=updates.dbm.test
-echo "pedidos vistos por mitmproxy (desde su log): $(grep -c 'updates.dbm.test' $W/mitm.log)"
+# grep -c imprime 0 y sale con 1 si no hay pedidos: 0 es un resultado válido de la matriz.
+echo "pedidos vistos por mitmproxy (desde su log): $(grep -c 'updates.dbm.test' $W/mitm.log || true)"
 echo; echo "== misma matriz con la pila native-tls (OpenSSL) =="
 untrust dbm-corp
 run E-native-proxy-CA-corp-NO-confiada $BIN/updater-native-tls $PROXY
@@ -67,5 +71,8 @@ run G-descarga-alterada $BIN/updater-rustls $PROXY
 echo ok > $W/mode
 echo; echo "== qué tiene el updater de reqwest para el proxy del sistema (solo variables de entorno en Linux) =="
 R=$(ls -d /cache/cargo/registry/src/*/reqwest-0.13.5)
-grep -n "gsettings\|PAC\|proxy.pac\|get_from_platform\|fn get_sys_proxies" $R/src/async_impl/../proxy.rs | head -12
+# Sin coincidencias también es un hallazgo (reqwest no consulta el proxy de la plataforma); sed y no head, para no cortar
+# la tubería antes de tiempo (SIGPIPE con pipefail).
+{ grep -n "gsettings\|PAC\|proxy.pac\|get_from_platform\|fn get_sys_proxies" $R/src/async_impl/../proxy.rs \
+  || echo "(sin coincidencias)"; } | sed -n 1,12p
 echo "clientes que vieron los pedidos del servidor (127.0.0.1 = vía proxy local o directo):"; cut -d' ' -f1 $W/server.log | sort | uniq -c

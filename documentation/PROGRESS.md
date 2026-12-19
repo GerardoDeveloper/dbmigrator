@@ -130,3 +130,17 @@
 - Pruebas manuales: un `specify` falso que toca `CLAUDE.md` deja el archivo restaurado y sale con 1; dos corridas dan el mismo árbol salvo `installed_at`; una ruta `specs/` sembrada hace fallar `check-speckit`; `create-new-feature.sh --dry-run` propone `documentation/specs/016-*`.
 - Intentos del ciclo de autocorrección: 2 (trap con variable local; SC2016/SC2015 de shellcheck).
 - Pendiente: terraform de `make verify` con el registro real (PC de Gerardo o CI).
+
+### 2026-12-19 · Análisis de riesgos · Reparación de los 42 hallazgos (pedido de Gerardo)
+- Etapa: 0
+- Agente: principal (Opus) orquestó y decidió; un agente `general-purpose` hizo scripts, CI, Docker, `infra/` y spikes; tres `doc-writer-arquitectura` (Sonnet) escribieron spec, constitución 1.8.1, ADR-0019, `CANONICAL_ENCODING.md`, `CLAUDE.md`, `supersede.md`, casillas de `tasks.md` y planes.
+- Qué se hizo: N0 de spec cerrados (NC-007.12 ledger `dbm_batch_ledger`, NC-009.6 presupuesto de la parada, NC-008.5 codificación canónica, NC-012.9 custodia de la clave maestra); precedencia lineal (ADR-0019); `tasks.md` como fuente del estado; `publish-aws.sh` reordenado y reintentable; `verify.sh` falla con `src/` sin manifiestos y corre gitleaks; `gradle_check`, `aws-smoke.sh`, `aws-guard.sh`, `check-lessons.py`, nightly, CodeQL condicionado, `.gitattributes`, `.gitleaks.toml`, Go 1.27.5, política S3 inmutable, overrides es-AR de Spec-kit. Detalle en `documentation/DECISIONS.md` (filas del 2026-12-19).
+- Comandos (salida real, fuera del contenedor `dev`):
+  - `bash scripts/dev/test-check-lessons.sh` → «todos los casos se comportan como se espera», salida 0
+  - `bash scripts/ci/test-aws-guard.sh` → «todos los casos se comportan como se espera», salida 0
+  - `python3 -I scripts/dev/check-lessons.py` → «8 lección(es) en CLAUDE.md, formato y límites correctos», salida 0
+  - `actionlint .github/workflows/*.yml` (1.7.12) → sin hallazgos, salida 0
+  - `shellcheck -S warning` sobre los scripts modificados → sin hallazgos (quedan avisos previos en spikes no tocados)
+  - `bash scripts/dev/check-speckit.sh` → «Spec-kit 1.5.1 instalado y adaptado a documentation/specs/», salida 0
+  - `go vet ./...` en `spikes/011-go` → sin hallazgos; `terraform fmt -check` y `validate` en `infra/aws` → «Success!» (espejo local verificado, L-001)
+- Pendiente: `make verify` completo dentro de Docker (no se construyó la imagen en este entorno, L-001); `code-reviewer` sobre este cambio; variables de repo `HAS_GHAS`, `HAS_BENCH_RUNNER` y `HAS_HYPERV_RUNNER` (persona); ratificar las 35 NC listadas en DECISIONS.md (Gerardo).

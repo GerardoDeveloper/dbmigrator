@@ -9,10 +9,10 @@ description: "Lista de tareas de la feature 008 — Integridad de datos"
 **Etapa del ROADMAP**: la 5 (integridad y producción segura). Las tareas T002, T004 y T006 (codificación canónica y vectores dorados) se **adelantan** a la Etapa 3, porque la salida de esa etapa exige codificación canónica idéntica en TS y Go contra `tests/golden/`.
 
 ## Fase 1: Preparación
-- [ ] T001 [P] Aplicar NC-008.1 a NC-008.4 (resueltas): HMAC por Run, digest nativo, tipos nuevos y tablas sin PK en `documentation/CANONICAL_ENCODING.md`
+- [ ] T001 [P] Aplicar NC-008.1 a NC-008.5 (resueltas; NC-008.5 agrega decimal, fecha/hora, flotante, desconocido y XML): HMAC por Run, digest nativo, tipos nuevos y tablas sin PK en `documentation/CANONICAL_ENCODING.md`
 - [ ] T002 [P] **Etapa 3 (adelantada: la necesita la salida de la Etapa 3)**. Crear `documentation/CANONICAL_ENCODING.md` con el formato por tipo (tag, longitud varint, reglas de §9.6)
 
-**Salida**: `documentation/CANONICAL_ENCODING.md` cubre todos los tipos canónicos con las reglas de NC-008.1 a NC-008.4 (prueba de SC-002 en la Fase 3).
+**Salida**: `documentation/CANONICAL_ENCODING.md` (primer borrador de reglas ya creado el 2026-12-19) cubre todos los tipos canónicos con las reglas de NC-008.1 a NC-008.5 y la tabla de tags fijada (prueba de SC-002 en la Fase 3).
 
 ## Fase 2: Fundacional
 - [ ] T003 Value object `Digest` en `src/backend/domain/value-objects/` y `MerkleTree` en `src/backend/domain/validation/` con tests
@@ -56,6 +56,11 @@ description: "Lista de tareas de la feature 008 — Integridad de datos"
 - [ ] T021 Validar `quickstart.md`; registrar la salida de `make verify` en `documentation/PROGRESS.md`
 
 **Salida**: `make verify` en verde con su salida real en `documentation/PROGRESS.md` y criterios de salida de la Etapa 5 (ROADMAP) cumplidos para esta feature.
+
+## Brechas de codificación canónica (NC-008.5)
+- [ ] T022 [P] Tests endurecidos (`test-hardened`) de XML con re-serialización en SQL Server y Oracle: Canonical XML 1.1 en ambos lados cuando coincide y comparación «semántica» con tope `verified_with_warnings` cuando no (NC-008.5, hallazgo 29).
+- [ ] T023 **Etapa 3 (adelantada, junto con T004)**. Generar y congelar los vectores dorados (entrada lógica → bytes canónicos en hexadecimal) en `tests/golden/` y volcarlos a la sección «Vectores» de `documentation/CANONICAL_ENCODING.md`; la fija la tabla de tags de T002, sin inventar bytes. Cubre al menos: `NULL` vs `''`, decimal `1.2300` y `-0.00`, `float32` `-0.0`, NaN, `timestamp` sin zona vs `timestamptz`, NFC vs NFD, UUID de SQL Server. **Salida**: TS y Go producen los mismos bytes (SC-002).
+- [ ] T024 [P] Tests de NC-008.5: decimal LOSSY con conversión del origen y conteo de filas cambiadas, tipo desconocido que bloquea Revisión y tope `verified_with_warnings` al aceptarlo, y `float32`/`float64` con anchos distintos.
 
 ## Dependencias
 Fundacional → US2 → US3 → US1 → US4. L1 (T013) depende del pipeline de la feature 007.

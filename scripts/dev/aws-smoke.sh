@@ -11,16 +11,20 @@ STATE_DIR=/home/emulator/.aws/emulator
 source /work/scripts/ci/aws-guard.sh
 aws_guard_require_safe_target
 
-# find_ca: imprime la ruta del CA autofirmado que escribió el emulador, o falla listando lo que hay.
+# Nombre exacto del CA autofirmado que escribe el emulador en su directorio de estado (documentation/ci-cd.md, «AWS Emulator»).
+readonly CA_NAME=ca.pem
+
+# find_ca: imprime la ruta del CA del emulador. Exige exactamente un archivo llamado $CA_NAME bajo $STATE_DIR: con cero o
+# con varios no adivina (podría elegir un certificado que no es el del emulador) y falla listando lo que hay.
 find_ca() {
-  local ca
-  ca=$(find "$STATE_DIR" -type f \( -name '*ca*.pem' -o -name '*ca*.crt' -o -name 'ca*' \) 2>/dev/null | sort | head -1)
-  if [ -z "$ca" ]; then
-    echo "No encontré el CA del emulador en $STATE_DIR. Archivos presentes:" >&2
-    find "$STATE_DIR" -type f 2>/dev/null >&2 || true
+  local matches=()
+  mapfile -t matches < <(find "$STATE_DIR" -type f -name "$CA_NAME" 2>/dev/null | sort)
+  if [ "${#matches[@]}" -ne 1 ]; then
+    echo "Esperaba exactamente un $CA_NAME en $STATE_DIR y hay ${#matches[@]}. Archivos presentes:" >&2
+    find "$STATE_DIR" -type f >&2 2>/dev/null || echo "  (no se puede leer $STATE_DIR)" >&2
     return 1
   fi
-  echo "$ca"
+  echo "${matches[0]}"
 }
 
 AWS_CA_BUNDLE=$(find_ca)
@@ -28,7 +32,9 @@ export AWS_CA_BUNDLE
 echo "CA del emulador: $AWS_CA_BUNDLE"
 
 echo "== salud"
-curl -fsS --cacert "$AWS_CA_BUNDLE" "$AWS_ENDPOINT_URL/__admin/health" && echo
+# Sin `&& echo`: con set -e, una falla dentro de una lista && no corta el script; así curl fallido sí lo corta.
+curl -fsS --cacert "$AWS_CA_BUNDLE" "$AWS_ENDPOINT_URL/__admin/health"
+echo
 
 bucket="dbm-smoke-$(date +%s)"
 echo "== S3: crear, listar y borrar $bucket"

@@ -17,9 +17,12 @@ RUST_VERSION=1.97.0
 RUST_MANIFEST_SHA256=3804d2666f7c12ce64205baa69b6be52f910b45b158091013264beb7aa1de7f5
 
 # Go se baja como módulo golang.org/toolchain del proxy de módulos (go.dev y dl.google.com no están en la lista del proxy de agentes).
-GO_VERSION=1.26.12
-GO_SHA256_amd64=b4dfe500903d8957b1fe31e1aafe907dca15443ade3e95219005614fda43c386
-GO_SHA256_arm64=f36ca5088cc5d79d5b440b8f51f7aad86f329398a34e97905df0b9e0843169c4
+# 1.27.x según 011 plan.md y supersede.md (antes 1.26.12, sin motivo registrado). Hashes del 2026-12-19: zip bajado con
+# `go mod download` (verificado contra sum.golang.org: h1:sPYjVmg… amd64, h1:xqtd9UKf… arm64) y contrastado con la descarga
+# directa del proxy. golangci-lint 2.16.0 está compilado con go1.27.4, así que puede analizar módulos `go 1.27`.
+GO_VERSION=1.27.5
+GO_SHA256_amd64=4759eb3a2fe575e774414e1d470f4ba6306dabcd41721064d788ef09836a1476
+GO_SHA256_arm64=925e6c32e83fc4081e5728484cfb43feefb530e39d38ee355a9753dba7d0993e
 
 JDK_VERSION=25.0.5
 JDK_BUILD=8

@@ -2,7 +2,7 @@
 
 > Ayuda memoria para el próximo agente. Leelo **antes** que cualquier otro archivo y actualizalo **al terminar** cada sesión: reescribí las secciones con el estado nuevo (no agregues historia; la historia va en `documentation/REVISION.md` y `documentation/PROGRESS.md`). Mantenelo en una pantalla.
 
-**Última actualización**: 2026-12-19 · **Fase del proyecto**: Etapa 0 en curso; entorno Docker y spikes hechos en Linux x64, todavía sin código de producto.
+**Última actualización**: 2026-12-19 (análisis de riesgos) · **Fase del proyecto**: Etapa 0 en curso; entorno Docker y spikes hechos en Linux x64, todavía sin código de producto.
 
 ## Objetivo
 
@@ -44,6 +44,8 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 **Congelados (no se editan)**: los cinco originales de `documentation/` (`00-` a `04-`), `.specify/memory/anexos/` y los `research`, `implementation-details`, `contracts` y `data-model` que llevan la cabecera «Texto sin modificar». Si algo de esos archivos cambia, se registra en `supersede.md`.
 
 ## Qué cambió (última sesión)
+
+- **Reparación del análisis de riesgos (2026-12-19, pedido de Gerardo)**: 42 hallazgos corregidos. Constitución **1.8.1** con precedencia lineal (ADR-0019); `tasks.md` es la fuente del estado de cada tarea; NC-007.12 (ledger `dbm_batch_ledger`), NC-009.6 (parada en 10 s, `EMERGENCY_COMMIT_WAIT_MS`), NC-008.5 y `documentation/CANONICAL_ENCODING.md`, NC-012.9 (clave maestra en el shell); scripts, CI, `infra/` y spikes arreglados (detalle en `documentation/PROGRESS.md` y `documentation/DECISIONS.md`). 35 NC cerradas «por recomendación» esperan la ratificación de Gerardo (lista en DECISIONS.md).
 
 - **Spec-kit (2026-12-19, pedido de Gerardo, 015 FR-040/T031)**: `specify-cli` 1.5.1 fijado con hash en la imagen `dev`, `make speckit-init` y skills `/speckit-*` versionadas en `.claude/skills/` y `.specify/`, adaptadas a `documentation/specs/`. Guía: `documentation/speckit.md`. Para usar los comandos no hace falta el CLI.
 - **Constitución 1.8.0** (2026-12-19, pedido de Gerardo): Art. XIX, **SDD** para funcionalidad nueva y cambios de comportamiento o contrato; **ODD** (definido por el proyecto) para defectos: prueba que reproduce, fix mínimo, mismas puertas, registro breve; corte a SDD si toca más de un módulo o un contrato. 015 FR-038, lista de revisión, `code-reviewer`, `CLAUDE.md`, ADR-0018.

@@ -22,6 +22,8 @@ tag vX.Y.Z (lo crea una persona desde master) ──► Release: CI completo →
 
 Flujo de ramas: los agentes empujan **siempre** a `gerardo`; Gerardo fusiona `gerardo` → `develop`; `master` es la rama estable y predeterminada; los tags de release `v*.*.*` los crea una persona desde `master`. CI corre en los PR y en cada push a `gerardo`, `develop` y `master`. El *rollback* se dispara desde un ref de tag. Los PR de Dependabot apuntan a `develop`.
 
+**Gerardo: fusioná `gerardo` → `develop` → `master` con regularidad** (o cambiá la rama predeterminada del repositorio). Las ramas de hilo de los agentes (`claude/*`) salen de la rama predeterminada; si `master` tiene un `CLAUDE.md` viejo, la sesión arranca con rutas y reglas viejas. Mientras tanto, el paso 0 de `CLAUDE.md` hace que cada sesión parta de `origin/gerardo`.
+
 Reglas de costo (detalle en «Presupuesto de minutos»): el job de Windows corre solo en `develop`, `master`, tags y a mano; `integration` y `e2e-linux` no corren en el push a `gerardo` (los cubre el PR `gerardo` → `develop`); un push nuevo a `gerardo` o un PR cancela la corrida anterior de la misma rama.
 
 ### Activación por job
@@ -32,11 +34,21 @@ Los jobs de `ci.yml` no dependen de un interruptor global: cada uno se **activa 
 
 | Archivo | Cuándo corre | Qué hace |
 |---|---|---|
-| `ci.yml` | PR, push a `gerardo`, `develop` y `master`, cola de merge; también lo llama `release.yml` | `make verify` en Docker, integración contra servidores endurecidos por motor, E2E Linux, pruebas en Windows (fuera de Docker; solo en `develop`, `master`, tags y a mano), búsqueda de secretos, revisión de dependencias y licencias, análisis de los workflows con zizmor, Trivy |
-| `security.yml` | Push a `develop` y `master`, lunes 04:17 UTC, manual | CodeQL para Actions, TS, Go, Java y Rust; OSV-Scanner; OpenSSF Scorecard |
-| `nightly.yml` | Domingos 03:41 UTC (semanal), manual | Mutación por lenguaje, benchmarks en el hardware de referencia (runner `bench`) y SQL Server 2008–2016 en VMs Hyper-V (runner `hyperv`) |
+| `ci.yml` | PR, push a `gerardo`, `develop` y `master`, cola de merge; también lo llama `release.yml` | `make verify` en Docker, integración contra servidores endurecidos por motor (la matriz corre `make db-up`; SQLite va sin servicio; Oracle queda afuera hasta que tenga servicio en Compose), E2E Linux (`make test-e2e` corre en el servicio `test-e2e` de Compose), pruebas en Windows (fuera de Docker; solo en `develop`, `master`, tags y a mano), búsqueda de secretos con gitleaks (`.gitleaks.toml`), revisión de dependencias y licencias, análisis de los workflows con zizmor 1.33.1 fijado por *hash*, Trivy sobre el repositorio **y sobre la imagen `dev` construida** |
+| `security.yml` | Push a `develop` y `master`, lunes 04:17 UTC, manual | CodeQL para Actions, TS, Go, Java y Rust; OSV-Scanner; OpenSSF Scorecard. CodeQL y la subida de SARIF corren solo si la variable `HAS_GHAS` es `true` o el repositorio es público; si no, quedan en *skipped* y Scorecard guarda su SARIF como artefacto |
+| `nightly.yml` | Domingos 03:41 UTC (semanal), manual | Mutación por lenguaje (la matriz se calcula a partir de los targets y manifiestos que existen), benchmarks en el hardware de referencia (runner `bench`) y SQL Server 2008–2016 en VMs Hyper-V (runner `hyperv`). Los jobs de `bench` y de `hyperv` se saltean hasta que una persona defina `HAS_BENCH_RUNNER=true` y `HAS_HYPERV_RUNNER=true` |
 | `release.yml` | Tag `vX.Y.Z` | Build (firmado cuando exista el certificado; hasta entonces, sin firmar), SBOM CycloneDX, procedencia, aprobación humana, publicación, prueba de humo, GitHub Release |
-| `rollback.yml` | Manual, lanzado desde un ref de tag, con aprobación | Reapunta el manifiesto del updater a una versión ya publicada |
+| `rollback.yml` | Manual, lanzado desde un ref de tag (`refs/tags/v*`; desde otro ref no corre), con aprobación | Reapunta el manifiesto del updater a una versión ya publicada. Comparte el grupo de concurrencia `release` con `release.yml`: no corren a la vez |
+
+### Variables del repositorio
+
+Son variables (no secretos) en Settings → Secrets and variables → Actions → Variables. Las define una persona. Ninguna es obligatoria: sin ellas, los jobs afectados se saltean.
+
+| Variable | Qué activa | Si no está |
+|---|---|---|
+| `HAS_GHAS` | CodeQL y `upload-sarif` en `security.yml`, cuando el repositorio es privado y tiene GitHub Advanced Security | Se saltean (en un repositorio público corren igual) |
+| `HAS_BENCH_RUNNER` | Job de benchmarks de `nightly.yml` (runner `bench`) | Se saltea |
+| `HAS_HYPERV_RUNNER` | Job de SQL Server 2008–2016 de `nightly.yml` (runner `hyperv`) | Se saltea |
 
 ## Controles de seguridad
 
@@ -52,9 +64,11 @@ Los jobs de `ci.yml` no dependen de un interruptor global: cada uno se **activa 
 | Identidad de nube por OIDC, sin claves fijas; el rol acepta solo `repo:<org>/<repo>:environment:production` | `infra/aws/main.tf` |
 | Claves de firma solo en environments protegidos (`release-build`, `production`), limitados a tags `v*.*.*` | Configuración del repositorio (ver abajo) |
 | Aprobación de una persona antes de publicar (NC-011.6) | Environment `production` con revisor obligatorio |
-| Los scripts de `scripts/ci/` se niegan a correr salvo que `AWS_ENDPOINT_URL` apunte a AWS Emulator o que corran en GitHub Actions bajo el environment `production` (015 T021) | Guarda de endpoint al inicio de cada script |
+| Los scripts de `scripts/ci/` se niegan a correr salvo que `AWS_ENDPOINT_URL` apunte a AWS Emulator o que corran en GitHub Actions bajo el environment `production` (015 T021). La guarda también rechaza `AWS_IGNORE_CONFIGURED_ENDPOINT_URLS=true` y cualquier endpoint por servicio (`AWS_ENDPOINT_URL_<SERVICIO>`) que no apunte al emulador | `scripts/ci/aws-guard.sh` al inicio de cada script; pruebas en `scripts/ci/test-aws-guard.sh` |
 | SBOM, procedencia firmada y verificación de la procedencia antes de publicar | `anchore/sbom-action`, `attest-build-provenance`, `gh attestation verify` |
-| Releases inmutables: no se pisa una versión publicada; el manifiesto se sube último | `scripts/ci/publish-aws.sh` |
+| Releases inmutables: no se pisa una versión publicada. `publish-aws.sh` genera `latest.json` **antes** de subir nada, escribe cada objeto con escritura condicional (`--if-none-match '*'`), pone la marca `SHA256SUMS` al final de los artefactos y recién después actualiza el manifiesto del updater. Un reintento completa una publicación parcial (los objetos idénticos se saltean; uno distinto falla) | `scripts/ci/publish-aws.sh` |
+| La política del bucket niega `PutObject` sobre `releases/*` si falta `if-none-match` | `infra/aws/main.tf` (se verifica con análisis estático de la política; el emulador no evalúa IAM) |
+| Identificación de secretos: lista blanca por ruta **y** valor exacto (no por huella suelta); reemplaza a `.gitleaksignore` | `.gitleaks.toml` |
 | Bucket privado, cifrado, versionado, solo TLS; CloudFront con OAC, HSTS y cabeceras de seguridad | `infra/aws/main.tf` |
 | El rol de publicación no puede borrar objetos | Política IAM sin `s3:DeleteObject` |
 | Endurecimiento del runner con auditoría de tráfico saliente | `step-security/harden-runner` (pasar a `egress-policy: block` con lista de dominios cuando haya código) |
@@ -69,6 +83,7 @@ Los jobs de `ci.yml` no dependen de un interruptor global: cada uno se **activa 
 6. **Ajustes de Actions**: solo acciones permitidas explícitamente, «Require approval for all outside collaborators», `GITHUB_TOKEN` de solo lectura por defecto.
 7. **Seguridad del repositorio**: Dependabot alerts, secret scanning con *push protection* y code scanning activados.
 8. **Runners propios** (`hyperv`, `bench`): efímeros (una VM nueva por job), en una red sin acceso a producción, asignados solo a este repositorio. Son PC del usuario (Windows 11 Pro trae Hyper-V); el de benchmarks necesita dos equipos en red de 1 Gbps (NC-007.9). Solo los usa `nightly.yml`. Windows ARM64 usa runners ARM64 alojados por GitHub cuando haga falta.
+9. **Variables del repositorio** (ver «Variables del repositorio»): `HAS_GHAS` al contratar GitHub Advanced Security; `HAS_BENCH_RUNNER` y `HAS_HYPERV_RUNNER` cuando el runner correspondiente esté registrado.
 
 ## Firma de los builds
 
@@ -93,7 +108,7 @@ El plan de GitHub da unos 2.000 minutos por mes al repositorio privado. Se gasta
 
 ## Pruebas contra AWS Emulator
 
-Las pruebas de CI que llaman a AWS no usan una cuenta real: corren contra **AWS Emulator**, el emulador local oficial de AWS (015 FR-026 a FR-028). Cubren `publish-aws.sh` (publicación sin pisar versiones y el manifiesto al final), `--rollback`, `smoke-release.sh` y `terraform apply` de `infra/aws/`.
+Las pruebas de CI que llaman a AWS no usan una cuenta real: corren contra **AWS Emulator**, el emulador local oficial de AWS (015 FR-026 a FR-028). Cubren `publish-aws.sh` (publicación sin pisar versiones, reintento sobre una publicación parcial y el manifiesto al final), `--rollback`, `smoke-release.sh` y `terraform apply` de `infra/aws/`. La guarda de endpoint (`aws-guard.sh`) tiene sus propias pruebas en `scripts/ci/test-aws-guard.sh`.
 
 ```bash
 make aws-emulator-up                          # construye y levanta el servicio aws-emulator
@@ -122,6 +137,6 @@ Los jobs se activan solos cuando aparece cada entrada (ver «Activación por job
 | `scripts/ci/build-release.sh` | Etapa 1 (release; 001 T038) | Build firmado de `release.yml` |
 | `scripts/ci/verify-windows.ps1` | Etapa 1 | Pruebas en Windows de `ci.yml` |
 | `scripts/ci/legacy-sqlserver.ps1` | Etapa 1 | SQL Server 2008–2016 en `nightly.yml` |
-| `scripts/ci/make-updater-manifest.mjs` | Etapa 1 | Manifiesto del updater en `release.yml` |
+| `scripts/ci/make-updater-manifest.mjs` | Etapa 1 | Manifiesto del updater en `release.yml`; `publish-aws.sh` lo exige y lo corre **antes** de subir nada (si falta, falla sin subir) |
 
-Ya existen `scripts/ci/publish-aws.sh` y `scripts/ci/smoke-release.sh`.
+Ya existen `scripts/ci/publish-aws.sh`, `scripts/ci/smoke-release.sh`, `scripts/ci/aws-guard.sh` y sus pruebas `scripts/ci/test-aws-guard.sh`.

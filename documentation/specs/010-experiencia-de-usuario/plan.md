@@ -17,6 +17,8 @@ Consolidar el sistema de diseño, la accesibilidad, la i18n y las pantallas tran
 | Principio | Estado |
 |---|---|
 | XI. UX segura/accesible/i18n | ✅ NC-010.1 (resuelta) |
+| XVIII. Patrones de diseño (1.8.1) | ✅ Facade en `tauri-bridge.ts` (única entrada a `@tauri-apps/api`) y estado reactivo propio de Angular; sin Strategy ni otro patrón agregado: la UI no tiene variantes de un algoritmo |
+| XIX. SDD/ODD (1.8.1) | ✅ Se construye por SDD; un defecto visual o de accesibilidad contra la spec va por ODD con una prueba que lo reproduce, y cambiar un canal IPC corta a SDD |
 
 ## Estructura de la documentación
 

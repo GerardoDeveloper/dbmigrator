@@ -1,6 +1,6 @@
 # Registro de decisiones
 
-> Índice de ADRs y de decisiones de alcance. Las aclaraciones `NC-x.y` (99, todas resueltas) viven en el `spec.md` de cada feature, marcadas `[RESUELTO …]`; acá se registran solo las que cambian la arquitectura o el alcance. Se agrega una fila por decisión nueva, nunca se borra: una decisión que cambia se marca «Reemplazada por …».
+> Índice de ADRs y de decisiones de alcance. Las aclaraciones `NC-x.y` (99, todas resueltas; 35 cerradas por «opción recomendada» esperan ratificación, ver el final de este archivo) viven en el `spec.md` de cada feature, marcadas `[RESUELTO …]`; acá se registran solo las que cambian la arquitectura o el alcance. Se agrega una fila por decisión nueva, nunca se borra: una decisión que cambia se marca «Reemplazada por …».
 
 ## ADRs
 
@@ -21,8 +21,11 @@
 | ADR-0013 | Spike 011 T024: bombeo SQL Server → PostgreSQL, mixto frente a directo | Propuesto (medido con 2019 como sustituto de 2008) | [`documentation/adr/0013-spike-bombeo-mixto-vs-directo.md`](adr/0013-spike-bombeo-mixto-vs-directo.md) |
 | ADR-0014 | Spike 014 T002: runtime `jlink` del sidecar Java (tamaño, arranque, memoria) | Propuesto (Linux x64 medido; resto pendiente) | [`documentation/adr/0014-spike-runtime-jlink.md`](adr/0014-spike-runtime-jlink.md) |
 | ADR-0015 | Spike 014 T003: dos `ojdbc` en cargadores aislados (no se descargan) | Propuesto | [`documentation/adr/0015-spike-ojdbc-cargadores-aislados.md`](adr/0015-spike-ojdbc-cargadores-aislados.md) |
+| ADR-0017 | Patrones de diseño elegidos por el problema (Art. XVIII) | Aceptado | [`documentation/adr/0017-patrones-de-diseno.md`](adr/0017-patrones-de-diseno.md) |
+| ADR-0018 | Metodología SDD para construir y ODD para corregir (Art. XIX) | Aceptado | [`documentation/adr/0018-metodologia-sdd-y-odd.md`](adr/0018-metodologia-sdd-y-odd.md) |
+| ADR-0019 | Precedencia lineal entre documentos, fuente de las versiones y del estado, y quién escribe qué (enmienda 1.8.1) | Aceptado | [`documentation/adr/0019-precedencia-y-fuente-de-estado.md`](adr/0019-precedencia-y-fuente-de-estado.md) |
 
-Los ADR por motor (`documentation/adr/drivers/<motor>.md`) se crean en la etapa de cada motor, antes de escribir su código.
+Los ADR por motor (`documentation/adr/drivers/<motor>.md`) se crean en la etapa de cada motor, antes de escribir su código (ver [`documentation/adr/drivers/README.md`](adr/drivers/README.md)).
 
 ## Decisiones de alcance y de proceso
 
@@ -72,3 +75,54 @@ Los ADR por motor (`documentation/adr/drivers/<motor>.md`) se crean en la etapa 
 | 2026-12-19 | **Carpetas del repositorio** (pedido de Gerardo): toda la documentación pasa a `documentation/` (antes `docs/`, `specs/` y los registros de la raíz); quedan en la raíz `CLAUDE.md`, `README.md` (portada de GitHub) y las carpetas de herramientas (`.specify/`, `.claude/`, `.github/`, `docker/`, `infra/`, `scripts/`, `spikes/`). El código vive en `src/frontend/` (Angular) y `src/backend/` (TS, drivers Go y Java, shell Rust en `src/backend/shell/`): 001 FR-007a. La ubicación del shell y de los drivers dentro de `src/backend/` la **confirmó Gerardo** el 2026-12-19. Las rutas de los archivos congelados se traducen con `.specify/memory/supersede.md`. |
 | 2026-12-19 | **README vivo** (pedido de Gerardo): los agentes crean y mantienen al día el `README.md` de la raíz (y los de cada módulo) con buenas prácticas y una estructura mínima fija; se actualiza en el mismo commit que cambia lo que describe. 015 FR-039 y T030, regla en `CLAUDE.md`, `doc-writer` y la lista de `code-reviewer`. |
 | 2026-12-19 | **Spec-kit instalado y versionado** (pedido de Gerardo): `specify-cli` 1.5.1 de PyPI (canal oficial de Spec-kit) fijado por versión y *hash* en la imagen `dev`, con Python 3.13.18 instalado por `uv` 0.14.0 (Ubuntu 22.04 trae 3.10 y Spec-kit pide 3.11+). Se versionan las skills `/speckit-*` y las plantillas, adaptadas a `documentation/specs/`; `make speckit-init` las regenera sin pisar la constitución, `CLAUDE.md` ni `documentation/`. Alternativa descartada: instalar desde `git+https://github.com/github/spec-kit@vX` (exige git y no permite verificar las dependencias por *hash*). 015 FR-040 y T031. | Gerardo |
+| 2026-12-19 | **Enmienda 1.8.1 de la constitución** (parche, aclaración): precedencia lineal (supersede → constitución con enmiendas → anexos → spec → plan → tasks; `ESTADO-VIGENTE.md` no normativo); versiones de herramientas desde `docker/dev/tools.lock`, `supersede.md` y los ADR (`research.md` es histórico); casilla de `tasks.md` como fuente del estado de una tarea; quién escribe documentación y quién registros de trabajo; `doc-writer` antes de `make verify`; paso 0 de sesión (`git fetch origin gerardo`) | Gerardo, análisis de riesgos 2026-12-19; ADR-0019 |
+| 2026-12-19 | **Ledger** `dbm_batch_ledger` para lotes `commit_uncertain` (reemplaza la «tabla de control del destino» de §9.10) | Gerardo, análisis de riesgos 2026-12-19; NC-007.12 |
+| 2026-12-19 | **Parada de emergencia**: plazo total de 10 s y `EMERGENCY_COMMIT_WAIT_MS=5000` (rango 1000–8000) | Gerardo, análisis de riesgos 2026-12-19; NC-009.6 |
+| 2026-12-19 | **Codificación canónica**: decimal exacto sin redondeo; fecha/hora *naive* sin convertir; etiqueta de ancho para `float` y `-0` → `+0`; un tipo desconocido bloquea la Revisión; XML con Canonical XML 1.1 | Gerardo, análisis de riesgos 2026-12-19; NC-008.5, `documentation/CANONICAL_ENCODING.md` |
+| 2026-12-19 | **Custodia de la clave maestra por el shell**: el shell la lee del almacén del SO, se la pasa a `core` una vez y la pone en cero; lo demás de los secretos queda en `core` | Gerardo, análisis de riesgos 2026-12-19; NC-012.9, ADR-0010 |
+| 2026-12-19 | Go 1.27.5 fijado en `docker/dev/tools.lock` (estaba en 1.26.12, que contradecía la spec: 1.27.x) | Gerardo, análisis de riesgos 2026-12-19 |
+| 2026-12-19 | `.gitattributes` versionado: fin de línea por tipo de archivo (LF para lo que corre en Linux/Docker, CRLF solo para scripts nativos de Windows) sin depender de `core.autocrlf` de cada equipo; los binarios no se tocan | Gerardo, análisis de riesgos 2026-12-19 |
+| 2026-12-19 | `check-lessons` hace cumplir la promoción de lecciones (una lección con «Veces: 3» o la lista en 40 exige propuesta en este archivo) | Gerardo, análisis de riesgos 2026-12-19 |
+| 2026-12-19 | CI: variables `HAS_GHAS`, `HAS_BENCH_RUNNER` y `HAS_HYPERV_RUNNER`; `.gitleaks.toml` reemplaza a `.gitleaksignore`; publicación en S3 con escrituras condicionales y reintento que completa una publicación parcial. Detalle en `documentation/ci-cd.md` | Gerardo, análisis de riesgos 2026-12-19 |
+
+## Aclaraciones pendientes de ratificación por Gerardo
+
+Estas 35 aclaraciones se cerraron con «opción recomendada» sin que Gerardo las revisara. Se puede implementar sobre ellas. Un cambio posterior a la ratificación pasa por `/speckit-clarify` y se registra acá. Las que cerró Gerardo en persona (NC-007.12, NC-008.5 y NC-009.6) no están en la lista. Algunas fueron reemplazadas después (ver `.specify/memory/supersede.md`); se listan igual hasta que Gerardo las ratifique o las cierre.
+
+| NC | Resumen |
+|---|---|
+| NC-001.6 | Regla ESLint propia `dbm/no-literal-text` en lugar de `@angular-eslint/template/i18n` |
+| NC-001.7 | CSP sin `unsafe-inline`: *nonce* de Angular y `inlineCritical` apagado; `unsafe-inline` solo para estilos y solo si el spike S4 lo exige |
+| NC-001.8 | Lista cerrada de lo que `engine-host` puede importar de `infrastructure` (sin `trace-store`, `vault`, `settings`, `app-db` ni `report`) |
+| NC-001.12 | Vitest como *runner* de todo, incluidos los componentes Angular |
+| NC-001.13 | Licencia de la app propietaria (uso interno) por defecto; lista de licencias permitidas en dependencias |
+| NC-002.9 | Canales IPC nuevos: `results:revalidate`, `results:rerunFailedTables`, `results:dropOldTables`, `results:listRejects` y `trace:rotate` |
+| NC-002.10 | v1 con escritor único y una cadena HMAC; diseño v2 con una cadena por escritor y ancla periódica |
+| NC-002.11 | Orden `validating` → reporte dentro de `finalization` → `completed` o `completed_with_warnings` |
+| NC-003.1 | Confirmación tipada: nombre exacto de la base destino para producción o acción destructiva; 3 s extra si se dan las dos |
+| NC-003.3 | Cada worker abre sus conexiones; `engine` pasa las credenciales por un `MessagePort` privado, una vez |
+| NC-003.5 | Contraseña maestra olvidada sin recuperación («Restablecer vault» borra secretos y conserva perfiles); reglas de rotación durante un Run |
+| NC-004.5 | Solo se declara «soportado» lo que pasa la matriz, probando el mínimo y el máximo de cada rango |
+| NC-004.6 | MongoDB fuera de v1 (reemplazado después: obligatorio en la Etapa 10, por decisión de Gerardo) |
+| NC-004.9 | MariaDB dentro de `plugins/mysql`, con detección de variante y *capabilities* propias |
+| NC-004.10 | `DialectPlugin` como contrato único; plano de control siempre TS, plano de datos en proceso o por `SidecarDataPlane` |
+| NC-005.1 | SQL Server 2016 fuera de soporte; la tabla de ciclo de vida pasa a ser dato |
+| NC-005.2 | Certificados SHA-1: se fija la huella SHA-256 del certificado del servidor por perfil |
+| NC-005.3 | Pruebas de SQL Server legacy en un *runner* Windows propio con Hyper-V y VM armadas con Packer |
+| NC-006.1 | Transformaciones: constructor visual sobre el AST restringido; modo avanzado con SQL libre validado y sin subconsultas |
+| NC-006.3 | `MigrationOptions` suma `autoResume` (desactivado por defecto) y `respectMaintenanceWindows` (`true`) |
+| NC-006.4 | Canal `plan:confirm` con `previewHash` y `confirmationId`; `run:start` los exige |
+| NC-006.6 | Objetos programables: solo se despliega lo «traducido y aprobado»; el resto se exporta como DDL |
+| NC-007.4 | Nuevo `PhaseCode` `programmable_objects` después de `cutover` (12 códigos de fase) |
+| NC-010.1 | Íconos Material Symbols y gráficos Apache ECharts (`ngx-echarts`) |
+| NC-010.4 | Catálogos JSON con mensajes ICU (Transloco), compartidos entre Angular y `core` |
+| NC-011.3 | Puerto `DriverTransport` y adaptador `infrastructure/driver-ipc`; matriz de §4.2 ampliada |
+| NC-011.4 | Protobuf para `engine` ⇄ drivers, con `buf breaking` en CI |
+| NC-011.5 | Sin redistribuir Oracle Instant Client (reemplazado después por NC-014.3) |
+| NC-013.6 | Pruebas de contrato por servicio en cada PR y una corrida real mensual en nubes que paga una persona |
+| NC-013.7 | Orden de versiones de motores ampliados (MongoDB reemplazado después por decisión de Gerardo) |
+| NC-014.1 | Runtime Java (`jlink`) dentro del instalador |
+| NC-014.2 | Excepción de licencia solo para `GPL-2.0-with-classpath-exception` del runtime Java |
+| NC-014.3 | Oracle anterior a 12.1 en Java con `ojdbc8`; 12.1+ en TS Thin; sin `go-ora` |
+| NC-014.4 | Excel con Apache POI en el sidecar Java |
+| NC-014.5 | Se retira el binario Go nativo; sidecars solo Go y Java |

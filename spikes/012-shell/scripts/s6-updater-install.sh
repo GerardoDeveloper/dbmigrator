@@ -1,9 +1,11 @@
-#!/bin/sh
+#!/usr/bin/env bash
 # S6: instala de verdad una actualización (AppImage y deb) con el servidor local y comprueba:
 #  (1) que el sidecar y los recursos se reemplazan juntos con la aplicación,
 #  (2) que con un Run activo NO se instala (se descarga y se espera) y al terminar el Run sí.
 # Corre SIN el proxy del agente: env -u HTTPS_PROXY -u https_proxy DR_IMAGE=dbm-spike012-s6 scripts/dr.sh scripts/s6-updater-install.sh
-set -u
+# Estricto (set -euo pipefail): los códigos de salida del updater que se informan (puede salir distinto de 0 a propósito)
+# se capturan con `|| code=$?`; cualquier otro fallo corta el spike en vez de seguir con datos falsos.
+set -euo pipefail
 A=/cache/s6-artifacts; W=/tmp/s6w; export DISPLAY=:99
 rm -rf $W; mkdir -p $W/srv; cd $W
 Xvfb :99 -screen 0 1024x768x24 >/dev/null 2>&1 & sleep 1
@@ -30,7 +32,7 @@ APP=$!
 sleep 9
 echo "tras 9 s con Run activo: sha256 del AppImage instalada=$(sum $W/app/DBM.AppImage) (debe seguir siendo v0.0.1)"
 python3 -I -c "import json;print('|'.join(json.loads(l)['event'] for l in open('$W/rep-ai.jsonl')))"
-rm -f $W/run-active; wait $APP; echo "salida del updater tras terminar el Run: $?"
+rm -f $W/run-active; APP_CODE=0; wait $APP || APP_CODE=$?; echo "salida del updater tras terminar el Run: $APP_CODE"
 echo "sha256 de la AppImage instalada=$(sum $W/app/DBM.AppImage) (debe ser v0.0.2)"
 python3 -I -c "import json;print('|'.join(json.loads(l)['event'] for l in open('$W/rep-ai.jsonl')))"
 echo "-- reporte de la AppImage ya actualizada (sidecar y marca de versión) --"
@@ -41,7 +43,9 @@ echo; echo "== deb: dpkg -i vía sudo (sin pkexec ni zenity en el contenedor) ==
 dpkg -i $A/v0.0.1/*.deb 2>&1 | tail -2; dpkg -l | grep dbms6 | awk '{print "instalado:",$2,$3}'
 /usr/bin/dbm-fake-node
 rm -f $W/rep-deb.jsonl
-env -i PATH=/usr/bin:/bin HOME=/tmp DISPLAY=:99 DBM_S6_MODE=update DBM_S6_REPORT=$W/rep-deb.jsonl timeout 120 /usr/bin/dbm-s6-updater >/dev/null 2>&1; echo "salida del updater (deb): $?"
+DEB_CODE=0
+env -i PATH=/usr/bin:/bin HOME=/tmp DISPLAY=:99 DBM_S6_MODE=update DBM_S6_REPORT=$W/rep-deb.jsonl timeout 120 /usr/bin/dbm-s6-updater >/dev/null 2>&1 || DEB_CODE=$?
+echo "salida del updater (deb): $DEB_CODE"
 python3 -I -c "
 import json
 for l in open('$W/rep-deb.jsonl'):

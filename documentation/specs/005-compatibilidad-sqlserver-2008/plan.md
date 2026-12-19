@@ -19,6 +19,8 @@ Etapa 4 de `documentation/ROADMAP.md`. Extender el plugin de SQL Server (dialect
 |---|---|
 | V. Seguridad | ✅ TLS legacy acotado por perfil y auditado (el sidecar no relaja TLS por su cuenta, 011 T016) |
 | VII. Producción | ✅ snapshot para lectura consistente |
+| XVIII. Patrones de diseño (1.8.1) | ✅ Strategy para la lectura consistente (snapshot, `READ_COMMITTED_SNAPSHOT`, sin aislamiento) y para el TLS legacy por perfil, elegidas por *capabilities* de la versión detectada, no por `if` sobre el motor |
+| XIX. SDD/ODD (1.8.1) | ✅ Se construye por SDD; una falla contra una versión concreta de SQL Server es ODD si es local, y corta a SDD si cambia el contrato con el sidecar Go |
 
 ## Estructura de la documentación
 

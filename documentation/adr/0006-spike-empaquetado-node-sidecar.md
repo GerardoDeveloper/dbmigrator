@@ -6,7 +6,7 @@
 FR-010/FR-011 piden empaquetar el binario oficial de Node 24.21.0 como sidecar (`bundle.externalBin`), con `better-sqlite3` como módulo nativo, en las 4 plataformas, y que una reinstalación reemplace los sidecars (issue de NSIS tauri#15134, R-3).
 
 ## Qué se hizo
-- Node: tarball oficial `node-v24.21.0-linux-x64.tar.xz` de nodejs.org, **verificado contra `SHASUMS256.txt`** en el `Dockerfile`; se copia sin tocar como `src-tauri/binaries/dbm-node-x86_64-unknown-linux-gnu`.
+- Node: tarball oficial `node-v24.21.0-linux-x64.tar.xz` de nodejs.org, **verificado contra `SHASUMS256.txt`** en el `Dockerfile`; se copia sin tocar como `src/backend/shell/binaries/dbm-node-x86_64-unknown-linux-gnu`.
 - `better-sqlite3` **13.2.0**: este paquete npm trae adentro los `.node` de las 8 plataformas en `prebuilds/` (`linux-x64/arm64`, `linuxmusl-x64/arm64`, `darwin-x64/arm64`, `win32-x64/arm64`). Se empaqueta solo el de la plataforma (`lib/` + `package.json` + `prebuilds/<plataforma>.node`) como recurso `sidecar/` junto a `core.js`. No compila nada.
 - El shell lanza `dbm-node` (junto a su ejecutable) con `sidecar/core.js`, entorno vacío más una lista blanca (FR-006).
 

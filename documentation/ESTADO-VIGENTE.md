@@ -1,6 +1,6 @@
 # Estado vigente de DBMigrator (una página)
 
-> Punto de entrada. Resume lo que **rige hoy** después de todas las features y aclaraciones. Si algo de acá contradice un documento más viejo (spec, plan, tareas o texto fuente), mandan este resumen y `.specify/memory/supersede.md`. Si contradice la constitución, manda la constitución y este archivo se corrige (orden completo en «Precedencia»).
+> Punto de entrada. Resume lo que **rige hoy** después de todas las features y aclaraciones. **Es un resumen no normativo**: si algo de acá difiere de `.specify/memory/supersede.md`, de la constitución, de un anexo, de un `spec.md`, `plan.md` o `tasks.md`, el que está mal es este resumen y se corrige (orden completo en «Precedencia»).
 
 ## Qué es
 
@@ -32,19 +32,19 @@ Aplicación de escritorio para migrar bases de datos entre motores con trazabili
 
 ## Seguridad
 
-Credenciales en el almacén del SO con contraseña maestra de respaldo; HMAC-SHA256 con clave por Run en la traza; manifiesto de integridad con *hashes*; updater con firma; bloqueo del destino y huella de esquema; *staging-swap* con backup `_dbm_bak_*` y backup nativo opcional. OWASP ASVS 5.0 nivel 2, Top 10:2025, CWE Top 25 y CIS (`documentation/SECURITY.md`, se crea en 015 T017; esqueleto en 001 T009). Las claves de firma, la clave del updater y la aprobación de releases son de **una persona, nunca de un agente** (NC-011.6).
+Los secretos viven solo en `core`; el shell Rust toca únicamente la clave maestra del vault (la lee del almacén del SO, se la pasa a `core` una vez y la pone en cero) y, como bytes opacos de paso, lo que el usuario tipea (NC-012.9, ADR-0010). Credenciales en el almacén del SO con contraseña maestra de respaldo; HMAC-SHA256 con clave por Run en la traza; manifiesto de integridad con *hashes*; updater con firma; bloqueo del destino y huella de esquema; *staging-swap* con backup `_dbm_bak_*` y backup nativo opcional. OWASP ASVS 5.0 nivel 2, Top 10:2025, CWE Top 25 y CIS (`documentation/SECURITY.md`, pendiente: se crea en 015 T017; esqueleto en 001 T009). Las claves de firma, la clave del updater y la aprobación de releases son de **una persona, nunca de un agente** (NC-011.6).
 
 **Privacidad del usuario**: nunca se envía el email ni otro dato personal del usuario en el `User-Agent`, en ninguna cabecera, URL o cuerpo de una petición a un servicio externo. Rige para los agentes y para la app (updater y cualquier cliente HTTP); se usa un nombre genérico de cliente, `DBMigrator/<versión>` (015 FR-035).
 
 ## Reglas de calidad
 
-Código en inglés; comentarios y documentación en `es-AR`. SOLID, Clean Code y la arquitectura más simple que cumpla. **Patrones de diseño** (Art. XVIII, constitución 1.8.0): creacionales, estructurales y de comportamiento, más Repository o CQRS; Strategy por composición cuando un algoritmo o política tiene variantes intercambiables; el agente elige el más acorde a cada problema, o ninguno, y lo nombra con su porqué; prohibido el Singleton global (guía en `documentation/specs/015-calidad-pruebas-docker/patrones-de-diseno.md`). Todo corre en Docker; `make verify` es el comando paraguas (`documentation/docker-excepciones.md`, se crea en 015 T005, lista lo que no corre en Docker). Flujo por tarea (constitución 1.8.0): **ciclo de autocorrección** (`/autocorregir`, máximo 5 intentos por falla), **«Rigor, no parches»** (una solución mediocre se descarta y se rehace desde la especificación, una vez por tarea), `test-breaker` intenta romper cada cambio, `code-reviewer` aprueba, y la documentación la escriben solo Haiku o Sonnet. El agente principal **delega** las tareas aisladas en subagentes (`verify-runner`, `test-breaker`, `code-reviewer`, `doc-writer`) y recibe conclusiones, no logs. **Memoria viva**: las fallas corregidas dejan una lección en `CLAUDE.md` y una fila en `documentation/handoff.md`. Documentación en cada función (TS, Go, Java, Rust).
+Código en inglés; comentarios y documentación en `es-AR`. SOLID, Clean Code y la arquitectura más simple que cumpla. **Patrones de diseño** (Art. XVIII, constitución 1.8.0): creacionales, estructurales y de comportamiento, más Repository o CQRS; Strategy por composición cuando un algoritmo o política tiene variantes intercambiables; el agente elige el más acorde a cada problema, o ninguno, y lo nombra con su porqué; prohibido el Singleton global (guía en `documentation/specs/015-calidad-pruebas-docker/patrones-de-diseno.md`). Todo corre en Docker; `make verify` es el comando paraguas (`documentation/docker-excepciones.md`, se crea en 015 T005, lista lo que no corre en Docker). Flujo por tarea (constitución 1.8.0): **ciclo de autocorrección** (`/autocorregir`, máximo 5 intentos por falla), **«Rigor, no parches»** (una solución mediocre se descarta y se rehace desde la especificación, una vez por tarea), `test-breaker` intenta romper cada cambio, `doc-writer` documenta las funciones **antes** de `make verify` (lo exige `check:docs`), `code-reviewer` aprueba, y la documentación la escriben solo Haiku o Sonnet. La casilla de `tasks.md` es la fuente de verdad de si una tarea está hecha; `PROGRESS.md` guarda la evidencia. El agente principal **delega** las tareas aisladas en subagentes (`verify-runner`, `test-breaker`, `code-reviewer`, `doc-writer`) y recibe conclusiones, no logs. **Memoria viva**: las fallas corregidas dejan una lección en `CLAUDE.md` y una fila en `documentation/handoff.md`. Documentación en cada función (TS, Go, Java, Rust).
 
 **Metodología** (Art. XIX, constitución 1.8.0, ADR-0018): funcionalidad nueva, cambio de comportamiento o de contrato → **SDD** (spec, plan, tareas, implementación). Defecto contra la spec vigente, en un solo módulo y sin tocar contratos → **ODD**: prueba que reproduce el fallo, fix mínimo, mismas puertas de calidad y registro breve en `documentation/PROGRESS.md`. Si cruza el corte o la spec está mal, pasa a SDD. Ante la duda, SDD.
 
 ## Flujo de ramas
 
-Los agentes empujan siempre a la rama `gerardo`. Gerardo fusiona `gerardo` → `develop`; `master` es la rama estable y predeterminada, y los tags de release `v*.*.*` los crea una persona desde `master`. CI corre en los PR y en cada push a `gerardo`, `develop` y `master`. El *rollback* se dispara desde un ref de tag.
+Los agentes empujan siempre a la rama `gerardo`. Gerardo fusiona `gerardo` → `develop`; `master` es la rama estable y predeterminada, y los tags de release `v*.*.*` los crea una persona desde `master`. CI corre en los PR y en cada push a `gerardo`, `develop` y `master`. El *rollback* se dispara desde un ref de tag. Las sesiones nuevas de los agentes parten de la rama predeterminada, que puede tener reglas viejas: Gerardo fusiona `gerardo` → `develop` → `master` seguido (o cambia la rama predeterminada) para que arranquen con las reglas vigentes. Mientras tanto, cada sesión hace `git fetch origin gerardo` y trabaja desde `origin/gerardo`.
 
 ## CI/CD
 
@@ -63,9 +63,13 @@ GitHub Actions (`.github/workflows/`): CI en cada PR, análisis de seguridad sem
 
 ## Precedencia
 
-De mayor a menor:
+Orden lineal, de mayor a menor (constitución 1.8.1, ADR-0019):
 
-1. `.specify/memory/supersede.md`, **solo** en lo que marca como reemplazado.
-2. La constitución y sus anexos A–E. Ante una diferencia entre ellos prevalece el anexo (texto del spec original) y la constitución se corrige por enmienda, salvo lo que `supersede.md` marca como reemplazado (`constitution.md`, nota inicial y Gobernanza).
-3. Este archivo (si contradice la constitución, se corrige este archivo).
-4. `spec.md` de la feature → `plan.md` → `tasks.md` → texto fuente congelado.
+1. `.specify/memory/supersede.md`, en lo que marca como reemplazado o ajustado.
+2. La constitución con todas sus enmiendas (Arts. I–XIX). Una enmienda siempre prevalece sobre un texto más viejo de un anexo.
+3. Los anexos A–E.
+4. El `spec.md` de la feature.
+5. El `plan.md`.
+6. El `tasks.md`.
+
+Este archivo no está en la lista: es un resumen no normativo. Si difiere de algo de arriba, se corrige este archivo.

@@ -33,19 +33,19 @@ updates:
   #     dev-tooling: { dependency-type: development }
 
   # - package-ecosystem: gomod
-  #   directory: /drivers/go
+  #   directory: /src/backend/drivers/go
   #   target-branch: develop
   #   schedule: { interval: weekly }
   #   cooldown: { default-days: 7 }
 
   # - package-ecosystem: gradle
-  #   directory: /drivers/jvm
+  #   directory: /src/backend/drivers/jvm
   #   target-branch: develop
   #   schedule: { interval: weekly }
   #   cooldown: { default-days: 7 }
 
   # - package-ecosystem: cargo
-  #   directory: /src-tauri
+  #   directory: /src/backend/shell
   #   target-branch: develop
   #   schedule: { interval: weekly }
   #   cooldown: { default-days: 7 }

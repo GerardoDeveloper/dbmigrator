@@ -6,8 +6,9 @@
 # `make help` (objetivo por defecto) lista los targets.
 
 COMPOSE := docker compose -f docker/compose.yaml
-# Variables que se reenvían al contenedor si el usuario las define (ej.: make test-hardened ENGINE=postgresql).
-FORWARD_VARS := $(if $(ENGINE),ENGINE=$(ENGINE))
+# Variables que se reenvían al contenedor si el usuario las define: ENGINE (make test-hardened ENGINE=postgresql, ci.yml) y
+# LANG_TARGET (make test-mutation LANG_TARGET=go, nightly.yml). Si un workflow pasa otra variable a make, sumala acá.
+FORWARD_VARS := $(if $(ENGINE),ENGINE=$(ENGINE)) $(if $(LANG_TARGET),LANG_TARGET=$(LANG_TARGET))
 # Enlaza el contenedor con el usuario del anfitrión para que los archivos generados no queden de root.
 HOST_USER := DBM_UID=$$(id -u) DBM_GID=$$(id -g)
 RUN_DEV = $(HOST_USER) $(COMPOSE) run --rm dev make $@ $(FORWARD_VARS)
@@ -43,8 +44,12 @@ ifneq ($(DBM_IN_CONTAINER),1)
 
 # test-integration y test-hardened van a necesitar `make db-up` antes (los motores viven en el anfitrión de Docker); se agrega
 # cuando existan las pruebas, para no bajar imágenes de varios GB para un target que hoy falla.
-verify speckit-init test-unit test-integration test-hardened test-e2e test-mutation bench docs build-linux build-windows:
+verify speckit-init test-unit test-integration test-hardened test-mutation bench docs build-linux build-windows:
 	@$(RUN_DEV)
+
+# El E2E necesita pantalla: corre en el servicio `test-e2e`, cuyo comando es `xvfb-run --auto-servernum make test-e2e`.
+test-e2e:
+	@$(HOST_USER) $(COMPOSE) --profile test-e2e run --rm test-e2e
 
 # El servidor de Angular (127.0.0.1:4200) y, más adelante, noVNC de `make dev` publican sus puertos con --service-ports.
 dev dev-web:

@@ -17,9 +17,11 @@ Implementar la codificación canónica, el digest por chunk (ordenado, multiset,
 
 | Principio | Estado |
 |---|---|
-| III. Integridad numérica/temporal | ✅ NC-008.2 y NC-008.3 (resueltas) |
+| III. Integridad numérica/temporal | ✅ NC-008.2, NC-008.3 y NC-008.5 (resueltas; reglas en `documentation/CANONICAL_ENCODING.md`) |
 | IV. Memoria O(1) | ✅ |
 | VIII. Pruebas primero | ✅ |
+| XVIII. Patrones de diseño (1.8.1) | ✅ Strategy para el nivel de verificación (digest L1, comparación por muestreo, completa) y para las operaciones del plan de conversión, con los mismos vectores dorados en TS, Go y Java; Pipeline para el cálculo incremental del digest |
+| XIX. SDD/ODD (1.8.1) | ✅ Se construye por SDD; cambiar la codificación canónica cambia un contrato y exige SDD con vectores nuevos, nunca un ajuste por ODD |
 
 ## Estructura de la documentación
 

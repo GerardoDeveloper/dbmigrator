@@ -54,7 +54,7 @@ Qué hace cada lenguaje y por qué: `documentation/specs/011-drivers-nativos-go-
 **Plataforma**: Windows 10 1809+/11 y Server 2016+ (x64), Windows 10+/11 ARM64 (Node: ARM64 es *Tier 2*) y Linux según NC-012.1 (x64, ARM64). Pruebas en Windows 10 22H2 y 11.
 **Restricciones**: Art. II (matriz), III–VI, IX (documentación en Rust también).
 
-## Verificación de la constitución (v1.6.2)
+## Verificación de la constitución (v1.8.1)
 | Principio | Estado | Nota |
 |---|---|---|
 | II. Arquitectura limpia | ✅ con ajuste | Matriz ajustada arriba; NC-012.5 resuelta (comandos tipados generados) |
@@ -62,6 +62,8 @@ Qué hace cada lenguaje y por qué: `documentation/specs/011-drivers-nativos-go-
 | IX. Clean Code + documentación | ✅ | Aplica a Rust |
 | X. Alcance exacto | ✅ | Solo se reemplaza lo listado en `.specify/memory/supersede.md` |
 | XII. Drivers políglotas | ✅ | El shell Rust y su maquetador PDF (proceso hijo del mismo binario) no son sidecars de drivers; mantenidos por agentes con guía y gates (NC-011.6) |
+| XVIII. Patrones de diseño | ✅ | Adapter por plataforma para el almacén de claves del SO (Strategy por registro si hay tres o más); Facade en `tauri-bridge.ts`; Supervisor de procesos hijos. Sin `static mut` ni `lazy_static` con estado mutable en Rust |
+| XIX. SDD/ODD | ✅ | Se construye por SDD; el protocolo enmarcado y los comandos Tauri tipados son contratos (cambiarlos corta a SDD); un defecto del shell contra FR-004 va por ODD con una prueba E2E que lo reproduce |
 
 ## Seguimiento de complejidad
 | Desviación | Por qué | Alternativa rechazada |
@@ -75,4 +77,5 @@ Qué hace cada lenguaje y por qué: `documentation/specs/011-drivers-nativos-go-
 - **R-3**: Empaquetado de `better-sqlite3` como módulo nativo junto al Node del sidecar y reinstalación NSIS (issue conocido).
 - **R-4**: Dos renderizadores del reporte (HTML en TS, PDF en Rust) pueden divergir: mismo esquema JSON y tests *golden* (FR-015).
 - **R-5**: Un `console.log` o librería que escriba en `stdout` corrompe el protocolo: FR-005 (a) y (b).
+- **R-5b**: Contradicción aparente con «los secretos no pasan por el shell»: el shell toca solo la clave maestra y, como bytes opacos de paso, lo que el usuario tipea (NC-012.9, ADR-0010); nada vuelve al WebView.
 - **R-6**: El código Rust crece (shell, vault, PDF, updater, comandos generados) y lo mantienen agentes de IA: el conocimiento vive en `src/backend/shell/CLAUDE.md`, el toolchain fijado y los gates de CI (NC-011.6). Una persona custodia claves y aprueba releases.

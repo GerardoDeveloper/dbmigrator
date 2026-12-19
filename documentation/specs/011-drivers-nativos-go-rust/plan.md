@@ -14,12 +14,14 @@ Primero se **verifica** (spikes de TLS y de empaquetado), luego se define el pro
 **Plataformas**: Windows 10 1809+/11/Server y Linux glibc ≥ 2.28, x64 y ARM64.
 **Restricciones**: Art. III (fidelidad), IV (memoria O(1)), V (secretos), IX (clean code + documentación), X (alcance exacto).
 
-## Verificación de la constitución (v1.6.2)
+## Verificación de la constitución (v1.8.1)
 - Art. II: el corte control/data plane conserva la matriz §4.2 con la arista nueva `DriverTransport` (NC-011.3, resuelta). ✔
 - Art. V: secretos solo en `Connect`; limitación de borrado de memoria documentada. ✔
 - Art. IX: documentación obligatoria por función. ✔ (esta feature la introduce).
 - Art. X: no se migra un motor que no falla un gate. ✔
 - Art. XII: drivers políglotas con ADR; máximo dos lenguajes de sidecar (Go y Java); Rust no es lenguaje de drivers. ✔
+- Art. XVIII: Strategy por composición para las variantes de un driver (carga masiva, conversión de tipos, TLS por perfil), elegidas por *capabilities* y verificadas con la misma suite de conformidad en Go y Java; Adapter entre el protocolo del sidecar y el puerto `DriverTransport`. Sin Singleton global (`gochecknoglobals`). ✔
+- Art. XIX: se construye por SDD; el protocolo del sidecar, los vectores dorados y el esquema del plan de conversión son contratos: cambiarlos corta a SDD. Un defecto local de un driver va por ODD. ✔
 
 ## Riesgos
 - **R-1**: SQL Server va **entero** al sidecar Go (NC-011.1, resuelta): un solo driver, autenticación integrada y una sola pila TLS para 2008 y para versiones modernas. El spike T001 **solo valida** que `go-mssqldb` conecta con TLS 1.0 a SQL Server 2008 R2 en las 4 plataformas (con `tlsmin` y `GODEBUG` de RSA kex); no decide si el sidecar hace falta. Si T001 falla en alguna plataforma, se registra la limitación con evidencia (SC-002).

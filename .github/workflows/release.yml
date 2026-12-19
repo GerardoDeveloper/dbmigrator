@@ -11,6 +11,7 @@ on:
 
 permissions: {}
 
+# Compartido con rollback.yml: protege updater/latest.json de dos escrituras a la vez. No se cancela a mitad de camino.
 concurrency:
   group: release
   cancel-in-progress: false

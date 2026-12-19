@@ -137,7 +137,7 @@ resource "aws_s3_bucket_lifecycle_configuration" "releases" {
   }
 }
 
-# Solo CloudFront (esta distribución) lee; todo lo que no sea TLS se rechaza.
+# Solo CloudFront (esta distribución) lee; todo lo que no sea TLS se rechaza; releases/ es de escritura única.
 data "aws_iam_policy_document" "bucket" {
   statement {
     sid       = "CloudFrontLee"
@@ -151,6 +151,25 @@ data "aws_iam_policy_document" "bucket" {
       test     = "StringEquals"
       variable = "AWS:SourceArn"
       values   = [aws_cloudfront_distribution.releases.arn]
+    }
+  }
+  # Inmutabilidad de releases/: toda escritura tiene que ser condicional (If-None-Match: *), así S3 rechaza pisar una clave
+  # existente (412) aunque el que escribe tenga s3:PutObject. Vale para cualquier principal, también el rol de publicación;
+  # scripts/ci/publish-aws.sh sube con --if-none-match '*'. Se eligió esto y no Object Lock porque Object Lock solo se
+  # activa en buckets nuevos y obligaría a recrear este; el versionado de arriba conserva igual cualquier versión previa.
+  statement {
+    sid       = "ReleasesSinSobrescritura"
+    effect    = "Deny"
+    actions   = ["s3:PutObject"]
+    resources = ["${aws_s3_bucket.releases.arn}/releases/*"]
+    principals {
+      type        = "*"
+      identifiers = ["*"]
+    }
+    condition {
+      test     = "Null"
+      variable = "s3:if-none-match"
+      values   = ["true"]
     }
   }
   statement {
@@ -375,9 +394,18 @@ data "aws_iam_policy_document" "release" {
     actions   = ["s3:ListBucket"]
     resources = [aws_s3_bucket.releases.arn]
   }
+  # Escribir solo donde publica: releases/ (de escritura única, ver la política del bucket) y el manifiesto del updater.
   statement {
-    sid       = "SubirArtefactos"
-    actions   = ["s3:PutObject", "s3:GetObject"]
+    sid     = "SubirArtefactos"
+    actions = ["s3:PutObject"]
+    resources = [
+      "${aws_s3_bucket.releases.arn}/releases/*",
+      "${aws_s3_bucket.releases.arn}/updater/latest.json",
+    ]
+  }
+  statement {
+    sid       = "LeerArtefactos"
+    actions   = ["s3:GetObject"]
     resources = ["${aws_s3_bucket.releases.arn}/*"]
   }
   # SSE-KMS: subir cifra con la CMK y leer descifra con ella.

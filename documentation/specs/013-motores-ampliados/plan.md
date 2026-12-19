@@ -23,7 +23,9 @@ engine ─┬─ drivers TS en proceso (motores modernos con driver Node maduro)
 ## Constitution Check
 | Artículo | Estado | Nota |
 |---|---|---|
-| XII. Lenguajes por fortaleza | ✅ | Sidecars Go y Java (constitución 1.6.2, feature 014) |
+| XII. Lenguajes por fortaleza | ✅ | Sidecars Go y Java (constitución 1.8.1, feature 014) |
+| XVIII. Patrones de diseño | ✅ | Cada motor nuevo es una variante: plugin de dialecto elegido por registro o *capabilities* (Strategy), sin `switch` por motor y sin Factory por motor; conversión de tipos propia por motor con la misma suite de *contract tests* |
+| XIX. SDD/ODD | ✅ | Cada motor nuevo es funcionalidad nueva y va por SDD con su ADR en `documentation/adr/drivers/`; un defecto de un motor ya entregado va por ODD, salvo que cambie un puerto |
 | Dependencias y licencias (001 FR-027) | ✅ | Drivers fuera de la lista no se redistribuyen: los aporta el usuario o se descargan a pedido (FR-009) |
 | Integridad (008) | ✅ | Tipos nuevos entran a la codificación canónica y a los vectores dorados antes de declararse soportados |
 

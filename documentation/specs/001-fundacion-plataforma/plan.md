@@ -23,7 +23,7 @@ Montar el esqueleto de la aplicación de escritorio DBMigrator: monolito modular
 
 ## Verificación de la constitución
 
-*PUERTA: verificada contra la constitución 1.6.2. Re-verificar tras el diseño.*
+*PUERTA: verificada contra la constitución 1.8.1 (Arts. I–XIX). Re-verificar tras el diseño.*
 
 | Principio | Estado | Nota |
 |---|---|---|
@@ -33,6 +33,8 @@ Montar el esqueleto de la aplicación de escritorio DBMigrator: monolito modular
 | VIII. Pruebas primero | ✅ | Proyectos de test y umbrales desde la Fase 0 |
 | IX. Clean Code | ✅ | Reglas de lint con `--max-warnings=0` |
 | X. Alcance exacto | ✅ | Las 13 aclaraciones NC-001.x están resueltas en spec.md; el stack está fijado |
+| XVIII. Patrones de diseño | ✅ | Se elige por problema, no por lista. Candidatos reales: puertos y plugins por motor (Strategy por registro, nunca `switch`), Repository para la App DB y el TraceStore, Pipeline para el motor. Sin Singleton global: la instancia única se crea en el *composition root* y se inyecta. La regla se hace cumplir con 015 T029 |
+| XIX. SDD para construir, ODD para corregir | ✅ | La feature se construye por SDD (spec → plan → tareas). Un defecto contra esta spec va por ODD; si toca más de un módulo o un contrato (puerto, IPC/Zod, esquema), corta a SDD |
 
 ## Estructura de la documentación (esta feature)
 

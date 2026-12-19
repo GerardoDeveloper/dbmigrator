@@ -1,6 +1,6 @@
 # Especificación de Feature: Drivers en sidecars Go y Java, decisión por motor y documentación por función
 
-> El directorio conserva el nombre `011-drivers-nativos-go-rust` por historia; Rust ya no es lenguaje de drivers (Art. XII, NC-014.5).
+> El nombre de la carpeta `011-drivers-nativos-go-rust` es histórico: Rust no se usa para drivers (Art. XII, NC-014.5). Los drivers son TypeScript, Go o Java, según `asignacion-de-lenguajes.md`.
 
 **Rama de feature**: `011-drivers-nativos-go-rust`
 **Creada**: 2026-12-12

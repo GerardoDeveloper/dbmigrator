@@ -6,7 +6,15 @@
 
 ## Estado
 
-**N1 y N2 incorporadas al spec el 2026-12-12** (requisitos y tareas marcados «añadido: ANALISIS-DE-BRECHAS»). N0 sigue abierto: son decisiones, spikes y personas, no texto. N3 no se aplicó (opcional).
+**N1 y N2 incorporadas al spec el 2026-12-12** (requisitos y tareas marcados «añadido: ANALISIS-DE-BRECHAS»). N3 no se aplicó (opcional).
+
+**Estado de N0 al 2026-12-19** (fuente: `documentation/PROGRESS.md`, ADR-0005 a ADR-0015 y las casillas de cada `tasks.md`): las decisiones (0.1, 0.3, 0.4 en lo que decide, 0.5) están cerradas; los spikes (0.2) se ejecutaron **solo en Linux x64 y en Docker**, y sus ADR siguen en «Propuesto». **N0 sigue abierto**, y lo que impide empezar la Fase 1 es esto, todo de una persona (Gerardo):
+- aceptar los ADR-0005 a ADR-0015 (hoy «Propuesto»; el ADR-0004 y los ADR-0016 a ADR-0018 ya están «Aceptado»);
+- correr los spikes en Windows 10/11 x64 y ARM64, Windows Server 2019, Linux ARM64, Debian y Fedora, y contra SQL Server 2008 R2 (scripts listos en cada `README.md` de `spikes/`); si S1 o 011 T001 fallan en una plataforma, cambian decisiones de fondo;
+- fijar el RPM de AWS Emulator por versión y *hash* (015 T021);
+- preparar el PC con Hyper-V y las VM de SQL Server heredado (0.4, 015 T028).
+
+Además, el `make verify` completo en Docker nunca corrió entero en este entorno (el build de `dev` no llega al proxy; PROGRESS, L-001).
 
 | Brecha | Dónde quedó | Decisión pendiente |
 |---|---|---|
@@ -35,9 +43,9 @@
 | # | Brecha | Evidencia | Qué hacer |
 |---|---|---|---|
 | 0.1 | ✅ *Resuelta: 0 aclaraciones abiertas (2026-12-12; las últimas 30 con la opción recomendada)* **77 aclaraciones abiertas** (001: 12, 002: 11, 004: 10, 007: 10, 006: 6, 011: 6, 003: 5, 009: 5, 005: 4, 008: 4, 010: 4) | `README.md` → «Aclaraciones pendientes» | Ronda de aclaraciones en este orden: 001 → 004 (NC-004.1: puertos que faltan en `DialectPlugin`) → 007 → 002 → resto. Las de 001, 004 y 007 bloquean la arquitectura |
-| 0.2 | **Spikes sin ejecutar**: 012 S1–S4 (Tauri en las 5 distros y Windows, empaquetado de Node, procesos huérfanos, WebView) y 011 T001 (TLS 1.0 de SQL Server 2008 R2 desde el driver Go `go-mssqldb`, que es el de la matriz vigente, con el driver TS dentro del sidecar Node como comparación) | `tasks.md` de 012 y 011 | Correrlos antes de la Fase 1; si S1 o T001 fallan, cambian decisiones de fondo |
+| 0.2 | 🟡 *Parcial (2026-12-13, PROGRESS «Spikes de la Etapa 0»): ejecutados en Linux x64 con ADR-0005 a ADR-0015 en «Propuesto»; **pendiente de persona**: Windows, ARM64, Debian, Fedora y la VM de SQL Server 2008 R2. Casillas: 012 S1–S6 con nota «parcial», 011 T001 parcial, 011 T003(a) y T024 hechos.* **Spikes**: 012 S1–S4 (Tauri en las 5 distros y Windows, empaquetado de Node, procesos huérfanos, WebView) y 011 T001 (TLS 1.0 de SQL Server 2008 R2 desde el driver Go `go-mssqldb`, que es el de la matriz vigente, con el driver TS dentro del sidecar Node como comparación) | `tasks.md` de 012 y 011 | Correrlos antes de la Fase 1; si S1 o T001 fallan, cambian decisiones de fondo |
 | 0.3 | ✅ *Resuelta (NC-011.6: mantenimiento por agentes de IA, con guía por lenguaje y gates de CI; una persona custodia claves y aprueba releases)* **Responsables de Rust y Go sin nombrar** | NC-011.6; riesgo R-6 de 012 | Nombrar responsable y suplente de cada lenguaje antes de S5 y T024 |
-| 0.4 | ✅ *Decidida (NC-005.3): runner Windows con Hyper-V y VM por scripts; la persona prepara su PC propio con Hyper-V, SQL Server Express y las ISOs de evaluación de Windows Server (sin costo, sin suscripción de Visual Studio)* **Infraestructura de pruebas para SQL Server 2008**: las imágenes oficiales de contenedor arrancan en 2017; 2008–2016 exigen máquinas virtuales Windows, con licencia y *runner* de CI propios | NC-005.3 abierta | Quién provee: una persona, con su PC propio. Licencias: ediciones Express (límites documentados en 005) y evaluación de Windows Server. Cómo entra al CI: runner `hyperv` solo en `nightly.yml`. Sin esto, la promesa principal (005) no se puede verificar |
+| 0.4 | 🟡 *Decidida (NC-005.3) pero **pendiente de persona**: el target `make test-legacy-sqlserver` existe (015 T002), falta el PC con Hyper-V y las VM (015 T028 parcial).* ✅ *Decidida (NC-005.3): runner Windows con Hyper-V y VM por scripts; la persona prepara su PC propio con Hyper-V, SQL Server Express y las ISOs de evaluación de Windows Server (sin costo, sin suscripción de Visual Studio)* **Infraestructura de pruebas para SQL Server 2008**: las imágenes oficiales de contenedor arrancan en 2017; 2008–2016 exigen máquinas virtuales Windows, con licencia y *runner* de CI propios | NC-005.3 abierta | Quién provee: una persona, con su PC propio. Licencias: ediciones Express (límites documentados en 005) y evaluación de Windows Server. Cómo entra al CI: runner `hyperv` solo en `nightly.yml`. Sin esto, la promesa principal (005) no se puede verificar |
 | 0.5 | ✅ *Resuelta (NC-003.2: sí en v1, vía Go)* **Autenticación integrada de Windows** para SQL Server: en muchos entornos corporativos con 2008 es la única habilitada | NC-003.2 abierta (contradicción `kerberos` en la lista vs «no soportado en v1») | Decidir si entra en v1. Si entra, va en el sidecar Go (011 FR-015) |
 
 ## N1 — Crítico antes de usar con datos reales o publicar

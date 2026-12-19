@@ -3,9 +3,9 @@
 Formato: `[ID] [P?] [Historia] descripción`. `[P]` = paralelizable. Cada tarea incluye sus tests y documentación en el mismo commit (Art. VIII, IX). Las etapas son las de `documentation/ROADMAP.md`; la feature completa cierra en la Etapa 3, salvo lo marcado «Etapa 4» (SQL Server), «Etapa 8» o «Etapa 10».
 
 ## Fase 0: Verificación previa (bloquea todo lo demás) — Etapa 0
-- [ ] T001 [US2] Spike TLS: conectar a SQL Server 2008 R2 (VM, TLS 1.0) desde un binario Go mínimo con `go-mssqldb` (`tlsmin=1.0`, `GODEBUG` de RSA kex). Registrar resultado en Windows y Linux (x64 y ARM64). **Solo valida** que el sidecar Go cubre ese caso (R-1): SQL Server va entero a Go por NC-011.1, así que el resultado no decide si el sidecar hace falta; si falla en alguna plataforma, se registra la limitación con evidencia (SC-002).
+- [ ] T001 [US2] *(parcial: medido en Linux x64 con `go-mssqldb` y `GODEBUG=tlsrsakex=1`, ADR-0011 «Propuesto»; faltan Windows, ARM64 y la VM de SQL Server 2008 R2, de una persona — ver PROGRESS 2026-12-13)* Spike TLS: conectar a SQL Server 2008 R2 (VM, TLS 1.0) desde un binario Go mínimo con `go-mssqldb` (`tlsmin=1.0`, `GODEBUG` de RSA kex). Registrar resultado en Windows y Linux (x64 y ARM64). **Solo valida** que el sidecar Go cubre ese caso (R-1): SQL Server va entero a Go por NC-011.1, así que el resultado no decide si el sidecar hace falta; si falla en alguna plataforma, se registra la limitación con evidencia (SC-002).
 - [ ] T002 [P] [US2] **Retirada: NC-014.3.** (Era el spike Oracle con `godror`, `xo/oracle` e Instant Client; Oracle 12.1+ va en TS con `oracledb` Thin y Oracle anterior a 12.1 en Java con `ojdbc8`, sin cliente nativo.) Se conserva el ID para no renumerar.
-- [ ] T003 [P] [US2] Spike de mínimos y versiones: (a) **Etapa 0**: mínimos reales de `go-mssqldb` y versión de Go; se fija Go 1.27.x en `src/backend/drivers/go/go.mod` y su directiva `toolchain`; (b) **Etapa 3**: MySQL 5.x con el driver Go fijado (alimenta T019); (c) **Etapa 10**: MongoDB 4.0 con el driver Go fijado (alimenta T020 y la feature 013).
+- [ ] T003 [P] [US2] *(parcial: hecho el punto (a), ADR-0012 «Propuesto»; (b) y (c) son de las Etapas 3 y 10 — ver PROGRESS 2026-12-13)* Spike de mínimos y versiones: (a) **Etapa 0**: mínimos reales de `go-mssqldb` y versión de Go; se fija Go 1.27.x en `src/backend/drivers/go/go.mod` y su directiva `toolchain`; (b) **Etapa 3**: MySQL 5.x con el driver Go fijado (alimenta T019); (c) **Etapa 10**: MongoDB 4.0 con el driver Go fijado (alimenta T020 y la feature 013).
 - [ ] T004 Registrar NC-011.1 a NC-011.6 (resueltas) en `documentation/DECISIONS.md`.
 
 **Salida**: ADR de cada spike en `documentation/DECISIONS.md`; SC-002 con evidencia (conecta en las 4 plataformas o limitación registrada).
@@ -44,7 +44,7 @@ Formato: `[ID] [P?] [Historia] descripción`. `[P]` = paralelizable. Cada tarea 
 **Salida**: FR-002 y FR-010 demostrados: cada motor con driver tiene un ADR completo y una sola implementación activa.
 
 ## Asignación por fortaleza (FR-012 a FR-015)
-- [ ] T024 **Etapa 0**. Spike de bombeo: SQL Server 2008 → PostgreSQL por ruta mixta (Go lee, TS escribe) frente a bombeo directo (Go lee y escribe con `pgx` COPY). Medir filas/s, CPU y memoria en una tabla ancha y una con LOBs; resultado al ADR de PostgreSQL.
+- [x] T024 **Etapa 0**. Spike de bombeo: SQL Server 2008 → PostgreSQL por ruta mixta (Go lee, TS escribe) frente a bombeo directo (Go lee y escribe con `pgx` COPY). Medir filas/s, CPU y memoria en una tabla ancha y una con LOBs; resultado al ADR de PostgreSQL.
 - [ ] T025 **Etapa 3**. Conjunto cerrado de operaciones del plan de conversión: esquema compartido (generado desde Zod), implementación Go y vectores dorados comunes TS/Go.
 - [ ] T026 **Etapa 3**. Codificación canónica y *digest* L1 en Go con los vectores dorados de 008 en `tests/golden/` (001 FR-028; 008 T002/T004/T006 adelantadas a esta etapa); la suite de conformidad falla ante cualquier diferencia de un byte.
 - [ ] T027 **Etapa 3**. `Probe` en el sidecar (DNS, TCP, TLS, autenticación) conectado al probador de la feature 003.

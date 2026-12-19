@@ -26,7 +26,7 @@ Hallazgos:
 
 ## Decisión propuesta
 - Mantener a Go (`go-mssqldb`) como driver de SQL Server legacy **condicionado** a que la persona confirme el resultado contra 2008 R2 (ver Pendiente). Mientras tanto, `tedious` también queda viable para TLS 1.0 en Node 24.21.0, lo que debilita el argumento TLS a favor de Go: la ganancia de Go tendría que venir de SSPI/Kerberos/NTLM (NC-003.2) y del bombeo.
-- Política para el ADR `drivers/mssql.md`: `tlsmin` por perfil y `tlsrsakex`/`x509negativeserial` activados solo si el perfil permite TLS heredado; para eso se evalúa lanzar el sidecar con el `GODEBUG` en el entorno **de ese proceso** (lo decide `engine`, no el driver), sin secretos.
+- Política para el ADR `documentation/adr/drivers/mssql.md`: `tlsmin` por perfil y `tlsrsakex`/`x509negativeserial` activados solo si el perfil permite TLS heredado; para eso se evalúa lanzar el sidecar con el `GODEBUG` en el entorno **de ese proceso** (lo decide `engine`, no el driver), sin secretos.
 
 ## Pendiente (persona)
 Correr `spikes/011-go/t001/run-t001.sh` (Linux) y `run-t001.ps1` (Windows), y si se puede ARM64, contra la VM 2008 R2 (con y sin TLS 1.2 instalado); devolver los `.jsonl` y los datos listados en `spikes/011-go/README.md`. Sin eso, **G1 y G2 de `decision-framework.md` para 2008 R2 no están probados**. Tampoco se midió: certificados SHA-1 de Windows (se espera el fijado por huella de NC-005.2; el script acepta `SPIKE_MSSQL_PIN_SHA256`), schannel, RC4/3DES y Windows/ARM64.

@@ -30,7 +30,7 @@ description: "Lista de tareas de la feature 009 — Migraciones sobre bases prod
 **Salida**: SC-002 demostrado y FR-008 cubierto.
 
 ## Fase 4: Historia 3 — Parada de emergencia (P1)
-- [ ] T010 [P] [US3] Test de caos: parada < 10 s, también con un lote en `commit_uncertain` (NC-009.1)
+- [ ] T010 [P] [US3] Test de caos: parada < 10 s, también con un lote en `commit_uncertain` (NC-009.1; presupuesto de tiempo en NC-009.6, tareas T021–T022)
 - [ ] T011 [US3] Botón siempre visible con un solo clic de confirmación; atajo en ventana y `globalShortcut` donde el SO lo permita (§22.6)
 - [ ] T012 [US3] Cablear `emergencyStop` (`MigrationEngine`, §9.1) y el comando `EmergencyStop` del protocolo (§12.2); auditar en `security_event`
 
@@ -60,6 +60,13 @@ description: "Lista de tareas de la feature 009 — Migraciones sobre bases prod
 - [ ] T020 [P] Plantilla del runbook de corte y su exportación (FR-012), con test *golden* del Markdown generado.
 
 **Salida**: FR-012 demostrado con el test *golden* del runbook.
+
+## Brechas de la parada de emergencia (NC-009.6)
+
+- [ ] T021 [P] [US3] Test de caos con un destino que **nunca responde al `COMMIT`** (Toxiproxy): la parada completa en < 10 s desde el clic y el lote termina `commit_uncertain`; con reloj falso, la espera de `COMMIT` no supera `EMERGENCY_COMMIT_WAIT_MS` y el cancelar/cerrar conexión ocurre al vencer. Además, abortos en paralelo de lotes sin `COMMIT` enviado.
+- [ ] T022 [US3] Implementar el presupuesto de NC-009.6: constante `EMERGENCY_COMMIT_WAIT_MS = 5000` en `src/backend/domain/` (propuesto), opción avanzada validada con Zod en 1000–8000 (rechaza lo que supere 8000), cancelación o cierre de conexión por driver al vencer el plazo y reserva del resto del tiempo para abortos, cierre y vaciado de la traza.
+
+**Salida**: SC-001 con NC-009.6 demostrada: parada < 10 s también con un `COMMIT` que no responde.
 
 ## Dependencias
 US1 → US2 → US3 → US4 → US5. El Load Governor (§22.2) lo entrega la feature 007; aquí solo se configuran sus umbrales por entorno.

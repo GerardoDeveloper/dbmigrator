@@ -1,0 +1,13 @@
+# Configuración de gitleaks (ci.yml «Búsqueda de secretos» y make verify). Reglas por defecto de gitleaks + excepciones
+# acotadas por ruta Y por valor: un secreto real en cualquier otro archivo, o uno distinto en estos, se sigue detectando.
+# Reemplaza las huellas de .gitleaksignore (atadas a commit y línea: se rompían al mover una línea).
+# Cada excepción nueva lleva motivo y la revisa una persona.
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Claves falsas sembradas en la prueba del control de lecciones (verifica que check-lessons.py las rechace)"
+condition = "AND"
+paths = ['''^scripts/dev/test-check-lessons\.sh$''']
+regexes = ['''^AKIAABCDEFGHIJKLMNOP$''', '''^ghp_abcdefghijklmnopqrstuvwxyz0123456789$''']
