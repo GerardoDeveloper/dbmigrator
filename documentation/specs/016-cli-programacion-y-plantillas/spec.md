@@ -5,7 +5,7 @@
 **Estado**: Borrador — **añadida por pedido de Gerardo (2026-12-19: «Aplica también todas las mejoras a los spec»); se entrega en la Etapa 12 del `documentation/ROADMAP.md`** (amplía §1.4 del spec original, que dejaba la ejecución headless fuera de v1; ver `.specify/memory/supersede.md`)
 **Entrada**: Gerardo pidió tres mejoras: correr migraciones desde scripts o CI con el mismo plan guardado (CLI headless), dejar corridas armadas dentro de una ventana de mantenimiento (programación) y exportar e importar planes reutilizables entre equipos (plantillas).
 
-> Orden interno de la Etapa 12: 018 (comparador) → **016** → 017. Esta feature no depende de 017, pero 017 la usa: un delta se puede programar con recurrencia y correr desde la CLI.
+> Orden interno de la Etapa 12: 018 (comparador) → 019 (mapeo a destino existente) → **016** → 017. Las plantillas y la CLI guardan y validan los pares de 019 (019 T028 y T029). Esta feature no depende de 017, pero 017 la usa: un delta se puede programar con recurrencia y correr desde la CLI.
 
 ## Escenarios de usuario y pruebas *(obligatorio)*
 
