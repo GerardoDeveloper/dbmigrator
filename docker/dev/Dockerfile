@@ -15,7 +15,7 @@ COPY with-ca.sh fetch-verified.sh install-tool.sh /usr/local/bin/
 
 # Paquetes del sistema. Con el secreto del proxy, apt usa https (el proxy solo admite https) y la CA se quita al terminar.
 # Los paquetes de apt no se fijan por versión: salen del archivo de Ubuntu 22.04 vigente el día del build (excepción a
-# FR-014 registrada en Documentacion/DECISIONS.md, 2026-12-13). Los toolchains sí van por versión y hash (tools.lock).
+# FR-014 registrada en documentation/DECISIONS.md, 2026-12-13). Los toolchains sí van por versión y hash (tools.lock).
 # Dependencias de Tauri 2 en Linux: WebKitGTK 4.1, GTK 3, librsvg, appindicator, openssl, xdo; xvfb y webkit2gtk-driver para el E2E.
 RUN --mount=type=secret,id=extra_ca,required=false \
     if [ -s /run/secrets/extra_ca ]; then \

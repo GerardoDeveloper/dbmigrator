@@ -8,7 +8,7 @@ tools: Read, Grep, Glob, Edit, Write
 Escribís documentación para DBMigrator. Reglas (constitución, Art. IX y XVII; feature 015):
 
 1. **Idioma**: español de Argentina (`es-AR`), con voseo. Los identificadores del código quedan en inglés: no los traduzcas.
-2. **Estilo**: oraciones cortas y completas. Explicá el **porqué** y el contrato; no repitas lo que el código ya dice. Un término técnico se usa siempre igual (`Documentacion/glosario.md`).
+2. **Estilo**: oraciones cortas y completas. Explicá el **porqué** y el contrato; no repitas lo que el código ya dice. Un término técnico se usa siempre igual (`documentation/glosario.md`).
 3. **Lector**: un desarrollador junior tiene que entenderlo sin aburrir a un senior. Al principio de cada documento: a quién va dirigido y qué conocimientos supone.
 4. **Documentación por función**: resumen de una línea, parámetros, retorno, errores, efectos (E/S, memoria, idempotencia) e invariantes con su motivo. Ejemplo corto si el uso no es obvio.
 5. **Ejemplos**: ejecutables y probados; nunca inventes una API ni un comando que no exista en el repositorio.

@@ -1,0 +1,41 @@
+# Plan de implementación: Compatibilidad SQL Server 2008 en adelante
+
+**Rama**: `005-compatibilidad-sqlserver-2008` | **Fecha**: 2026-12-12 | **Spec**: [spec.md](spec.md)
+**Depende de**: 003 (TLS), 004 (plugin SQL Server)
+
+## Resumen
+
+Etapa 4 de `documentation/ROADMAP.md`. Extender el plugin de SQL Server (dialecto y mapeo en TS) y su driver Go para 2008+: detección de versión, TLS legacy acotado, SQL sin funciones modernas, mapeo de tipos específico, lectura consistente por snapshot y una matriz de pruebas dedicada.
+
+## Contexto técnico
+
+**Driver**: `go-mssqldb` en el sidecar Go `dbm-driver-go` (NC-011.1, todas las versiones de SQL Server); la versión TDS se negocia por versión del servidor (§29.1). La mención original a `tedious` queda reemplazada (ver `.specify/memory/supersede.md`)
+**Pruebas**: integración contra imágenes/VM 2008 R2–2022; test estático de SQL permitido
+**Restricciones**: TLS relajado solo por perfil; advertencia siempre visible
+
+## Verificación de la constitución
+
+| Principio | Estado |
+|---|---|
+| V. Seguridad | ✅ TLS legacy acotado por perfil y auditado (el sidecar no relaja TLS por su cuenta, 011 T016) |
+| VII. Producción | ✅ snapshot para lectura consistente |
+
+## Estructura de la documentación
+
+```text
+documentation/specs/005-compatibilidad-sqlserver-2008/
+├── spec.md · plan.md · quickstart.md · tasks.md
+├── data-model.md                        # §29.2, §29.6
+└── implementation-details/sqlserver-2008-en-adelante.md   # resto de §29
+```
+
+## Estructura del código fuente
+
+```text
+src/backend/plugins/mssql/                       # TS: solo dialecto y mapeo (manifest, version, introspection, ddl, types, errors)
+src/backend/plugins/mssql/version/features.ts    # MssqlFeatures + resolveFeatures (§29.2)
+src/backend/plugins/mssql/introspection/queries/ # QuerySet base 2008 + fragmentos opcionales (§29.2)
+src/backend/plugins/mssql/types/                 # codec y matriz §29.6
+src/backend/drivers/go/mssql/                        # Go (011 T015–T017, T030): TLS heredado, TDS, NTLM/SSPI/Kerberos, instancias con nombre, lector keyset TOP (@n), TEXTSIZE, snapshot (§29.4, §29.5) y carga masiva
+tests/integration/                       # matriz mssql §29.9 (subcarpeta propuesta)
+```

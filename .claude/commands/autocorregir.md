@@ -10,9 +10,9 @@ Aplicá el ciclo de autocorrección de `CLAUDE.md` sobre el cambio actual$ARGUME
 4. Si tocaste la UI (`src/frontend/` o cualquier archivo de Angular): `make dev-web`, abrí la página en Chrome, recorré el flujo afectado, leé la consola y la red, sacá una captura y corré `axe-core`. Cerrá con `make test-e2e`.
 5. Volvé a correr solo lo que falló. Al final, `make verify` completo.
 6. Antes de cada corrección, preguntate si la solución es **mediocre** según «Rigor, no parches» de `CLAUDE.md`. Si lo es, no la emparches: escribí la lección, descartá el código de producción del componente (las pruebas se quedan) y rehacelo desde la especificación. Una sola reescritura por tarea.
-7. Contá los intentos por falla. A los 5 intentos, o con el mismo error 3 veces, pará: anotá en `Documentacion/handoff.md` y `Documentacion/PROGRESS.md` qué probaste y la salida real, y pedí ayuda.
-8. Antes de terminar, registrá cada falla en la tabla «Qué falló y por qué» de `Documentacion/handoff.md` y, si su causa se puede repetir, como lección en `CLAUDE.md` siguiendo el formato y la deduplicación de «Lecciones aprendidas».
-9. Escribí la entrada de `Documentacion/PROGRESS.md` con la plantilla de ese archivo: comando, código de salida, ruta `reports/verify/<fecha-hora>.log`, intentos del ciclo, consola de Chrome (si tocaste la UI), reescritura sí/no con su motivo y qué agente documentó. Sin esa evidencia (SC-007), la tarea no está cerrada.
+7. Contá los intentos por falla. A los 5 intentos, o con el mismo error 3 veces, pará: anotá en `documentation/handoff.md` y `documentation/PROGRESS.md` qué probaste y la salida real, y pedí ayuda.
+8. Antes de terminar, registrá cada falla en la tabla «Qué falló y por qué» de `documentation/handoff.md` y, si su causa se puede repetir, como lección en `CLAUDE.md` siguiendo el formato y la deduplicación de «Lecciones aprendidas».
+9. Escribí la entrada de `documentation/PROGRESS.md` con la plantilla de ese archivo: comando, código de salida, ruta `reports/verify/<fecha-hora>.log`, intentos del ciclo, consola de Chrome (si tocaste la UI), reescritura sí/no con su motivo y qué agente documentó. Sin esa evidencia (SC-007), la tarea no está cerrada.
 
 Al terminar, informá: comandos corridos, salida real resumida, intentos usados y si la consola de Chrome quedó limpia.
 

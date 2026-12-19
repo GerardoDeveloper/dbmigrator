@@ -61,7 +61,7 @@ test-aws:
 	@bash scripts/dev/aws-emulator.sh test
 
 # Corre en el anfitrión Windows con Hyper-V (no en Docker): crea las VM de SQL Server 2008-2016 por script con ediciones
-# gratuitas (FR-036, Documentacion/docker-excepciones.md).
+# gratuitas (FR-036, documentation/docker-excepciones.md).
 test-legacy-sqlserver:
 	@bash scripts/dev/pending.sh $@ "015 T028 (VM Hyper-V por script con SQL Server Express/Developer e ISOs de evaluación de Windows Server)"
 
