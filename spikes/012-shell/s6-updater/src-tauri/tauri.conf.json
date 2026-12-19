@@ -1,0 +1,26 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "DBMS6Updater",
+  "version": "0.0.1",
+  "identifier": "ar.dbmigrator.spike012s6",
+  "build": { "frontendDist": "../dist" },
+  "app": { "windows": [], "security": { "csp": "default-src 'self'" } },
+  "bundle": {
+    "active": true,
+    "targets": ["deb", "rpm", "appimage"],
+    "createUpdaterArtifacts": true,
+    "category": "DeveloperTool",
+    "shortDescription": "Spike S6",
+    "longDescription": "Spike S6 de la feature 012: updater de Tauri.",
+    "icon": ["icons/icon.png", "icons/icon.ico"],
+    "externalBin": ["binaries/dbm-fake-node"],
+    "resources": { "marker.txt": "marker.txt" },
+    "linux": { "deb": { "depends": [] } }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "SE_REEMPLAZA_EN_EL_BUILD_CON_LA_CLAVE_PUBLICA_DE_PRUEBA",
+      "endpoints": ["https://updates.dbm.test:8443/latest.json"]
+    }
+  }
+}

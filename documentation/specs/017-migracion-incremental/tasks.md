@@ -1,0 +1,75 @@
+# Tareas: Migración incremental
+
+**Entrada**: `spec.md`, `plan.md` · **Prerrequisitos** (según `documentation/ROADMAP.md`, Etapa 12): Etapas 5 y 6 cerradas (006, 007, 008, 009 y la UI), y el **comparador de la feature 018** (se usa para los borrados). El modo `log` de cada motor se entrega cuando ese motor ya existe. Marco de decisión de la 011 vigente.
+
+## Fase 0: Decisiones y ADR por motor
+- [ ] T001 Registrar NC-017.1 a NC-017.8 (resueltas, pendientes de ratificar) en `documentation/DECISIONS.md`.
+- [ ] T002 [P] ADR de driver `documentation/adr/drivers/sqlserver-change-tracking.md`: lector de CT/CDC con los gates de la 011 (hipótesis: driver Go del motor).
+- [ ] T003 [P] ADR de driver `documentation/adr/drivers/mysql-binlog.md` para MySQL/MariaDB (hipótesis: Go).
+- [ ] T004 [P] ADR de driver `documentation/adr/drivers/oracle-logminer.md` (según el driver del motor; confirmar qué hace en la sesión del origen, ver «Contradicciones» del spec).
+- [ ] T005 Documentar qué ofrece `watermark` por motor (tipo de marca, margen mínimo) para la *capability* `incrementalCapture`.
+
+**Salida**: ADR aceptados y matriz de `watermark` por motor; sin código de lectores de log antes de su ADR.
+
+## Fase 1: Cadena con `watermark` (US1, P1)
+- [ ] T006 [P] Dominio `SyncChain`, `DeltaRun`, `ChangePosition` y sus transiciones, con pruebas de propiedades.
+- [ ] T007 [P] Puerto `ChangeSource` y tipos; esquemas Zod de `ChangePosition` (cadena opaca, sin `Number`).
+- [ ] T008 *Capability* `incrementalCapture` en el contrato de plugins (004) y *contract tests*.
+- [ ] T009 `WatermarkChangeSource` con margen de solapamiento y marca tomada del servidor de origen.
+- [ ] T010 Estrategia `delta_apply` (upsert + borrado por clave) en lotes idempotentes con el ledger de NC-007.12 y claves con `chainId` y secuencia (NC-017.7).
+- [ ] T011 Persistir la cadena y las posiciones en el TraceStore con HMAC (solo `main` escribe).
+- [ ] T012 El Run base toma la posición inicial antes de leer la primera fila (FR-009).
+- [ ] T013 `SyncChainService`: preflight del delta con bloqueo (007 FR-014), huella de esquema (007 FR-015), Load Governor y ventanas de 009.
+- [ ] T014 Revisión: modo y margen por tabla, aviso de tablas sin clave, texto «el origen no se modifica».
+- [ ] T015 Pruebas en `test-hardened` con inyección de fallas en cada punto de un delta (lectura, lote, `COMMIT`, ledger, fin).
+- [ ] T016 Prueba de propiedades: base + deltas = estado final de una carga completa (L1/L2).
+- [ ] T017 Prueba de solo lectura: un usuario del origen sin permisos de escritura ni DDL; cualquier sentencia de escritura o DDL hace fallar la prueba.
+
+**Salida**: historia 1 demostrada; SC-001, SC-002, SC-004.
+
+## Fase 2: Borrados en `watermark` (US2, P1)
+- [ ] T018 Integrar el comparador de 018: digests por chunk y Merkle por rango de clave entre origen y destino.
+- [ ] T019 Traer claves de ambos lados solo en los chunks distintos y aplicar borrados por clave con memoria acotada.
+- [ ] T020 Tablas sin clave: recarga completa por delta y aviso en Revisión (NC-017.3).
+- [ ] T021 Pruebas: borrados detectados, memoria constante al multiplicar la tabla por 10 (SC-005), tabla sin clave.
+
+**Salida**: historia 2 demostrada; SC-005.
+
+## Fase 3: Corte (US4, P1)
+- [ ] T022 Confirmación tipada del congelamiento (NC-003.1) y casilla de 009; sin Enter ni un clic.
+- [ ] T023 Último delta y validación completa L1/L2 de 008 sobre todas las tablas; `completed` solo sin diferencias (NC-017.4).
+- [ ] T024 Sección de cadena y corte en el runbook de 009 FR-012.
+- [ ] T025 Pruebas: corte con diferencia sembrada nunca queda `completed` (SC-003).
+
+**Salida**: historia 4 demostrada; SC-003.
+
+## Fase 4: Deriva y cambios de esquema (US5, P1)
+- [ ] T026 Detección de `TARGET_DRIFT` por huella de esquema y digests entre deltas.
+- [ ] T027 `SOURCE_SCHEMA_CHANGED` entre deltas: detener la tabla (007 FR-015).
+- [ ] T028 Flujo de decisión: cancelar o nueva carga base; sin «continuar de todas formas».
+- [ ] T029 Pruebas de deriva y de cambio de esquema.
+
+**Salida**: historia 5 demostrada.
+
+## Fase 5: Modo `log` (US3, P2) — por motor, cuando el motor existe
+- [ ] T030 Verificador de configuración en el preflight y generador del script para el DBA (nunca se ejecuta).
+- [ ] T031 `LogChangeSource` genérico y registro por *capabilities*.
+- [ ] T032 [P] Lector de SQL Server: Change Tracking y CDC (solo `SELECT`), según T002.
+- [ ] T033 [P] Lector de MySQL/MariaDB: binlog `ROW` por protocolo de réplica, según T003.
+- [ ] T034 [P] Lector de Oracle: LogMiner con *supplemental logging* ya activo, según T004.
+- [ ] T035 Detección de posición perdida (`CHAIN_POSITION_LOST`): binlog purgado, retención de CT vencida; exige nueva carga base (SC-006).
+- [ ] T036 Pruebas por motor en `test-hardened`, incluido binlog rotado y retención vencida, con usuario de solo lectura.
+
+**Salida**: historia 3 demostrada por motor; SC-006. PostgreSQL no ofrece `log` (NC-017.1).
+
+## Fase 6: Reporte, UI e integración con 016
+- [ ] T037 Reporte de la cadena (base, deltas, margen, borrados, corte) por el generador de 002.
+- [ ] T038 UI del asistente de cadena con estados vacío/carga/error, WCAG 2.2 AA e i18n.
+- [ ] T039 Programación recurrente de deltas y ejecución desde la CLI (016), con aprobación desatendida si el destino es `production`.
+- [ ] T040 Ayuda por código de error nuevo (`TARGET_DRIFT`, `CHAIN_POSITION_LOST`) con test de CI (010 FR-010).
+- [ ] T041 Actualizar `README.md` y la guía de uso con los comandos probados.
+
+**Salida**: todos los SC verificados en `test-hardened`; hito de la Etapa 12.
+
+## Dependencias
+Fase 0 → Fase 1 → Fases 2, 3 y 4 → Fase 5 (por motor, cuando el motor existe) → Fase 6. El comparador de 018 debe estar listo antes de la Fase 2.

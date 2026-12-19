@@ -7,12 +7,13 @@ Aplicá el ciclo de autocorrección de `CLAUDE.md` sobre el cambio actual$ARGUME
 1. Identificá qué tocaste (`git diff --stat`) y qué pruebas lo cubren.
 2. Delegá en el subagente `verify-runner` las pruebas más chicas que lo cubren y después `make verify`, en Docker. Te devuelve solo el resumen; si necesitás más detalle, pedíselo a él en vez de leer el log completo.
 3. Si algo falla: `verify-runner` ya leyó la salida completa y los logs (`docker compose logs`, `stderr` de los sidecars, `reports/`); con su resumen, escribí la causa probable en una línea y corregí el código. Nunca la prueba.
-4. Si tocaste la UI (`src/renderer/` o cualquier archivo de Angular): `make dev-web`, abrí la página en Chrome, recorré el flujo afectado, leé la consola y la red, sacá una captura y corré `axe-core`. Cerrá con `make test-e2e`.
+4. Si tocaste la UI (`src/frontend/` o cualquier archivo de Angular): `make dev-web`, abrí la página en Chrome, recorré el flujo afectado, leé la consola y la red, sacá una captura y corré `axe-core`. Cerrá con `make test-e2e`.
 5. Volvé a correr solo lo que falló. Al final, `make verify` completo.
 6. Antes de cada corrección, preguntate si la solución es **mediocre** según «Rigor, no parches» de `CLAUDE.md`. Si lo es, no la emparches: escribí la lección, descartá el código de producción del componente (las pruebas se quedan) y rehacelo desde la especificación. Una sola reescritura por tarea.
-7. Contá los intentos por falla. A los 5 intentos, o con el mismo error 3 veces, pará: anotá en `handoff.md` y `docs/PROGRESS.md` qué probaste y la salida real, y pedí ayuda.
-8. Antes de terminar, registrá cada falla en la tabla «Qué falló y por qué» de `handoff.md` y, si su causa se puede repetir, como lección en `CLAUDE.md` siguiendo el formato y la deduplicación de «Lecciones aprendidas».
-9. Escribí la entrada de `docs/PROGRESS.md` con la plantilla de ese archivo: comando, código de salida, ruta `reports/verify/<fecha-hora>.log`, intentos del ciclo, consola de Chrome (si tocaste la UI), reescritura sí/no con su motivo y qué agente documentó. Sin esa evidencia (SC-007), la tarea no está cerrada.
+7. Contá los intentos por falla. A los 5 intentos, o con el mismo error 3 veces, pará: anotá en `documentation/handoff.md` y `documentation/PROGRESS.md` qué probaste y la salida real, y pedí ayuda.
+8. Antes de terminar, registrá cada falla en la tabla «Qué falló y por qué» de `documentation/handoff.md` y, si su causa se puede repetir, como lección en `CLAUDE.md` siguiendo el formato y la deduplicación de «Lecciones aprendidas».
+9. Orden de cierre de una tarea: `test-breaker` y su ciclo → `doc-writer` documenta las funciones **antes** de `make verify` (lo exige `check:docs`) → `make verify` en verde → `code-reviewer`. Después, la entrada de `documentation/PROGRESS.md`.
+10. Escribí la entrada de `documentation/PROGRESS.md` con la plantilla de ese archivo: comando, código de salida y **el extracto real de la salida en línea** (hasta 30 líneas; `reports/verify/` está en `.gitignore`, así que la ruta del log es solo local), intentos del ciclo, consola de Chrome (si tocaste la UI), reescritura sí/no con su motivo y qué agente documentó. Marcá además la casilla de la tarea en `tasks.md`, que es la fuente de verdad de si está hecha. Sin esa evidencia (SC-007), la tarea no está cerrada.
 
 Al terminar, informá: comandos corridos, salida real resumida, intentos usados y si la consola de Chrome quedó limpia.
 

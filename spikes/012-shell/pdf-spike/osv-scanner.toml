@@ -1,0 +1,53 @@
+# Excepciones de OSV-Scanner para este spike (experimento cerrado de la Etapa 0, no se empaqueta).
+# Aprobadas por Gerardo el 2026-12-18. Al vencer, OSV-Scanner vuelve a fallar y alguien decide de nuevo.
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0187"
+ignoreUntil = 2027-06-30T00:00:00Z
+reason = "lopdf 0.26 vía genpdf: la falla está en el parser de PDF y el spike solo escribe PDF. Quitar genpdf rompe la prueba de aislamiento de S5."
+
+[[IgnoredVulns]]
+id = "GHSA-6fj4-rcr3-r7rr"
+ignoreUntil = 2027-06-30T00:00:00Z
+reason = "Alias de RUSTSEC-2026-0187 (lopdf 0.26)."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0543"
+ignoreUntil = 2027-06-30T00:00:00Z
+reason = "chrono llega por genpdf 0.2 / printpdf 0.3, crates que el spike S5 comparó y no eligió; sin mantenimiento y sin parche."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2021-0153"
+ignoreUntil = 2027-06-30T00:00:00Z
+reason = "encoding llega por genpdf 0.2 / printpdf 0.3, crates que el spike S5 comparó y no eligió; sin mantenimiento y sin parche."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2020-0144"
+ignoreUntil = 2027-06-30T00:00:00Z
+reason = "lzw llega por genpdf 0.2 / printpdf 0.3, crates que el spike S5 comparó y no eligió; sin mantenimiento y sin parche."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2021-0140"
+ignoreUntil = 2027-06-30T00:00:00Z
+reason = "rusttype llega por genpdf 0.2 / printpdf 0.3, crates que el spike S5 comparó y no eligió; sin mantenimiento y sin parche."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2020-0020"
+ignoreUntil = 2027-06-30T00:00:00Z
+reason = "stb_truetype llega por genpdf 0.2 / printpdf 0.3, crates que el spike S5 comparó y no eligió; sin mantenimiento y sin parche."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2020-0056"
+ignoreUntil = 2027-06-30T00:00:00Z
+reason = "stdweb llega por genpdf 0.2 / printpdf 0.3, crates que el spike S5 comparó y no eligió; sin mantenimiento y sin parche."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0206"
+ignoreUntil = 2027-06-30T00:00:00Z
+reason = "rustybuzz llega por krilla 0.8 (candidato de PDF del spike S5); sin mantenimiento y sin parche. Revisar al elegir el crate de PDF del producto."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0192"
+ignoreUntil = 2027-06-30T00:00:00Z
+reason = "ttf-parser llega por krilla 0.8 (candidato de PDF del spike S5); sin mantenimiento y sin parche. Revisar al elegir el crate de PDF del producto."
+

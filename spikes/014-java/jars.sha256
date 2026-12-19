@@ -1,0 +1,12 @@
+# SHA-256 fijados de los jars del spike (verificados por scripts/fetch-jars.sh). Calculados el 2026-12-19 sobre lo que
+# baja mvn dependency:copy-dependencies con poms/*.pom.xml y contrastados con el .sha1 de Maven Central. Si cambia un
+# pom, recalculá esta lista y revisala a mano: un hash distinto sin cambio de versión es una alarma, no un ajuste.
+5fab2bb4384ac06b762638c8fa2740c944b8d080e4796c0c6c2af8b90dd4e5ad  drivers/hsqldb-2.7.4.jar
+9451d6f336cfaa82f5af178d5f6668b933cda4f27e261f29a1faa83630f95775  drivers/jackcess-5.2.0.jar
+04150111a29370247d162c3f05b8e938bf1314f19a63ad9a5302d88dd478e8e8  drivers/jcc-12.1.5.0.jar
+5e35b23c17777fee45a9ecf0f0630c46b41b910d9dcf36b49b53dd123bf8edc3  drivers/ojdbc8-19.28.0.0.jar
+6621b83b46497a47b41ac3acb4cff07703cffae176e87ddf6274b52ce1798bf2  drivers/terajdbc-20.00.00.65.jar
+8fd6a23d99b0d6b61f1b7614c9f24400ed6cd42b7c146495dd6517c13617c482  drivers/ucanaccess-5.4.0.jar
+5e35b23c17777fee45a9ecf0f0630c46b41b910d9dcf36b49b53dd123bf8edc3  ojdbc-19/ojdbc8-19.28.0.0.jar
+df977e9291499cd4ceee7d577462c285987dd2ad0216637c0865eb98956a9e6e  ojdbc-23/ojdbc11-23.26.4.0.0.jar
+3ba0d6150af79214a1411f9ea2fbef864eef68b68c89a17f672c0b89bff9d3a2  tools/junit-platform-console-standalone-6.0.3.jar

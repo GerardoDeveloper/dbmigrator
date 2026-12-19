@@ -1,0 +1,132 @@
+# Especificación de Feature: Migración incremental (carga inicial + deltas + corte)
+
+**Rama de feature**: `017-migracion-incremental`
+**Creada**: 2026-12-19
+**Estado**: Borrador — **añadida por pedido de Gerardo (2026-12-19), Etapa 12 del `documentation/ROADMAP.md`** («Aplica también todas las mejoras a los spec»; amplía el §1.4 del spec original, que dejaba CDC fuera de v1; ver `.specify/memory/supersede.md`)
+**Entrada**: Gerardo pidió poder migrar con poca caída: una carga completa al principio y después solo los cambios, hasta un corte corto. El origen sigue siendo solo lectura: DBMigrator no crea, altera ni configura nada en él.
+
+> Orden interno de la Etapa 12: 018 (el comparador se usa acá para detectar borrados) → 016 → 017. El modo `log` de cada motor se entrega cuando ese motor ya existe.
+
+## Escenarios de usuario y pruebas *(obligatorio)*
+
+### Historia 1 — Cadena: carga base + deltas con `watermark` (P1)
+Como operador quiero hacer una carga completa y después traer solo lo que cambió, para llegar al corte con el destino casi al día y poco tiempo de congelamiento.
+
+**Prueba independiente**: con una tabla de 1 000 000 de filas y una columna monótona, hacer la carga base, modificar 1 000 filas en el origen, correr un delta y comprobar que el destino es idéntico a una carga completa nueva (L1/L2 de 008).
+
+**Escenarios**:
+1. **Dado** un Run base `completed`, **cuando** creo la cadena y corro el primer delta, **entonces** el delta tiene su propio `runId`, `baseRunId`, `previousRunId`, su traza y su HMAC, y lee solo filas con marca mayor que la última confirmada menos el margen de solapamiento.
+2. **Dado** un delta que relee filas ya aplicadas por el margen, **cuando** se aplican, **entonces** el resultado es el mismo (upsert idempotente por clave); no hay duplicados.
+3. **Dado** una tabla de origen, **cuando** corre cualquier delta, **entonces** el origen recibe solo lecturas: ni escrituras ni DDL, y no se crea nada (tablas de control, triggers, slots).
+4. **Dado** un delta en curso, **cuando** se pierde la respuesta de un `COMMIT` en el destino, **entonces** el lote queda `commit_uncertain` y se resuelve con el ledger `dbm_batch_ledger` según NC-007.12, sin reintento automático.
+
+### Historia 2 — Borrados en modo `watermark` (P1)
+Como operador quiero que los registros borrados en el origen también se borren en el destino, aunque `watermark` no los vea.
+
+**Prueba independiente**: borrar 50 filas en un origen de 1 000 000 y verificar que el delta las borra en el destino trayendo claves solo de los chunks que difieren.
+
+**Escenarios**:
+1. **Dado** un delta, **cuando** corre la detección de borrados, **entonces** compara por rango de clave los digests por chunk y el Merkle de 008 (el mismo motor del comparador de la feature 018) y solo en los chunks distintos trae las claves de ambos lados.
+2. **Dado** un chunk distinto, **cuando** se traen las claves, **entonces** la memoria queda acotada al tamaño del chunk y se aplican borrados por clave; nunca se carga la lista completa de claves.
+3. **Dado** una tabla sin clave, **cuando** reviso el plan, **entonces** Revisión avisa «sin clave: cada delta recarga toda la tabla» (NC-017.3).
+
+### Historia 3 — Modo `log` desde objetos que ya preparó el DBA (P2)
+Como operador de un origen grande quiero leer el registro de cambios que mi DBA ya dejó listo, para no recorrer las tablas en cada delta.
+
+**Prueba independiente**: con SQL Server con Change Tracking ya habilitado por el DBA, correr un delta en modo `log` y comprobar que se aplican inserciones, cambios y borrados sin tocar el origen.
+
+**Escenarios**:
+1. **Dado** un origen sin la configuración necesaria, **cuando** corre el preflight, **entonces** muestra qué falta y el script para que lo corra el DBA; DBMigrator no lo ejecuta.
+2. **Dado** una carga base que arranca, **cuando** empieza, **entonces** la posición inicial (LSN, archivo y posición del binlog, SCN o versión de CT) se toma antes de leer la primera fila y se guarda en el TraceStore.
+3. **Dado** un perfil de PostgreSQL, **cuando** elijo modo `log`, **entonces** no está disponible y la app explica por qué y ofrece `watermark` (NC-017.1).
+4. **Dado** MySQL/MariaDB con binlog en formato `ROW` y un usuario con los permisos de réplica, **cuando** corre un delta, **entonces** lee el binlog por el protocolo de réplica y no escribe nada.
+
+### Historia 4 — Corte con congelamiento y validación completa (P1)
+Como operador quiero cerrar la cadena con un corte seguro: congelar el origen, aplicar el último delta y validar todo antes de dar el destino por bueno.
+
+**Prueba independiente**: ejecutar el corte con una diferencia sembrada en el destino y comprobar que la cadena no pasa a `completed`.
+
+**Escenarios**:
+1. **Dado** una cadena lista para el corte, **cuando** inicio el corte, **entonces** debo confirmar el congelamiento de escrituras en el origen (casilla de la checklist de 009 y paso del runbook de 009 FR-012) con la confirmación tipada de NC-003.1.
+2. **Dado** el congelamiento confirmado, **cuando** corre el último delta, **entonces** a continuación corre la validación completa L1/L2 de 008 sobre todas las tablas de la cadena.
+3. **Dado** una validación con diferencias, **cuando** termina, **entonces** la cadena queda `failed` o `completed_with_warnings` según 007 y nunca `completed`.
+4. **Dado** un corte exitoso, **cuando** termina, **entonces** el reporte cubre la cadena entera: base, deltas, corte y validación.
+
+### Historia 5 — Deriva del destino entre deltas (P1)
+Como operador quiero enterarme si alguien tocó el destino entre deltas, y que la cadena no lo pise en silencio.
+
+**Prueba independiente**: modificar una fila del destino entre dos deltas y comprobar que el siguiente delta se detiene.
+
+**Escenarios**:
+1. **Dado** una cadena entre deltas, **cuando** la huella de esquema o los digests del destino no son los esperados, **entonces** la cadena se detiene con `TARGET_DRIFT` y pide decisión (NC-017.5).
+2. **Dado** `TARGET_DRIFT`, **cuando** la persona decide, **entonces** puede cancelar la cadena o iniciar una nueva carga base; no existe «continuar de todas formas».
+3. **Dado** un cambio de esquema en el origen entre deltas, **cuando** corre el preflight del delta, **entonces** la tabla se detiene con `SOURCE_SCHEMA_CHANGED` (007 FR-015); nunca se sigue con el plan viejo.
+
+### Casos límite
+- **Transacción larga con marca vieja**: una transacción abierta puede confirmar filas con marca menor que la última leída. El margen de solapamiento (y, en SQL Server, `MIN_ACTIVE_ROWVERSION()`) las cubre; el reporte muestra el margen usado.
+- **Reloj desfasado** entre el servidor de origen y el equipo: la marca se toma siempre del servidor de origen, nunca del reloj local; el margen cubre el desfase de columnas de fecha.
+- **Tabla sin clave**: solo recarga completa en cada delta (NC-017.3).
+- **Cambio de esquema entre deltas**: `SOURCE_SCHEMA_CHANGED`; la tabla se detiene.
+- **Binlog rotado o purgado antes de leerlo**: la posición ya no existe, la cadena no puede seguir y exige una **nueva carga base**. No se adivina ni se salta (FR-015).
+- **Change Tracking con retención vencida**: la versión guardada es menor que la mínima válida; mismo tratamiento: nueva carga base.
+- **Caída a mitad de un delta**: rigen las reglas de 007: `recovery_required`, reanudación iniciada por el operador, ledger y, sin ledger, conteo y digest L1 del rango (NC-007.12). Nunca se reenvía dentro de la misma ejecución.
+- **Otro Run tiene el bloqueo del destino**: el preflight del delta falla con `TARGET_LOCKED` (007 FR-014).
+
+## Requisitos *(obligatorio)*
+
+### Requisitos funcionales
+- **FR-001** (origen solo lectura): Ningún modo ni ninguna etapa de la cadena DEBE ejecutar sentencias de escritura ni DDL en el origen, ni crear, alterar o configurar nada en él: ni *slots*, ni tablas de control, ni *triggers*, ni habilitar CDC o Change Tracking. Solo lecturas y, en modo `log`, lectura de lo que el DBA ya preparó.
+- **FR-002** (cadena): Una cadena (`SyncChain`) DEBE constar de un Run base (007) y de Runs delta encadenados con `baseRunId` y `previousRunId`. Cada uno tiene su traza (002) con HMAC. El reporte final cubre la cadena.
+- **FR-003** (puerto): La captura de cambios DEBE pasar por el puerto `ChangeSource` (`application/ports`) con dos implementaciones por Strategy: `WatermarkChangeSource` y `LogChangeSource`. Sin `if/switch` por motor.
+- **FR-004** (capability): Cada plugin DEBE declarar la *capability* `incrementalCapture` con los modos que soporta (`watermark`, `log`) y qué ofrece cada uno (tipo de marca, margen mínimo). Sin la *capability*, el motor solo permite carga completa.
+- **FR-005** (`watermark`): El modo `watermark` DEBE leer filas con marca mayor que la última confirmada menos un margen de solapamiento configurable (NC-017.2), cubriendo transacciones largas y relojes desfasados. En SQL Server puede usar `rowversion` con `MIN_ACTIVE_ROWVERSION()`; en otros motores, columnas de fecha o numéricas monótonas con margen. Todo son lecturas.
+- **FR-006** (borrados): En `watermark`, los borrados DEBEN detectarse comparando por rango de clave los digests por chunk y el Merkle de 008, con el comparador de la feature 018. Solo en los chunks distintos se traen las claves de ambos lados, con memoria acotada al tamaño del chunk. Se aplican borrados por clave.
+- **FR-007** (`log`): El modo `log` DEBE leer el registro de cambios solo desde objetos que el DBA ya preparó: SQL Server con Change Tracking (`CHANGETABLE`) o CDC (`cdc.*`), solo `SELECT`; MySQL/MariaDB con binlog `ROW` por el protocolo de réplica (permisos `REPLICATION SLAVE`/`REPLICATION CLIENT`); Oracle con LogMiner y *supplemental logging* ya activo.
+- **FR-008** (preflight del modo `log`): El preflight DEBE verificar la configuración y, si falta algo, mostrar el script para que lo corra el DBA. DBMigrator nunca lo ejecuta.
+- **FR-009** (posición inicial): La posición inicial (`ChangePosition`: LSN, archivo y posición del binlog, SCN o versión de CT) DEBE tomarse al inicio de la carga base, antes de leer la primera fila, y guardarse en el TraceStore con la cadena. Es una cadena opaca, nunca un número de JavaScript.
+- **FR-010** (PostgreSQL): PostgreSQL NO DEBE ofrecer el modo `log`. Usa `watermark` (NC-017.1).
+- **FR-011** (`delta_apply`): La estrategia `delta_apply` (upsert + borrado por clave) DEBE aplicar lotes idempotentes con el ledger `dbm_batch_ledger` de NC-007.12 (007 FR-017). Requiere clave primaria o índice único sin nulos en el destino.
+- **FR-012** (sin clave): Las tablas sin clave DEBEN tratarse solo con recarga completa en cada delta, y Revisión DEBE avisarlo (NC-017.3, NC-008.4).
+- **FR-013** (deriva): Entre deltas, si la huella de esquema del destino o los digests no son los esperados, la cadena DEBE detenerse con `TARGET_DRIFT` y pedir decisión. Nunca pisa en silencio (NC-017.5).
+- **FR-014** (esquema del origen): Un cambio de esquema del origen entre deltas DEBE detener la tabla con `SOURCE_SCHEMA_CHANGED` (007 FR-015).
+- **FR-015** (cadena imposible): Si la posición guardada ya no existe en el origen (binlog purgado, retención de CT vencida, SCN fuera del archivo), la cadena DEBE detenerse con `CHAIN_POSITION_LOST` y exigir una nueva carga base. No se salta ni se estima la posición.
+- **FR-016** (bloqueo y carga): Cada delta DEBE tomar el bloqueo del destino (007 FR-014) y respetar el Load Governor y las ventanas de mantenimiento (009).
+- **FR-017** (corte): Cerrar la cadena DEBE exigir: confirmación tipada del congelamiento de escrituras (NC-003.1; casilla de 009 y runbook de 009 FR-012), último delta y validación completa L1/L2 de 008 sobre todas las tablas. La cadena pasa a `completed` solo si esa validación termina sin diferencias (NC-017.4).
+- **FR-018** (fallas ambiguas): Un delta DEBE seguir las reglas de 007: `commit_uncertain` y `recovery_required`, sin reintento automático, resolución con ledger o, sin él, con conteo y digest L1 del rango.
+- **FR-019** (memoria): Ningún delta DEBE cargar una tabla, un conjunto de claves ni un registro de cambios completos. La memoria depende del tamaño del lote o del chunk, no de la tabla.
+- **FR-020** (números y fechas): Filas, bytes y posiciones son `bigint` o cadenas decimales; las marcas de fecha migradas nunca usan `Date`.
+- **FR-021** (secretos): Las credenciales de lectura del origen (incluidas las de réplica) viven solo en `core`; nunca en trazas, reportes, argumentos ni entorno.
+- **FR-022** (Revisión y reporte): Revisión DEBE mostrar el modo por tabla, el margen, las tablas sin clave y que el origen no se modifica. El reporte DEBE listar la cadena, el margen usado, los borrados aplicados y el resultado del corte.
+- **FR-023** (integración con 016): Un delta DEBE poder programarse con recurrencia y correrse desde la CLI, con las mismas aprobaciones y el mismo preflight completo.
+- **FR-024** (pruebas): Las pruebas corren en `test-hardened` con inyección de fallas, con propiedades y con un usuario de solo lectura en el origen.
+
+### Entidades clave
+- **SyncChain**: `chainId`, modo, `baseRunId`, estado, posición confirmada, tablas, perfil de origen y de destino.
+- **DeltaRun**: Run (007) con `chainId`, `baseRunId`, `previousRunId`, número de secuencia, rango leído.
+- **ChangePosition**: valor opaco por motor (LSN, archivo y posición del binlog, SCN, versión de CT, marca `watermark`) y su tipo.
+- **ChangeSource**: puerto de lectura de cambios (`WatermarkChangeSource`, `LogChangeSource`).
+- **OverlapMargin**: margen de solapamiento por tabla y modo.
+- **CutoverRecord**: confirmación de congelamiento, último delta, resultado de la validación.
+
+## Criterios de éxito *(obligatorio)*
+- **SC-001**: En las pruebas con un usuario de solo lectura, el origen recibe 0 sentencias de escritura o DDL en toda la cadena, en todos los modos y motores.
+- **SC-002**: Para secuencias aleatorias de inserciones, cambios y borrados, aplicar base + deltas deja un destino igual al de una carga completa (L1/L2 de 008 sin diferencias).
+- **SC-003**: El 100 % de los cortes con una diferencia sembrada termina sin marcar la cadena `completed`.
+- **SC-004**: Con una falla inyectada en cada punto de un delta (lectura, lote, `COMMIT`, ledger, fin), no hay filas duplicadas ni perdidas y ningún lote incierto se reenvía en la misma ejecución.
+- **SC-005**: La memoria máxima de un delta no crece al multiplicar por 10 el tamaño de la tabla.
+- **SC-006**: Una posición perdida (binlog purgado, retención de CT vencida) se detecta el 100 % de las veces y nunca se sigue en silencio.
+
+## Aclaraciones (todas resueltas)
+- [RESUELTO 2026-12-19: NC-017.1 — *(opción más segura y simple elegida por el agente; pendiente de ratificar por Gerardo)* PostgreSQL en modo `log` queda **fuera**. Consumir un *slot* lógico exige avanzarlo (cambia el estado del servidor de origen) y un *slot* abandonado retiene WAL y puede llenar el disco de producción. PostgreSQL usa `watermark`. La idea queda en `documentation/IDEAS.md` para decidir más adelante.]
+- [RESUELTO 2026-12-19: NC-017.2 — *(opción más segura y simple elegida por el agente; pendiente de ratificar por Gerardo)* El margen de solapamiento es configurable por tabla, con un mínimo declarado por el plugin y un valor por defecto de 10 minutos para columnas de fecha. Releer de más es seguro porque `delta_apply` es idempotente; leer de menos pierde cambios.]
+- [RESUELTO 2026-12-19: NC-017.3 — *(opción más segura y simple elegida por el agente; pendiente de ratificar por Gerardo)* Las tablas sin clave se tratan **solo con recarga completa** en cada delta. Sin clave no hay upsert ni borrado por clave seguros (NC-008.4, punto 5). Revisión lo avisa.]
+- [RESUELTO 2026-12-19: NC-017.4 — *(opción más segura y simple elegida por el agente; pendiente de ratificar por Gerardo)* El corte **exige** validación L1/L2 completa de todas las tablas antes de marcar la cadena `completed`. No se puede saltear ni limitar a una muestra.]
+- [RESUELTO 2026-12-19: NC-017.5 — *(opción más segura y simple elegida por el agente; pendiente de ratificar por Gerardo)* `TARGET_DRIFT`: si el destino cambió entre deltas, la cadena se detiene y la persona elige entre cancelar o iniciar una nueva carga base. No hay «continuar de todas formas».]
+- [RESUELTO 2026-12-19: NC-017.6 — *(opción más segura y simple elegida por el agente; pendiente de ratificar por Gerardo)* El modo `log` solo lee lo que el DBA ya preparó. Si falta configuración, el preflight muestra el script y no sigue. El modo `watermark` es el único que no requiere nada del DBA.]
+- [RESUELTO 2026-12-19: NC-017.7 — *(opción más segura y simple elegida por el agente; pendiente de ratificar por Gerardo)* El ledger `dbm_batch_ledger` de un delta se rige por 007 FR-017 (se elimina al terminar ese delta si no quedó ningún lote incierto). Las claves de idempotencia incluyen `chainId` y el número de secuencia del delta, para que no se crucen entre deltas.]
+- [RESUELTO 2026-12-19: NC-017.8 — *(opción más segura y simple elegida por el agente; pendiente de ratificar por Gerardo)* Si la posición se pierde (`CHAIN_POSITION_LOST`), la cadena no puede seguir: la única salida es una nueva carga base. No hay reconstrucción parcial.]
+
+## Contradicciones encontradas
+- **Solo `SELECT` y LogMiner**: el brief dice que el modo `log` es solo lectura, pero LogMiner exige ejecutar procedimientos de paquete en la sesión del origen para abrir los archivos. No cambian datos ni configuración del origen, pero no son un `SELECT`. FR-001 los permite solo si no escriben; falta que Gerardo lo ratifique y que el ADR de Oracle lo confirme.
+- **Binlog y réplica**: leer el binlog por el protocolo de réplica registra una conexión de réplica visible en el servidor de origen (no es una escritura de datos ni de configuración). Está en FR-007; conviene confirmarlo con Gerardo.
+- **Ledger por delta**: 007 FR-017 (`007-motor-de-migracion/spec.md:130`) elimina el ledger al final del Run. NC-017.7 lo aplica por delta; no se contradice, pero queda como punto a ratificar.

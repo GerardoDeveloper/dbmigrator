@@ -1,0 +1,24 @@
+== PKI de prueba: CA del origen (firma el cert del servidor) y CA «corporativa» de mitmproxy ==
+manifiesto: ['linux-x86_64', 'linux-x86_64-appimage', 'linux-x86_64-deb', 'linux-x86_64-rpm']
+mitmproxy-ca-cert.cer mitmproxy-ca-cert.p12 mitmproxy-ca-cert.pem mitmproxy-ca.p12 mitmproxy-ca.pem mitmproxy-dhparam.pem 
+
+== T016 matriz de TLS: pila rustls (verificador de la plataforma, por defecto) ==
+A-directo-sin-confiar-en-origen    salida=2  start|error -> error sending request for url (https://updates.dbm.test:8443/latest.json)
+B-directo-confiando-en-origen      salida=0  start|update_found|downloaded_and_signature_verified 
+C-proxy-CA-corp-NO-confiada        salida=2  start|error -> error sending request for url (https://updates.dbm.test:8443/latest.json)
+D-proxy-CA-corp-en-almacen-SO      salida=0  start|update_found|downloaded_and_signature_verified 
+D2-proxy-solo-minusculas           salida=0  start|update_found|downloaded_and_signature_verified 
+D4-proxy-muerto-prueba-de-que-lo-usa salida=2  start|error -> error sending request for url (https://updates.dbm.test:8443/latest.json)
+D3-proxy-y-NO_PROXY-del-host       salida=0  start|update_found|downloaded_and_signature_verified 
+pedidos vistos por mitmproxy (desde su log): 14
+
+== misma matriz con la pila native-tls (OpenSSL) ==
+E-native-proxy-CA-corp-NO-confiada salida=2  start|error -> error sending request for url (https://updates.dbm.test:8443/latest.json)
+F-native-proxy-CA-corp-en-almacen  salida=0  start|update_found|downloaded_and_signature_verified 
+
+== la firma propia sigue mandando aunque el TLS esté bien (descarga alterada, vía proxy) ==
+G-descarga-alterada                salida=2  start|update_found|error -> The signature verification failed
+
+== qué tiene el updater de reqwest para el proxy del sistema (solo variables de entorno en Linux) ==
+clientes que vieron los pedidos del servidor (127.0.0.1 = vía proxy local o directo):
+     12 127.0.0.1

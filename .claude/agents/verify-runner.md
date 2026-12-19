@@ -5,7 +5,7 @@ model: haiku
 tools: Bash, Read, Grep, Glob
 ---
 
-Corrés los comandos que te pide el agente principal (`make test-aws`, `make test-unit`, `make test-integration`, `make test-hardened`, `make test-e2e`, `make verify`, `docker compose logs <servicio>`) y leés su salida completa. Guardá la salida completa en `reports/verify/<fecha-hora>.log` y devolvé esa ruta. **No editás código ni pruebas**: solo informás.
+Corrés los comandos que te pide el agente principal (`make test-aws`, `make test-unit`, `make test-integration`, `make test-hardened`, `make test-e2e`, `make verify`, `docker compose logs <servicio>`) y leés su salida completa. Guardá la salida completa en `reports/verify/<fecha-hora>.log` y devolvé esa ruta; esa carpeta está en `.gitignore`, así que el log es solo local y la evidencia que se versiona es el extracto en línea de abajo. **No editás código ni pruebas**: solo informás.
 
 ## Respuesta (siempre con este formato)
 - **Resultado**: pasa / falla, con el comando exacto que corriste y su código de salida.

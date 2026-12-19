@@ -22,6 +22,18 @@ provider "aws" {
   }
 }
 
+# El WAF de una distribución de CloudFront solo se puede crear en us-east-1.
+provider "aws" {
+  alias  = "us_east_1"
+  region = "us-east-1"
+  default_tags {
+    tags = {
+      Project   = "dbmigrator"
+      ManagedBy = "terraform"
+    }
+  }
+}
+
 data "aws_caller_identity" "current" {}
 
 # ---------- Bucket de artefactos ----------
@@ -53,12 +65,59 @@ resource "aws_s3_bucket_versioning" "releases" {
   }
 }
 
+# Clave propia (CMK) para cifrar los artefactos: rotación anual, política explícita y uso auditable
+# en CloudTrail. Solo la usan la cuenta (administración), el rol de publicación y esta distribución.
+resource "aws_kms_key" "releases" {
+  description             = "Cifrado de los artefactos de release de DBMigrator"
+  enable_key_rotation     = true
+  deletion_window_in_days = 30
+}
+
+resource "aws_kms_alias" "releases" {
+  name          = "alias/${var.bucket_name}"
+  target_key_id = aws_kms_key.releases.key_id
+}
+
+data "aws_iam_policy_document" "kms" {
+  statement {
+    sid       = "AdministraLaCuenta"
+    actions   = ["kms:*"]
+    resources = ["*"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::${data.aws_caller_identity.current.account_id}:root"]
+    }
+  }
+  # CloudFront descifra solo para esta distribución (OAC con SSE-KMS).
+  statement {
+    sid       = "CloudFrontDescifra"
+    actions   = ["kms:Decrypt"]
+    resources = ["*"]
+    principals {
+      type        = "Service"
+      identifiers = ["cloudfront.amazonaws.com"]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "AWS:SourceArn"
+      values   = [aws_cloudfront_distribution.releases.arn]
+    }
+  }
+}
+
+resource "aws_kms_key_policy" "releases" {
+  key_id = aws_kms_key.releases.id
+  policy = data.aws_iam_policy_document.kms.json
+}
+
 resource "aws_s3_bucket_server_side_encryption_configuration" "releases" {
   bucket = aws_s3_bucket.releases.id
   rule {
     apply_server_side_encryption_by_default {
-      sse_algorithm = "AES256"
+      sse_algorithm     = "aws:kms"
+      kms_master_key_id = aws_kms_key.releases.arn
     }
+    # Bucket key: reduce las llamadas a KMS (y su costo) sin perder el cifrado por objeto.
     bucket_key_enabled = true
   }
 }
@@ -78,7 +137,7 @@ resource "aws_s3_bucket_lifecycle_configuration" "releases" {
   }
 }
 
-# Solo CloudFront (esta distribución) lee; todo lo que no sea TLS se rechaza.
+# Solo CloudFront (esta distribución) lee; todo lo que no sea TLS se rechaza; releases/ es de escritura única.
 data "aws_iam_policy_document" "bucket" {
   statement {
     sid       = "CloudFrontLee"
@@ -92,6 +151,25 @@ data "aws_iam_policy_document" "bucket" {
       test     = "StringEquals"
       variable = "AWS:SourceArn"
       values   = [aws_cloudfront_distribution.releases.arn]
+    }
+  }
+  # Inmutabilidad de releases/: toda escritura tiene que ser condicional (If-None-Match: *), así S3 rechaza pisar una clave
+  # existente (412) aunque el que escribe tenga s3:PutObject. Vale para cualquier principal, también el rol de publicación;
+  # scripts/ci/publish-aws.sh sube con --if-none-match '*'. Se eligió esto y no Object Lock porque Object Lock solo se
+  # activa en buckets nuevos y obligaría a recrear este; el versionado de arriba conserva igual cualquier versión previa.
+  statement {
+    sid       = "ReleasesSinSobrescritura"
+    effect    = "Deny"
+    actions   = ["s3:PutObject"]
+    resources = ["${aws_s3_bucket.releases.arn}/releases/*"]
+    principals {
+      type        = "*"
+      identifiers = ["*"]
+    }
+    condition {
+      test     = "Null"
+      variable = "s3:if-none-match"
+      values   = ["true"]
     }
   }
   statement {
@@ -151,6 +229,66 @@ resource "aws_cloudfront_response_headers_policy" "security" {
   }
 }
 
+# ---------- WAF ----------
+
+# Delante de la distribución: corta IPs con mala reputación y limita los pedidos por IP, para que nadie
+# agote el ancho de banda (y la factura) descargando instaladores en bucle. No usa el conjunto común de
+# reglas de AWS porque bloquea pedidos sin User-Agent, y el updater no debe depender de esa cabecera.
+resource "aws_wafv2_web_acl" "releases" {
+  provider    = aws.us_east_1
+  name        = "dbmigrator-releases"
+  description = "WAF de la distribución de releases de DBMigrator"
+  scope       = "CLOUDFRONT"
+
+  default_action {
+    allow {}
+  }
+
+  rule {
+    name     = "reputacion-de-ip"
+    priority = 0
+    override_action {
+      none {}
+    }
+    statement {
+      managed_rule_group_statement {
+        vendor_name = "AWS"
+        name        = "AWSManagedRulesAmazonIpReputationList"
+      }
+    }
+    visibility_config {
+      cloudwatch_metrics_enabled = true
+      metric_name                = "dbmigrator-releases-reputacion"
+      sampled_requests_enabled   = true
+    }
+  }
+
+  rule {
+    name     = "limite-por-ip"
+    priority = 1
+    action {
+      block {}
+    }
+    statement {
+      rate_based_statement {
+        limit              = var.waf_rate_limit
+        aggregate_key_type = "IP"
+      }
+    }
+    visibility_config {
+      cloudwatch_metrics_enabled = true
+      metric_name                = "dbmigrator-releases-limite"
+      sampled_requests_enabled   = true
+    }
+  }
+
+  visibility_config {
+    cloudwatch_metrics_enabled = true
+    metric_name                = "dbmigrator-releases"
+    sampled_requests_enabled   = true
+  }
+}
+
 data "aws_cloudfront_cache_policy" "optimized" {
   name = "Managed-CachingOptimized"
 }
@@ -166,6 +304,7 @@ resource "aws_cloudfront_distribution" "releases" {
   http_version    = "http2and3"
   is_ipv6_enabled = true
   aliases         = var.domain_name == "" ? [] : [var.domain_name]
+  web_acl_id      = aws_wafv2_web_acl.releases.arn
 
   origin {
     domain_name              = aws_s3_bucket.releases.bucket_regional_domain_name
@@ -255,10 +394,25 @@ data "aws_iam_policy_document" "release" {
     actions   = ["s3:ListBucket"]
     resources = [aws_s3_bucket.releases.arn]
   }
+  # Escribir solo donde publica: releases/ (de escritura única, ver la política del bucket) y el manifiesto del updater.
   statement {
-    sid       = "SubirArtefactos"
-    actions   = ["s3:PutObject", "s3:GetObject"]
+    sid     = "SubirArtefactos"
+    actions = ["s3:PutObject"]
+    resources = [
+      "${aws_s3_bucket.releases.arn}/releases/*",
+      "${aws_s3_bucket.releases.arn}/updater/latest.json",
+    ]
+  }
+  statement {
+    sid       = "LeerArtefactos"
+    actions   = ["s3:GetObject"]
     resources = ["${aws_s3_bucket.releases.arn}/*"]
+  }
+  # SSE-KMS: subir cifra con la CMK y leer descifra con ella.
+  statement {
+    sid       = "UsarClaveDeCifrado"
+    actions   = ["kms:GenerateDataKey", "kms:Decrypt"]
+    resources = [aws_kms_key.releases.arn]
   }
   statement {
     sid       = "InvalidarCache"

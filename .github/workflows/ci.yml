@@ -1,6 +1,6 @@
 # Integración continua: corre en cada PR, en cada push a gerardo, develop y master, y en la cola de merge.
 # Flujo de ramas: los agentes suben a gerardo; Gerardo fusiona gerardo → develop; master es la rama estable
-# de donde salen los tags de release (docs/ci-cd.md).
+# de donde salen los tags de release (documentation/ci-cd.md).
 # Todo lo que se puede correr en Docker corre en Docker (constitución, Art. XV).
 # Las acciones están fijadas por SHA de commit; Dependabot las actualiza (ver dependabot.yml).
 name: CI
@@ -44,9 +44,11 @@ jobs:
           flag() { if "$@"; then echo true; else echo false; fi; }
           {
             echo "has-code=$(flag test -f Makefile -a -f docker/compose.yaml)"
-            echo "has-app=$(flag test -f Makefile -a -f package.json -a -f src-tauri/Cargo.toml)"
-            echo "has-windows=$(flag test -f .nvmrc -a -f drivers/go/go.mod -a -f src-tauri/rust-toolchain.toml -a -f scripts/ci/verify-windows.ps1)"
-            echo "has-aws=$(flag grep -q '^test-aws:' Makefile)"
+            echo "has-app=$(flag test -f Makefile -a -f package.json -a -f src/backend/shell/Cargo.toml)"
+            echo "has-windows=$(flag test -f .nvmrc -a -f src/backend/drivers/go/go.mod -a -f src/backend/shell/rust-toolchain.toml -a -f scripts/ci/verify-windows.ps1)"
+            # test-aws se activa cuando existe el target y el RPM de AWS Emulator ya está fijado (sin el marcador
+            # pendiente.invalid en docker/aws-emulator/Dockerfile); fijarlo es tarea de una persona (015 T021).
+            echo "has-aws=$(flag sh -c "grep -q '^test-aws:' Makefile && ! grep -Eq '^ARG AWS_EMULATOR_RPM_URL_[A-Z0-9_]+=.*pendiente\\.invalid' docker/aws-emulator/Dockerfile")"
           } >> "$GITHUB_OUTPUT"
 
   workflows-lint:
@@ -62,10 +64,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # zizmor fijado por versión exacta y SHA-256 de la rueda manylinux x86_64 de PyPI (ubuntu-24.04), en un venv aparte
+      # (pip --require-hashes; la rueda no tiene dependencias). Para subirlo: versión y hash nuevos de pypi.org/project/zizmor.
       - name: zizmor
+        env:
+          ZIZMOR_VERSION: "1.33.1"
+          ZIZMOR_SHA256: 49eb92a95347e7da58c3123e4d5b297dbb6fe8ecc328e9db68df14c08e25e151
         run: |
-          pipx install "zizmor==1.*"
-          zizmor --min-severity medium .github/workflows
+          python3 -m venv "$RUNNER_TEMP/zizmor"
+          printf 'zizmor==%s --hash=sha256:%s\n' "$ZIZMOR_VERSION" "$ZIZMOR_SHA256" > "$RUNNER_TEMP/zizmor.txt"
+          "$RUNNER_TEMP/zizmor/bin/pip" install --quiet --require-hashes --no-deps --only-binary :all: -r "$RUNNER_TEMP/zizmor.txt"
+          "$RUNNER_TEMP/zizmor/bin/zizmor" --min-severity medium .github/workflows
 
   secrets-scan:
     name: Búsqueda de secretos
@@ -78,13 +87,22 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: trufflesecurity/trufflehog@4ef51f69ca6347aaa76a5e64a87eac9c0c909f71 # v3.100.1
-        with:
-          extra_args: --results=verified,unknown
+      # gitleaks sobre toda la historia. No se usa TruffleHog: el repositorio usa objetos SHA-256 (`git rev-parse
+      # --show-object-format`) y TruffleHog (go-git) no puede abrirlo ("unknown extension: objectformat"). gitleaks usa el
+      # git del sistema. Reglas por defecto + excepciones acotadas por ruta y valor en .gitleaks.toml (por ejemplo, claves
+      # falsas sembradas en pruebas); se pasa con --config para no depender de la búsqueda automática.
+      - name: gitleaks (historia completa)
+        run: >-
+          docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/repo -w /repo
+          ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+          git --config /repo/.gitleaks.toml --redact --no-banner --exit-code 1 /repo
 
   dependency-review:
     name: Revisión de dependencias nuevas
-    if: github.event_name == 'pull_request'
+    # La API de revisión de dependencias exige GitHub Advanced Security en repos privados (responde 403 Forbidden), y el
+    # proyecto es de costo cero: corre solo si el repo es público. Las dependencias vulnerables se revisan igual con los
+    # escáneres por lenguaje de 015 (OSV-Scanner, govulncheck, cargo audit, Dependency-Check) dentro de make verify.
+    if: github.event_name == 'pull_request' && !github.event.repository.private
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -120,7 +138,7 @@ jobs:
           persist-credentials: false
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: make verify dentro del contenedor de desarrollo
-        run: docker compose -f docker/compose.yaml run --rm dev make verify
+        run: DBM_UID="$(id -u)" DBM_GID="$(id -g)" docker compose -f docker/compose.yaml run --rm dev make verify
 
   integration:
     name: Integración contra servidores endurecidos
@@ -134,11 +152,24 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        engine: [postgresql, mysql, mariadb, sqlserver-modern, oracle, sqlite]
+        # Solo motores con servicio en docker/compose.yaml (perfil test-hardened) o que no lo necesitan:
+        #   - sqlite es embebido: no levanta servicio (needs-db: false).
+        #   - oracle queda fuera hasta que exista su servicio endurecido (015 T012 a T016, docker/hardened/oracle/):
+        #     hoy compose no lo define y la celda fallaría siempre por entorno, no por el código.
+        include:
+          - { engine: postgresql, needs-db: true }
+          - { engine: mysql, needs-db: true }
+          - { engine: mariadb, needs-db: true }
+          - { engine: sqlserver-modern, needs-db: true }
+          - { engine: sqlite, needs-db: false }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Los motores viven en el anfitrión de Docker (CLAUDE.md, «Entorno»): se levantan antes de las pruebas.
+      - name: Motores de prueba (make db-up)
+        if: matrix.needs-db
+        run: make db-up
       - name: Pruebas en el perfil test-hardened
         env:
           ENGINE: ${{ matrix.engine }}
@@ -156,10 +187,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: make test-e2e
+      # El Makefile lo corre en el servicio `test-e2e` de compose, bajo xvfb-run (el servicio `dev` no tiene pantalla).
+      - name: E2E bajo xvfb en el perfil test-e2e
+        run: make test-e2e
 
   windows:
-    name: Pruebas en Windows (fuera de Docker; ver docs/docker-excepciones.md)
+    name: Pruebas en Windows (fuera de Docker; ver documentation/docker-excepciones.md)
     needs: detect
     # Windows consume minutos al doble: solo en develop, master, tags y a mano (no en PR ni en gerardo).
     if: >-
@@ -180,14 +213,14 @@ jobs:
           cache: npm
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version-file: drivers/go/go.mod
+          go-version-file: src/backend/drivers/go/go.mod
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "25"
       - name: Toolchain de Rust (según rust-toolchain.toml)
         run: rustup show
-        working-directory: src-tauri
+        working-directory: src/backend/shell
       - name: Unitarias y E2E en Windows (WebView2, SSPI, Credential Manager)
         shell: pwsh
         run: ./scripts/ci/verify-windows.ps1
@@ -209,18 +242,38 @@ jobs:
 
   scan-images:
     name: Escaneo de imágenes y configuración (Trivy)
-    needs: verify
+    needs: [detect, verify]
+    if: needs.detect.outputs.has-code == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 45
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+      # 1) Repositorio: dependencias, configuración (Dockerfile, Terraform, compose) y secretos.
+      - name: Trivy sobre el repositorio (fs)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: fs
           scanners: vuln,misconfig,secret
           severity: HIGH,CRITICAL
           exit-code: "1"
+          # Excepciones con motivo y vencimiento, solo de spikes/ (aprobadas el 2026-12-18).
+          trivyignores: .trivyignore.yaml
+      # 2) Imagen real: se construye la imagen `dev` (la misma que usa make verify) y se escanean sus paquetes del sistema
+      #    y los toolchains instalados. Sin caché de otra rama: el build sale de docker/dev con hashes fijados (tools.lock).
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build de la imagen dev
+        run: docker compose -f docker/compose.yaml build dev
+      - name: Trivy sobre la imagen dev
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: dbmigrator-dev:local
+          scanners: vuln,secret
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          trivyignores: .trivyignore.yaml

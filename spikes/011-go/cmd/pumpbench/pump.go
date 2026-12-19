@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"time"
 
@@ -14,7 +15,8 @@ import (
 //
 // Para `emit-frames` el escritor es stdout (marcos) y las métricas van por
 // stderr; para las rutas directas el escritor es PostgreSQL y las métricas van
-// por stdout. Mide con getrusage al terminar. Errores: lectura o escritura.
+// por stdout. Mide con getrusage al terminar. Errores: lectura, escritura o
+// métricas que no se pudieron escribir (sin ellas la corrida no sirve).
 func cmdPump(ctx context.Context, route string, t pump.Table) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -41,7 +43,10 @@ func cmdPump(ctx context.Context, route string, t pump.Table) error {
 	if route == "emit-frames" {
 		out = os.Stderr
 	}
-	_ = pump.WriteMetrics(out, m)
+	// Un error de escritura de métricas no tapa el de bombeo: el de bombeo es la causa primera.
+	if err := pump.WriteMetrics(out, m); err != nil && werr == nil {
+		werr = fmt.Errorf("escribir métricas: %w", err)
+	}
 	return werr
 }
 
