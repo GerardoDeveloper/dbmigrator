@@ -28,7 +28,7 @@ description: "Lista de tareas de la feature 006 — Plan, mapeo, opciones y revi
 
 ## Fase 4: Historia 2 — Mapeo editable (P1)
 - [ ] T008 [P] [US2] E2E: continuar bloqueado sin reconocer `LOSSY`
-- [ ] T009 [US2] Pantalla de mapeo con validación de colisiones en `src/frontend/features/mapping/` (usa los componentes base de 010 Fases 1–2, Etapa 1)
+- [ ] T009 [US2] Pantalla de mapeo con validación de colisiones en `src/frontend/features/mapping/` (usa los componentes base de 010 Fases 1–2, Etapa 1); la pestaña «DDL» usa `dbm-tabs` (010 FR-013, depende de 010 T019)
 
 **Salida**: FR-003 (mapeo editable, colisiones y reconocimiento de pérdidas).
 

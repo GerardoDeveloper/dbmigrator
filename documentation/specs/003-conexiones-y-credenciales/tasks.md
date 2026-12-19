@@ -25,7 +25,7 @@ description: "Lista de tareas de la feature 003 — Conexiones y credenciales"
 - [ ] T007 [P] [US1] Test de `TestConnection` por pasos (DNS, TCP, TLS, autenticación, versión, permisos) con dobles
 - [ ] T008 [US1] Implementar `SaveProfile` y `TestConnection` en `src/backend/application/use-cases/profiles/`
 - [ ] T009 [US1] Controladores IPC `profiles:*` en `src/backend/main/ipc/controllers/`
-- [ ] T010 [US1] Pantalla del Paso 1 en `src/frontend/features/connections/` generada desde `manifest.connectionForm` (usa los componentes base de 010 Fases 1–2, Etapa 1)
+- [ ] T010 [US1] Pantalla del Paso 1 en `src/frontend/features/connections/` generada desde `manifest.connectionForm` (usa los componentes base de 010 Fases 1–2, Etapa 1); las pestañas usan `dbm-tabs` (010 FR-013, depende de 010 T019)
 
 **Salida**: SC-001 (canarios sin fugas) y SC-004 (diagnóstico paso a paso, timeout 15 s); FR-007, FR-008 y FR-011.
 

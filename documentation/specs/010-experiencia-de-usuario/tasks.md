@@ -45,6 +45,14 @@ description: "Lista de tareas de la feature 010 — Experiencia de usuario"
 
 **Salida**: FR-007 cubierto: ambos documentos existen y `check:docs` los valida.
 
+## Fase 5b: Historia 6 — Atajos y pestañas numeradas (P2)
+*(Pedido de Gerardo, 2026-12-19. Etapa 6 del ROADMAP.)*
+- [ ] T017 [P] [US6] Pruebas primero: de unidad del catálogo (sin combinaciones duplicadas en el mismo ámbito, descripción i18n en cada atajo, `AltGr` no dispara `Ctrl+dígito`, ningún atajo actúa con `isComposing`) y E2E de SC-004 y SC-005 en `tests/e2e/keyboard.spec.ts` (propuesto): recorrido del catálogo, `Ctrl+1`…`Ctrl+9` y flechas en los grupos de 002, 003 y 006, `AltGr+2` en un campo, modal abierto y axe
+- [ ] T018 [US6] Catálogo y servicio de atajos en `src/frontend/app/keyboard/` (propuesto), pantalla «Ayuda → Atajos» y `Ctrl+/` (FR-012), con `aria-keyshortcuts` y tooltip en cada control. Depende de la T002 (i18n) y de la T014 (panel de ayuda)
+- [ ] T019 [US6] Organismo `dbm-tabs` numerado en `src/frontend/shared-ui/organisms/tabs/` (propuesto), con su prueba aislada (teclado, estados, `axe-core`) (FR-013). Depende de la T016. Lo adoptan las pantallas de 002, 003 y 006 en sus propias tareas de UI
+
+**Salida**: SC-004 y SC-005 demostrados, y FR-012 y FR-013 cubiertos: el E2E recorre el 100 % del catálogo y los grupos de pestañas sin violaciones de axe.
+
 ## Fase 7: Confirmaciones y rendimiento percibido
 - [ ] T012b [P] E2E: acción destructiva no se ejecuta con Enter ni con un clic; parada de emergencia con un clic (§27.7)
 - [ ] T012c Verificar el rendimiento percibido (§27.9) con un E2E de Playwright (perfil `test-e2e`) que lo **mide** así: (a) interacciones < 100 ms: `PerformanceObserver` de tipo `event` sobre clic, tecla y cambio de ruta (INP); falla si alguna supera 100 ms con el IPC simulado; (b) listas virtualizadas: con 10 000 elementos simulados, el DOM contiene como máximo el número de filas visibles más el margen del *viewport* configurado (se cuentan los nodos, sin números mágicos: constante nombrada en el test); (c) progreso ≤ 4/s: el IPC simulado emite 100 eventos de progreso por segundo y el test cuenta cuántas actualizaciones de pantalla se producen en 5 s (falla si el promedio supera 4/s)
@@ -64,4 +72,4 @@ description: "Lista de tareas de la feature 010 — Experiencia de usuario"
 **Salida**: FR-010 demostrado: el test de CI falla si un código de error no tiene entrada de ayuda o viceversa.
 
 ## Dependencias
-US1 → US2/US3 → US4 → US5. Las pantallas concretas se implementan en las features 002, 003, 006 y 007 sobre estos componentes.
+US1 → US2/US3 → US4 → US5. US6 depende de US1 (T016 → T019) y de la ayuda contextual (T014 → T018), y no bloquea a US4 ni a US5. Las pantallas concretas se implementan en las features 002, 003, 006 y 007 sobre estos componentes.

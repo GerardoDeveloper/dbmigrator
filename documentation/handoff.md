@@ -2,7 +2,7 @@
 
 > Ayuda memoria para el próximo agente. Leelo **antes** que cualquier otro archivo y actualizalo **al terminar** cada sesión: reescribí las secciones con el estado nuevo (no agregues historia; la historia va en `documentation/REVISION.md` y `documentation/PROGRESS.md`). Mantenelo en una pantalla.
 
-**Última actualización**: 2026-12-19 (reauditoría de la spec, 49 hallazgos corregidos) · **Fase del proyecto**: Etapa 0 en curso; entorno Docker y spikes hechos en Linux x64, todavía sin código de producto.
+**Última actualización**: 2026-12-19 (atajos de teclado y pestañas numeradas en la 010) · **Fase del proyecto**: Etapa 0 en curso; entorno Docker y spikes hechos en Linux x64, todavía sin código de producto.
 
 ## Objetivo
 
@@ -45,6 +45,7 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 
 ## Qué cambió (última sesión)
 
+- **Atajos de teclado y pestañas numeradas (2026-12-19, pedido de Gerardo)**: SDD sobre la 010: historia 6, FR-012 (catálogo único de atajos, `Ctrl+1`…`Ctrl+9`, `Ctrl+Tab`, `Ctrl+/`; `AltGr` nunca dispara), FR-013 (organismo `dbm-tabs`, WAI-ARIA Tabs), SC-004/SC-005, T017 a T019; 002 T029, 003 T010 y 006 T009 lo adoptan. NC-010.5 a NC-010.7 por ratificar. La tecla por defecto de la parada de emergencia sigue sin definir (009 T011). Solo documentación: sin `make verify` completo.
 - **Reauditoría de la spec (2026-12-19, pedido de Gerardo)**: 49 hallazgos (Claude Doc «Reauditoría de la spec de DBMigrator por niveles») corregidos con la opción recomendada; resumen en ADR-0025 y fila en `documentation/DECISIONS.md`. Lo más importante: el ledger va dentro de la transacción del lote también en los sidecars (NC-011.7, mensaje `CommitState`); «estrategia destructiva» definida (NC-007.13) y 019 exige backup y congelar escrituras (NC-019.12); ninguna reanudación automática de `commit_uncertain`/`recovery_required` (NC-007.14); *capabilities* `transactionalWrites`/`supportsLedger` (NC-004.11); constitución 1.10.1. Las integraciones de CLI de 018 y 019 pasaron a 016 (T065 a T069). `make verify` corre `check-frozen` y Gradle solo en la raíz de cada build. 29 NC nuevas por ratificar; el código 130 de la CLI (NC-016.10) conviene confirmarlo.
 - **Feature 019, mapeo a un destino existente (2026-12-19, pedido de Gerardo)**: check opcional en el paso de mapeo para emparejar tablas y columnas del origen con las de un destino que ya existe con otros nombres; pares 1:1 elegidos de la introspección real, sugerencia por nombre que el usuario confirma, tipos compatibles sin pérdida (NC-019.3, elegida por Gerardo), solo `append`/`upsert`/`truncate_and_load`. ADR-0024 «Propuesto», 11 NC por ratificar; Etapa 12 en orden 018 → 019 → 016 → 017. La tarea T003 de 019 deja pendientes las enmiendas a 006, 007 y 008.
 - **Constitución 1.10.0** (2026-12-19, pedido de Gerardo): Art. II, módulos genéricos y agnósticos en el backend, en la `lib` de cada lenguaje (TS, Go, Java, Rust), con reglas automáticas (015 FR-042, SC-012, T033; ADR-0023). Planes de 001, 011, 012 y 014 y `supersede.md` actualizados. T033 depende de 001 T005, 011 T015/T032, 014 T004 y 012 T001. El título «propuesta» de la estructura en `011/plan.md` es anterior y sigue sin revisar.

@@ -73,7 +73,7 @@ description: "Lista de tareas de la feature 002 — Trazabilidad y reportes"
 
 - [ ] T027 [P] [US4] E2E del Historial (filtros, detalle, clonar plan) en `tests/e2e/history.spec.ts`
 - [ ] T028 [P] [US4] E2E de Resultados (semáforo, pestañas, acciones) en `tests/e2e/results.spec.ts`
-- [ ] T029 [US4] Implementar `src/frontend/features/results/` y `src/frontend/features/history/` con estados vacío/carga/error (usa los componentes base de 010 Fases 1–2, Etapa 1)
+- [ ] T029 [US4] Implementar `src/frontend/features/results/` y `src/frontend/features/history/` con estados vacío/carga/error (usa los componentes base de 010 Fases 1–2, Etapa 1); las pestañas usan `dbm-tabs` (010 FR-013, depende de 010 T019)
 - [ ] T030 [US4] Definir canales IPC de las acciones de §11.9 (`results:revalidate`, `results:rerunFailedTables`, `results:dropOldTables`, `results:listRejects` y `trace:rotate`, ya incorporados en `spec.md` por NC-002.9) en `src/backend/shared/contracts/ipc.ts`. **Salida**: el test «no sobra ni falta ningún canal» de 012 T004 pasa con estos cinco y un test unitario comprueba que los que escriben o borran pasan por `OperationAuthorizer`
 - [ ] T031 [US4] Implementar `diagnostics:export` y su test de ausencia de secretos
 

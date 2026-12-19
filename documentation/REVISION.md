@@ -300,3 +300,8 @@ La lista consolidada está en `README.md`.
 - Pedido de Gerardo: corregir con la opción recomendada los 49 hallazgos de la reauditoría (2 N0, 17 N1, 18 N2, 12 N3).
 - Constitución 1.10.1 (parche, aclaraciones): matriz con la fila `lib` en el texto, `Result<T,E>` en `shared`, Adapter donde corre su tecnología (`ShellChannel`), crates de la app en `shell/app-crates/`. ADR-0025.
 - NC nuevas en 002, 004, 006, 007, 008, 009, 011, 013, 016, 017, 018 y 019 (lista en `documentation/DECISIONS.md`); protocolo de drivers con ledger y `CommitState`; `CANONICAL_ENCODING.md` con reglas para conversiones con pérdida; ROADMAP con 015 T033 por lenguaje, 010 T016 en la Etapa 1, 007 T030 a T032 reubicadas y la Etapa 12 con las integraciones de CLI en 016; skills de Spec-kit con `supersede.md` y plantillas en es-AR; control `check-frozen` en `make verify`.
+
+## 2026-12-19 — Feature 010: atajos de teclado y pestañas numeradas
+
+- Pedido de Gerardo: agregar al uso de la interfaz los atajos de teclado y las pestañas numeradas. Es SDD (funcionalidad nueva sobre la 010); no cambia la constitución.
+- `documentation/specs/010-experiencia-de-usuario/spec.md`: historia 6, FR-012 (catálogo único de atajos), FR-013 (organismo `dbm-tabs`), SC-004, SC-005, casos límite y NC-010.5 a NC-010.7 (opción recomendada, pendientes de ratificación de Gerardo). `plan.md` suma `src/frontend/app/keyboard/` y `shared-ui/organisms/tabs/` (propuestos); `tasks.md` suma la fase de la historia 6 (T017 a T019, Etapa 6). Los atajos de §27.8 (texto congelado) no se tocaron: ahora tienen requisito en `spec.md`.
