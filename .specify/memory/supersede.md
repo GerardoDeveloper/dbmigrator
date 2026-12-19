@@ -85,4 +85,5 @@
 | 008 `spec.md` NC-008.3: regla de tipo `unknown` | **Reemplazado** (NC-008.5) | Un tipo desconocido bloquea la Revisión |
 | 009 `spec.md` NC-009.1: «hasta agotar el plazo» de la parada de emergencia | **Reemplazado** (NC-009.6, Gerardo, 2026-12-19) | Plazo total de 10 s y `EMERGENCY_COMMIT_WAIT_MS=5000` (rango 1000–8000) |
 | 011 `research.md` (línea 74): cita el *fork* `ikeboy003/pgx` | **Reemplazado** | El módulo es `github.com/jackc/pgx/v5`. `xo/oracle` queda retirado como candidato (NC-014.3) |
+| §1.4 fuera de alcance (v1): CDC/replicación continua y ejecución headless | **Ampliado** (pedido de Gerardo, 2026-12-19) | Features 016 (CLI headless) y 017 (migración incremental solo lectura; sin replicación continua en tiempo real ni modo log de PostgreSQL) |
 | Todo lo demás (dominio, plugins, tipos, integridad, producción segura, UX, trazabilidad) | **Vigente** | — |

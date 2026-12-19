@@ -30,6 +30,10 @@ Aplicación de escritorio para migrar bases de datos entre motores con trazabili
 | Firebird, SAP HANA / Teradata | Go / Java | 9 |
 | Access, Excel / dBase-FoxPro / MongoDB | Java / según gates de 011 / según gates de 011 | 10 |
 
+## Etapa 12 (features 016, 017 y 018, añadidas 2026-12-19)
+
+Automatización, comparación e incremental, antes de la campaña final (Etapa 11). **016**: CLI headless `dbmigrator-cli` (binario Rust sin WebView, códigos de salida fijos, vault sin secretos en argumentos ni entorno, aprobación desatendida firmada para producción), programación de corridas y plantillas de plan. **017**: migración incremental **solo lectura** (carga inicial, deltas por `watermark` o por `log` ya preparado por el DBA, corte con validación completa; sin replicación continua ni modo log de PostgreSQL). **018**: comparador de esquemas y datos sin migrar (valores ocultos por defecto) y estimador de tiempo y volumen como rango p50/p90. Orden interno 018 → 016 → 017. Detalle en `documentation/ROADMAP.md`.
+
 ## Seguridad
 
 Los secretos viven solo en `core`; el shell Rust toca únicamente la clave maestra del vault (la lee del almacén del SO, se la pasa a `core` una vez y la pone en cero) y, como bytes opacos de paso, lo que el usuario tipea (NC-012.9, ADR-0010). Credenciales en el almacén del SO con contraseña maestra de respaldo; HMAC-SHA256 con clave por Run en la traza; manifiesto de integridad con *hashes*; updater con firma; bloqueo del destino y huella de esquema; *staging-swap* con backup `_dbm_bak_*` y backup nativo opcional. OWASP ASVS 5.0 nivel 2, Top 10:2025, CWE Top 25 y CIS (`documentation/SECURITY.md`, pendiente: se crea en 015 T017; esqueleto en 001 T009). Las claves de firma, la clave del updater y la aprobación de releases son de **una persona, nunca de un agente** (NC-011.6).

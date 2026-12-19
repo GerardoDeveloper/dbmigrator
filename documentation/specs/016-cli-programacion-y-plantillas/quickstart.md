@@ -1,0 +1,15 @@
+# Quickstart: validar la feature 016
+
+Ningún ejemplo lleva secretos en la línea de comandos. La contraseña maestra se escribe en la terminal sin eco o llega por un descriptor de archivo.
+
+1. **CLI sin entorno gráfico**: en un contenedor Linux sin WebKitGTK, instalar el `.tar.gz` y correr `dbmigrator-cli plan validate plan.dbmplan.json`. Esperado: código 0.
+2. **Ver el hash**: `dbmigrator-cli plan preview plan.dbmplan.json --json`. Anotar el `previewHash`.
+3. **Corrida en desarrollo**: `dbmigrator-cli run start --plan plan.dbmplan.json --confirm mi_base_destino`. El progreso sale por `stderr`; el resultado, por `stdout`; `echo $?` muestra 0 o 10.
+4. **Contraseña en una tubería** (servidor sin *secret service*): `printf '%s' "$MASTER" | dbmigrator-cli run status <runId> --password-fd 0`. Probar que `--password x` se rechaza con código 40.
+5. **Producción sin aprobación**: apuntar el plan a un destino `production` y correr `run start`. Esperado: código 70 y ninguna conexión al destino. Probar que `--yes` se rechaza.
+6. **Producción con aprobación**: pasar Revisión, checklist y confirmación tipada; correr `dbmigrator-cli approval create --plan plan.dbmplan.json`; después `run start --plan plan.dbmplan.json --approval plan.dbmapproval.json`. Repetir el mismo comando: código 70 (uso único).
+7. **Ctrl+C**: durante un Run, una vez (pausa con checkpoint) y otra vez (cancela). Revisar con `run status <runId>`.
+8. **Una sola instancia**: con la app abierta, correr la CLI. Esperado: código 80.
+9. **Programar**: en la app, programar un plan para dentro de 5 min con tolerancia de 15; cerrar la app 20 min; reabrir. Esperado: `missed`, con aviso. Exportar los archivos del SO y comprobar que **no** se instalaron.
+10. **Plantilla**: `dbmigrator-cli template export --plan plan.dbmplan.json --out base.dbmtemplate.json`; importarla en otra instalación e instanciarla con otros perfiles; el plan resultante pasa por Revisión. Importar un archivo con un campo `password`: se rechaza.
+11. **Secretos**: durante cualquier corrida, `ps -ef` y el entorno del proceso no muestran la contraseña ni ningún secreto.

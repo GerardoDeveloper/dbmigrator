@@ -91,7 +91,7 @@ Como operador quiero ver y decidir qué objetos programáticos se migran, se tra
 - **FR-003**: El mapeo DEBE ser editable por el usuario con validación de colisiones y reconocimiento de pérdidas. [§11.4]
 - **FR-004**: `MigrationOptions` DEBE definirse con Zod, con valores seguros por defecto y catálogo 1:1 con la UI. [§11.6, §11.12.2]
 - **FR-005**: La revisión DEBE cumplir todo el contenido de §11.7 (incluida la confirmación reforzada para acciones destructivas y el hash SHA-256 del plan guardado al confirmar) y exigir nueva vista previa ante cambios. [§11.7, §12.1]
-- **FR-006**: El plan DEBE ser exportable/importable como JSON versionado. [§11.5, §26.4]
+- **FR-006**: El plan DEBE ser exportable/importable como JSON versionado. [§11.5, §26.4] *(ampliado: feature 016, 2026-12-19 — las plantillas de plan `.dbmtemplate.json` extienden este requisito; ver `documentation/specs/016-cli-programacion-y-plantillas/spec.md`)*
 - **FR-007**: El Centro de configuración DEBE exponer los ajustes de §11.12 (incluidos los de plugins) con validación y auditoría. [§11.11, §11.12]
 - **FR-008**: Los objetos programáticos DEBEN descubrirse, clasificarse con `SchemaObjectStatus`, exportar su DDL y reportarse. [§9.13]
 - **FR-009**: El flujo del wizard DEBE seguir los pasos 2–5 de §27.5 (selección, mapeo, opciones, revisión). [§27.5]

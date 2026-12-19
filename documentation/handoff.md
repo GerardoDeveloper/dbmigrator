@@ -45,6 +45,7 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 
 ## Qué cambió (última sesión)
 
+- **Mejoras sumadas a la spec (2026-12-19, pedido de Gerardo)**: features 016 (CLI `dbmigrator-cli`, programación, plantillas), 017 (incremental solo lectura) y 018 (comparador y estimador), ADR-0020 a 0022 en «Propuesto», Etapa 12 del ROADMAP (se cierra antes de la 11). 27 NC nuevas esperan ratificación; cada `spec.md` tiene una sección «Contradicciones encontradas» para revisar con Gerardo.
 - **Reparación del análisis de riesgos (2026-12-19, pedido de Gerardo)**: 42 hallazgos corregidos. Constitución **1.8.1** con precedencia lineal (ADR-0019); `tasks.md` es la fuente del estado de cada tarea; NC-007.12 (ledger `dbm_batch_ledger`), NC-009.6 (parada en 10 s, `EMERGENCY_COMMIT_WAIT_MS`), NC-008.5 y `documentation/CANONICAL_ENCODING.md`, NC-012.9 (clave maestra en el shell); scripts, CI, `infra/` y spikes arreglados (detalle en `documentation/PROGRESS.md` y `documentation/DECISIONS.md`). 35 NC cerradas «por recomendación» esperan la ratificación de Gerardo (lista en DECISIONS.md).
 
 - **Spec-kit (2026-12-19, pedido de Gerardo, 015 FR-040/T031)**: `specify-cli` 1.5.1 fijado con hash en la imagen `dev`, `make speckit-init` y skills `/speckit-*` versionadas en `.claude/skills/` y `.specify/`, adaptadas a `documentation/specs/`. Guía: `documentation/speckit.md`. Para usar los comandos no hace falta el CLI.
@@ -84,6 +85,7 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 
 ## Siguientes pasos
 
+0. **Gerardo (persona)**: ratificar ADR-0020 a 0022 y las NC de 016, 017 y 018, y decidir las tensiones de «Contradicciones encontradas» (en especial: aprobación desatendida frente a NC-003.1 y CDC por log en PostgreSQL, I-007 de `IDEAS.md`).
 1. **Gerardo (persona)**: revisar y aceptar o corregir los ADR-0005 a 0015 y las decisiones abiertas de `documentation/DECISIONS.md` (formato Linux del updater, `Channel` core→UI, cargador de `ojdbc`, PAC del updater); fijar el RPM de AWS Emulator; correr los scripts de Windows, ARM64 y SQL Server 2008 R2 de `spikes/*/README.md`; revisión legal de JCC, Teradata y ojdbc; claves GPG y del updater; PC con Hyper-V.
 2. **Agente, resto de la Etapa 0**: 015 T003 (noVNC), T004 (NSIS con `cargo-xwin`), T021 completa (fidelidad de publish/rollback/terraform contra el emulador), T024 (prueba de `verify-runner` con falla sembrada) y T028; `code-reviewer` sobre `docker/`, `Makefile` y `scripts/dev/`; zizmor dentro de `dev`.
 3. Cerrar los ADR con los resultados que devuelva Gerardo y pasar la Etapa 0 a «cerrada» en `documentation/PROGRESS.md`.

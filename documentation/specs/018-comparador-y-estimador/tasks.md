@@ -1,0 +1,77 @@
+# Tareas: Comparador de esquemas y datos, y estimador
+
+**Entrada**: `spec.md`, `plan.md`, `quickstart.md` · **Prerrequisitos** (según `documentation/ROADMAP.md`, Etapa 12): Etapas 5 y 6 cerradas (008, 009 y la UI de 010). Puede correr en paralelo con las Etapas 7 a 10. Es la **primera** de las tres features de la Etapa 12 (018 → 016 → 017): 017 usa `ChunkDiffService` y 016 integra el comando `compare`.
+
+## Fase 0: Decisiones — inicio de la Etapa 12
+- [ ] T001 Registrar NC-018.1 a NC-018.10 (resueltas, pendientes de ratificar por Gerardo) y ADR-0022 en `documentation/DECISIONS.md`.
+- [ ] T002 Confirmar con las features 016 y 017 dos contratos: la tabla de códigos de salida de `compare` y `estimate` (NC-018.9) y la firma del puerto `ChunkDiffService` que consume 017.
+- [ ] T003 Enmienda de 002 (`/speckit-clarify`): tipo de operación `compare` en el TraceStore, con identificador propio, estados y HMAC, y el generador de reportes aceptándola como fuente (NC-018.1).
+
+## Fase 1: Dominio, puertos y protocolo — base de todo
+- [ ] T004 [P] Tipos de dominio del comparador en `src/backend/domain/comparison/`: `ComparisonSpec`, `ObjectPair`, `SchemaDifference`, `TableComparison`, `RowDifference`, con esquemas Zod en los bordes. Sin E/S.
+- [ ] T005 [P] Tipos de dominio del estimador en `src/backend/domain/estimation/`: `Estimate`, `TableEstimate`, `PhaseEstimate`, `CalibrationSample`. Filas y bytes en `bigint` o *string* decimal (FR-022).
+- [ ] T006 Puertos `SchemaComparator`, `ChunkDiffService` y `StatisticsProvider` en `src/backend/application/ports/`, y *capability* opcional `tableStatistics` en el manifest del plugin (puerto opcional, NC-004.1). Sin `if/switch` por motor.
+- [ ] T007 Contract tests de los tres puertos con dobles de prueba; `depcruise` verde (la matriz de capas de §4.2 no se rompe).
+- [ ] T008 Verificar si el protocolo de la 011 expone el digest de un rango y la relectura por rango fuera de un Run. Si no, agregar esa operación **de solo lectura** al protocolo y a los drivers que ya soportan L2, con pruebas de contrato (FR-005).
+
+**Salida**: puertos y tipos compilados, contract tests en verde, capas verificadas y el protocolo cubre el digest de rango sin Run.
+
+## Fase 2: Comparador de esquema (US1) — P1
+- [ ] T009 Comparación de la introspección normalizada: columnas, tipos, nulabilidad, clave primaria, índices, restricciones y *collation* (FR-003), reutilizando la normalización de la huella de 007 FR-015.
+- [ ] T010 Clasificación de cada diferencia (`only_in_source`, `only_in_target`, `different`, `compatible`, `not_comparable`) con la matriz de compatibilidad de 004 y renombrados explícitos (FR-002, FR-004).
+- [ ] T011 Presencia de objetos programables (procedimientos, funciones, vistas, *triggers*), sin comparar cuerpos (FR-003).
+- [ ] T012 Pruebas de la fase: esquemas idénticos → «sin diferencias» explícito; columna de más; tipo distinto compatible y con pérdida; objeto sin permiso de lectura → `not_comparable`. **Propiedad**: comparar un esquema consigo mismo da cero diferencias, e intercambiar origen y destino intercambia `only_in_source` por `only_in_target`.
+
+**Salida**: historia 1 demostrada con la prueba independiente; propiedades en verde.
+
+## Fase 3: Comparador de datos (US2) — P1
+- [ ] T013 Sesiones de solo lectura en ambos lados: apertura en modo solo lectura del motor y una **guardia** del adaptador que rechaza cualquier sentencia que no sea de lectura (FR-001). Sin `TargetLock`, sin tablas de control, sin DDL (NC-018.5).
+- [ ] T014 Tubería por niveles: L0 conteos → digests L1/L2 por chunk con la codificación canónica y Merkle por tabla, con la clave HMAC propia de la comparación (FR-005, NC-018.2).
+- [ ] T015 `ChunkDiffService`: en los chunks distintos, `LocateDivergentRows` y lista de claves faltantes, sobrantes y distintas con las columnas que difieren, con memoria acotada al chunk (FR-006).
+- [ ] T016 Tablas sin clave (NC-008.4, cubos y multiconjuntos) y tipos no verificables (NC-008.5): resultado `verified_with_warnings` o `partial` según corresponda (FR-007).
+- [ ] T017 Valores ocultos por defecto: el resultado lleva claves y nombres de columna; opción de valores solo con reporte cifrado y nunca para columnas sensibles; claves cifradas con `sensitiveData` (FR-008, NC-018.3).
+- [ ] T018 Sistema vivo: aviso «no atómico» y relectura única de los chunks distintos, con la clase `changed_during_compare` (FR-009, NC-018.4).
+- [ ] T019 Producción: Load Governor y ventanas cuando un lado es `production`; fuera de ventana no arranca; si se cierra, pausa con checkpoint (FR-010, NC-018.5). `AbortSignal` en toda la tubería (FR-024).
+- [ ] T020 Pruebas de la fase: (a) **el comparador no escribe en ningún lado**: con usuarios solo lectura en ambos, termina bien y el registro de sentencias tiene cero no-lecturas (SC-003); (b) **alteración de 1 byte** detectada y localizada por su clave (SC-002); (c) **propiedad**: comparar una migración recién validada da cero diferencias en todos los pares de la matriz (SC-001); (d) memoria O(1) con tablas 10× más grandes (SC-005); (e) tabla sin clave, tipo desconocido y XML no canonicalizable; (f) sistema vivo con inserciones concurrentes; (g) lado `production` fuera de ventana. En `test-hardened`.
+
+**Salida**: historia 2 demostrada; SC-001, SC-002, SC-003 y SC-005 en verde.
+
+## Fase 4: Traza, reporte, borrador de plan, CLI y UI (US3) — P1
+- [ ] T021 Registro de la operación `compare` en el TraceStore: intención antes del primer efecto, HMAC de digests y resumen, estados (FR-011). **Bloqueada por T003.**
+- [ ] T022 Reporte de comparación (HTML, PDF y JSON con `reportSchemaVersion`) por el generador de 002, con la sección «comparación no atómica» y sin datos de filas salvo T017.
+- [ ] T023 Borrador de plan de sincronización: solo tablas con clave, estrategia `upsert`, filas sobrantes listadas y sin borrado, tablas sin clave fuera con su motivo; entra a Revisión con su `previewHash` (FR-012, NC-018.10).
+- [ ] T024 Comando `dbmigrator-cli compare` (texto y `--json`, códigos de NC-018.9), integrado con la 016; nunca con secretos en argumentos ni entorno (FR-013).
+- [ ] T025 Pantalla de comparación en `src/frontend/`: selector de pares (plan, plantilla, nombre), niveles, opción de valores, resultados por tabla; tokens, i18n, estados vacío/carga/error, WCAG 2.2 AA y `axe-core` (FR-025).
+- [ ] T026 Pruebas de la fase: **canarios** en las tablas; ninguno aparece en el reporte (HTML, PDF, JSON), la traza, los logs ni la consola sin opt-in (SC-004); «Verificar reporte» recalcula el HMAC; el borrador no se ejecuta sin Revisión ni confirmación; E2E con Chrome y `tauri-driver`.
+
+**Salida**: historia 3 demostrada; SC-004 en verde; el comando `compare` corre en la CLI de 016.
+
+## Fase 5: Estimador (US4) — P2
+- [ ] T027 [P] Adaptadores de `StatisticsProvider` por plugin, declarados con la *capability* `tableStatistics`: filas, tamaño promedio de fila y fecha de las estadísticas. Solo lectura; nunca `ANALYZE` ni equivalentes (NC-018.8).
+- [ ] T028 Volumen y espacio por tabla: filas × tamaño promedio, LOB aparte, y espacio en el destino con *staging*, copias `_dbm_bak_*` y ledger según la estrategia (FR-015).
+- [ ] T029 Duración por fase con `plan:measureSpeed`, pesos de NC-007.3, L2 y tope del Load Governor (FR-016).
+- [ ] T030 Fecha y hora de fin con ventanas de mantenimiento, en UTC y convertida a la zona de la persona para mostrar (FR-017, FR-022).
+- [ ] T031 Rango p50/p90 y confianza (alta, media, baja), con las constantes de NC-018.6 y NC-018.8 en un solo lugar (FR-018, FR-021).
+- [ ] T032 Integración con el preflight de 007: se corre ahí y a pedido; aviso cuando no entra en las ventanas y la estrategia no pausa (FR-014, FR-020). El espacio insuficiente sigue bloqueando el preflight existente.
+- [ ] T033 Pantalla de estimación en el preflight y comando `dbmigrator-cli estimate`; etiqueta «estimación» siempre visible, nunca un número único (FR-025).
+- [ ] T034 Pruebas de la fase: plan con estadísticas conocidas (filas, bytes y espacio exactos); estadísticas ausentes y viejas (confianza baja, rango más ancho, ninguna sentencia de escritura); fin estimado con ventanas que cruzan medianoche y cambio de huso; números `bigint` sin `Number()`; 500 tablas en menos de 5 s (SC-007).
+
+**Salida**: historia 4 demostrada; SC-007 en verde.
+
+## Fase 6: Calibración (US5) — P2
+- [ ] T035 Tabla de calibración en la App DB (cambio de esquema con su migración y prueba): estimado, real, par de motores, equipo y fecha, con valores decimales como *string* (FR-019).
+- [ ] T036 Registro al cerrar cada Run: guarda real contra estimado; una corrida con falla o cancelada no cuenta (NC-018.7).
+- [ ] T037 Factor por mediana de las últimas 20 corridas, mínimo 5 muestras, acotado a [0,25; 4], sin mezclar equipos; etiqueta «calibrada con N corridas» o «sin calibrar» (NC-018.7).
+- [ ] T038 Pruebas de la fase: menos de 5 muestras no corrige; factor acotado; equipos distintos no se mezclan; **banco de calibración**: con 5 corridas previas, el real cae dentro de p50–p90 en al menos el 90 % de las corridas de la matriz (SC-006).
+
+**Salida**: historia 5 demostrada; SC-006 en verde o constantes ajustadas y registradas en `documentation/DECISIONS.md`.
+
+## Transversal — acompaña a cada fase
+- [ ] T039 Ayuda por código de error nuevo (010 FR-010) y por pantalla, con **test de CI** que falla si un código de error de esta feature no tiene su entrada en `src/frontend/assets/help/es/errores/` (y viceversa).
+- [ ] T040 Matriz de pruebas de comparación por par de motores (todos los de la Etapa 3 y SQL Server, más los motores que existan al correr esta feature) en `test-hardened`, con TLS obligatorio y usuario de mínimo privilegio.
+- [ ] T041 Documentación: `doc-writer` documenta cada función antes de `make verify`; actualizar el `README.md` si cambia lo que describe.
+
+**Salida**: SC-001 a SC-007 demostrados y `make verify` en verde con la salida registrada en `documentation/PROGRESS.md`.
+
+## Dependencias
+Fase 0 → Fase 1 → Fase 2 (esquema) → Fase 3 (datos) → Fase 4 (T021 espera a T003). Las Fases 5 y 6 dependen solo de la Fase 1, de 007 y de 009, y pueden ir en paralelo con las Fases 2 a 4. T039 a T041 acompañan a cada fase. 017 usa `ChunkDiffService` (T015) y 016 integra T024; por eso esta feature va primera dentro de la Etapa 12.

@@ -24,6 +24,9 @@
 | ADR-0017 | Patrones de diseño elegidos por el problema (Art. XVIII) | Aceptado | [`documentation/adr/0017-patrones-de-diseno.md`](adr/0017-patrones-de-diseno.md) |
 | ADR-0018 | Metodología SDD para construir y ODD para corregir (Art. XIX) | Aceptado | [`documentation/adr/0018-metodologia-sdd-y-odd.md`](adr/0018-metodologia-sdd-y-odd.md) |
 | ADR-0019 | Precedencia lineal entre documentos, fuente de las versiones y del estado, y quién escribe qué (enmienda 1.8.1) | Aceptado | [`documentation/adr/0019-precedencia-y-fuente-de-estado.md`](adr/0019-precedencia-y-fuente-de-estado.md) |
+| ADR-0020 | CLI headless `dbmigrator-cli` y aprobación desatendida para producción (feature 016) | Propuesto | [`documentation/adr/0020-cli-headless-y-aprobacion-desatendida.md`](adr/0020-cli-headless-y-aprobacion-desatendida.md) |
+| ADR-0021 | Migración incremental solo lectura: modos `watermark` y `log`, sin modo `log` en PostgreSQL (feature 017) | Propuesto | [`documentation/adr/0021-migracion-incremental-solo-lectura.md`](adr/0021-migracion-incremental-solo-lectura.md) |
+| ADR-0022 | Comparador sin migrar y estimador de tiempo y volumen (feature 018) | Propuesto | [`documentation/adr/0022-comparador-y-estimador.md`](adr/0022-comparador-y-estimador.md) |
 
 Los ADR por motor (`documentation/adr/drivers/<motor>.md`) se crean en la etapa de cada motor, antes de escribir su código (ver [`documentation/adr/drivers/README.md`](adr/drivers/README.md)).
 
@@ -84,6 +87,7 @@ Los ADR por motor (`documentation/adr/drivers/<motor>.md`) se crean en la etapa 
 | 2026-12-19 | `.gitattributes` versionado: fin de línea por tipo de archivo (LF para lo que corre en Linux/Docker, CRLF solo para scripts nativos de Windows) sin depender de `core.autocrlf` de cada equipo; los binarios no se tocan | Gerardo, análisis de riesgos 2026-12-19 |
 | 2026-12-19 | `check-lessons` hace cumplir la promoción de lecciones (una lección con «Veces: 3» o la lista en 40 exige propuesta en este archivo) | Gerardo, análisis de riesgos 2026-12-19 |
 | 2026-12-19 | CI: variables `HAS_GHAS`, `HAS_BENCH_RUNNER` y `HAS_HYPERV_RUNNER`; `.gitleaks.toml` reemplaza a `.gitleaksignore`; publicación en S3 con escrituras condicionales y reintento que completa una publicación parcial. Detalle en `documentation/ci-cd.md` | Gerardo, análisis de riesgos 2026-12-19 |
+| 2026-12-19 | **Mejoras sumadas a la spec**: features nuevas 016 (CLI headless, programación de corridas, plantillas de plan), 017 (migración incremental solo lectura: carga base, deltas y corte con validación L1/L2 completa) y 018 (comparador de esquemas y datos sin migrar, estimador de tiempo y volumen); Etapa 12 del ROADMAP, que se cierra antes de la 11; §1.4 del texto original «Ampliado» en `supersede.md`; ideas en `IDEAS.md` (I-001 a I-008). Las NC-016.1–016.9, NC-017.1–017.8 y NC-018.1–018.10 se cerraron con la opción más segura y esperan ratificación | Gerardo («Aplica también todas las mejoras a los spec»); ADR-0020 a ADR-0022 |
 
 ## Aclaraciones pendientes de ratificación por Gerardo
 
@@ -126,3 +130,5 @@ Estas 35 aclaraciones se cerraron con «opción recomendada» sin que Gerardo la
 | NC-014.3 | Oracle anterior a 12.1 en Java con `ojdbc8`; 12.1+ en TS Thin; sin `go-ora` |
 | NC-014.4 | Excel con Apache POI en el sidecar Java |
 | NC-014.5 | Se retira el binario Go nativo; sidecars solo Go y Java |
+
+Además, las 27 aclaraciones de las features 016, 017 y 018 (NC-016.1 a 016.9, NC-017.1 a 017.8 y NC-018.1 a 018.10) esperan ratificación de Gerardo; cada `spec.md` las lista en «Aclaraciones» y sus puntos dudosos en «Contradicciones encontradas».

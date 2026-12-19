@@ -129,6 +129,8 @@ Como operador quiero revertir una migración fallida o parcial, para dejar el de
 
 - **FR-017** *(añadido: cierre de brecha, NC-007.12)*: La reconciliación de lotes `commit_uncertain` DEBE usar el **ledger** `dbm_batch_ledger` cuando el motor destino y la estrategia escriban de forma transaccional, y el respaldo por conteo y digest L1 del rango cuando no. El ledger se inserta **en la misma transacción** que las filas del lote, es un objeto auxiliar creado y trazado por el Run (aparece en Revisión y, con el perfil «Seguro para producción», en la confirmación) y se elimina al final solo si no quedó ningún lote incierto y la validación terminó. «Reprocesar» un lote significa reenviarlo **solo** tras evidencia de que no se confirmó y **solo** dentro de una reanudación iniciada por el operador; nunca dentro de la misma ejecución. [§9.10]
 
+- **Notas de cruce** *(ampliado: features 016, 017 y 018, 2026-12-19; no reescriben los requisitos de arriba)*: (a) la feature 016 agrega los estados `scheduled` (`confirmed → scheduled → preflight`, `scheduled → cancelled`) y `missed` (`scheduled → missed`) a la máquina de NC-007.1 y el iniciador `initiator = cli`; (b) la feature 017 agrega la estrategia de escritura `delta_apply` (upsert y borrado por clave con el ledger de NC-007.12) y Runs encadenados (`baseRunId`, `previousRunId`); (c) la feature 018 agrega el estimador de tiempo y volumen al preflight de FR-013, calibrado con la duración real de cada Run al cerrar. Ver `documentation/specs/016-cli-programacion-y-plantillas/`, `documentation/specs/017-migracion-incremental/` y `documentation/specs/018-comparador-y-estimador/`.
+
 ### Entidades clave
 
 - **Run, RunStatus, RunPhase, TableRun, Chunk, ChunkAttempt, Batch**, **BatchLedger** (`dbm_batch_ledger`)

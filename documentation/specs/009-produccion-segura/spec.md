@@ -93,6 +93,8 @@ Como responsable del cambio quiero una checklist de producción registrada y una
 - **FR-011**: El reporte DEBE incluir la sección «Impacto en el entorno productivo» (carga máxima, lag máximo de réplica, decisiones del Load Governor, tiempo en pausa por ventanas). [§24.2 punto 11]
 - **FR-012** *(añadido: ANALISIS-DE-BRECHAS 2.2)*: DEBE poder exportarse un **runbook de corte** (Markdown, HTML y PDF por el generador de 002) rellenado con los datos del Run: (1) antes: ventana acordada, congelamiento de escrituras en el origen, backup verificado o `staging_swap`, responsables; (2) durante: pasos del Run, criterios de validación (niveles L de 008) y punto de no retorno; (3) cambio de aplicaciones: lista de cadenas de conexión a actualizar (completada por el usuario); (4) después: verificación y monitoreo; (5) vuelta atrás: procedimiento según la estrategia elegida y límite de tiempo para decidirla. Cada paso tiene casilla y campo de responsable.
 
+- **Notas de cruce** *(ampliado: features 016 y 017, 2026-12-19; no reescriben los requisitos de arriba)*: (a) la feature 016 exige una **aprobación de ejecución desatendida** firmada para correr o programar un destino `production` sin una persona delante, creada después de pasar la checklist de FR-010 y la confirmación tipada (NC-003.1); (b) el corte de la feature 017 usa la checklist de FR-010 (congelamiento de escrituras en el origen) y el runbook de FR-012. Ver `documentation/specs/016-cli-programacion-y-plantillas/spec.md` y `documentation/specs/017-migracion-incremental/spec.md`.
+
 ### Entidades clave
 
 - **Environment**, **MaintenanceWindow** (`daysOfWeek`, `start`, `end`, `timezone`), **ConsistencyMode**, **EmergencyStop**, **ProductionChecklistItem** (en `run_confirmation`)

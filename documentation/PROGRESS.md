@@ -144,3 +144,10 @@
   - `bash scripts/dev/check-speckit.sh` → «Spec-kit 1.5.1 instalado y adaptado a documentation/specs/», salida 0
   - `go vet ./...` en `spikes/011-go` → sin hallazgos; `terraform fmt -check` y `validate` en `infra/aws` → «Success!» (espejo local verificado, L-001)
 - Pendiente: `make verify` completo dentro de Docker (no se construyó la imagen en este entorno, L-001); `code-reviewer` sobre este cambio; variables de repo `HAS_GHAS`, `HAS_BENCH_RUNNER` y `HAS_HYPERV_RUNNER` (persona); ratificar las 35 NC listadas en DECISIONS.md (Gerardo).
+
+### 2026-12-19 · Mejoras propuestas · Features 016, 017 y 018 (pedido de Gerardo)
+- Etapa: 0 (solo especificación; no hay código)
+- Agente: principal (Opus) decidió el diseño (brief no versionado; las decisiones quedaron como NC y ADR) · Escribieron: tres `doc-writer-arquitectura` (Sonnet): 016 + ADR-0020; 017 + ADR-0021; 018 + ADR-0022, ROADMAP, ESTADO-VIGENTE, `supersede.md`, IDEAS y notas de cruce en 006, 007 y 009
+- Qué se hizo: 016 (40 FR, 9 SC, 9 NC, 64 tareas), 017 (24 FR, 6 SC, 8 NC, 41 tareas), 018 (25 FR, 7 SC, 10 NC, 41 tareas); Etapa 12 en el ROADMAP.
+- Comandos (salida real, fuera del contenedor `dev`): `bash scripts/dev/check-speckit.sh` → «Spec-kit 1.5.1 instalado y adaptado a documentation/specs/», salida 0.
+- Pendiente: `make verify` en Docker (solo cambió documentación, L-001); ratificar ADR-0020 a 0022 y las 27 NC nuevas; resolver las tensiones anotadas en «Contradicciones encontradas» de cada `spec.md` (aprobación desatendida frente a NC-003.1, instancia única de la CLI frente al Art. V, operación `compare` sin Run en 002, ledger por delta frente a 007).

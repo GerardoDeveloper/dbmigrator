@@ -1,0 +1,54 @@
+# Plan de implementación: Migración incremental
+
+**Feature**: `017-migracion-incremental` · **Spec**: `spec.md` · **ADR**: `documentation/adr/0021-migracion-incremental-solo-lectura.md`
+
+## Resumen
+Sumar cadenas de sincronización (carga base + deltas + corte) sin tocar el origen. El plano de decisión (cadena, posiciones, corte) vive en TS; la lectura del registro de cambios se ubica según la matriz de la 011. Se reutilizan los Runs, el ledger y la integridad que ya existen.
+
+## Contexto técnico
+- **Puerto nuevo** `ChangeSource` (`application/ports`) con dos implementaciones por **Strategy**, elegidas por *capabilities* en el *composition root*: `WatermarkChangeSource` y `LogChangeSource`. Patrón: Strategy, porque hay dos algoritmos intercambiables de captura con la misma suite de *contract tests*.
+- **Capability nueva** `incrementalCapture`: lista de modos y lo que ofrece cada uno (tipo de marca, margen mínimo). PostgreSQL solo declara `watermark`.
+- **Estrategia nueva** `delta_apply` (upsert + borrado por clave) sobre el mecanismo de lotes de 007. Usa el ledger `dbm_batch_ledger` de NC-007.12 (007 FR-017) y las mismas reglas de `commit_uncertain`.
+- **Borrados**: dependen del comparador de la feature 018 (digests por chunk y Merkle de 008). Por eso 018 se cierra antes.
+- **Lectores de log por motor**, según `documentation/specs/011-drivers-nativos-go-rust/asignacion-de-lenguajes.md`, con ADR en `documentation/adr/drivers/<motor>.md` **antes** de codificar. Hipótesis (no decisión): binlog de MySQL/MariaDB en Go (E/S de protocolo y bombeo); CT/CDC de SQL Server en el driver Go del motor; LogMiner de Oracle según el driver del motor (Node en modo Thin o Java para Oracle < 12.1). Los gates de 011 mandan.
+- **Dominio**: `SyncChain`, `DeltaRun`, `ChangePosition` en `src/backend/domain/`, sin E/S; las transiciones de la cadena se validan igual que las de 007. Los estados de cada delta son los de 007.
+- **TraceStore**: la posición y la cadena se guardan con HMAC. Solo `main` escribe en `trace.db`.
+- **UI**: asistente de cadena (Revisión, estado, corte). Tokens e i18n, estados vacío/carga/error, confirmación tipada para el corte.
+
+## Arquitectura
+
+```
+application
+  SyncChainService ──► ChangeSource (puerto)
+        │                 ├─ WatermarkChangeSource  (SELECT por marca + margen)
+        │                 └─ LogChangeSource        (CT/CDC, binlog, LogMiner)
+        ├─► delta_apply (upsert + delete por clave, ledger dbm_batch_ledger)
+        ├─► Comparador de 018 (digests por chunk + Merkle → claves a borrar)
+        └─► Integridad 008 (L1/L2 completos en el corte)
+
+plugins (capability incrementalCapture) ──► drivers: TS | Go | Java (ADR por motor)
+origen: SOLO LECTURA (usuario de solo lectura; sin DDL, sin triggers, sin slots)
+destino: bloqueo por delta (007 FR-014) + Load Governor (009)
+```
+
+Flujo de la cadena: base (con posición inicial) → delta 1 → … → delta N → corte (congelar, último delta, L1/L2 completo) → `completed`.
+
+## Constitution Check
+| Artículo | Estado | Nota |
+|---|---|---|
+| Origen solo lectura | ✅ | FR-001; prueba con usuario de solo lectura (SC-001); triggers y *slots* descartados en el ADR-0021 |
+| VII. Fallas ambiguas | ✅ | Sin reintento automático; ledger y reglas de 007 (FR-018) |
+| Memoria O(1) | ✅ | Chunks y lotes acotados; sin listas completas de claves (FR-019) |
+| XII. Lenguajes por fortaleza | ✅ | Decisiones en TS; lectores de log por la matriz de 011; Rust no se usa para drivers |
+| XVIII. Patrones de diseño | ✅ | Strategy para `ChangeSource`; sin `switch` por motor |
+| XIX. SDD/ODD | ✅ | Funcionalidad nueva y contrato nuevo (puerto): SDD |
+| Secretos solo en `core` | ✅ | FR-021 |
+| Integridad (008) | ✅ | Corte con L1/L2 completos (NC-017.4) |
+
+## Riesgos
+- **R-1**: `watermark` depende de una columna monótona fiable; una tabla sin ella solo admite recarga completa.
+- **R-2**: Transacciones largas y relojes desfasados pueden dejar filas atrás; se mitigan con el margen y con la validación del corte.
+- **R-3**: El binlog o la retención de CT pueden vencer entre deltas: la cadena se rompe y exige nueva carga base (FR-015).
+- **R-4**: LogMiner y la lectura del binlog requieren permisos y configuración que pone el DBA; el preflight debe explicarlo bien.
+- **R-5**: Costo de pruebas por motor en `test-hardened` (CT/CDC, binlog, LogMiner).
+- **R-6**: La detección de borrados depende del comparador de 018; si se atrasa, 017 queda sin borrados en `watermark`.
