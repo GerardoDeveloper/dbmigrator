@@ -10,7 +10,7 @@ FROM ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac3
 
 ARG TARGETARCH
 ENV DEBIAN_FRONTEND=noninteractive
-COPY tools.lock /usr/local/share/dbm/tools.lock
+COPY tools.lock specify-cli.lock /usr/local/share/dbm/
 COPY with-ca.sh fetch-verified.sh install-tool.sh /usr/local/bin/
 
 # Paquetes del sistema. Con el secreto del proxy, apt usa https (el proxy solo admite https) y la CA se quita al terminar.
@@ -42,6 +42,11 @@ RUN --mount=type=secret,id=extra_ca,required=false with-ca.sh install-tool.sh ru
 RUN --mount=type=secret,id=extra_ca,required=false sh -c 'for t in actionlint terraform shellcheck golangci-lint gitleaks; do with-ca.sh install-tool.sh $t || exit 1; done' \
     && actionlint -version | head -1 && terraform version | head -1 && shellcheck --version | sed -n 2p \
     && golangci-lint --version | head -1 && gitleaks version
+
+# GitHub Spec-kit (015 FR-040): CLI `specify` fijado por versión y hash, para `make speckit-init` y sus actualizaciones.
+# Los comandos /speckit-* ya están versionados en el repo (.claude/skills/ y .specify/): para usarlos no hace falta el CLI.
+RUN --mount=type=secret,id=extra_ca,required=false sh -c 'with-ca.sh install-tool.sh uv && with-ca.sh install-tool.sh specify' \
+    && uv --version && specify version >/dev/null && echo "specify-cli instalado"
 
 # Usuario sin privilegios (uid 1000). El HOME es de escritura general porque compose puede correr con el uid del anfitrión
 # (CI usa 1001): dentro del contenedor no hay secretos y el repo se monta aparte.

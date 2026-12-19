@@ -2,14 +2,11 @@
 
 Conversión de *DBMigrator — Especificación de Ejecución v5.1.0* (2.882 líneas) al formato de [github/spec-kit](https://github.com/github/spec-kit). **Todo el texto técnico original se conservó sin modificar** (archivos con encabezado «Fuente: … Texto sin modificar»); lo redactado a mano son `constitution.md`, `CLAUDE.md`, `documentation/handoff.md`, `documentation/ROADMAP.md`, `documentation/ESTADO-VIGENTE.md`, `.claude/` (agentes, comandos y permisos), `.github/` (workflows, plantilla de PR, Dependabot), `infra/` (Terraform de AWS), `scripts/` (scripts de CI) y por feature `spec.md`, `plan.md`, `quickstart.md`, `tasks.md` (y algunos `data-model.md`). Las inconsistencias del original **no se corrigieron** en el texto fuente: se marcaron como `[NEEDS CLARIFICATION: NC-x.y]` y hoy están todas resueltas (`[RESUELTO …]`, 99 en total). Los archivos redactados a mano pasaron por una revisión contra el original (ver [documentation/REVISION.md](documentation/REVISION.md)).
 
-## Cómo usarlo en un repositorio
+## Spec-kit (comandos /speckit-*)
 
-```bash
-specify init . --ai claude   # crea .specify/ y los comandos
-# copiar encima: .specify/memory/ , documentation/specs/ , documentation/ , CLAUDE.md , documentation/handoff.md , documentation/ROADMAP.md , documentation/ESTADO-VIGENTE.md , .claude/ , .github/ , infra/ , scripts/
-```
+Los comandos `/speckit-*` ya vienen instalados en el repo (`.claude/skills/` y `.specify/`), así que no hace falta instalar nada para usarlos. El ciclo SDD es `/speckit-specify` → `/speckit-clarify` → `/speckit-plan` → `/speckit-tasks` → `/speckit-analyze` → `/speckit-implement` → `/speckit-converge`.
 
-Luego, en Claude Code: `/speckit-clarify` (o `/speckit.clarify` en versiones anteriores) por feature, `/speckit-plan`, `/speckit-tasks`, `/speckit-analyze`, `/speckit-implement`.
+Para reinstalar o actualizar los comandos, corré `make speckit-init`. Versiones, cómo subirlas y problemas frecuentes: [`documentation/speckit.md`](documentation/speckit.md).
 
 ## Features y orden de dependencia
 

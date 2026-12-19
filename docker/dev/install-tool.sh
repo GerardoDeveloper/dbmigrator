@@ -1,6 +1,6 @@
 #!/bin/sh
 # Instala un toolchain de tools.lock verificando su SHA-256 (015 FR-014).
-# Uso: install-tool.sh <node|rust|go|jdk|actionlint|terraform|shellcheck|golangci-lint|gitleaks>
+# Uso: install-tool.sh <node|rust|go|jdk|actionlint|terraform|shellcheck|golangci-lint|gitleaks|uv|specify>
 # Entorno: TARGETARCH (amd64 o arm64; lo define BuildKit). Efectos: escribe en /usr/local y /opt.
 # Errores: sale distinto de cero si la arquitectura no se soporta o si el hash no coincide.
 set -eu
@@ -51,5 +51,20 @@ case "$1" in
   gitleaks)
     fetch "$GH/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_${GL_A}.tar.gz" GITLEAKS
     tar -xzf "$pkg" -C /usr/local/bin gitleaks ;;
+  uv)
+    fetch "$GH/astral-sh/uv/releases/download/${UV_VERSION}/uv-${RUST_A}-unknown-linux-gnu.tar.gz" UV
+    tar -xzf "$pkg" -C /usr/local/bin --strip-components=1 "uv-${RUST_A}-unknown-linux-gnu/uv" ;;
+  specify)
+    # Spec-kit (015 FR-040): Python propio de uv en /opt/python (verificado por uv contra su hash fijado) y un venv aislado
+    # en /opt/specify con cada dependencia verificada por hash (specify-cli.lock). Requiere `install-tool.sh uv` antes.
+    # El espejo es el de GitHub (oficial de python-build-standalone): releases.astral.sh no está en la lista del proxy.
+    export UV_PYTHON_INSTALL_DIR=/opt/python UV_NO_CACHE=1 UV_PYTHON_DOWNLOADS=manual \
+      UV_PYTHON_INSTALL_MIRROR=https://github.com/astral-sh/python-build-standalone/releases/download
+    uv python install --no-bin "$SPECKIT_PYTHON_VERSION"
+    uv venv --quiet --managed-python --python "$SPECKIT_PYTHON_VERSION" /opt/specify
+    uv pip install --quiet --python /opt/specify/bin/python --require-hashes --no-deps -r /usr/local/share/dbm/specify-cli.lock
+    installed=$(/opt/specify/bin/python -c 'import importlib.metadata as m; print(m.version("specify-cli"))')
+    [ "$installed" = "$SPECIFY_CLI_VERSION" ] || { echo "specify-cli $installed no coincide con tools.lock ($SPECIFY_CLI_VERSION)" >&2; exit 1; }
+    ln -sf /opt/specify/bin/specify /usr/local/bin/specify ;;
   *) echo "Herramienta desconocida: $1" >&2; exit 2 ;;
 esac

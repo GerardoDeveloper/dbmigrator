@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Verificación paraguas (`make verify`, 015 T002/T023). Corre dentro del contenedor `dev`.
 # Etapa 0: corre lo que existe y avisa en UNA línea por cada parte que omite porque falta su manifiesto: nada se omite en silencio.
-# Siempre corre: actionlint, terraform (fmt, init sin backend, validate), shellcheck y el control de lecciones (FR-032).
+# Siempre corre: actionlint, terraform (fmt, init sin backend, validate), shellcheck, el control de lecciones (FR-032) y
+# el de Spec-kit (FR-040).
 # No incluye `spikes/` (son exploraciones, no producto). No escribe en el repo: terraform trabaja sobre una copia temporal.
 # Salida: 0 si todo pasa, 1 si algún control falla (se listan al final); cada control corre aunque falle uno anterior.
 set -uo pipefail
@@ -80,6 +81,7 @@ if [ -d infra/aws ]; then step "terraform (fmt, init, validate) en infra/aws" te
 step "shellcheck (scripts/ y docker/)" shell_lint
 step "lecciones aprendidas (CLAUDE.md)" python3 scripts/dev/check-lessons.py CLAUDE.md
 step "prueba del control de lecciones" bash scripts/dev/test-check-lessons.sh
+step "Spec-kit versionado y adaptado a documentation/specs/ (015 FR-040)" bash scripts/dev/check-speckit.sh
 
 echo
 if [ "${#failed[@]}" -gt 0 ]; then

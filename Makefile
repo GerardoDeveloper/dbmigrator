@@ -14,12 +14,13 @@ RUN_DEV = $(HOST_USER) $(COMPOSE) run --rm dev make $@ $(FORWARD_VARS)
 DB_SERVICES := postgres mysql mariadb sqlserver
 
 .DEFAULT_GOAL := help
-.PHONY: help verify test-unit test-integration test-hardened test-e2e test-mutation test-aws aws-emulator-up dev dev-web bench db-up docs build-linux build-windows test-legacy-sqlserver
+.PHONY: help verify speckit-init test-unit test-integration test-hardened test-e2e test-mutation test-aws aws-emulator-up dev dev-web bench db-up docs build-linux build-windows test-legacy-sqlserver
 
 help: ## Lista los targets
 	@printf 'Targets de DBMigrator (todo corre en Docker; ver docker/compose.yaml):\n\n'
 	@printf '  %-22s %s\n' \
-	  verify 'Controles de la etapa: actionlint, terraform, shellcheck, lecciones y lo que exista del producto' \
+	  verify 'Controles de la etapa: actionlint, terraform, shellcheck, lecciones, Spec-kit y lo que exista del producto' \
+	  speckit-init 'Instala o actualiza los comandos /speckit-* y las plantillas de Spec-kit (015 FR-040)' \
 	  test-unit 'Pruebas unitarias (pendiente: 001 T006/T008)' \
 	  test-integration 'Pruebas de integración contra los motores (pendiente)' \
 	  test-hardened 'Pruebas contra servidores endurecidos, ENGINE=<motor> (pendiente: 015 T012-T016)' \
@@ -42,7 +43,7 @@ ifneq ($(DBM_IN_CONTAINER),1)
 
 # test-integration y test-hardened van a necesitar `make db-up` antes (los motores viven en el anfitrión de Docker); se agrega
 # cuando existan las pruebas, para no bajar imágenes de varios GB para un target que hoy falla.
-verify test-unit test-integration test-hardened test-e2e test-mutation bench docs build-linux build-windows:
+verify speckit-init test-unit test-integration test-hardened test-e2e test-mutation bench docs build-linux build-windows:
 	@$(RUN_DEV)
 
 # El servidor de Angular (127.0.0.1:4200) y, más adelante, noVNC de `make dev` publican sus puertos con --service-ports.
@@ -70,6 +71,11 @@ else
 
 verify:
 	@bash scripts/dev/verify.sh
+
+# Spec-kit (015 FR-040): corre `specify init` con la versión fijada, protege la constitución, CLAUDE.md y documentation/,
+# y adapta las rutas a documentation/specs/. El resultado se versiona: para usar /speckit-* no hace falta el CLI.
+speckit-init:
+	@bash scripts/dev/speckit-init.sh
 
 test-unit:
 	@bash scripts/dev/pending.sh $@ "001 T006 y T008 (Vitest y package.json) y las pruebas de cada feature"

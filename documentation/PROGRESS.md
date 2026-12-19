@@ -118,3 +118,15 @@
 - Agente: principal (Opus): FR-039, T030, regla en `CLAUDE.md`, `doc-writer`, lista de `code-reviewer` y registros (solo reglas, sin redactar el README).
 - Comando: `python3 -I scripts/dev/check-lessons.py CLAUDE.md` → «8 lección(es) en CLAUDE.md, formato y límites correctos», salida 0; `git diff --check` sin errores.
 - Pendiente: `make verify` completo en Docker (el build de la imagen `dev` no llega al proxy en este entorno, L-001).
+
+### 2026-12-19 · 015/T031 · Spec-kit instalado, fijado y versionado (FR-040)
+- Etapa: 0
+- Agente: principal (Opus) · Revisó: code-reviewer (cambios: restauración segura, versión leída del paquete, control de carpetas, modos 755; corregidos) · Rompió: no aplica (scripts de entorno; pruebas manuales abajo)
+- Documentó: doc-writer (Haiku): `documentation/speckit.md` y sección del `README.md`
+- Qué se hizo: `uv` 0.14.0 y `specify-cli` 1.5.1 (PyPI) en la imagen `dev`, con hash; `make speckit-init`; `scripts/dev/check-speckit.sh` en `make verify`; skills `/speckit-*` y plantillas versionadas y adaptadas a `documentation/specs/`.
+- Decisiones: fila del 2026-12-19 en `documentation/DECISIONS.md`.
+- Comando: `docker compose -f docker/compose.yaml build dev` → salida 0 (`reports/verify/build-dev.log`); `make speckit-init` → salida 0, «check-speckit: Spec-kit 1.5.1 instalado y adaptado a documentation/specs/»; `make verify` → salida 2: pasan actionlint, shellcheck, lecciones y Spec-kit; falla terraform por entorno (`registry.terraform.io` bloqueado, L-001).
+- Log completo: `reports/verify/20261219T072931Z-verify.log`
+- Pruebas manuales: un `specify` falso que toca `CLAUDE.md` deja el archivo restaurado y sale con 1; dos corridas dan el mismo árbol salvo `installed_at`; una ruta `specs/` sembrada hace fallar `check-speckit`; `create-new-feature.sh --dry-run` propone `documentation/specs/016-*`.
+- Intentos del ciclo de autocorrección: 2 (trap con variable local; SC2016/SC2015 de shellcheck).
+- Pendiente: terraform de `make verify` con el registro real (PC de Gerardo o CI).
