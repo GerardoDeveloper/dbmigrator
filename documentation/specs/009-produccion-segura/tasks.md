@@ -25,7 +25,7 @@ description: "Lista de tareas de la feature 009 — Migraciones sobre bases prod
 ## Fase 3: Historia 2 — Ventanas de mantenimiento (P1)
 - [ ] T007 [P] [US2] Test de caos: fin de ventana a mitad de chunk → pausa con checkpoint y reanudación sin pérdida ni duplicados
 - [ ] T008 [P] [US2] Tests de `end < start`, zona IANA inválida y cambios de horario
-- [ ] T009 [US2] `MaintenanceWindowPolicy` (propuesto) y reanudación automática al abrir la siguiente ventana
+- [ ] T009 [US2] `MaintenanceWindowPolicy` (propuesto) y reanudación automática al abrir la siguiente ventana, **solo para Runs en `paused`**: nunca para `commit_uncertain`, `recovery_required` ni `manual_intervention_required` (NC-009.7; test negativo por cada estado)
 
 **Salida**: SC-002 demostrado y FR-008 cubierto.
 
@@ -67,6 +67,13 @@ description: "Lista de tareas de la feature 009 — Migraciones sobre bases prod
 - [ ] T022 [US3] Implementar el presupuesto de NC-009.6: constante `EMERGENCY_COMMIT_WAIT_MS = 5000` en `src/backend/domain/` (propuesto), opción avanzada validada con Zod en 1000–8000 (rechaza lo que supere 8000), cancelación o cierre de conexión por driver al vencer el plazo y reserva del resto del tiempo para abortos, cierre y vaciado de la traza.
 
 **Salida**: SC-001 con NC-009.6 demostrada: parada < 10 s también con un `COMMIT` que no responde.
+
+## Reauditoría 2026-12-19 (NC-009.7)
+
+- [ ] T023 [P] [US3] Tests primero: (a) la parada con un lote en `sent_unacked` (`CommitState`, NC-011.7) termina `commit_uncertain` por la transición `cancelling → commit_uncertain`; (b) en un motor `transactionalWrites: none` la parada espera la escritura del lote hasta `EMERGENCY_COMMIT_WAIT_MS` y, si no termina, deja el lote `partial` y el Run `commit_uncertain`; (c) la reanudación de `paused` en producción con el hash del plan o la huella del destino cambiados, o con la aprobación vencida, se rechaza.
+- [ ] T024 [US3] Implementar NC-009.7 en `application/use-cases/execution/` y `application/policies/`: lectura de `CommitState`, espera por tipo de motor según `transactionalWrites` y chequeo de aprobación al reanudar. Depende de 007 T034 y de 011 T033 y T034.
+
+**Salida**: NC-009.7 demostrada por T023.
 
 ## Dependencias
 US1 → US2 → US3 → US4 → US5. El Load Governor (§22.2) lo entrega la feature 007; aquí solo se configuran sus umbrales por entorno.

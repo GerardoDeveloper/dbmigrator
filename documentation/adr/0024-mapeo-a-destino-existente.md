@@ -24,7 +24,7 @@ Gerardo pidió poder elegir tablas y columnas **tanto en el origen como en el de
 
 **Regla de tipos**
 1. **El tipo destino debe ser el mismo o contener al del origen sin pérdida; `LOSSY` y `UNSUPPORTED` bloquean.** Elegida por Gerardo el 2026-12-19.
-2. Permitir `LOSSY` con reconocimiento explícito, como 006. Descartada por ahora: el pedido dice «mismo tipo». Es la alternativa si Gerardo la elige.
+2. Permitir `LOSSY` con reconocimiento explícito, como 006. Descartada: el pedido dice «mismo tipo» y Gerardo ratificó la regla el 2026-12-19.
 3. Exigir tipo idéntico. Descartada: bloquearía `varchar(50)` → `varchar(100)` y `int` → `bigint`, que son seguros.
 
 **Estrategias**
@@ -44,9 +44,9 @@ Gerardo pidió poder elegir tablas y columnas **tanto en el origen como en el de
 2. Con el modo activo se introspecciona el destino en solo lectura. La persona empareja tabla con tabla y columna con columna, **1:1** y **solo entre objetos existentes**. La app sugiere por nombre igual sin distinguir mayúsculas y sin prefijo de esquema; la sugerencia queda `suggested` hasta que la persona la confirma, y un plan con pares `suggested` no se confirma. La CLI nunca confirma.
 3. Un par se acepta si el tipo destino es el mismo o contiene al del origen sin pérdida según la matriz de 004; `LOSSY`, `UNSUPPORTED` o no verificable bloquean con el motivo. Origen que acepta `NULL` con destino `NOT NULL` bloquea.
 4. Columna del origen sin pareja: no se migra y se advierte. Columna del destino sin pareja: debe aceptar `NULL`, tener `DEFAULT`, ser autogenerada o calculada; si no, bloquea el plan. *Identity* y calculadas solo se eligen con la *capability* `writableGeneratedColumns`.
-5. Estrategias: `append` (por defecto), `upsert` (clave emparejada con PK o única del destino) y `truncate_and_load` (confirmación reforzada). Ningún DDL de estructura sobre las tablas emparejadas.
+5. Estrategias: `append` (por defecto, no destructiva), `upsert` (clave emparejada con PK o única del destino) y `truncate_and_load` (confirmación reforzada). `upsert` y `truncate_and_load` son destructivas (NC-007.13) y exigen backup verificado (nativo o copia `_dbm_bak_*`, exceptuada como objeto auxiliar), escrituras congeladas (bloqueo de tabla donde el motor lo soporta; si no, confirmación tipada de que el otro sistema está detenido) y, en producción, todo lo de 009 (NC-019.12). Ningún DDL de estructura sobre las tablas emparejadas, y se saltean las fases `schema`, `constraints_indexes`, `sequences` y `programmable_objects` (NC-007.17).
 6. El par forma parte del plan: entra al `previewHash` con la huella del destino, al export JSON (`planSchemaVersion` + 1), a las plantillas de 016 (pares por nombre, revalidados al instanciar) y al reporte de 002. El preflight reintrospecciona el destino y rechaza con `PLAN_CHANGED` (motivo `target_schema_changed`); antes de cada tabla, `TARGET_SCHEMA_CHANGED`.
-7. La integridad de 008 compara por los pares y solo sobre lo que cargó el Run, con reglas por estrategia (NC-019.11).
+7. La integridad de 008 compara por los pares y solo sobre lo que cargó el Run, con reglas por estrategia (NC-019.11): L0 usa el conjunto de claves registrado en el ledger `_dbm_batch_ledger` (NC-019.13, NC-008.8); con `truncate_and_load`, las escrituras congeladas hacen válido el conteo total.
 8. Arquitectura: compatibilidad como Strategy por familia canónica en `domain`, sin `if/switch` por motor; sugerencia por nombre como módulo genérico `lib/name-pairing/`; UI con Atomic Design; sin dependencias nuevas.
 
 ## Consecuencias

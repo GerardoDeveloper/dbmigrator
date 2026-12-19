@@ -2,7 +2,7 @@
 
 > Ayuda memoria para el próximo agente. Leelo **antes** que cualquier otro archivo y actualizalo **al terminar** cada sesión: reescribí las secciones con el estado nuevo (no agregues historia; la historia va en `documentation/REVISION.md` y `documentation/PROGRESS.md`). Mantenelo en una pantalla.
 
-**Última actualización**: 2026-12-19 (análisis de riesgos) · **Fase del proyecto**: Etapa 0 en curso; entorno Docker y spikes hechos en Linux x64, todavía sin código de producto.
+**Última actualización**: 2026-12-19 (reauditoría de la spec, 49 hallazgos corregidos) · **Fase del proyecto**: Etapa 0 en curso; entorno Docker y spikes hechos en Linux x64, todavía sin código de producto.
 
 ## Objetivo
 
@@ -16,9 +16,9 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 
 ## Dónde me quedé
 
-- Especificación cerrada y auditada (constitución 1.8.0). Rama de trabajo: **`gerardo`** (regla en `CLAUDE.md`, «Git y flujo de ramas»).
+- Especificación cerrada y reauditada (constitución 1.10.1, ADR-0025). Rama de trabajo: **`gerardo`** (regla en `CLAUDE.md`, «Git y flujo de ramas»).
 - **Entorno (015 T001, T002, T005)**: contenedor `dev` (Ubuntu 22.04, toolchains con hash en `docker/dev/tools.lock`), `docker/compose.yaml` con sus siete perfiles, `Makefile` con todos los targets de T002 (los que necesitan código todavía fallan a propósito diciendo qué tarea los habilita) y `documentation/docker-excepciones.md` con el sustituto local de cada excepción (FR-036).
-- **`make verify` en Docker pasa** (actionlint, terraform, shellcheck, control de lecciones). Acá terraform necesitó un espejo local del proveedor (L-001); en CI usa el registro real.
+- **`make verify` en Docker**: la última corrida completa terminó con código 2 por entorno (el build de `dev` no llega al proxy del agente, L-001); antes había pasado con un espejo local de terraform. Falta una corrida completa en la PC de Gerardo o en CI. Ahora incluye `check-frozen` (archivos congelados intactos).
 - **Spikes hechos en Linux x64**: 012 S1–S6 (ADR-0005 a 0010; S7 = sección «Validación por spikes» en ADR-0002), 011 T001/T003/T024 (ADR-0011 a 0013), 014 T002/T003 (ADR-0014, 0015). Todos «Propuesto»: falta que Gerardo los acepte y las corridas de Windows, ARM64 y SQL Server 2008 R2 (scripts listos en cada `spikes/*/README.md`).
 - **Carpetas (2026-12-19, pedido de Gerardo)**: toda la documentación vive en `documentation/` (antes `docs/`, `specs/` y los registros de la raíz). El código de producto, cuando se cree, va en `src/frontend/` (Angular) y `src/backend/` (capas TS, `drivers/{proto,go,jvm}/`, `shell/` en Rust): 001 FR-007a. Gerardo confirmó que el shell y los drivers van dentro de `src/backend/`. Las rutas de los archivos congelados se traducen con `supersede.md`.
 - **AWS Emulator**: Dockerfile y servicio listos, pero el RPM no está fijado (este entorno no llega a `downloads.aws.com`). El job `test-aws` de CI queda apagado hasta fijarlo.
@@ -45,6 +45,7 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 
 ## Qué cambió (última sesión)
 
+- **Reauditoría de la spec (2026-12-19, pedido de Gerardo)**: 49 hallazgos (Claude Doc «Reauditoría de la spec de DBMigrator por niveles») corregidos con la opción recomendada; resumen en ADR-0025 y fila en `documentation/DECISIONS.md`. Lo más importante: el ledger va dentro de la transacción del lote también en los sidecars (NC-011.7, mensaje `CommitState`); «estrategia destructiva» definida (NC-007.13) y 019 exige backup y congelar escrituras (NC-019.12); ninguna reanudación automática de `commit_uncertain`/`recovery_required` (NC-007.14); *capabilities* `transactionalWrites`/`supportsLedger` (NC-004.11); constitución 1.10.1. Las integraciones de CLI de 018 y 019 pasaron a 016 (T065 a T069). `make verify` corre `check-frozen` y Gradle solo en la raíz de cada build. 29 NC nuevas por ratificar; el código 130 de la CLI (NC-016.10) conviene confirmarlo.
 - **Feature 019, mapeo a un destino existente (2026-12-19, pedido de Gerardo)**: check opcional en el paso de mapeo para emparejar tablas y columnas del origen con las de un destino que ya existe con otros nombres; pares 1:1 elegidos de la introspección real, sugerencia por nombre que el usuario confirma, tipos compatibles sin pérdida (NC-019.3, elegida por Gerardo), solo `append`/`upsert`/`truncate_and_load`. ADR-0024 «Propuesto», 11 NC por ratificar; Etapa 12 en orden 018 → 019 → 016 → 017. La tarea T003 de 019 deja pendientes las enmiendas a 006, 007 y 008.
 - **Constitución 1.10.0** (2026-12-19, pedido de Gerardo): Art. II, módulos genéricos y agnósticos en el backend, en la `lib` de cada lenguaje (TS, Go, Java, Rust), con reglas automáticas (015 FR-042, SC-012, T033; ADR-0023). Planes de 001, 011, 012 y 014 y `supersede.md` actualizados. T033 depende de 001 T005, 011 T015/T032, 014 T004 y 012 T001. El título «propuesta» de la estructura en `011/plan.md` es anterior y sigue sin revisar.
 - **Constitución 1.9.0** (2026-12-19, pedido de Gerardo): el Art. XVIII exige **Atomic Design** en la UI (015 FR-041, SC-011, T032; 010 FR-011, T016) y nombra **Repository** y **Adapter** cuando son pertinentes (FR-037). Guía (secciones 1.2 a 1.4), lista de revisión, addendum del ADR-0017, `CLAUDE.md`, `code-reviewer` y `test-breaker`. Ojo: `010/tasks.md` repite el número T012 en tres tareas (no se tocó). Los `plan.md` re-verifican el Art. XVIII en su próximo `/speckit-plan`.
@@ -88,7 +89,7 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 
 ## Siguientes pasos
 
-0. **Gerardo (persona)**: ratificar ADR-0020 a 0022 y las NC de 016, 017 y 018, y decidir las tensiones de «Contradicciones encontradas» (en especial: aprobación desatendida frente a NC-003.1 y CDC por log en PostgreSQL, I-007 de `IDEAS.md`).
+0. **Gerardo (persona)**: ratificar las 29 NC de la reauditoría (ADR-0025) y el código 130 de la CLI; ratificar ADR-0020 a 0022 y las NC de 016, 017 y 018, y decidir las tensiones de «Contradicciones encontradas» (en especial: aprobación desatendida frente a NC-003.1 y CDC por log en PostgreSQL, I-007 de `IDEAS.md`).
 1. **Gerardo (persona)**: revisar y aceptar o corregir los ADR-0005 a 0015 y las decisiones abiertas de `documentation/DECISIONS.md` (formato Linux del updater, `Channel` core→UI, cargador de `ojdbc`, PAC del updater); fijar el RPM de AWS Emulator; correr los scripts de Windows, ARM64 y SQL Server 2008 R2 de `spikes/*/README.md`; revisión legal de JCC, Teradata y ojdbc; claves GPG y del updater; PC con Hyper-V.
 2. **Agente, resto de la Etapa 0**: 015 T003 (noVNC), T004 (NSIS con `cargo-xwin`), T021 completa (fidelidad de publish/rollback/terraform contra el emulador), T024 (prueba de `verify-runner` con falla sembrada) y T028; `code-reviewer` sobre `docker/`, `Makefile` y `scripts/dev/`; zizmor dentro de `dev`.
 3. Cerrar los ADR con los resultados que devuelva Gerardo y pasar la Etapa 0 a «cerrada» en `documentation/PROGRESS.md`.
@@ -104,9 +105,9 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
   1. Código con sus pruebas.
   2. Ciclo de autocorrección (`/autocorregir`): pruebas, logs y Chrome si toca la UI, hasta cero errores; máximo 5 intentos por falla. Si la solución sale mediocre, se descarta y se rehace desde cero (una vez por tarea; «Rigor, no parches» en `CLAUDE.md`).
   3. `test-breaker` intenta romperlo, y otra vez el ciclo sobre sus hallazgos.
-  4. `make verify` en Docker.
-  5. Aprobación de `code-reviewer`.
-  6. Documentación con `doc-writer`.
+  4. Documentación con `doc-writer` (antes de `verify`, porque `check:docs` la exige).
+  5. `make verify` en Docker.
+  6. Aprobación de `code-reviewer`.
   7. Entrada en `documentation/PROGRESS.md`.
   8. Fallas a la tabla de este archivo y lecciones a `CLAUDE.md` (memoria viva).
 - Si encontrás una ambigüedad, no la resuelvas en silencio: `/speckit-clarify` y registrala en `documentation/DECISIONS.md`.

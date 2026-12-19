@@ -17,8 +17,11 @@ Implementar el `SecretVault` (almacén de claves del SO + contraseña maestra; N
 
 ## Verificación de la constitución
 
+*Verificada contra la constitución 1.10.1 (Arts. I–XIX).*
+
 | Principio | Estado |
 |---|---|
+| II. Arquitectura limpia y módulos genéricos (`lib`, 1.10.1) | ✅ El almacén de claves del SO vive en el shell Rust; `core` lo usa por el puerto `ShellChannel` implementado en `infrastructure` (Adapter donde corre la tecnología). Lo genérico que surja (p. ej. redacción de secretos) va en `src/backend/lib/` y no importa capas |
 | V. Seguridad por defecto | ✅ |
 | VII. Producción | ✅ confirmación reforzada |
 | XI. UX segura | ✅ NC-003.1 resuelta: se escribe el nombre exacto de la base destino; en producción destructiva, además se mantiene 3 s (ver `spec.md`) |

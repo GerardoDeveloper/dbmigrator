@@ -4,7 +4,7 @@ description: "Lista de tareas de la feature 007 — Motor de migración"
 
 # Tareas: Motor de migración
 
-**Prerrequisitos**: 001, 002, 004, 006. **Origen**: Fases 6–8, 11 y 12 de §18 (el orden original tiene incoherencias, ver NC-007.7). Pruebas primero.
+**Prerrequisitos**: 001, 002, 004, 006; y **008** solo para T030 (el digest L1 de `BatchReconciler` depende de 008 T010, reauditoría 2026-12-19, hallazgo 24). **Origen**: Fases 6–8, 11 y 12 de §18 (el orden original tiene incoherencias, ver NC-007.7). Pruebas primero.
 **Rutas**: según §5; lo que no figura en §5 está marcado «(propuesto)». Etapa 4 de `documentation/ROADMAP.md`.
 
 ## Fase 1: Preparación
@@ -29,7 +29,7 @@ description: "Lista de tareas de la feature 007 — Motor de migración"
 ## Fase 3: Historia 1 — Pipeline con memoria constante (P1)
 - [ ] T006 [P] [US1] Property-based del chunker (rangos disjuntos y completos) en `tests/unit/` (propuesto: `application/chunker.test.ts`)
 - [ ] T007 [P] [US1] Test de bench/caos: memoria constante con 10× filas en `tests/bench/memory.bench.ts`
-- [ ] T008 [US1] Implementar planificador de chunks y pipeline con *backpressure* en `src/backend/application/pipeline/` y `src/backend/engine-host/worker-pool/`
+- [ ] T008 [US1] Implementar planificador de chunks y pipeline con *backpressure* en `src/backend/application/pipeline/` y `src/backend/engine-host/worker-pool/`. **Reparto con `lib`** (Art. II, 015 FR-042; reauditoría 2026-12-19, hallazgo 9): la parte genérica —cola acotada con *backpressure* y créditos— va en `src/backend/lib/pipeline/`, y el *token bucket* en `src/backend/lib/rate-limit/`, sin conocer motores, planes ni tablas, con sus pruebas y su `README.md`; `application/pipeline/` las **compone** (chunker keyset, conversión, escritor) y no las reimplementa. Ningún código de esos módulos antes de que 015 T033a (TS) esté activo
 - [ ] T009 [US1] Estrategia para tablas sin PK (§9.3)
 
 **Salida**: SC-001 (memoria constante con 10× filas).
@@ -85,14 +85,25 @@ description: "Lista de tareas de la feature 007 — Motor de migración"
 
 ## Reconciliación de `commit_uncertain` (NC-007.12)
 
-- [ ] T028 [P] [US2] Tests primero del ledger `dbm_batch_ledger`: creación en el esquema destino con `quoteIdent`, columnas de NC-007.12 y fila insertada en la misma transacción que las filas del lote (rollback de ambas si falla). Contract test común a todos los plugins transaccionales.
-- [ ] T029 [US2] Implementar creación y alta del ledger en el escritor (`src/backend/application/pipeline/`, puerto en `application/ports/`), registrado como objeto auxiliar en `ddl_statement`; visible en Revisión y en la confirmación del perfil «Seguro para producción»; baja al final solo sin lotes inciertos y con validación terminada (si no, se conserva).
-- [ ] T030 [US2] Implementar `BatchReconciler` (Strategy: ledger | evidencia por conteo y digest L1) en `src/backend/application/use-cases/execution/`: consulta por `idempotency_key`; sin ledger compara conteo y digest del rango; rango vacío solo cuenta como «no confirmado» si la estrategia escribe en tabla o *staging* creado por este Run; el resto → `manual_intervention_required`; tablas sin clave → `manual_intervention_required` o recarga (NC-008.4). Sin reenvío fuera de una reanudación iniciada por el operador.
-- [ ] T031 [P] [US2] Tests del respaldo sin ledger con motores no transaccionales (MyISAM, MongoDB *standalone*, dBase/FoxPro): coincide, rango vacío con tabla del Run, rango vacío con tabla preexistente y rango parcial.
-- [ ] T032 [P] [US2] Test de inyección de fallas por motor (`test-hardened`, Toxiproxy): cortar la conexión **después de enviado el `COMMIT` y antes de la respuesta**, con la transacción efectivamente confirmada y con ella revertida; en PostgreSQL, SQL Server, Oracle, MySQL/MariaDB InnoDB, SQLite y MongoDB con réplica. Verifica cero duplicados, cero pérdidas y que el lote nunca se reenvía en la misma ejecución.
+- [ ] T028 [P] [US2] Tests primero del ledger `_dbm_batch_ledger`: creación en el esquema destino con `quoteIdent`, columnas de NC-007.12 y fila insertada en la misma transacción que las filas del lote (rollback de ambas si falla). Contract test común a todos los plugins transaccionales.
+- [ ] T029 [US2] Implementar la creación del ledger en `engine` (`src/backend/application/pipeline/`, puerto en `application/ports/`): `engine` crea la tabla `_dbm_batch_ledger` como objeto auxiliar en `ddl_statement` y arma el `ledger_write` (T035); el alta de cada fila la ejecuta el escritor (TS) o el sidecar (Go/Java) dentro de la misma transacción del lote, según NC-011.7; visible en Revisión y en la confirmación del perfil «Seguro para producción»; baja al final solo sin lotes inciertos y con validación terminada (si no, se conserva).
+- [ ] T030 [US2] **Se ejecuta en la Etapa 5** (depende de 008 T010, digest L1; hallazgo 24). Implementar `BatchReconciler` (Strategy: ledger | evidencia por conteo y digest L1) en `src/backend/application/use-cases/execution/`: consulta por `idempotency_key`; sin ledger compara conteo y digest del rango; rango vacío solo cuenta como «no confirmado» si la estrategia escribe en tabla o *staging* creado por este Run; el resto → `manual_intervention_required`; tablas sin clave → `manual_intervention_required` o recarga (NC-008.4). Sin reenvío fuera de una reanudación iniciada por el operador.
+- [ ] T031 [P] [US2] **Se ejecuta en la Etapa 10** (MongoDB y dBase llegan en esa etapa; hallazgo 24). Tests del respaldo sin ledger con motores no transaccionales (MyISAM, MongoDB *standalone*, dBase/FoxPro): coincide, rango vacío con tabla del Run, rango vacío con tabla preexistente y rango parcial.
+- [ ] T032 [P] [US2] **Se ejecuta en la Etapa 10** para MongoDB con réplica (los demás motores, en su etapa; hallazgo 24). Test de inyección de fallas por motor (`test-hardened`, Toxiproxy): cortar la conexión **después de enviado el `COMMIT` y antes de la respuesta**, con la transacción efectivamente confirmada y con ella revertida; en PostgreSQL, SQL Server, Oracle, MySQL/MariaDB InnoDB, SQLite y MongoDB con réplica. Verifica cero duplicados, cero pérdidas y que el lote nunca se reenvía en la misma ejecución.
 - [ ] T033 [US2] Test E2E de reanudación: con un lote incierto probado como no confirmado, el operador reanuda y el lote se reenvía una sola vez; con evidencia insuficiente el Run queda `manual_intervention_required`. Cierra FR-017 y los escenarios 4 a 6 de la historia 2.
 
 **Salida**: FR-017 demostrado por T028–T033 con fallas inyectadas en cada motor transaccional; ningún lote incierto se reenvía sin reanudación explícita.
+
+## Reauditoría 2026-12-19 (NC-007.13 a NC-007.17)
+
+- [ ] T034 [P] [US2] Tests primero: `CommitState` y escritura del ledger por el protocolo (NC-011.7, tareas 011 T033 y T034): la parada con un lote `sent_unacked` termina `commit_uncertain` por la transición `cancelling → commit_uncertain` (NC-007.14); el grafo de T001 rechaza cualquier otra. Cierra T001 y T004 con la transición nueva.
+- [ ] T035 [US2] Armar el `ledger_write` en `engine` con el dialecto (tabla `_dbm_batch_ledger`, columnas y valores por parámetros, `quoteIdent` sobre la lista blanca) y adjuntar el bloque `batch{…}` a cada `WriteBatch` y `CopyChunk`; crear el ledger o reutilizarlo si existe (NC-007.16). Reemplaza el alta del ledger «en el escritor» de T029 donde esa tarea habla de la ejecución: el sidecar no decide nada.
+- [ ] T036 [P] [US2] Tests de NC-007.15: clasificación `transactionalWrites` por motor (tabla de NC-007.15), Excel con archivo temporal y renombrado, lotes de MongoDB acotados por `MONGO_TXN_MAX_BYTES` y `MONGO_TXN_MAX_MS`, y reanudación de un lote `partial` en un motor `none` (borrar por clave del rango y recargar; sin PK o clave única → `manual_intervention_required`).
+- [ ] T037 [US2] Implementar NC-007.15 y NC-007.16 en `BatchReconciler` (T030): elección por `transactionalWrites` y `supportsLedger`, respaldo por conjunto de claves cuando las colaciones difieren, reemplazo idempotente por clave, y el chequeo de permiso del ledger en el preflight (advertencia y aceptación explícita en no-producción; bloqueo y exportación del DDL en producción). Depende de T030 y de 004 T021 (NC-004.11).
+- [ ] T038 [P] Tests de NC-007.13 y NC-007.17: definición de «estrategia destructiva» (cada estrategia clasificada; `append` no) y, con `targetMode: existing`, las tablas emparejadas saltean `schema`, `constraints_indexes`, `sequences` y `programmable_objects` sin resincronizar identity ni secuencias.
+- [ ] T039 [US2] Implementar NC-007.13, NC-007.14 (sin reanudación automática de estados inciertos) y NC-007.17 en `application/use-cases/execution/` y `application/preflight/`. Coordina con 006 (NC-006.7 y NC-006.8) y 009 (NC-009.7).
+
+**Salida**: NC-007.13 a NC-007.17 demostradas por T034–T038; ninguna reanudación automática sobre un estado incierto.
 
 ## Dependencias
 US1 → US2 → US3 → (US5, US4) → US6 → US7. NC-007.1, NC-007.5 y NC-002.3 bloquean la implementación de T004, T014 y T005 respectivamente.

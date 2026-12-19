@@ -1,131 +1,131 @@
-# Feature Specification: [FEATURE NAME]
+# Especificación de Feature: [NOMBRE DE LA FEATURE]
 
-**Feature Branch**: `[###-feature-name]`
+**Rama de feature**: `[###-nombre-de-la-feature]`
 
-**Created**: [DATE]
+**Creada**: [FECHA]
 
-**Status**: Draft
+**Estado**: Borrador
 
-**Input**: User description: "$ARGUMENTS"
+**Entrada**: descripción del usuario: "$ARGUMENTS"
 
-## User Scenarios & Testing *(mandatory)*
+## Escenarios de usuario y pruebas *(obligatorio)*
 
 <!--
-  IMPORTANT: User stories should be PRIORITIZED as user journeys ordered by importance.
-  Each user story/journey must be INDEPENDENTLY TESTABLE - meaning if you implement just ONE of them,
-  you should still have a viable MVP (Minimum Viable Product) that delivers value.
+  IMPORTANTE: las historias de usuario deben PRIORIZARSE como recorridos ordenados por importancia.
+  Cada historia o recorrido debe poder PROBARSE DE FORMA INDEPENDIENTE: si implementás solo UNA de ellas,
+  igual tenés un MVP (Producto Mínimo Viable) que entrega valor.
 
-  Assign priorities (P1, P2, P3, etc.) to each story, where P1 is the most critical.
-  Think of each story as a standalone slice of functionality that can be:
-  - Developed independently
-  - Tested independently
-  - Deployed independently
-  - Demonstrated to users independently
+  Asigná prioridades (P1, P2, P3, etc.) a cada historia, donde P1 es la más crítica.
+  Pensá cada historia como una porción de funcionalidad autónoma que se puede:
+  - Desarrollar de forma independiente
+  - Probar de forma independiente
+  - Desplegar de forma independiente
+  - Mostrar a los usuarios de forma independiente
 -->
 
-### User Story 1 - [Brief Title] (Priority: P1)
+### Historia de usuario 1 - [Título breve] (Prioridad: P1)
 
-[Describe this user journey in plain language]
+[Describí este recorrido de usuario en lenguaje llano]
 
-**Why this priority**: [Explain the value and why it has this priority level]
+**Por qué esta prioridad**: [Explicá el valor y por qué tiene este nivel de prioridad]
 
-**Independent Test**: [Describe how this can be tested independently - e.g., "Can be fully tested by [specific action] and delivers [specific value]"]
+**Prueba independiente**: [Describí cómo se puede probar por separado, por ejemplo: «Se prueba por completo con [acción concreta] y entrega [valor concreto]»]
 
-**Acceptance Scenarios**:
+**Escenarios de aceptación**:
 
-1. **Given** [initial state], **When** [action], **Then** [expected outcome]
-2. **Given** [initial state], **When** [action], **Then** [expected outcome]
+1. **Dado** [estado inicial], **cuando** [acción], **entonces** [resultado esperado]
+2. **Dado** [estado inicial], **cuando** [acción], **entonces** [resultado esperado]
 
 ---
 
-### User Story 2 - [Brief Title] (Priority: P2)
+### Historia de usuario 2 - [Título breve] (Prioridad: P2)
 
-[Describe this user journey in plain language]
+[Describí este recorrido de usuario en lenguaje llano]
 
-**Why this priority**: [Explain the value and why it has this priority level]
+**Por qué esta prioridad**: [Explicá el valor y por qué tiene este nivel de prioridad]
 
-**Independent Test**: [Describe how this can be tested independently]
+**Prueba independiente**: [Describí cómo se puede probar por separado]
 
-**Acceptance Scenarios**:
+**Escenarios de aceptación**:
 
-1. **Given** [initial state], **When** [action], **Then** [expected outcome]
-
----
-
-### User Story 3 - [Brief Title] (Priority: P3)
-
-[Describe this user journey in plain language]
-
-**Why this priority**: [Explain the value and why it has this priority level]
-
-**Independent Test**: [Describe how this can be tested independently]
-
-**Acceptance Scenarios**:
-
-1. **Given** [initial state], **When** [action], **Then** [expected outcome]
+1. **Dado** [estado inicial], **cuando** [acción], **entonces** [resultado esperado]
 
 ---
 
-[Add more user stories as needed, each with an assigned priority]
+### Historia de usuario 3 - [Título breve] (Prioridad: P3)
 
-### Edge Cases
+[Describí este recorrido de usuario en lenguaje llano]
 
-<!--
-  ACTION REQUIRED: The content in this section represents placeholders.
-  Fill them out with the right edge cases.
--->
+**Por qué esta prioridad**: [Explicá el valor y por qué tiene este nivel de prioridad]
 
-- What happens when [boundary condition]?
-- How does system handle [error scenario]?
+**Prueba independiente**: [Describí cómo se puede probar por separado]
 
-## Requirements *(mandatory)*
+**Escenarios de aceptación**:
 
-<!--
-  ACTION REQUIRED: The content in this section represents placeholders.
-  Fill them out with the right functional requirements.
--->
+1. **Dado** [estado inicial], **cuando** [acción], **entonces** [resultado esperado]
 
-### Functional Requirements
+---
 
-- **FR-001**: System MUST [specific capability, e.g., "allow users to create accounts"]
-- **FR-002**: System MUST [specific capability, e.g., "validate email addresses"]
-- **FR-003**: Users MUST be able to [key interaction, e.g., "reset their password"]
-- **FR-004**: System MUST [data requirement, e.g., "persist user preferences"]
-- **FR-005**: System MUST [behavior, e.g., "log all security events"]
+[Agregá más historias de usuario según haga falta, cada una con su prioridad]
 
-*Example of marking unclear requirements:*
-
-- **FR-006**: System MUST authenticate users via [NEEDS CLARIFICATION: auth method not specified - email/password, SSO, OAuth?]
-- **FR-007**: System MUST retain user data for [NEEDS CLARIFICATION: retention period not specified]
-
-### Key Entities *(include if feature involves data)*
-
-- **[Entity 1]**: [What it represents, key attributes without implementation]
-- **[Entity 2]**: [What it represents, relationships to other entities]
-
-## Success Criteria *(mandatory)*
+### Casos límite
 
 <!--
-  ACTION REQUIRED: Define measurable success criteria.
-  These must be technology-agnostic and measurable.
+  ACCIÓN REQUERIDA: el contenido de esta sección son marcadores de posición.
+  Completalo con los casos límite que correspondan.
 -->
 
-### Measurable Outcomes
+- ¿Qué pasa cuando [condición límite]?
+- ¿Cómo maneja el sistema [escenario de error]?
 
-- **SC-001**: [Measurable metric, e.g., "Users can complete account creation in under 2 minutes"]
-- **SC-002**: [Measurable metric, e.g., "System handles 1000 concurrent users without degradation"]
-- **SC-003**: [User satisfaction metric, e.g., "90% of users successfully complete primary task on first attempt"]
-- **SC-004**: [Business metric, e.g., "Reduce support tickets related to [X] by 50%"]
-
-## Assumptions
+## Requisitos *(obligatorio)*
 
 <!--
-  ACTION REQUIRED: The content in this section represents placeholders.
-  Fill them out with the right assumptions based on reasonable defaults
-  chosen when the feature description did not specify certain details.
+  ACCIÓN REQUERIDA: el contenido de esta sección son marcadores de posición.
+  Completalo con los requisitos funcionales que correspondan.
 -->
 
-- [Assumption about target users, e.g., "Users have stable internet connectivity"]
-- [Assumption about scope boundaries, e.g., "Mobile support is out of scope for v1"]
-- [Assumption about data/environment, e.g., "Existing authentication system will be reused"]
-- [Dependency on existing system/service, e.g., "Requires access to the existing user profile API"]
+### Requisitos funcionales
+
+- **FR-001**: El sistema DEBE [capacidad concreta, por ejemplo: «permitir a los usuarios crear cuentas»]
+- **FR-002**: El sistema DEBE [capacidad concreta, por ejemplo: «validar direcciones de email»]
+- **FR-003**: Los usuarios DEBEN poder [interacción clave, por ejemplo: «restablecer su contraseña»]
+- **FR-004**: El sistema DEBE [requisito de datos, por ejemplo: «persistir las preferencias del usuario»]
+- **FR-005**: El sistema DEBE [comportamiento, por ejemplo: «registrar todos los eventos de seguridad»]
+
+*Ejemplo de cómo marcar requisitos poco claros (el marcador `NEEDS CLARIFICATION` se deja en inglés porque lo buscan las skills de Spec-kit):*
+
+- **FR-006**: El sistema DEBE autenticar a los usuarios mediante [NEEDS CLARIFICATION: método de autenticación sin especificar: ¿email y contraseña, SSO, OAuth?]
+- **FR-007**: El sistema DEBE conservar los datos del usuario durante [NEEDS CLARIFICATION: período de retención sin especificar]
+
+### Entidades clave *(incluir si la feature maneja datos)*
+
+- **[Entidad 1]**: [Qué representa, atributos clave sin detalles de implementación]
+- **[Entidad 2]**: [Qué representa, relaciones con otras entidades]
+
+## Criterios de éxito *(obligatorio)*
+
+<!--
+  ACCIÓN REQUERIDA: definí criterios de éxito medibles.
+  Deben ser independientes de la tecnología y medibles.
+-->
+
+### Resultados medibles
+
+- **SC-001**: [Métrica medible, por ejemplo: «Los usuarios completan la creación de una cuenta en menos de 2 minutos»]
+- **SC-002**: [Métrica medible, por ejemplo: «El sistema soporta 1000 usuarios concurrentes sin degradarse»]
+- **SC-003**: [Métrica de satisfacción, por ejemplo: «El 90 % de los usuarios completa la tarea principal al primer intento»]
+- **SC-004**: [Métrica de negocio, por ejemplo: «Reducir en un 50 % los tickets de soporte relacionados con [X]»]
+
+## Supuestos
+
+<!--
+  ACCIÓN REQUERIDA: el contenido de esta sección son marcadores de posición.
+  Completalo con los supuestos basados en valores razonables por defecto,
+  elegidos cuando la descripción de la feature no especificaba ciertos detalles.
+-->
+
+- [Supuesto sobre los usuarios destino, por ejemplo: «Los usuarios tienen conexión a internet estable»]
+- [Supuesto sobre los límites del alcance, por ejemplo: «El soporte móvil queda fuera de la v1»]
+- [Supuesto sobre los datos o el entorno, por ejemplo: «Se reutiliza el sistema de autenticación existente»]
+- [Dependencia de un sistema o servicio existente, por ejemplo: «Requiere acceso a la API de perfiles de usuario existente»]

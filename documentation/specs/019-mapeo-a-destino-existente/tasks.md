@@ -3,9 +3,9 @@
 **Entrada**: `spec.md`, `plan.md`, `quickstart.md` · **Prerrequisitos** (según `documentation/ROADMAP.md`, Etapa 12): Etapas 5 y 6 cerradas (006, 007, 008 y la UI de 010) y 004. Es la **segunda** de las cuatro features de la Etapa 12 (018 → 019 → 016 → 017): reutiliza `ObjectPair` de 018 (T004 de 018) y 016 guarda y valida los pares en sus plantillas y su CLI. Puede correr en paralelo con las Etapas 7 a 10.
 
 ## Fase 0: Decisiones — inicio de la feature
-- [ ] T001 Registrar NC-019.1 a NC-019.11 (resueltas; NC-019.3 ratificada por Gerardo el 2026-12-19, las demás pendientes de ratificar) y ADR-0024 en `documentation/DECISIONS.md`.
+- [ ] T001 Registrar NC-019.1 a NC-019.14 (NC-019.12 a NC-019.14 vienen de la reauditoría del 2026-12-19; resueltas; NC-019.3 ratificada por Gerardo el 2026-12-19, las demás pendientes de ratificar) y ADR-0024 en `documentation/DECISIONS.md`.
 - [ ] T002 Confirmar tres contratos: con 018, el lugar neutral de `ObjectPair` y que el comparador acepta los pares de un plan; con 016, el formato de los pares dentro de una plantilla (por nombre) y que la CLI trata un par `suggested` como entrada inválida; con 017, que sigue en `derived` (sin mapeo a destino existente).
-- [ ] T003 Enmiendas por `/speckit-clarify`: **006** (renombrado como elección entre lo existente, estrategias recortadas y `append` por defecto en este modo, `targetMode`), **007** (huella de esquema también del destino emparejado, `TARGET_SCHEMA_CHANGED`, NC-007.12 caso 5 en tablas preexistentes) y **008** (integridad con datos previos en el destino, NC-019.11). Si Gerardo elige reconocer `LOSSY` en la tarjeta, se ajusta NC-019.3 acá.
+- [x] T003 *(Hecha: las enmiendas a 006, 007 y 008 quedaron escritas como NC-006.7, NC-007.17 y NC-008.8 en la reauditoría del 2026-12-19; NC-019.3 ratificada por Gerardo, nada queda pendiente de la tarjeta de decisión.)* Enmiendas por `/speckit-clarify`: **006** (renombrado como elección entre lo existente, estrategias recortadas y `append` por defecto en este modo, `targetMode`), **007** (huella de esquema también del destino emparejado, `TARGET_SCHEMA_CHANGED`, NC-007.12 caso 5 en tablas preexistentes) y **008** (integridad con datos previos en el destino, NC-019.11). NC-019.3 ya está ratificada: `LOSSY` bloquea.
 - [ ] T004 Verificar con el contrato de 004 que cada plugin lleva el tipo nativo **introspeccionado** a su tipo canónico (004 FR-004) con largo, precisión, escala y nulabilidad, y que la matriz de fidelidad cubre la contención entre tipos de la misma familia. Si falta, abrir una tarea en 004 y no avanzar la Fase 2.
 
 ## Fase 1: Dominio, puertos y módulo genérico — base de todo
@@ -27,7 +27,7 @@
 ## Fase 3: Columnas sin pareja y estrategias (US4) — P1
 - [ ] T013 Reglas de columnas sin pareja: origen sin pareja → omitida con advertencia; destino sin pareja → debe aceptar `NULL`, tener `DEFAULT`, ser *identity*/autogenerada o calculada; si no, bloquea el plan con el nombre de la columna (FR-009).
 - [ ] T014 Columnas *identity* y calculadas del destino: no se eligen como destino salvo la *capability* `writableGeneratedColumns`; con ella, se permite y se avisa en Revisión que el DBA ajusta secuencias (FR-010).
-- [ ] T015 Estrategias del modo: solo `append`, `upsert` y `truncate_and_load`, por defecto `append`; las otras tres no se ofrecen. `truncate_and_load` con confirmación reforzada de 006 Historia 4 y en rojo en Revisión (FR-011, FR-013).
+- [ ] T015 Estrategias del modo: solo `append`, `upsert` y `truncate_and_load`, por defecto `append`; las otras tres no se ofrecen. `truncate_and_load` y `upsert` con confirmación reforzada de 006 Historia 4, en rojo en Revisión, y con backup verificado, escrituras congeladas (bloqueo de tabla donde el motor lo soporta o confirmación tipada de que el otro sistema está detenido) y lo de 009 en producción (FR-011, FR-013, NC-019.12).
 - [ ] T016 `upsert`: la clave de conflicto debe estar emparejada con una PK o única del destino con el mismo conjunto de columnas; si no, no se ofrece y se explica (FR-012).
 - [ ] T017 Escritura con los nombres del destino: verificar que `BulkWriter` y `Upserter` usen la lista de columnas destino de cada par y que el orden de carga use las FK del destino real. Ningún DDL de estructura sobre tablas emparejadas; las tablas auxiliares del Run (ledger) siguen sus reglas (FR-014).
 - [ ] T018 Pruebas de la fase: **el registro de sentencias no tiene ningún `CREATE`, `ALTER` ni `DROP` sobre las tablas emparejadas** (SC-004); destino `NOT NULL` sin `DEFAULT` bloquea; `identity` sin la *capability* se rechaza; `upsert` sin clave emparejada no se ofrece; `truncate_and_load` pide la frase. En `test-hardened`.
@@ -36,7 +36,7 @@
 
 ## Fase 4: Plan, hash, revalidación, integridad y reporte (US5) — P2
 - [ ] T019 Plan: `targetMode`, `target` y `pairOrigin` entran al `previewHash` junto con la huella del destino de cada tabla emparejada; `planSchemaVersion` + 1 (valor actual a leer del código) con lectura de planes viejos como `derived`; un plan con pares `suggested` no se confirma (FR-016, NC-019.7, NC-019.8).
-- [ ] T020 Integridad por pares (008): L0 y digests comparan por los pares y solo sobre lo cargado; `rowsBefore` guardado en el preflight; reglas por estrategia de NC-019.11; sin clave → `verified_with_warnings`. **Bloqueada por T003.**
+- [ ] T020 Integridad por pares (008): L0 y digests comparan por los pares y solo sobre lo cargado; `rowsBefore` guardado en el preflight; reglas por estrategia de NC-019.11 y NC-019.13 (conjunto de claves del ledger; con `truncate_and_load` vale el conteo total); sin clave → `verified_with_warnings`. **Bloqueada por T003.**
 - [ ] T021 Revalidación: el preflight de 007 reintrospecciona el destino y rechaza con `PLAN_CHANGED` (motivo `target_schema_changed`); antes de cada tabla se recalcula su huella y, si cambió, se detiene con `TARGET_SCHEMA_CHANGED` mostrando la diferencia (FR-017). Sin reintento automático.
 - [ ] T022 Reporte de 002: sección con los pares (origen y destino, quién y cuándo confirmó), columnas sin pareja y avisos, en HTML, PDF y JSON con `reportSchemaVersion` (FR-019).
 - [ ] T023 Pruebas de la fase: renombrar una columna emparejada entre Revisión y preflight → `PLAN_CHANGED` en el 100 % (SC-005); alteración durante el Run → solo esa tabla se detiene; plan viejo sin `targetMode` se lee como `derived`; con el check apagado la suite de 006/007 pasa sin cambios y el plan es equivalente (SC-001); **propiedad**: aceptado el par y cargado con `truncate_and_load`, 008 da `verified` en todos los pares de la matriz (SC-006).
@@ -52,9 +52,9 @@
 **Salida**: recorrido completo en la UI, con `axe-core` limpio.
 
 ## Fase 6: Plantillas y CLI (US6) — P2
-- [ ] T028 Plantillas de 016: guardar los pares por nombre y el modo; al instanciar, reintrospeccionar y revalidar cada par; un par sin resolver impide confirmar (FR-021).
-- [ ] T029 CLI de 016: `plan validate` y `plan preview` entienden `targetMode: existing`; un par `suggested` es entrada inválida (código 40 de la tabla de 016); la CLI nunca confirma sugerencias.
-- [ ] T030 Pruebas de la fase: plantilla exportada, importada e instanciada produce el mismo `previewHash` con el mismo destino (como 016 SC-008); par roto → sin confirmar; CLI con sugerencias → entrada inválida (SC-003).
+- [ ] T028 Movida a 016 T068 (plantillas con pares por nombre y modo, revalidados al instanciar; FR-021). 019 deja el formato de los pares listo para que 016 lo use.
+- [ ] T029 Movida a 016 T069 (CLI: `targetMode: existing`, par `suggested` = entrada inválida, la CLI nunca confirma sugerencias).
+- [ ] T030 Pruebas de la fase: plantilla exportada, importada e instanciada produce el mismo `previewHash` con el mismo destino (como 016 SC-008); par roto → sin confirmar; CLI con sugerencias → entrada inválida (SC-003). Se ejecutan cuando 016 T068 y T069 existen.
 
 **Salida**: historia 6 demostrada; SC-003 en verde.
 
@@ -66,4 +66,4 @@
 **Salida**: SC-001 a SC-007 demostrados y `make verify` en verde con la salida registrada en `documentation/PROGRESS.md`.
 
 ## Dependencias
-Fase 0 → Fase 1 → Fase 2 → Fase 3 → Fase 4 (T020 espera a T003) → Fase 5 → Fase 6. La Fase 5 puede arrancar con T024 y T025 apenas termine la Fase 1 (los componentes son agnósticos). T004 bloquea la Fase 2. T005 espera a 018 T004. T031 a T033 acompañan a cada fase. 016 consume T028 y T029, por eso esta feature va antes que 016 dentro de la Etapa 12.
+Fase 0 → Fase 1 → Fase 2 → Fase 3 → Fase 4 (T020 espera a T003) → Fase 5 → Fase 6. La Fase 5 puede arrancar con T024 y T025 apenas termine la Fase 1 (los componentes son agnósticos). T004 bloquea la Fase 2. T005 espera a 018 T004. T031 a T033 acompañan a cada fase. T028 y T029 pasaron a 016 (T068 y T069); esta feature va antes que 016 dentro de la Etapa 12 para que 016 las implemente al crear la CLI y las plantillas.

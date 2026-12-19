@@ -46,9 +46,12 @@ flowchart TD
   B2 --> R
 ```
 
-## Constitution Check
+## Verificación de la constitución
+Versión de referencia: constitución **1.10.1**. Se verifican el Art. II (módulos genéricos en `lib`) y el Art. XVIII (patrones).
+
 | Artículo / regla | Estado | Nota |
 |---|---|---|
+| II (1.10.x). Módulos genéricos y capas | ✅ | Las reglas del comparador y del estimador (clasificación, rangos, calibración) conocen el dominio y van en `domain`/`application`. Si algo se puede escribir sin conocerlo (una mediana o un percentil sobre una serie, por ejemplo), va en `lib` sin importar capas |
 | Origen siempre solo lectura | ✅ | Además el destino se abre de solo lectura en este modo (FR-001); prueba con usuarios sin permiso de escritura |
 | Seguridad: secretos solo en `core` | ✅ | La clave HMAC por comparación y las credenciales viajan como en 008 y 003 |
 | Privacidad de datos | ✅ | Valores ocultos por defecto, opt-in solo en reporte cifrado, nunca columnas sensibles (FR-008) |

@@ -5,7 +5,8 @@
 ## Reglas para todas las etapas
 
 - Una etapa se cierra solo con **todos** sus criterios de salida demostrados por pruebas y con la salida real de `make verify` registrada en `documentation/PROGRESS.md`.
-- En cada tarea: código con sus pruebas → **ciclo de autocorrección** (`/autocorregir`, hasta cero errores; una solución mediocre se descarta y se rehace desde la especificación, una sola vez por tarea: «Rigor, no parches») → `test-breaker` intenta romper el código, con el ciclo de autocorrección sobre sus hallazgos → `make verify` corre en Docker → `code-reviewer` aprueba → `doc-writer` o `doc-writer-arquitectura` documenta (constitución, flujo de desarrollo y Arts. XIII–XVIII; detalle en `CLAUDE.md` y 015 FR-029 a FR-034).
+- En cada tarea: código con sus pruebas → **ciclo de autocorrección** (`/autocorregir`, hasta cero errores; una solución mediocre se descarta y se rehace desde la especificación, una sola vez por tarea: «Rigor, no parches») → `test-breaker` intenta romper el código, con el ciclo de autocorrección sobre sus hallazgos → `doc-writer` o `doc-writer-arquitectura` documenta (antes de `verify`, porque `check:docs` exige la documentación de cada función) → `make verify` corre en Docker → `code-reviewer` aprueba (mismo orden que la constitución 1.8.1; constitución, flujo de desarrollo y Arts. XIII–XVIII; detalle en `CLAUDE.md` y 015 FR-029 a FR-034).
+- **Controles de `lib` por lenguaje** (Art. II; reauditoría 2026-12-19, hallazgo 10): ningún código entra en la `lib` de un lenguaje antes de su control. 015 T033 se parte en T033a (TS), T033b (Go), T033c (Java) y T033d (Rust); cada uno se cumple cuando aparece el primer manifiesto de su lenguaje (ver Etapa 1, Etapa 3 y Etapa 8).
 - **Metodología** (Art. XIX, constitución 1.8.0): las tareas de las etapas se construyen con SDD; los defectos que aparezcan se corrigen con ODD (prueba que reproduce el fallo, fix mínimo, mismas puertas, registro breve) salvo que crucen el criterio de corte, que los manda a SDD.
 - Las pruebas de migración corren en el perfil `test-hardened` (servidores configurados como en producción: TLS obligatorio, usuarios con mínimo privilegio, auditoría activa).
 - Cada etapa termina con un tag `vX.Y.Z` que pasa por el pipeline de release (`documentation/ci-cd.md`); la publicación la aprueba siempre una persona.
@@ -31,7 +32,7 @@ Resuelve lo que hoy es incierto antes de escribir código de producto.
 
 ## Etapa 1: fundación
 
-Features **001** (plataforma), **012** (shell Tauri y sidecars Node), **015** (calidad y Docker) y la base de la **010** (sistema de diseño), en este orden interno: 012 Fase 1 → 001 Fases 1–2 (Preparación y Fundacional, T001–T015) → 015 completa → 010 Fases 1–2 (T001–T005: i18n, tokens, tema y componentes base, de los que dependen las tareas de UI de 002, 003, 006, 007 y 009) → 012 Fases 2–3. `theme.ts` lo crean 001 T014 y 010 T004: **010 T004 es su dueña**; 001 T014 solo agrega layout base, recursos i18n y el manejador de errores, y consume ese tema.
+Features **001** (plataforma), **012** (shell Tauri y sidecars Node), **015** (calidad y Docker) y la base de la **010** (sistema de diseño), en este orden interno: 012 Fase 1 → 001 Fases 1–2 (Preparación y Fundacional, T001–T015) → 015 completa → 010 Fases 1–2 (T001–T005 y T016: i18n, tokens, tema, componentes base y T016, de los que dependen las tareas de UI de 002, 003, 006, 007 y 009) → 012 Fases 2–3. De 015 T033 la Etapa 1 exige solo **T033a** (control de `lib` en TS) y **T033d** (Rust, con 012 T001); **T033b** (Go) se cumple en la Etapa 3, con el primer código Go de producto (011), y **T033c** (Java) con 014 T004 (Etapa 8). `theme.ts` lo crean 001 T014 y 010 T004: **010 T004 es su dueña**; 001 T014 solo agrega layout base, recursos i18n y el manejador de errores, y consume ese tema.
 
 **Salida**: la app abre en Windows x64/ARM64 y Linux x64/ARM64; `core` y `engine` corren como sidecars supervisados; CSP, capacidades y entorno mínimo verificados; instaladores **sin firmar** salen del pipeline de release a un bucket de prueba (la firma Authenticode se verifica cuando se compre el certificado, antes del primer release público); mutación con umbral activo. La app abre desde `make dev` y desde un instalador sin firmar construido localmente (`make build-linux`).
 
@@ -49,13 +50,13 @@ Feature **004** (contrato `DialectPlugin`, mapeo de tipos; el plugin SQL Server,
 
 ## Etapa 4: SQL Server completo y motor de migración
 
-Features **005** (SQL Server 2008 en adelante, ahora en Go), **006** (plan, mapeo y revisión) y **007** (motor de migración), más las tareas de SQL Server que no entran en la Etapa 3: 004 T013 (plugin `mssql`) y 011 T014–T017 (ADR, paquete `mssql`, integración con 005, empaquetado) y T030 (autenticación integrada).
+Features **005** (SQL Server 2008 en adelante, ahora en Go), **006** (plan, mapeo y revisión) y **007** (motor de migración; sus T031 y T032 van en la Etapa 10 y su T030 en la Etapa 5, porque depende de 008 T010), más las tareas de SQL Server que no entran en la Etapa 3: 004 T013 (plugin `mssql`) y 011 T014–T017 (ADR, paquete `mssql`, integración con 005, empaquetado) y T030 (autenticación integrada).
 
 **Salida**: SQL Server 2008 a 2025 con autenticación SQL, Windows (SSPI) y Kerberos/NTLM; migración de punta a punta entre todos los motores de la Etapa 3 más SQL Server, con *staging-swap*, reanudación y la máquina de estados completa.
 
 ## Etapa 5: integridad y producción segura
 
-Features **008** (integridad de datos, digests L1/L2; lo que no se hizo en la Etapa 3) y **009** (producción segura: bloqueo del destino, backup, parada de emergencia, ventanas de mantenimiento, runbook de corte).
+Features **008** (integridad de datos, digests L1/L2; lo que no se hizo en la Etapa 3), **007 T030** (necesita 008 T010; 007 lista a 008 como prerrequisito de esa tarea) y **009** (producción segura: bloqueo del destino, backup, parada de emergencia, ventanas de mantenimiento, runbook de corte).
 
 **Salida**: verificación de integridad en todos los pares de motores; las pruebas de `test-hardened` cubren cortes, caídas de red y `commit_uncertain`.
 
@@ -91,7 +92,7 @@ De la 013 (T009–T011): **Firebird** y **SAP HANA** (`go-hdb`) en el sidecar Go
 
 ## Etapa 10: formatos de escritorio y MongoDB
 
-De la 013 (T012–T015): **Access** (UCanAccess/Jackcess, origen y destino; 014 T013), **Excel** (Apache POI; 014 T014), **dBase/FoxPro** (`.dbf` con memo y página de códigos; lenguaje según los gates de 011) y **MongoDB** (NC-004.6), que es **obligatorio**: el usuario decidió el sistema completo, sin MVP; lo cubren las tareas MongoDB de 013. Además, 002 T035 (TraceStore externo, NC-002.10), que necesita el `DdlDialect` de los plugins.
+De la 013 (T012–T015): **Access** (UCanAccess/Jackcess, origen y destino; 014 T013), **Excel** (Apache POI; 014 T014), **dBase/FoxPro** (`.dbf` con memo y página de códigos; lenguaje según los gates de 011) y **MongoDB** (NC-004.6), que es **obligatorio**: el usuario decidió el sistema completo, sin MVP; lo cubren las tareas MongoDB de 013. Además, **007 T031 y T032** (MongoDB y dBase: se ejecutan en esta etapa) y 002 T035 (TraceStore externo, NC-002.10), que necesita el `DdlDialect` de los plugins.
 
 **Salida**: migración de archivos a cualquier base y de vuelta donde el formato lo permita; MongoDB con su mapeo documental; el TraceStore externo pasa su suite. **Hito v2.2: sistema completo.**
 
@@ -101,12 +102,12 @@ De la 013 (T012–T015): **Access** (UCanAccess/Jackcess, origen y destino; 014 
 
 Cuatro features nuevas, en este orden interno:
 
-1. **018** (`documentation/specs/018-comparador-y-estimador/`): comparador de esquemas y datos sin migrar y estimador de tiempo y volumen. Va primero porque 017 usa su `ChunkDiffService` para detectar borrados y 016 integra el comando `compare`.
-2. **019** (`documentation/specs/019-mapeo-a-destino-existente/`): mapeo a un destino existente (check opt-in en el paso de mapeo: la persona elige tablas y columnas del origen y del destino real, 1:1, con tipos sin pérdida y solo `append`, `upsert` y `truncate_and_load`). Va segunda porque reutiliza `ObjectPair` de 018 y porque las plantillas y la CLI de 016 tienen que guardar y validar los pares desde el principio. Necesita 004, 006, 007, 008 y la UI de 010 (ya cubiertas por las Etapas 3 a 6). ADR: `documentation/adr/0024-mapeo-a-destino-existente.md`.
-3. **016** (`documentation/specs/016-cli-programacion-y-plantillas/`): CLI headless `dbmigrator-cli`, programación de corridas y plantillas de plan. Necesita un spike propio (que el binario arranque sin WebKitGTK y reutilice los *crates* del shell).
-4. **017** (`documentation/specs/017-migracion-incremental/`): migración incremental solo lectura (carga inicial, deltas y corte). Usa el comparador de 018 y puede programarse y correr desde la CLI de 016. ADR: `documentation/adr/0020-cli-headless-y-aprobacion-desatendida.md`, `0021-migracion-incremental-solo-lectura.md` y `0022-comparador-y-estimador.md`.
+1. **018** (`documentation/specs/018-comparador-y-estimador/`): comparador de esquemas y datos sin migrar y estimador de tiempo y volumen. Va primero porque 017 usa su `ChunkDiffService` para detectar borrados. Los comandos `compare` y `estimate` de la CLI son tareas de 016 (T065 y T066).
+2. **019** (`documentation/specs/019-mapeo-a-destino-existente/`): mapeo a un destino existente (check opt-in en el paso de mapeo: la persona elige tablas y columnas del origen y del destino real, 1:1, con tipos sin pérdida y solo `append`, `upsert` y `truncate_and_load`). Va segunda porque reutiliza `ObjectPair` de 018; las plantillas y la CLI de 016 guardan y validan los pares (019 T028 y T029 pasaron a 016 T068 y T069). Necesita 004, 006, 007, 008 y la UI de 010 (ya cubiertas por las Etapas 3 a 6). ADR: `documentation/adr/0024-mapeo-a-destino-existente.md`.
+3. **016** (`documentation/specs/016-cli-programacion-y-plantillas/`): CLI headless `dbmigrator-cli`, programación de corridas y plantillas de plan. Necesita un spike propio (que el binario arranque sin WebKitGTK y reutilice los *crates* propios de la app de `shell/app-crates/`). Implementa también las integraciones movidas (NC-016.15): `compare`, `estimate`, origen «desde plantilla» y pares de 019 en plantillas y CLI (T065 a T069). ADR: `documentation/adr/0020-cli-headless-y-aprobacion-desatendida.md`.
+4. **017** (`documentation/specs/017-migracion-incremental/`): migración incremental solo lectura (carga inicial, deltas y corte). Usa el comparador de 018 y puede programarse y correr desde la CLI de 016. ADR: `documentation/adr/0021-migracion-incremental-solo-lectura.md` (y `0022-comparador-y-estimador.md`, de 018). Orden definitivo de la etapa: **018 → 019 → 016 → 017** (NC-016.15).
 
-**Dependencias**: Etapas 5 y 6 cerradas (necesita 006, 007, 008, 009 y la UI). Puede correr **en paralelo con las Etapas 7 a 10**. El modo `log` de 017 de cada motor se entrega cuando ya existe su motor (Etapas 7 a 10); el modo `watermark` no espera a nadie.
+**Dependencias**: Etapas 5 y 6 cerradas (necesita 006, 007, 008, 009 y la UI). La CLI de 016 corre sobre `core` y los *crates* de la Etapa 1. Puede correr **en paralelo con las Etapas 7 a 10**. El modo `log` de 017 de cada motor se entrega cuando ya existe su motor (Etapas 7 a 10); el modo `watermark` no espera a nadie.
 
 **Salida**: comparar una migración recién validada da cero diferencias y el comparador no escribe en ningún lado con usuarios solo lectura (018); con el check apagado el plan es idéntico al de siempre y con el modo de destino existente no se ejecuta ningún DDL de estructura sobre las tablas emparejadas, un par con pérdida de tipo se bloquea y un cambio en el destino entre la Revisión y el preflight da `PLAN_CHANGED` (019); la CLI corre un plan guardado en un servidor Linux sin entorno gráfico y devuelve los códigos de salida fijos, y una programación fuera de lo acordado nunca arranca (016); una cadena de sincronización llega al corte con validación completa L1/L2 sin crear ni alterar nada en el origen (017); todo con pruebas en `test-hardened` y la salida real de `make verify` en `documentation/PROGRESS.md`.
 

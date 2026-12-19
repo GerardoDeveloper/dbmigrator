@@ -14,7 +14,8 @@ Primero se **verifica** (spikes de TLS y de empaquetado), luego se define el pro
 **Plataformas**: Windows 10 1809+/11/Server y Linux glibc ≥ 2.28, x64 y ARM64.
 **Restricciones**: Art. III (fidelidad), IV (memoria O(1)), V (secretos), IX (clean code + documentación), X (alcance exacto).
 
-## Verificación de la constitución (v1.10.0)
+## Verificación de la constitución (v1.10.1)
+Se verifica contra la versión 1.10.1 (reauditoría 2026-12-19, hallazgo 36); verifican Art. II (`lib`) y Art. XVIII abajo. El protocolo suma el lote, el ledger y `CommitState` (NC-011.7), sin lógica de negocio en el sidecar.
 - Art. II (1.10.0, módulos genéricos y agnósticos, ADR-0023): lo que el sidecar Go puede escribir sin conocer el dominio (tramas del protocolo, colas con *backpressure*, cancelación con `context.Context`, redacción de secretos) va en `src/backend/drivers/go/internal/lib/<módulo>/`, sin importar otros paquetes internos del sidecar; lo controla `depguard` (015 T033). ✔
 - Art. II: el corte control/data plane conserva la matriz §4.2 con la arista nueva `DriverTransport` (NC-011.3, resuelta). ✔
 - Art. V: secretos solo en `Connect`; limitación de borrado de memoria documentada. ✔

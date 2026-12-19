@@ -14,8 +14,11 @@ Consolidar el sistema de diseño, la accesibilidad, la i18n y las pantallas tran
 
 ## Verificación de la constitución
 
+*Verificada contra la constitución 1.10.1 (Arts. I–XIX).*
+
 | Principio | Estado |
 |---|---|
+| II. Arquitectura limpia y módulos genéricos (`lib`, 1.10.1) | ✅ El `renderer` solo importa `shared` y `tauri-bridge`; no importa `lib` (que es del backend). Los componentes agnósticos van en `shared-ui/`, no en `lib` |
 | XI. UX segura/accesible/i18n | ✅ NC-010.1 (resuelta) |
 | XVIII. Patrones de diseño (1.9.0) | ✅ Facade en `tauri-bridge.ts` (única entrada a `@tauri-apps/api`), Atomic Design en la UI (`shared-ui/` por niveles, agnóstico y `OnPush`; páginas en `features/<feature>/pages/` que conectan los stores; FR-011 y 015 FR-041) y estado reactivo propio de Angular; sin Strategy ni otro patrón agregado: la UI no tiene variantes de un algoritmo; Repository y Adapter no aplican a esta feature (no persiste ni integra tecnología externa fuera de `tauri-bridge.ts`) |
 | XIX. SDD/ODD (1.8.1) | ✅ Se construye por SDD; un defecto visual o de accesibilidad contra la spec va por ODD con una prueba que lo reproduce, y cambiar un canal IPC corta a SDD |

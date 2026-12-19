@@ -172,3 +172,17 @@
 - Qué se hizo: 019 (24 FR, 7 SC, 11 NC, 33 tareas). Check opcional en el paso de mapeo para emparejar tablas y columnas de origen con las de un destino que ya existe; Etapa 12 en orden 018 → 019 → 016 → 017.
 - Comandos (salida real, fuera del contenedor `dev`): `bash scripts/dev/check-speckit.sh` → «Spec-kit 1.5.1 instalado y adaptado a documentation/specs/», salida 0; `python3 scripts/dev/check-lessons.py` → «8 lección(es) en CLAUDE.md, formato y límites correctos», salida 0.
 - Pendiente: `make verify` en Docker (solo cambió documentación, L-001); respuesta de Gerardo a la regla de tipos (NC-019.3); ratificar ADR-0024 y las 11 NC; enmiendas a 006, 007 y 008 que pide la tarea T003 de 019 (ver «Contradicciones encontradas» de su `spec.md`).
+
+### 2026-12-19 · Reauditoría de la spec: 49 hallazgos corregidos (ADR-0025, constitución 1.10.1)
+- Etapa: 0 (especificación)
+- Pedido: Gerardo aprobó arreglar los 49 hallazgos de la reauditoría (Claude Doc «Reauditoría de la spec de DBMigrator por niveles») con la opción recomendada de cada uno.
+- Agente: principal (Opus) para el reparto, `scripts/dev/verify.sh`, `scripts/dev/check-frozen.sh`, `documentation/frozen-files.sha256` y registros · Documentó: `doc-writer-arquitectura` (tres grupos: integridad 002/004/006–009/011/013/014 y `supersede.md`; features 016–019, ADR-0020 a 0024, ROADMAP y ESTADO-VIGENTE; constitución 1.10.1, ADR-0023 y 0025, 001/003/005/010/012/015, `CLAUDE.md`, skills y plantillas) y `doc-writer` (cabos sueltos).
+- Código: `verify.sh` corre Gradle solo en la raíz de cada build (hallazgo 32) y suma el control de archivos congelados (hallazgo 12).
+- Tareas: 015 T009 y T019 marcadas hechas (los agentes `test-breaker`, `doc-writer` y `doc-writer-arquitectura` existen con su modelo); T007 queda parcial; 019 T003 hecha (NC-006.7, NC-007.17, NC-008.8).
+- Comandos (salida real, fuera del contenedor `dev`):
+  - `bash scripts/dev/check-frozen.sh` · salida 0 · `Archivos congelados intactos: 51`
+  - `bash scripts/dev/check-speckit.sh` · salida 0
+  - `python3 scripts/dev/check-lessons.py CLAUDE.md` · salida 0 · `check-lessons: 8 lección(es) en CLAUDE.md, formato y límites correctos`
+  - `bash -n scripts/dev/verify.sh` · salida 0; `run_gradle_roots` probado con un build de raíz y un subproyecto: corre solo `./a/jvm`, y sin builds avisa «omitido».
+- `make verify`: no corre en este entorno (sin Docker). shellcheck no está instalado acá: pendiente en la PC de Gerardo o en CI.
+- Pendiente: ratificar las 29 NC nuevas; confirmar el código 130 de la CLI (NC-016.10); medir 011 T035 (GODEBUG con Go 1.27.5).

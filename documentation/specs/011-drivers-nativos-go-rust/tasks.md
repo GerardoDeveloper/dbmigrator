@@ -60,6 +60,11 @@ Formato: `[ID] [P?] [Historia] descripción`. `[P]` = paralelizable. Cada tarea 
 
 **Salida**: NC-011.6 demostrada: un PR que rompe un gate de Go o de Rust no se puede fusionar; los gates de Java quedan declarados y se activan con la 014.
 
+## Reauditoría 2026-12-19 (NC-011.7, hallazgos 1 y 37)
+- [ ] T033 **Etapa 3**. Contrato del lote y del ledger en el protocolo (NC-011.7): bloque `batch{run_id, batch_id, idempotency_key, key_range, row_count, digest}` y `ledger_write` en `WriteBatch` y `CopyChunk`, y el mensaje `CommitState{batch_id, state}` en `driver.proto` (T005), con documentación de cada campo. Tests primero en la suite de conformidad (T008): «ledger y lote en la misma transacción» (se corta entre las filas y el ledger y no queda ninguno de los dos) y «`CommitState`» (`not_sent` → `sent_unacked` → `committed` o `rolled_back`, con la respuesta del `COMMIT` perdida). Los mismos casos corren contra el driver TS y contra Go.
+- [ ] T034 **Etapa 4**. Implementar en el sidecar Go la ejecución mecánica de `ledger_write` dentro de la transacción del lote y la emisión de `CommitState` al enviar el `COMMIT` y al recibir la respuesta (paquete `mssql` primero; después, cada motor Go según su etapa). El sidecar no decide nada: ejecuta la sentencia que arma `engine` (007 T035). **Salida**: T033 en verde contra SQL Server 2008 R2 en `test-hardened`.
+- [ ] T035 **Etapa 4, antes de cerrarla**. Volver a medir `GODEBUG=tlsrsakex` y `x509negativeserial` (L-005) con el toolchain fijado en `docker/dev/tools.lock` (Go 1.27.5) contra los motores legacy de la Etapa 4, y actualizar el ADR-0012 con el resultado (qué `GODEBUG` hace falta, si alguno ya no sirve y la fecha de la medición). **Salida**: ADR-0012 con la medición sobre Go 1.27.5.
+
 ## Pulido — Etapa 3
 - [ ] T022 `README.md` en cada directorio de motor y de sidecar enlazando su ADR.
 - [ ] T023 Validar `quickstart.md` y registrar la salida de `make verify` en `documentation/PROGRESS.md`.

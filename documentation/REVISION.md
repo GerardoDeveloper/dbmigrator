@@ -295,3 +295,8 @@ La lista consolidada está en `README.md`.
 
 - Pedido de Gerardo: SDD para el desarrollo desde cero y ODD para correcciones y bugs. Como ODD no es un estándar reconocido, el proyecto lo define: prueba que reproduce el fallo, fix mínimo, mismas puertas de calidad y registro breve; la spec sigue siendo la fuente de verdad; si el fix toca más de un módulo o cambia un contrato, pasa a SDD.
 - Constitución 1.8.0 (menor): Art. XIX nuevo y pasos 4 y 6 del flujo de desarrollo. 015 FR-038 y verificación del plan; punto de metodología en `code-review-checklist.md` y en `code-reviewer`; `CLAUDE.md`, `documentation/ESTADO-VIGENTE.md`, `documentation/ROADMAP.md`, `documentation/handoff.md` y `documentation/DECISIONS.md` actualizados. ADR-0018 por `doc-writer-arquitectura` (Sonnet).
+
+## 2026-12-19 — Enmienda 1.10.1 y correcciones de la reauditoría
+- Pedido de Gerardo: corregir con la opción recomendada los 49 hallazgos de la reauditoría (2 N0, 17 N1, 18 N2, 12 N3).
+- Constitución 1.10.1 (parche, aclaraciones): matriz con la fila `lib` en el texto, `Result<T,E>` en `shared`, Adapter donde corre su tecnología (`ShellChannel`), crates de la app en `shell/app-crates/`. ADR-0025.
+- NC nuevas en 002, 004, 006, 007, 008, 009, 011, 013, 016, 017, 018 y 019 (lista en `documentation/DECISIONS.md`); protocolo de drivers con ledger y `CommitState`; `CANONICAL_ENCODING.md` con reglas para conversiones con pérdida; ROADMAP con 015 T033 por lenguaje, 010 T016 en la Etapa 1, 007 T030 a T032 reubicadas y la Etapa 12 con las integraciones de CLI en 016; skills de Spec-kit con `supersede.md` y plantillas en es-AR; control `check-frozen` en `make verify`.

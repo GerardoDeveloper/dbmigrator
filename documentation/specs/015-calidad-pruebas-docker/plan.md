@@ -69,7 +69,7 @@ Orden: `doc-writer` documenta **antes** de `make verify`, porque la documentaci�
 
 Transversal: Semgrep o CodeQL, gitleaks (en `make verify`) y TruffleHog (en CI), Trivy, SBOM CycloneDX, Toxiproxy, Samba AD.
 
-## Constitution Check
+## Verificación de la constitución
 | Artículo | Estado |
 |---|---|
 | XIII a XIX (XIII a XVII nuevos en 1.6.0; XVIII en 1.7.0; XIX en 1.8.0) | Se crean con esta feature |
@@ -78,11 +78,11 @@ Transversal: Semgrep o CodeQL, gitleaks (en `make verify`) y TruffleHog (en CI),
 | Documentación por función con Java (1.6.2) | Cumple: `check:docs` cubre Javadoc (T008) |
 | XVIII. Patrones de diseño elegidos por el problema (1.7.0; Strategy cuando es pertinente, 1.7.1; Atomic Design en la UI, Repository y Adapter, 1.9.0) | Cumple: FR-037 lo implementa con la guía `patrones-de-diseno.md`, la lista de revisión y T029 (singletons globales en `check:forbidden` y linters); FR-041 y T032 verifican Atomic Design con `depcruise`, lint y control de pruebas por componente; Art. XIII ajustado: los patrones del catálogo no requieren ADR |
 | XIX. Metodología por tipo de cambio: SDD para construir, ODD para corregir (1.8.0) | Cumple: FR-038 la define y la lista de revisión la verifica; sin desvíos |
-| II. Arquitectura limpia: módulos genéricos y agnósticos en el backend (1.10.0) | Cumple: FR-042 y T033 verifican `lib` en los cuatro lenguajes con `depcruise`, `depguard`, ArchUnit, un control de crates y `check:forbidden`; ADR-0023 es el ADR que exige el Art. XIII para la carpeta nueva |
+| II. Arquitectura limpia: módulos genéricos y agnósticos en el backend (1.10.0) | Cumple: FR-042 y T033 (a–e, uno por lenguaje, cada uno al aparecer su primer manifiesto) verifican `lib` con `depcruise`, `depguard`, ArchUnit, un control de crates (solo `shell/crates/`) y `check:forbidden`; ADR-0023 es el ADR que exige el Art. XIII para la carpeta nueva |
 | IX (documentación por función) | Ajustado: comentarios en español de Argentina (reemplaza NC-011.2) |
 | VIII (pruebas primero) | Reforzado por XIV |
 
-Versión de la constitución verificada: **1.10.0** (`documentation/adr/0016-enmiendas-constitucion-1-6.md`, `documentation/adr/0017-patrones-de-diseno.md`, `documentation/adr/0018-metodologia-sdd-y-odd.md` y `documentation/adr/0023-modulos-genericos-backend.md`).
+Versión de la constitución verificada: **1.10.1** (`documentation/adr/0016-enmiendas-constitucion-1-6.md`, `documentation/adr/0017-patrones-de-diseno.md`, `documentation/adr/0018-metodologia-sdd-y-odd.md` y `documentation/adr/0023-modulos-genericos-backend.md`).
 
 ## Riesgos
 - **R-1**: Pruebas en el perfil endurecido son más lentas: paralelizar por motor y cachear imágenes.

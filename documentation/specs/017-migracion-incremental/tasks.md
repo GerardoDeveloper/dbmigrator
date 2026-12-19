@@ -1,9 +1,9 @@
 # Tareas: Migración incremental
 
-**Entrada**: `spec.md`, `plan.md` · **Prerrequisitos** (según `documentation/ROADMAP.md`, Etapa 12): Etapas 5 y 6 cerradas (006, 007, 008, 009 y la UI), y el **comparador de la feature 018** (se usa para los borrados). El modo `log` de cada motor se entrega cuando ese motor ya existe. Marco de decisión de la 011 vigente.
+**Entrada**: `spec.md`, `plan.md` · **Orden de la Etapa 12**: 018 → 019 → 016 → 017 · **Prerrequisitos** (según `documentation/ROADMAP.md`, Etapa 12): Etapas 5 y 6 cerradas (006, 007, 008, 009 y la UI), y el **comparador de la feature 018** (se usa para los borrados). El modo `log` de cada motor se entrega cuando ese motor ya existe. Marco de decisión de la 011 vigente.
 
 ## Fase 0: Decisiones y ADR por motor
-- [ ] T001 Registrar NC-017.1 a NC-017.8 (resueltas, pendientes de ratificar) en `documentation/DECISIONS.md`.
+- [ ] T001 Registrar NC-017.1 a NC-017.10 (resueltas, pendientes de ratificar; NC-017.9 y NC-017.10 vienen de la reauditoría del 2026-12-19) en `documentation/DECISIONS.md`.
 - [ ] T002 [P] ADR de driver `documentation/adr/drivers/sqlserver-change-tracking.md`: lector de CT/CDC con los gates de la 011 (hipótesis: driver Go del motor).
 - [ ] T003 [P] ADR de driver `documentation/adr/drivers/mysql-binlog.md` para MySQL/MariaDB (hipótesis: Go).
 - [ ] T004 [P] ADR de driver `documentation/adr/drivers/oracle-logminer.md` (según el driver del motor; confirmar qué hace en la sesión del origen, ver «Contradicciones» del spec).
@@ -15,9 +15,9 @@
 - [ ] T006 [P] Dominio `SyncChain`, `DeltaRun`, `ChangePosition` y sus transiciones, con pruebas de propiedades.
 - [ ] T007 [P] Puerto `ChangeSource` y tipos; esquemas Zod de `ChangePosition` (cadena opaca, sin `Number`).
 - [ ] T008 *Capability* `incrementalCapture` en el contrato de plugins (004) y *contract tests*.
-- [ ] T009 `WatermarkChangeSource` con margen de solapamiento y marca tomada del servidor de origen.
-- [ ] T010 Estrategia `delta_apply` (upsert + borrado por clave) en lotes idempotentes con el ledger de NC-007.12 y claves con `chainId` y secuencia (NC-017.7).
-- [ ] T011 Persistir la cadena y las posiciones en el TraceStore con HMAC (solo `main` escribe).
+- [ ] T009 `WatermarkChangeSource` con margen de solapamiento y marca tomada del servidor de origen; límite superior `hi` fijado al empezar el delta, lectura `lo < marca <= hi`, relectura de la ventana de solapamiento con deduplicación por upsert; solo columnas que cambian en cada UPDATE (`appendOnly` declarado para las numéricas crecientes); `timestamp` sin zona rechazado en el preflight salvo que se declare UTC (NC-017.9).
+- [ ] T010 Estrategia `delta_apply` (upsert + borrado por clave) en lotes idempotentes con el ledger `_dbm_batch_ledger` de NC-007.12 y NC-007.16 y claves con `chainId` y secuencia (NC-017.7); el preflight rechaza tablas destino con `transactionalWrites: none`; en un lote de borrados, `row_count` = filas borradas y el digest es sobre las claves borradas (NC-017.10).
+- [ ] T011 Persistir la cadena y las posiciones en el TraceStore con HMAC (solo `core` escribe en `trace.db`).
 - [ ] T012 El Run base toma la posición inicial antes de leer la primera fila (FR-009).
 - [ ] T013 `SyncChainService`: preflight del delta con bloqueo (007 FR-014), huella de esquema (007 FR-015), Load Governor y ventanas de 009.
 - [ ] T014 Revisión: modo y margen por tabla, aviso de tablas sin clave, texto «el origen no se modifica».
@@ -44,7 +44,7 @@
 **Salida**: historia 4 demostrada; SC-003.
 
 ## Fase 4: Deriva y cambios de esquema (US5, P1)
-- [ ] T026 Detección de `TARGET_DRIFT` por huella de esquema y digests entre deltas.
+- [ ] T026 Detección de `TARGET_DRIFT` por huella de esquema y digests entre deltas: digests esperados por chunk guardados en la App DB por un Repository después de cada delta, recalculados antes del siguiente solo para los chunks que va a tocar, y verificación completa en el corte (NC-017.10).
 - [ ] T027 `SOURCE_SCHEMA_CHANGED` entre deltas: detener la tabla (007 FR-015).
 - [ ] T028 Flujo de decisión: cancelar o nueva carga base; sin «continuar de todas formas».
 - [ ] T029 Pruebas de deriva y de cambio de esquema.
@@ -65,7 +65,7 @@
 ## Fase 6: Reporte, UI e integración con 016
 - [ ] T037 Reporte de la cadena (base, deltas, margen, borrados, corte) por el generador de 002.
 - [ ] T038 UI del asistente de cadena con estados vacío/carga/error, WCAG 2.2 AA e i18n.
-- [ ] T039 Programación recurrente de deltas y ejecución desde la CLI (016), con aprobación desatendida si el destino es `production`.
+- [ ] T039 Programación recurrente de deltas y ejecución desde la CLI (016), con aprobación desatendida de alcance `chain` (016 NC-016.16, tope `MAX_CHAIN_APPROVAL_DAYS` = 30) si el destino es `production`; ninguna programación ni cadena reanuda un Run en `commit_uncertain`, `recovery_required` o `manual_intervention_required` (NC-016.14).
 - [ ] T040 Ayuda por código de error nuevo (`TARGET_DRIFT`, `CHAIN_POSITION_LOST`) con test de CI (010 FR-010).
 - [ ] T041 Actualizar `README.md` y la guía de uso con los comandos probados.
 

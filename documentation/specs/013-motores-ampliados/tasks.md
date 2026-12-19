@@ -51,6 +51,8 @@
 - [ ] T017 Matriz de pruebas: mínimo y máximo de cada rango declarado (NC-004.5); insignia «experimental» hasta pasarla.
 - [ ] T018 Ayuda por motor y por código de error nuevo (010 FR-010), con **test de CI** que falla si un código de error de un motor ampliado no tiene su entrada de ayuda en `src/frontend/assets/help/es/errores/` (y viceversa), y test de axe del panel de ayuda con los textos nuevos.
 
+- [ ] T027 Cada motor ampliado declara `transactionalWrites` y `supportsLedger` (NC-013.8, NC-004.11) con su caso de contract test; Excel como destino con archivo temporal y renombrado final; MongoDB con réplica con lotes acotados por `MONGO_TXN_MAX_BYTES` y `MONGO_TXN_MAX_MS`. Acompaña a cada motor en su etapa.
+
 **Salida**: SC-002 demostrado: ningún motor nuevo se declara soportado sin su ADR, su suite de contrato y su fila en la matriz.
 
 ## Dependencias

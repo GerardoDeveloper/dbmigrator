@@ -63,5 +63,10 @@ description: "Lista de tareas de la feature 006 — Plan, mapeo, opciones y revi
 
 - [ ] T017 [P] Vista del mapa de dependencias en Revisión (lista y grafo navegable por teclado) y sección en el reporte (FR-010). **Salida**: E2E de teclado sobre el grafo y test de que el aviso de SQL dinámico siempre aparece (FR-010).
 
+## Reauditoría 2026-12-19 (NC-006.7, NC-006.8)
+
+- [ ] T018 [P] Tests primero y luego esquema Zod: `autoResume` y `respectMaintenanceWindows` se ignoran para `commit_uncertain`, `recovery_required` y `manual_intervention_required` (NC-006.7); `TypeMapping` lleva `roundingMode` (por defecto `HALF_AWAY_FROM_ZERO`) y toda baja de escala o precisión se marca `LOSSY` y exige el reconocimiento en la Revisión.
+- [ ] T019 [US4] Mostrar el modo del destino en el paso de mapeo y en la Revisión (NC-006.8): tablas emparejadas «solo datos», lista de fases salteadas, validación aplicable y marca `[DESTRUCTIVA]` según NC-007.13. Depende de 019 (selección de destino existente). **Salida**: E2E de la Revisión con `targetMode: existing`.
+
 ## Dependencias
 US1 → US2 → US3 → US4; US6 después de US2; US5 independiente.

@@ -63,7 +63,7 @@ Gerardo pidió dos mejoras: un **comparador** de esquemas y datos entre origen y
 - Una comparación de sistemas vivos puede mostrar diferencias que ya no existen; la relectura lo mitiga, no lo elimina.
 
 ## Condición de revisión
-Se revisa si (a) Gerardo no ratifica alguna de las aclaraciones NC-018.1 a NC-018.10; (b) la medición de SC-006 muestra que el rango p50–p90 calibrado no cubre el 90 % de las corridas; (c) un motor no puede abrir una sesión de solo lectura o no ofrece estadísticas ni digest por rango (entonces va como `not_comparable` o se amplía el protocolo); (d) 002 cambia su modelo de operaciones y deja de necesitar la enmienda; o (e) se pide ver valores en reportes sin cifrar.
+Se revisa si (a) Gerardo no ratifica alguna de las aclaraciones NC-018.1 a NC-018.11 (NC-018.11: claves como HMAC si hay columnas sensibles, hallazgo 26); (b) la medición de SC-006 muestra que el rango p50–p90 calibrado no cubre el 90 % de las corridas; (c) un motor no puede abrir una sesión de solo lectura o no ofrece estadísticas ni digest por rango (entonces va como `not_comparable` o se amplía el protocolo); (d) 002 cambia su modelo de operaciones y deja de necesitar la enmienda; o (e) se pide ver valores en reportes sin cifrar.
 
 ## Contradicciones encontradas
-Las de `documentation/specs/018-comparador-y-estimador/spec.md`, sección «Contradicciones encontradas» (clave HMAC por instalación o por Run en 008; traza sin Run en 002; datos de filas en 002 FR-003 contra FR-015).
+Las de `documentation/specs/018-comparador-y-estimador/spec.md`, sección «Contradicciones encontradas» (clave HMAC por instalación o por Run en 008, resuelta por NC-008.6; traza sin Run en 002; datos de filas en 002 FR-003 contra FR-015).

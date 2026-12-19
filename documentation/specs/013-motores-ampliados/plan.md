@@ -20,9 +20,12 @@ engine ─┬─ drivers TS en proceso (motores modernos con driver Node maduro)
                            Teradata, Oracle < 12.1, Access, Excel
 ```
 
-## Constitution Check
+## Verificación de la constitución
+Se verifica contra la versión 1.10.1 (reauditoría 2026-12-19, hallazgo 36): Art. II (`lib`) y XVIII abajo.
+
 | Artículo | Estado | Nota |
 |---|---|---|
+| II. Capas y módulos genéricos (`lib`) | ✅ | Cada motor es un plugin con sus nombres de motor dentro de `src/backend/plugins/` y `src/backend/drivers/`; lo genérico de un driver (tramas, colas, redacción) va en la `lib` de su lenguaje y no conoce motores. NC-013.8: cada motor declara `transactionalWrites` y `supportsLedger` |
 | XII. Lenguajes por fortaleza | ✅ | Sidecars Go y Java (constitución 1.8.1, feature 014) |
 | XVIII. Patrones de diseño | ✅ | Cada motor nuevo es una variante: plugin de dialecto elegido por registro o *capabilities* (Strategy), sin `switch` por motor y sin Factory por motor; conversión de tipos propia por motor con la misma suite de *contract tests* |
 | XIX. SDD/ODD | ✅ | Cada motor nuevo es funcionalidad nueva y va por SDD con su ADR en `documentation/adr/drivers/`; un defecto de un motor ya entregado va por ODD, salvo que cambie un puerto |

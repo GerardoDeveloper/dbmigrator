@@ -71,6 +71,21 @@ Cuando origen y destino son del mismo motor y de la misma versión mayor, con ma
 - Aceptada: la tabla queda como máximo `verified_with_warnings`, nunca `verified`. Esa columna solo valida L0 y L3.
 - En *passthrough* (NC-008.2) usa el digest nativo.
 
+## Reglas de la reauditoría (NC-008.7, 2026-12-19)
+
+Todas suman su vector dorado en la tarea T025 de 008 (hoy pendientes, igual que el resto: ver «Vectores»).
+
+- **Redondeo.** El mapeo de tipos lleva `roundingMode`; por defecto `HALF_AWAY_FROM_ZERO` (el de la mayoría de los motores). **Toda baja de escala o de precisión es `LOSSY`** y se aprueba en la Revisión. El lado origen aplica la misma función de conversión con el mismo modo antes de codificar («Decimales» y «Fecha y hora»).
+- **`timestamptz` → `datetime` (sin zona).** Antes del hash, el origen se convierte al reloj de pared en UTC (la zona de la sesión es UTC).
+- **Oracle `''` = NULL.** Si cualquiera de los dos lados es Oracle, la cadena vacía y NULL se hashean como NULL, y el mapeo lo declara `LOSSY`.
+- **Fechas cero de MySQL** (`0000-00-00`). Se hashean como el token `zero-date` y el mapeo las declara `LOSSY` según la política de fechas cero. Si la política las convierte a NULL, se compara NULL.
+- **`numeric` infinito o NaN.** Tokens `+inf`, `-inf` y `nan`. Si el destino no los representa, `LOSSY` bloquea la Revisión salvo que la política lo acepte.
+- **`CHAR` frente a `VARCHAR`.** Si cualquiera de los dos lados es `CHAR`, se recortan los espacios finales en **ambos** lados antes del hash. Esto amplía la regla de «Texto» (que recortaba solo en `CHAR(n)`).
+
+## Claves (NC-008.6)
+
+El hash de fila usa la **clave HMAC del Run** (32 bytes, generada en `core`, guardada cifrada en el vault asociada al `runId`, borrada con la retención del Run). **No** es la clave por instalación, que firma reportes y traza. Ver `008/spec.md`, NC-008.6.
+
 ## Digest de chunk (resumen)
 
 - *Ordenado*: HMAC sobre el flujo de filas en orden de PK.
@@ -99,3 +114,4 @@ Cuando origen y destino son del mismo motor y de la misma versión mayor, con ma
 ## Historial
 
 - 2026-12-19: primer borrador. Consolida FR-003 y NC-008.1 a NC-008.4; agrega NC-008.5 (decimal, fecha/hora, flotante, tipo desconocido, XML).
+- 2026-12-19: reauditoría. Agrega NC-008.6 (dos claves) y NC-008.7 (redondeo, `timestamptz`, Oracle `''`, fechas cero de MySQL, `inf`/`nan` y `CHAR`).

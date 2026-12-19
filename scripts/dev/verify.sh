@@ -69,6 +69,28 @@ product_started() {
   [ -d src/backend ] || [ -d src/frontend ]
 }
 
+# run_gradle_roots: corre `gradle_check` solo en la raíz de cada build de Gradle, no en sus subproyectos. Una raíz es el
+# directorio de un build.gradle* sin ningún settings.gradle* en un directorio padre. Por qué: los módulos de
+# `src/backend/drivers/jvm/lib/<módulo>/` traen su build.gradle.kts pero no su wrapper; correr `check` ahí fallaría en
+# falso («No hay gradlew ni gradle»), y el `check` de la raíz ya los incluye. Sin builds, avisa como run_in_dirs.
+# Retorno: 0 siempre; cada raíz se registra con `step`, que acumula la falla.
+run_gradle_roots() {
+  local found file dir up any=0
+  found=$(find_manifests 'build.gradle*')
+  while IFS= read -r file; do
+    [ -n "$file" ] || continue
+    dir=$(dirname "$file"); up=$(dirname "$dir")
+    while [ "$up" != "." ] && [ "$up" != "/" ]; do
+      if compgen -G "$up/settings.gradle*" >/dev/null; then continue 2; fi
+      up=$(dirname "$up")
+    done
+    if compgen -G "./settings.gradle*" >/dev/null && [ "$dir" != "." ]; then continue; fi
+    any=1
+    step "Java (Gradle check) en $dir" in_dir "$dir" gradle_check
+  done <<< "$found"
+  [ "$any" -eq 1 ] || echo "AVISO: omitido Java (Gradle check): no hay build.gradle* (todavía no existe esa parte del producto)"
+}
+
 # require_manifests: con el producto empezado, exige package.json en la raíz y el manifiesto de cada pila cuyo directorio
 # existe (go.mod en src/backend/drivers/go, Cargo.toml en src/backend/shell, build.gradle* en src/backend/drivers/jvm).
 # Retorno: 0 si no falta ninguno o si todavía no hay src/; 1 listando los que faltan.
@@ -116,7 +138,7 @@ if product_started; then step "manifiestos esperados del producto" require_manif
 run_in_dirs "TypeScript/Angular (npm run verify)" package.json npm run verify
 run_in_dirs "Go (vet, golangci-lint, test)" go.mod bash -c 'go vet ./... && golangci-lint run ./... && go test ./...'
 run_in_dirs "Rust (clippy, test)" Cargo.toml bash -c 'cargo clippy --all-targets -- -D warnings && cargo test'
-run_in_dirs "Java (Gradle check)" 'build.gradle*' gradle_check
+run_gradle_roots
 
 if [ -d .github/workflows ]; then step "actionlint" actionlint; else echo "AVISO: omitido actionlint: no hay .github/workflows"; fi
 if [ -d infra/aws ]; then step "terraform (fmt, init, validate) en infra/aws" terraform_validate; else echo "AVISO: omitido terraform: no hay infra/aws"; fi
@@ -128,6 +150,7 @@ step "prueba de la guarda de AWS (scripts/ci/aws-guard.sh)" bash scripts/ci/test
 step "lecciones aprendidas (CLAUDE.md)" python3 scripts/dev/check-lessons.py CLAUDE.md
 step "prueba del control de lecciones" bash scripts/dev/test-check-lessons.sh
 step "Spec-kit versionado y adaptado a documentation/specs/ (015 FR-040)" bash scripts/dev/check-speckit.sh
+step "archivos congelados intactos (documentation/frozen-files.sha256)" bash scripts/dev/check-frozen.sh
 
 echo
 if [ "${#failed[@]}" -gt 0 ]; then

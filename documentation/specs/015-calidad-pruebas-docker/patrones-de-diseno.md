@@ -164,16 +164,16 @@ Adapter hace que una tecnología externa cumpla un puerto propio, para que el n�
 - La interfaz de lo externo ya coincide con el puerto: no envuelvas por envolver.
 - Es código de `domain` puro, que no usa tecnología externa.
 
-**Cómo en DBMigrator**: el puerto vive en `application/ports`, el Adapter en `infrastructure` (o en `src/backend/plugins` para un motor), inyectado en el composition root. Sin reintentos escondidos en el Adapter ante una falla ambigua (Art. VII).
+**Cómo en DBMigrator**: el puerto vive en `application/ports`, el Adapter en `infrastructure` (o en `src/backend/plugins` para un motor), inyectado en el composition root. El Adapter vive donde corre la tecnología (1.10.1): la API de Tauri solo la tocan el `renderer` (`tauri-bridge`) y el shell Rust; `core` habla con el shell por la tubería enmarcada a través del puerto `ShellChannel`. Sin reintentos escondidos en el Adapter ante una falla ambigua (Art. VII).
 
 ```ts
-/** Patrón: Adapter, porque el almacén de claves del SO llega por Tauri y el núcleo no debe conocerlo. */
+/** Patrón: Adapter, porque el almacén de claves del SO vive en el shell Rust y `core` no debe conocer la tubería ni a Tauri. */
 class KeystoreAdapter implements KeystorePort {
-  constructor(private readonly bridge: TauriInvoke) {}
+  constructor(private readonly shell: ShellChannel) {}
 
   /** Solo informa el estado: la clave maestra nunca viaja al WebView (NC-012.9, ADR-0010). */
   async status(): Promise<Result<KeystoreStatus, KeystoreError>> {
-    const raw = await this.bridge.invoke<KeystoreStatus>('keystore_status');
+    const raw = await this.shell.request<KeystoreStatus>('keystore_status');
     return raw.ok ? ok(raw.value) : err(new KeystoreError(raw.error));
   }
 }
@@ -210,7 +210,7 @@ El Load Governor (en `application`) usa este módulo y decide qué límite aplic
 | TypeScript | `src/backend/lib/<módulo>/` | Funciones y clases con interfaces e inyección por parámetros |
 | Go | `src/backend/drivers/go/internal/lib/<módulo>/` | Interfaces chicas y opciones funcionales; `context.Context` en lo cancelable |
 | Java | `src/backend/drivers/jvm/lib/<módulo>/` | Subproyecto Gradle con `module-info.java` que exporta solo su API |
-| Rust | `src/backend/shell/crates/<módulo>/` | Crate del *workspace* con *traits*; sin depender de `tauri` ni de crates de la app |
+| Rust | `src/backend/shell/crates/<módulo>/` | Crate del *workspace* con *traits*; sin depender de `tauri` ni de crates de la app (los crates propios de la app van en `shell/app-crates/<crate>/`) |
 
 ## 2. Catálogo
 

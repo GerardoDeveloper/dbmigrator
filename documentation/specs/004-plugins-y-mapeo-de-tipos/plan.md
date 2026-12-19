@@ -18,7 +18,8 @@ Definir el contrato `DialectPlugin` (+ manifest/capabilities), el registro de pl
 
 | Principio | Estado |
 |---|---|
-| II. Plugins/Open-Closed | ✅ (NC-004.1 amplía el contrato) |
+| Constitución 1.10.1 | ✅ Se verifica contra la versión 1.10.1 (reauditoría 2026-12-19, hallazgo 36) |
+| II. Plugins/Open-Closed y módulos genéricos (`lib`) | ✅ (NC-004.1 y NC-004.11 amplían el contrato). Un plugin puede importar `lib` (por ejemplo, para el quoting genérico o el *token bucket*), pero `lib` no conoce motores ni `DialectPlugin` |
 | III. Integridad numérica/temporal | ✅ NC-004.4 resuelta: nanosegundos y sin `nchar`/`nvarchar` canónicos (ver `spec.md` y `supersede.md`) |
 | VIII. Pruebas primero | ✅ |
 | XVIII. Patrones de diseño (1.8.1) | ✅ Strategy en el corazón de la feature: un plugin de dialecto y un mapeo de tipos por motor, elegidos por registro o *capabilities*, con la misma suite de *contract tests*. Prohibida la Factory con `switch` por motor |

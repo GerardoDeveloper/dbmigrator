@@ -86,6 +86,10 @@ description: "Lista de tareas de la feature 002 — Trazabilidad y reportes"
 - [ ] T034 [US5] Implementar «Rotar archivo de trazas» con continuidad de la cadena HMAC
 - [ ] T035 [US5] *(Etapa 10)* Adaptador `src/backend/infrastructure/trace-store/sql-generic/` (TraceStore externo) usando `DdlDialect` de los plugins, con una cadena HMAC por escritor y ancla periódica de Merkle (NC-002.10, ya resuelta en `spec.md`). **Depende de la feature 004** (contrato `DialectPlugin` y `DdlDialect`; Etapa 3). **Salida**: el test de contrato de `TraceStore` (T006) pasa también contra este adaptador sobre PostgreSQL y SQLite
 
+## Reauditoría 2026-12-19 (NC-002.12)
+
+- [ ] T036 [P] Test primero y migración del esquema: `batch.commit_state` admite `partial` (CHECK ampliado), el catálogo y la constante de dominio coinciden y un test lo verifica; `results:dropOldTables` borra las filas del ledger `_dbm_batch_ledger` de los Runs fuera de retención y la tabla cuando queda vacía (NC-007.16). Aplicar **junto con** T005 (no después de que exista el esquema).
+
 ---
 
 ## Dependencias y orden de ejecución

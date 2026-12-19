@@ -18,7 +18,7 @@ Razón: la lógica que cambia con el motor y es difícil de probar con el servid
 
 ## Mensajes mínimos
 
-`Hello{protocol_version, driver_id, driver_version, engine_versions_tested}` → `Capabilities` · `Connect{tls, auth, secrets}` · `Introspect*` · `OpenReader{chunk}` · `ReadBatch{credit}` (control de flujo por créditos: el sidecar no envía más lotes que créditos recibidos) · `WriteBatch` · `Hash` · `CopyChunk{chunk, target, conversion_plan, digest_spec}` → `ChunkProgress` → `ChunkResult{rows_read, rows_written, source_digest, lossy[]}` (bombeo directo) · `Probe{steps}` → `ProbeStep{dns|tcp|tls|auth, ok, detalle}` · `Cancel{id}` · `Close` · `Error{code, class, retryable, commit_uncertain}`.
+`Hello{protocol_version, driver_id, driver_version, engine_versions_tested}` → `Capabilities` · `Connect{tls, auth, secrets}` · `Introspect*` · `OpenReader{chunk}` · `ReadBatch{credit}` (control de flujo por créditos: el sidecar no envía más lotes que créditos recibidos) · `WriteBatch{rows, batch, ledger_write}` → `CommitState` · `Hash` · `CopyChunk{chunk, target, conversion_plan, digest_spec, batch, ledger_write}` → `ChunkProgress` → `CommitState` → `ChunkResult{rows_read, rows_written, source_digest, lossy[]}` (bombeo directo) · `Probe{steps}` → `ProbeStep{dns|tcp|tls|auth, ok, detalle}` · `Cancel{id}` · `Close` · `Error{code, class, retryable, commit_uncertain}`.
 
 ## Bombeo directo (`CopyChunk`)
 
@@ -26,6 +26,13 @@ Razón: la lógica que cambia con el motor y es difícil de probar con el servid
 - `conversion_plan` es **declarativo** y lo genera TS: por columna, una operación de un **conjunto cerrado** (copia, cambio de tipo entero/texto, reescalado decimal con política, truncado o redondeo de precisión temporal con política, transcodificación de texto, normalización de nulos). Una operación fuera del conjunto hace que el chunk use la ruta normal; el sidecar nunca improvisa.
 - El sidecar calcula el *digest* L1 del lado de lectura con la **misma** codificación canónica de la feature 008 (versión declarada en `digest_spec`), como HMAC con la clave del Run que viaja en `digest_spec` (secreta, igual que las credenciales; NC-008.1); vectores dorados comunes a TS y Go.
 - El sidecar no escribe checkpoints ni trazas: `engine` los registra al recibir `ChunkResult`. Un corte durante la escritura es `commit_uncertain`, igual que en la ruta normal.
+
+## Lote, ledger y estado del `COMMIT` (NC-011.7)
+
+- **Bloque `batch`**: `batch{run_id, batch_id, idempotency_key, key_range, row_count, digest}`. Va en cada `WriteBatch` y en cada `CopyChunk`. Identifica el lote para el ledger y para la reconciliación; el sidecar no interpreta su contenido, solo lo copia en los parámetros de `ledger_write`.
+- **`ledger_write`**: sentencia **parametrizada** (texto con marcadores y valores por separado) que arma `engine` con el dialecto del destino: tabla `_dbm_batch_ledger`, columnas (`idempotency_key`, `run_id`, `table_plan_id`, `chunk_id`, `batch_ordinal`, `row_count`, `source_range_digest`, `committed_at`) y valores. Los identificadores ya vienen citados por `quoteIdent`. El sidecar la ejecuta **dentro de la misma transacción** que las filas del lote, justo antes del `COMMIT`. Si el motor o la tabla no admiten ledger (`supportsLedger: false`, NC-004.11), el campo viene vacío y el sidecar no escribe nada extra.
+- **`CommitState{batch_id, state}`**: `state` es `not_sent | sent_unacked | committed | rolled_back`. El sidecar lo emite (a) al **enviar** el `COMMIT` (`sent_unacked`) y (b) al **recibir** la respuesta (`committed`) o al revertir (`rolled_back`). `not_sent` es el estado inicial del lote. Un corte de red con el lote en `sent_unacked` es `commit_uncertain` (propiedad 4): `engine` lo usa para la parada de emergencia (009 NC-009.7) y la reconciliación (007 NC-007.12).
+- **Sin lógica de negocio** (propiedad 6): el sidecar no decide si hay ledger, no elige qué hacer con un lote incierto y no reintenta; ejecuta lo pedido y reporta el estado.
 
 ## Túnel SSH y sondeo
 
@@ -43,4 +50,4 @@ Razón: la lógica que cambia con el motor y es difícil de probar con el servid
 
 ## Suite de conformidad
 
-Una sola suite escrita en TypeScript que habla el protocolo contra **cualquier** sidecar (caja negra) y contra el driver TS. Mismos casos para todos los lenguajes: vectores dorados de tipos por motor, tabla grande con tope de memoria, cancelación a mitad de lote, corte de red, cadena de conexión con TLS legacy (feature 005). Un driver nuevo se considera listo solo si pasa la misma suite que los demás.
+Una sola suite escrita en TypeScript que habla el protocolo contra **cualquier** sidecar (caja negra) y contra el driver TS. Mismos casos para todos los lenguajes: vectores dorados de tipos por motor, tabla grande con tope de memoria, cancelación a mitad de lote, corte de red, cadena de conexión con TLS legacy (feature 005), «ledger y lote en la misma transacción» (se corta entre las filas y el ledger: no queda ninguno de los dos) y «`CommitState`» (secuencia `not_sent` → `sent_unacked` → `committed` o `rolled_back`, también con la respuesta perdida), NC-011.7. Un driver nuevo se considera listo solo si pasa la misma suite que los demás.

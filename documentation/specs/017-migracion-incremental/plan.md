@@ -8,11 +8,11 @@ Sumar cadenas de sincronización (carga base + deltas + corte) sin tocar el orig
 ## Contexto técnico
 - **Puerto nuevo** `ChangeSource` (`application/ports`) con dos implementaciones por **Strategy**, elegidas por *capabilities* en el *composition root*: `WatermarkChangeSource` y `LogChangeSource`. Patrón: Strategy, porque hay dos algoritmos intercambiables de captura con la misma suite de *contract tests*.
 - **Capability nueva** `incrementalCapture`: lista de modos y lo que ofrece cada uno (tipo de marca, margen mínimo). PostgreSQL solo declara `watermark`.
-- **Estrategia nueva** `delta_apply` (upsert + borrado por clave) sobre el mecanismo de lotes de 007. Usa el ledger `dbm_batch_ledger` de NC-007.12 (007 FR-017) y las mismas reglas de `commit_uncertain`.
+- **Estrategia nueva** `delta_apply` (upsert + borrado por clave) sobre el mecanismo de lotes de 007. Usa el ledger `_dbm_batch_ledger` de NC-007.12 y NC-007.16 (007 FR-017) y las mismas reglas de `commit_uncertain`. No se permite sobre tablas con `transactionalWrites: none` (NC-017.10).
 - **Borrados**: dependen del comparador de la feature 018 (digests por chunk y Merkle de 008). Por eso 018 se cierra antes.
 - **Lectores de log por motor**, según `documentation/specs/011-drivers-nativos-go-rust/asignacion-de-lenguajes.md`, con ADR en `documentation/adr/drivers/<motor>.md` **antes** de codificar. Hipótesis (no decisión): binlog de MySQL/MariaDB en Go (E/S de protocolo y bombeo); CT/CDC de SQL Server en el driver Go del motor; LogMiner de Oracle según el driver del motor (Node en modo Thin o Java para Oracle < 12.1). Los gates de 011 mandan.
 - **Dominio**: `SyncChain`, `DeltaRun`, `ChangePosition` en `src/backend/domain/`, sin E/S; las transiciones de la cadena se validan igual que las de 007. Los estados de cada delta son los de 007.
-- **TraceStore**: la posición y la cadena se guardan con HMAC. Solo `main` escribe en `trace.db`.
+- **TraceStore**: la posición y la cadena se guardan con HMAC. Solo `core` escribe en `trace.db`. Los digests esperados por chunk (`TARGET_DRIFT`) se guardan en la App DB por un Repository (NC-017.10).
 - **UI**: asistente de cadena (Revisión, estado, corte). Tokens e i18n, estados vacío/carga/error, confirmación tipada para el corte.
 
 ## Arquitectura
@@ -22,7 +22,7 @@ application
   SyncChainService ──► ChangeSource (puerto)
         │                 ├─ WatermarkChangeSource  (SELECT por marca + margen)
         │                 └─ LogChangeSource        (CT/CDC, binlog, LogMiner)
-        ├─► delta_apply (upsert + delete por clave, ledger dbm_batch_ledger)
+        ├─► delta_apply (upsert + delete por clave, ledger _dbm_batch_ledger)
         ├─► Comparador de 018 (digests por chunk + Merkle → claves a borrar)
         └─► Integridad 008 (L1/L2 completos en el corte)
 
@@ -33,9 +33,12 @@ destino: bloqueo por delta (007 FR-014) + Load Governor (009)
 
 Flujo de la cadena: base (con posición inicial) → delta 1 → … → delta N → corte (congelar, último delta, L1/L2 completo) → `completed`.
 
-## Constitution Check
+## Verificación de la constitución
+Versión de referencia: constitución **1.10.1**. Se verifican el Art. II (módulos genéricos en `lib`) y el Art. XVIII (patrones).
+
 | Artículo | Estado | Nota |
 |---|---|---|
+| II (1.10.x). Módulos genéricos y capas | ✅ | La lógica de cadenas, posiciones y corte es de dominio y va en `domain`/`application`. Lo genérico (por ejemplo, la ventana de solapamiento sobre marcas opacas) puede ir en `lib` solo si no conoce cadenas ni motores; no se especula |
 | Origen solo lectura | ✅ | FR-001; prueba con usuario de solo lectura (SC-001); triggers y *slots* descartados en el ADR-0021 |
 | VII. Fallas ambiguas | ✅ | Sin reintento automático; ledger y reglas de 007 (FR-018) |
 | Memoria O(1) | ✅ | Chunks y lotes acotados; sin listas completas de claves (FR-019) |

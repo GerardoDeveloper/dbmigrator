@@ -19,7 +19,12 @@ engine (Node) ─┬─ drivers TS en proceso
                    └─ un cargador de clases aislado por driver
 ```
 
-## Constitution Check
+## Módulos y cargadores (reauditoría 2026-12-19, hallazgo 49)
+El sidecar Java corre en el **module path** (imagen `jlink` modular, no en el classpath). Los módulos de `lib/<módulo>/` van como **módulos con nombre** (con `module-info.java`), de modo que `module-info.java` se aplica en ejecución y no solo al compilar: un módulo no puede leer paquetes que no exporta el otro. **Solo los JAR de los drivers JDBC** van en cargadores propios, uno por jar, como **módulos sin nombre** (L-006: un cargador por jar con vida de proceso). Así se combinan el aislamiento de versiones de `ojdbc` y el control de módulos de la app.
+
+## Verificación de la constitución
+Se verifica contra la versión 1.10.1 (reauditoría 2026-12-19, hallazgo 36); abajo, Art. II (`lib`) y XVIII.
+
 | Artículo | Estado | Nota |
 |---|---|---|
 | IX. Documentación por función | ✅ | Javadoc + `check:docs` |

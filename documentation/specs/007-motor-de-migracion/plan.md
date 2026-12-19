@@ -17,6 +17,8 @@ Implementar el motor en el proceso `engine-host`: máquina de estados del Run, p
 
 | Principio | Estado |
 |---|---|
+| Constitución 1.10.1 | ✅ Se verifica contra la versión 1.10.1 (reauditoría 2026-12-19, hallazgo 36) |
+| II. Capas y módulos genéricos (`lib`) | ✅ Del pipeline van a `lib` solo las partes que no conocen el dominio: la cola acotada con *backpressure* y créditos en `src/backend/lib/pipeline/`, y el *token bucket* en `src/backend/lib/rate-limit/` (el Load Governor la usa para limitar). `application/pipeline/` las compone con el chunker keyset, la conversión y el escritor, que sí conocen motores y planes. El reloj, el logger y los límites entran por parámetros |
 | IV. Memoria O(1) | ✅ |
 | VI. Trazabilidad | ✅ NC-002.3 resuelta: `batch` obligatorio con columnas de recuperación |
 | VII. Producción | ✅ NC-007.5 resuelta: reglas de staging-swap en `spec.md` |
@@ -45,7 +47,9 @@ documentation/specs/007-motor-de-migracion/
 src/backend/domain/run/                              # RunStatus, RunStateMachine (§5)
 src/backend/domain/chunk/                            # (§5)
 src/backend/application/use-cases/execution/         # StartRun, PauseRun, ResumeRun, CancelRun, RollbackRun (§5)
-src/backend/application/pipeline/                    # (§5)
+src/backend/application/pipeline/                    # (§5) compone lib/pipeline y lib/rate-limit
+src/backend/lib/pipeline/                            # cola acotada con backpressure y créditos (genérico, Art. II)
+src/backend/lib/rate-limit/                          # token bucket (genérico, Art. II)
 src/backend/application/policies/                    # LoadGovernor, … (§5)
 src/backend/application/preflight/                   # reglas de preflight (§5)
 src/backend/engine-host/{main.ts,composition-root.ts,protocol.ts,heartbeat.ts,worker-pool/}   # (§5)
@@ -59,5 +63,5 @@ src/frontend/features/execution/             # (§5)
 | Desviación | Por qué | Alternativa rechazada |
 |---|---|---|
 | Idempotencia por lote + `commit_uncertain` | Commits con respuesta perdida | Reintentar a ciegas duplica filas |
-| Ledger `dbm_batch_ledger` en el destino (NC-007.12) | Evidencia atómica de que el lote se confirmó; `lastKey` solo no alcanza | Confiar en conteos sin ledger: ambiguo con filas preexistentes. Se mantiene como respaldo solo en motores no transaccionales. Patrón: Strategy (ledger \| evidencia por digest) |
+| Ledger `_dbm_batch_ledger` en el destino (NC-007.12) | Evidencia atómica de que el lote se confirmó; `lastKey` solo no alcanza | Confiar en conteos sin ledger: ambiguo con filas preexistentes. Se mantiene como respaldo solo en motores no transaccionales. Patrón: Strategy (ledger \| evidencia por digest) |
 | Gobernadores adaptativos | Proteger producción | Parámetros fijos degradan sistemas vivos |

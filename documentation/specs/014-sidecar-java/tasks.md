@@ -10,7 +10,7 @@
 **Salida**: un ADR por spike en `documentation/DECISIONS.md` con los números medidos (tamaño, arranque, memoria) que definen NC-014.1; FR-003 con evidencia de aislamiento de dos `ojdbc`.
 
 ## Fase 1: Esqueleto (US1) — Etapa 8
-- [ ] T004 `src/backend/drivers/jvm/` con Gradle, toolchain Java 25 fijado, `CLAUDE.md` para agentes y gates de CI (FR-010).
+- [ ] T004 `src/backend/drivers/jvm/` con Gradle, toolchain Java 25 fijado, `CLAUDE.md` para agentes y gates de CI (FR-010). Activa el control de `lib` de Java (015 T033c, ArchUnit) y arma la imagen `jlink` modular que corre en el module path (plan, hallazgo 49); ningún código en `lib/` antes de ese control.
 - [ ] T005 Servidor del protocolo Protobuf sobre `stdin`/`stdout` con las reglas de 012 FR-005 y FR-008 (cierre de `stdin` ⇒ terminar).
 - [ ] T006 Codificación canónica y *digest* L1 en Java contra `tests/golden/`; la suite de conformidad corre contra Go y Java (FR-008). **Necesita** el codificador canónico de 008 (T002, T004 y T006 de la 008), adelantado a la Etapa 3.
 - [ ] T007 Cargador de clases aislado por driver y gestión de *jars* del usuario con *hash* y confirmación (FR-003, FR-004).
@@ -33,6 +33,9 @@
 - [ ] T016 Tope de heap atado al Load Governor (FR-006) y prueba de caída de la JVM sin afectar a otros motores (SC-003); incluye la prueba de procesos huérfanos de 012 S3 con el sidecar Java (cierre de `stdin` ⇒ la JVM muere). **Necesita** el Load Governor de la 007 (Etapa 4).
 
 **Salida**: FR-005 y FR-006 demostrados; SC-003 (si la JVM falla, ningún motor que no la use se ve afectado); runtime firmado en el manifiesto de integridad.
+
+## Reauditoría 2026-12-19 (NC-011.7)
+- [ ] T022 **Etapa 8**. Implementar en el sidecar Java la ejecución mecánica de `ledger_write` dentro de la transacción del lote y la emisión de `CommitState` al enviar el `COMMIT` y al recibir la respuesta (011 NC-011.7 y T033). Los casos «ledger y lote en la misma transacción» y «`CommitState`» de la suite de conformidad pasan contra Java con los mismos vectores que Go y el driver TS. El sidecar no decide nada: ejecuta la sentencia que arma `engine`. **Salida**: la suite de conformidad con los dos casos nuevos en verde contra Db2, Informix y Oracle < 12.1.
 
 ## Dependencias
 Fase 0 → Fase 1 → Fase 2 (en el orden de entrega de NC-013.7 y de las etapas de arriba) → Fase 3. T006 depende del codificador de 008 (adelantado a la Etapa 3) y T016 del Load Governor de 007 (Etapa 4).

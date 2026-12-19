@@ -20,6 +20,8 @@ Implementar los casos de uso de planificación de §5 (`IntrospectSchema`, `Sugg
 | VI. Intención previa | ✅ hash del plan |
 | X. Alcance exacto | ✅ NC-006.1 (modelo de filtro) y NC-006.3 (campos de opciones) resueltas en `spec.md` |
 | XI. UX segura | ✅ |
+| Constitución 1.10.1 | ✅ Se verifica contra la versión 1.10.1 (reauditoría 2026-12-19, hallazgo 36) |
+| II. Capas y módulos genéricos (`lib`) | ✅ El parser y el validador genérico de expresiones (AST sin conocer motores) pueden ir en `lib/`; el filtro del plan y su vínculo con el dialecto viven en `application/use-cases/planning/` |
 | XVIII. Patrones de diseño (1.8.1) | ✅ El filtro es un árbol de expresiones validado (Composite; nunca se interpola); el plan inmutable se arma con Builder. Sin Strategy: no hay variantes intercambiables de un mismo algoritmo, y el código simple alcanza |
 | XIX. SDD/ODD (1.8.1) | ✅ Se construye por SDD; cambiar el esquema del plan o de las opciones es cambiar un contrato y va por SDD |
 

@@ -6,7 +6,7 @@ description: "Lista de tareas de la feature 010 — Experiencia de usuario"
 
 **Prerrequisitos**: 001. **Origen**: §27 y §11.0–11.1. Pruebas primero.
 **Rutas**: según §5; lo que no figura en §5 está marcado «(propuesto)».
-**Etapa del ROADMAP**: la 6 (experiencia de usuario).
+**Etapa del ROADMAP**: la 6 (experiencia de usuario), salvo T001–T005 y T016, que van en la **Etapa 1** (junto a la fundación; reauditoría 2026-12-19, hallazgo 35).
 
 ## Fase 1: Preparación
 - [ ] T001 [P] NC-010.1 (íconos y gráficos), NC-001.6 (lint de literales; 010.3 era duplicada) y NC-010.4 (mecanismo i18n) **ya están incorporadas en `spec.md`; el trabajo es instalarlas**: dependencias y configuración de Material Symbols, ECharts y la regla `dbm/no-literal-text`

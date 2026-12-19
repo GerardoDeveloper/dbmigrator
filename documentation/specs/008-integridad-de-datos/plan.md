@@ -17,7 +17,10 @@ Implementar la codificación canónica, el digest por chunk (ordenado, multiset,
 
 | Principio | Estado |
 |---|---|
-| III. Integridad numérica/temporal | ✅ NC-008.2, NC-008.3 y NC-008.5 (resueltas; reglas en `documentation/CANONICAL_ENCODING.md`) |
+| Constitución 1.10.1 | ✅ Se verifica contra la versión 1.10.1 (reauditoría 2026-12-19, hallazgo 36) |
+| II. Capas y módulos genéricos (`lib`) | ✅ El hashing por streaming y el HMAC genérico (sin conocer motores ni planes) pueden ir en `src/backend/lib/`; `infrastructure/canonical-encoding/` y `infrastructure/crypto/` son los Adapters que los componen. `domain/validation/` no importa `lib` |
+| III. Integridad numérica/temporal | ✅ NC-008.2, NC-008.3 y NC-008.5 (resueltas; reglas en `documentation/CANONICAL_ENCODING.md`); NC-008.7 agrega redondeo, `timestamptz`, Oracle `''`, fechas cero, `inf`/`nan` y `CHAR` |
+| V. Secretos | ✅ NC-008.6: dos claves distintas (instalación y Run), ambas cifradas en el vault; ninguna fuera de `core` salvo la del Run hacia `engine` y el sidecar |
 | IV. Memoria O(1) | ✅ |
 | VIII. Pruebas primero | ✅ |
 | XVIII. Patrones de diseño (1.8.1) | ✅ Strategy para el nivel de verificación (digest L1, comparación por muestreo, completa) y para las operaciones del plan de conversión, con los mismos vectores dorados en TS, Go y Java; Pipeline para el cálculo incremental del digest |

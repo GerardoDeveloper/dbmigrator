@@ -20,7 +20,9 @@ Implementar el `TraceStore` (puerto + adaptador SQLite + adaptador SQL genérico
 
 | Principio | Estado | Nota |
 |---|---|---|
-| V. Seguridad | ✅ | Redacción y cifrado de PK sensibles |
+| Constitución 1.10.1 | ✅ | Se verifica contra la versión 1.10.1 (reauditoría 2026-12-19, hallazgo 36) |
+| II. Capas y módulos genéricos (`lib`) | ✅ | El HMAC y la cadena de eventos *append-only* genéricos pueden ir en `lib/` (sin conocer Runs ni motores); `infrastructure/trace-store/` y `infrastructure/crypto/` los adaptan. Los errores de `lib` se traducen a `Result` en la capa que los usa |
+| V. Seguridad | ✅ | Redacción y cifrado de PK sensibles; las claves por instalación y por Run son distintas (NC-008.6) |
 | VI. Trazabilidad | ✅ | Intención previa, `Ack` crítico |
 | VII. Producción | ✅ | NC-002.3 resuelta: `batch` es obligatorio en todos los niveles, con las columnas que necesita la recuperación de commits inciertos |
 | VIII. Pruebas | ✅ | Tests de triggers, cadena HMAC, journal, canarios |

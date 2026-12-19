@@ -1,10 +1,10 @@
 # Tareas: CLI headless, programación de corridas y plantillas de plan
 
-**Entrada**: `spec.md`, `plan.md`, ADR-0020 · **Prerrequisitos** (según `documentation/ROADMAP.md`, Etapa 12): cerradas las Etapas 5 y 6 (necesita 006, 007, 008, 009 y la UI) y el shell de 012 con el sidecar `core`. Orden interno de la etapa: 018 (comparador) → **016** → 017. `compare` y `estimate` de la CLI se enchufan cuando 018 esté entregada. Cada tarea sigue el flujo de `CLAUDE.md`: código con pruebas → autocorrección → `test-breaker` → `doc-writer` → `make verify` → `code-reviewer`.
+**Entrada**: `spec.md`, `plan.md`, ADR-0020 · **Prerrequisitos** (según `documentation/ROADMAP.md`, Etapa 12): cerradas las Etapas 5 y 6 (necesita 006, 007, 008, 009 y la UI) y el shell de 012 con el sidecar `core`. Orden interno de la etapa: 018 (comparador) → 019 (mapeo a destino existente) → **016** → 017 (NC-016.15). `compare` y `estimate` de la CLI, el origen «desde plantilla» del comparador y los pares de 019 en plantillas y CLI son tareas de esta feature (T065 a T069), porque 016 crea la CLI y las plantillas; 018 y 019 ya están entregadas cuando esta arranca. Cada tarea sigue el flujo de `CLAUDE.md`: código con pruebas → autocorrección → `test-breaker` → `doc-writer` → `make verify` → `code-reviewer`.
 
 ## Fase 0: Spike y decisiones — Etapa 0 de la feature
-- [ ] T001 Registrar NC-016.1 a NC-016.9 (resueltas, pendientes de ratificar por Gerardo) y el ADR-0020 en `documentation/DECISIONS.md`, y listarlas en «Aclaraciones pendientes de ratificación por Gerardo».
-- [ ] T002 **Spike S1**: un `dbmigrator-cli` mínimo que (a) compile en el *workspace* de `src/backend/shell/` reutilizando los *crates* del shell (almacén de claves, lanzar `core`, manifiesto de integridad), (b) arranque en un contenedor Linux **sin** WebKitGTK ni entorno gráfico (`ldd` sin `libwebkit*`), (c) lance `core` y haga un ida y vuelta por la tubería enmarcada. Si hace falta, extraer un *crate* común sin dependencias de UI. Registrar el resultado real en `documentation/PROGRESS.md`.
+- [ ] T001 Registrar NC-016.1 a NC-016.16 (resueltas, pendientes de ratificar por Gerardo; NC-016.10 a NC-016.16 vienen de la reauditoría del 2026-12-19) y el ADR-0020 en `documentation/DECISIONS.md`, y listarlas en «Aclaraciones pendientes de ratificación por Gerardo».
+- [ ] T002 **Spike S1**: un `dbmigrator-cli` mínimo que (a) compile en el *workspace* de `src/backend/shell/` reutilizando los *crates* propios de la app de `src/backend/shell/app-crates/` (almacén de claves, lanzar `core`, manifiesto de integridad; `shell/crates/` es solo para módulos genéricos), (b) arranque en un contenedor Linux **sin** WebKitGTK ni entorno gráfico (`ldd` sin `libwebkit*`), (c) lance `core` y haga un ida y vuelta por la tubería enmarcada. Si hace falta, extraer un *crate* común sin dependencias de UI. Registrar el resultado real en `documentation/PROGRESS.md`.
 - [ ] T003 Spike S2: bloqueo exclusivo del directorio de datos en Windows y Linux (qué primitiva, qué pasa si el proceso muere, qué pasa en un sistema de archivos de red) y cómo obtener quién lo tiene sin guardar datos personales.
 - [ ] T004 Spike S3: manejo de SIGINT/SIGTERM en Linux y de Ctrl+C/Ctrl+Break en Windows, y paso de «pausa» a «cancelar» a `core` sin matar el proceso a mitad de un COMMIT.
 - [ ] T005 Decidir con ADR corto (pedirlo a `doc-writer-arquitectura`) la dependencia de parseo de argumentos de Rust, con licencia permitida (001 FR-027) y versión fijada; si no se justifica, parseo propio mínimo.
@@ -13,7 +13,7 @@
 
 ## Fase 1: CLI headless y salida (US1, P1) — Etapa 12
 - [ ] T006 [P] Esquema Zod de la salida y de los errores con `cliOutputSchemaVersion` (`src/backend/application/`), y `ExitCode` como tipo cerrado con la tabla de FR-006.
-- [ ] T007 [P] Mapeo puro de estado de Run y de errores a código de salida (30 sobre 20 sobre 10; `commit_uncertain`, `recovery_required` y `manual_intervention_required` → 30), con pruebas de tabla que cubren **cada** código (SC-002).
+- [ ] T007 [P] Mapeo puro de estado de Run y de errores a código de salida (30 sobre 20 sobre 10; `commit_uncertain`, `recovery_required` y `manual_intervention_required` → 30; `paused` → 15; `cancelled` → 25; `missed`, `SCHEDULE_INVALIDATED` y `vault_unavailable` → 65; `PLAN_CHANGED` y `TARGET_SCHEMA_CHANGED` → 60), con pruebas de tabla que cubren **cada** código (SC-002, NC-016.10).
 - [ ] T008 Crate `dbmigrator-cli`: patrón Command, un comando por subcomando de FR-004 con `parse → execute → ExitCode`; sin lógica de negocio; progreso a `stderr` y resultado a `stdout`; `--json`.
 - [ ] T009 Verificar el manifiesto de integridad (012 FR-014) antes de lanzar `core`; si falla, no arranca (código 20 con mensaje claro, sin abrir ninguna conexión).
 - [ ] T010 Puerto `InstanceLock` y su adaptador: bloqueo exclusivo del directorio de datos entre app y CLI; código 80 con proceso y hora (FR-010, NC-016.8).
@@ -21,7 +21,7 @@
 - [ ] T012 Comandos `run start`, `run status|pause|resume|cancel`, con `initiator = cli` y el usuario del SO en la traza (FR-011).
 - [ ] T013 `--confirm <nombre-exacto-del-destino>` para destinos no productivos y estrategias no destructivas; rechazo de `--yes`, `--force` y equivalentes como argumentos desconocidos (código 40) (FR-012).
 - [ ] T014 Comando `report export <runId> --format pdf|html|json --out <ruta>` con el generador de 002; no sobrescribe un archivo existente sin confirmación.
-- [ ] T015 Señales: primera señal → pausa con checkpoint; segunda → cancelar con la semántica de 007/009; nunca matar a mitad de un COMMIT; código 130 solo si el Run quedó cancelado limpio, 30 si quedó incierto (FR-007).
+- [ ] T015 Señales: primera señal → pausa con checkpoint (código 15); segunda → cancelar con la semántica de 007/009 (código 25 si quedó cancelado limpio, 30 si quedó incierto); nunca matar a mitad de un COMMIT; 130 solo para un comando sin Run en curso (FR-007, NC-016.10).
 - [ ] T016 Instaladores de Windows y Linux incluyen la CLI y se genera el `.tar.gz` para servidores Linux (FR-003); `make verify` falla si el `.tar.gz` no arranca sin WebKitGTK.
 
 **Salida**: historia 1 demostrada de punta a punta contra bases de prueba; SC-001 y SC-002 con la salida real en `documentation/PROGRESS.md`.
@@ -38,7 +38,7 @@
 ## Fase 3: Aprobación desatendida (US2, P1)
 - [ ] T022 [P] Modelo `UnattendedApproval` y esquema Zod de `*.dbmapproval.json` (tamaño y profundidad acotados, sin claves duplicadas).
 - [ ] T023 Puerto `ApprovalSigner` y su adaptador: HMAC-SHA256 con una clave del vault (`keyId` en el archivo, no la clave); verificación en tiempo constante.
-- [ ] T024 `approval:create` y `approval create` interactivo: exige Revisión, checklist de producción (009 FR-010) y confirmación tipada (NC-003.1); nunca sin terminal interactiva; validez 72 h por defecto y 30 días como máximo.
+- [ ] T024 `approval:create` y `approval create` interactivo: exige Revisión, checklist de producción (009 FR-010) y confirmación tipada (NC-003.1); nunca sin terminal interactiva; en la CLI exige además escribir el identificador del destino y tipear la contraseña maestra en la terminal (NC-016.13); validez 72 h por defecto y 30 días como máximo.
 - [ ] T025 Validación en `core` en el orden de FR-014 (firma, validez, perfil destino, `previewHash` recalculado, no consumida), sin abrir conexiones.
 - [ ] T026 Puerto `ApprovalStore`: consumo atómico en la App DB con el `runId`, antes de la primera conexión de escritura; una aprobación consumida no se reusa; `run resume` del mismo Run no necesita otra.
 - [ ] T027 Auditoría de creación, consumo y rechazo en `security_event` con cadena HMAC (FR-015).
@@ -59,7 +59,7 @@
 - [ ] T038 Revalidación al arrancar: `previewHash`, huella de esquema (007 FR-015) y aprobación; si algo cambió → `SCHEDULE_INVALIDATED` y aviso (FR-024).
 - [ ] T039 Destino `production`: exigir aprobación con validez que cubra la hora; solo `once` (FR-023, NC-016.6).
 - [ ] T040 Puerto `SleepInhibitor` y su adaptador en el shell (Windows y Linux) mientras corre un Run programado; se suelta al terminar o fallar (FR-025).
-- [ ] T041 [P] Generadores (Strategy) `WindowsTaskXml` y `SystemdUnit` con la misma suite de contrato: comando de la CLI y archivo listo, con las instrucciones de instalación; **no registran nada** (FR-021, SC-009).
+- [ ] T041 [P] Generadores (Strategy) `WindowsTaskXml` y `SystemdUnit` con la misma suite de contrato: comando de la CLI (con `--schedule <id>` y `--not-after <ISO-8601 UTC>`) y archivo listo, con las instrucciones de instalación; la unidad de systemd con `KillMode=mixed` y `TimeoutStopSec` = `SCHEDULED_STOP_TIMEOUT_S`; **no registran nada** (FR-021, SC-009, NC-016.11).
 - [ ] T042 UI de programación: hora con zona, recurrencia, tolerancia, vista de estados y exportación para el SO; estados vacío, carga y error; accesible.
 - [ ] T043 `schedule list|cancel` en la CLI y `initiator = scheduler` en la traza (FR-026, FR-027).
 - [ ] T044 Pruebas con reloj simulado: dentro y fuera de tolerancia, cambio de horario de verano, hora inexistente, vault bloqueado, dos Runs en el mismo destino (`TARGET_LOCKED`), app cerrada y reabierta, equipo apagado a mitad de un Run (queda en recuperación, no se relanza).
@@ -92,7 +92,19 @@
 - [ ] T063 Registrar en `documentation/DECISIONS.md` la ratificación (o el cambio) de cada NC-016.x que decida Gerardo; si cambia una, pasa por `/speckit-clarify`.
 - [ ] T064 `make verify` completo en verde y entrada final en `documentation/PROGRESS.md` con comando, código de salida y extracto real.
 
+## Fase 7: Integraciones movidas y agregados de la reauditoría (2026-12-19)
+Tareas nuevas, numeradas a continuación de T064 sin renumerar (NC-016.12 a NC-016.16).
+- [ ] T065 Comando `dbmigrator-cli compare` (texto y `--json`, códigos de NC-018.9 dentro de la tabla de FR-006), sobre el caso de uso de 018; nunca con secretos en argumentos ni entorno. *(Movida desde 018 T024.)*
+- [ ] T066 Comando `dbmigrator-cli estimate` (texto y `--json`, con la etiqueta «estimación» y el rango p50/p90). *(La parte de CLI de 018 T033; la pantalla del preflight sigue en 018.)*
+- [ ] T067 Origen «desde una plantilla» del comparador: `compare` acepta una plantilla instanciada (ranuras ya ligadas a perfiles) como fuente de pares (018 FR-002). *(Movida desde la parte de plantillas de 018 FR-002.)*
+- [ ] T068 Plantillas con pares de 019: guardar los pares por nombre y el modo `targetMode`; al instanciar, reintrospeccionar y revalidar cada par; un par sin resolver impide confirmar. *(Movida desde 019 T028.)*
+- [ ] T069 CLI y pares de 019: `plan validate` y `plan preview` entienden `targetMode: existing`; un par `suggested` es entrada inválida (código 40); la CLI nunca confirma sugerencias. *(Movida desde 019 T029.)*
+- [ ] T070 Comandos `profile add|import|list|remove`: secretos solo por terminal sin eco o `--password-fd`, nunca por argumentos ni entorno; `list` sin secretos; prueba con secreto centinela (FR-041, NC-016.12).
+- [ ] T071 Comando `plan confirm`: muestra la Revisión de 006 en texto con secciones fijas y `[DESTRUCTIVA]`; cada casilla es una confirmación tipada (nombre de la tabla en las destructivas); exige terminal interactiva (FR-042, NC-016.12).
+- [ ] T072 Aprobación de alcance `chain` para 017: atada al hash del plan, la huella del destino y el id de la cadena; vence en la fecha de corte con tope `MAX_CHAIN_APPROVAL_DAYS` = 30; cada delta respeta las ventanas; cualquier cambio la invalida; pruebas adversariales (FR-043, NC-016.16).
+- [ ] T073 Regla de no reanudación automática: `autoResume`, apertura de ventana (009 T009), programación y cadenas no reanudan un Run en `commit_uncertain`, `recovery_required` o `manual_intervention_required`; la reanudación manual exige confirmación tipada en la UI o terminal, id del Run y contraseña maestra tipeada en la CLI; desde `paused` en producción se reutiliza la aprobación solo si plan y destino coinciden y no venció (FR-044, NC-016.14).
+
 **Salida**: SC-001 a SC-009 demostrados con la salida real; Etapa 12 lista para 017.
 
 ## Dependencias
-Fase 0 → Fase 1 → Fase 2 (la CLI usa el vault desde la primera corrida real) → Fase 3 → Fases 4 y 5 en paralelo (la 4 usa la aprobación de la 3) → Fase 6. 018 debe estar entregada antes de enchufar `compare` y `estimate`; 017 usa la programación y la CLI de esta feature.
+Fase 0 → Fase 1 → Fase 2 (la CLI usa el vault desde la primera corrida real) → Fase 3 → Fases 4 y 5 en paralelo (la 4 usa la aprobación de la 3) → Fase 7 (T065 a T069 necesitan 018 y 019 entregadas y las Fases 1 y 5; T070 y T071 necesitan la Fase 2; T072 y T073 la Fase 3 y la 4) → Fase 6 (cierre). 017 usa la programación y la CLI de esta feature.

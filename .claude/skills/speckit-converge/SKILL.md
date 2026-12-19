@@ -10,6 +10,12 @@ user-invocable: true
 disable-model-invocation: false
 ---
 
+## Reglas del proyecto DBMigrator (se aplican antes que todo lo demás)
+
+- Antes de usar `research.md` o cualquier texto congelado, aplicá `.specify/memory/supersede.md`: un dato que ese índice reemplaza no se usa.
+- Nunca edites ni regeneres un archivo congelado (cabecera «Texto sin modificar»). Si `speckit-plan` necesita un `research.md` y existe uno congelado, escribí `research-vigente.md`.
+- Los artefactos de documentación (`spec.md`, `plan.md`, `tasks.md`, ADR) los escribe un agente `doc-writer` o `doc-writer-arquitectura`, no el agente principal.
+
 
 ## User Input
 
