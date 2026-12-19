@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Sin ventanas ni permisos para el WebView: el updater lo maneja solo el código Rust del shell.",
+  "windows": [],
+  "permissions": []
+}

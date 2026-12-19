@@ -1,0 +1,39 @@
+# Plan de implementación: Drivers en sidecars Go y Java
+
+**Rama**: `011-drivers-nativos-go-rust` (el nombre del directorio es histórico; Rust ya no es lenguaje de drivers) | **Fecha**: 2026-12-12 | **Spec**: [spec.md](spec.md)
+**Depende de**: 001 (MigrationEngine, supervisor), 004 (DialectPlugin y suite de contrato), 005 (TLS legacy). Se ejecuta **después** de que 004 deje la suite de contrato estable.
+**Etapa del ROADMAP**: la 3 (plugins y sidecar Go); sus spikes (T001, T003, T024) son de la Etapa 0 y la parte de SQL Server (T014–T017, T030) es de la Etapa 4.
+
+## Resumen
+Primero se **verifica** (spikes de TLS y de empaquetado), luego se define el protocolo y la suite de conformidad, luego se implementa el primer sidecar (Go, SQL Server) y recién entonces se evalúan los demás motores con el marco. La documentación por función se activa **antes** de escribir el primer sidecar para que nazca documentado.
+
+## Contexto técnico
+**Lenguajes**: TypeScript estricto (host, plugins, conformidad); Go 1.27.x (la versión exacta se fija en `src/backend/drivers/go/go.mod` y su directiva `toolchain` durante la Etapa 0, tarea T003); Java 25 para el sidecar de la feature 014. Rust solo en el shell y el PDF (Art. XII, NC-014.5), nunca en drivers.
+**Protocolo**: Protobuf sobre `stdio` con prefijo de longitud (NC-011.4, resuelta; se confirma con el spike T006).
+**Pruebas**: conformidad caja negra, unitarias por lenguaje, doctests, integración Docker contra versiones legacy (VM para SQL Server 2008).
+**Plataformas**: Windows 10 1809+/11/Server y Linux glibc ≥ 2.28, x64 y ARM64.
+**Restricciones**: Art. III (fidelidad), IV (memoria O(1)), V (secretos), IX (clean code + documentación), X (alcance exacto).
+
+## Verificación de la constitución (v1.6.2)
+- Art. II: el corte control/data plane conserva la matriz §4.2 con la arista nueva `DriverTransport` (NC-011.3, resuelta). ✔
+- Art. V: secretos solo en `Connect`; limitación de borrado de memoria documentada. ✔
+- Art. IX: documentación obligatoria por función. ✔ (esta feature la introduce).
+- Art. X: no se migra un motor que no falla un gate. ✔
+- Art. XII: drivers políglotas con ADR; máximo dos lenguajes de sidecar (Go y Java); Rust no es lenguaje de drivers. ✔
+
+## Riesgos
+- **R-1**: SQL Server va **entero** al sidecar Go (NC-011.1, resuelta): un solo driver, autenticación integrada y una sola pila TLS para 2008 y para versiones modernas. El spike T001 **solo valida** que `go-mssqldb` conecta con TLS 1.0 a SQL Server 2008 R2 en las 4 plataformas (con `tlsmin` y `GODEBUG` de RSA kex); no decide si el sidecar hace falta. Si T001 falla en alguna plataforma, se registra la limitación con evidencia (SC-002).
+- **R-2** *(retirada: NC-014.3)*: «Oracle OCI exige redistribuir un cliente nativo». Ya no aplica: Oracle 12.1+ va en TS con `oracledb` Thin y Oracle anterior a 12.1 en Java con `ojdbc8`; no se redistribuye Instant Client.
+- **R-3** *(retirada: NC-014.3 en lo que toca a Oracle)*: lo que queda es que `go-mssqldb` evoluciona rápido: fijar versiones y toolchain en `go.mod` (Go 1.27.x, ver arriba).
+
+## Seguimiento de complejidad
+| Desviación | Por qué | Alternativa descartada |
+|---|---|---|
+| Procesos y protocolo extra | SQL Server con TLS legacy y autenticación integrada necesita un solo driver para todas las versiones (NC-011.1) | Quedarse solo en TS: `tedious` no cubre SSPI ni la pila TLS legacy |
+| Segundo lenguaje de sidecar (Java, feature 014) | Los drivers de referencia de Db2, Informix, SAP ASE, Teradata y Oracle viejo son JDBC tipo 4 | Go con cgo y clientes nativos: duplica toolchains y redistribución (NC-014.5) |
+
+## Estructura de la documentación
+`research.md`, `decision-framework.md`, `architecture-review.md`, `documentation-standard.md`, `contracts/driver-protocol.md`, `quickstart.md`, `tasks.md`.
+
+## Estructura del código fuente (propuesta; ver `architecture-review.md`)
+`src/backend/infrastructure/driver-ipc/`, `src/backend/drivers/proto/`, `src/backend/drivers/go/`, `src/backend/drivers/jvm/` (feature 014), `tests/conformance/`, `documentation/adr/drivers/`.

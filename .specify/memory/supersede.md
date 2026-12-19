@@ -2,16 +2,16 @@
 
 > Ubicación única desde 2026-12-13 (antes estaba en la carpeta de la feature 012). Cubre todas las features, no solo la 012.
 
-> **Regla de precedencia (enmienda de la constitución 1.2.0)**: el texto fuente conservado en los cinco archivos originales de `docs/` (`00-` a `04-`), `.specify/memory/anexos/` y `specs/*/{research,implementation-details,contracts,data-model}` **no se modifica**. Donde este índice lo marca «reemplazado» o «ajustado», prevalece lo indicado aquí y en el `spec.md` de la feature que figura en la fila (ADR-0002, ADR-0003). Todo lo que no figura en este índice sigue vigente.
+> **Regla de precedencia (enmienda de la constitución 1.2.0)**: el texto fuente conservado en los cinco archivos originales de `documentation/` (`00-` a `04-`), `.specify/memory/anexos/` y `documentation/specs/*/{research,implementation-details,contracts,data-model}` **no se modifica**. Donde este índice lo marca «reemplazado» o «ajustado», prevalece lo indicado aquí y en el `spec.md` de la feature que figura en la fila (ADR-0002, ADR-0003). Todo lo que no figura en este índice sigue vigente.
 
 | Texto fuente | Estado | Qué lo reemplaza |
 |---|---|---|
 | §2.1 stack: Electron 44.6.0, `electron-vite`, `electron-builder`, `@electron/fuses` | **Reemplazado** | Tauri 2.x (shell Rust), Angular CLI (`@angular/build`) para el renderer, bundler de Tauri; versiones a fijar en Fase 0 |
 | §2.1/§2.3 «Node embebido en Electron» | **Reemplazado** | Binario Node 24.21.0 oficial, empaquetado como sidecar y lanzado por nosotros |
 | §3.2 Linux «glibc ≥ 2.28 aprox., Ubuntu 20.04+» | **Reemplazado** (NC-012.1) | Mínimos determinados por WebKitGTK 4.1 y por el Node empaquetado |
-| §4.1–4.2 capas y matriz (`main`, `preload`) | **Ajustado** | `preload` desaparece; `main` pasa a ser el sidecar `core` (TS); aparece `src-tauri/` (Rust, shell). Matriz en `plan.md` |
+| §4.1–4.2 capas y matriz (`main`, `preload`) | **Ajustado** | `preload` desaparece; `main` pasa a ser el sidecar `core` (TS); aparece `src/backend/shell/` (Rust, shell). Matriz en `plan.md` |
 | §4.6 modelo de procesos | **Reemplazado** | Shell Rust ↔ `core` (Node) ↔ `engine` (Node) ↔ drivers Go (ver `plan.md`) |
-| §5/§5.2 `electron.vite.config.ts`, `electron-builder.yml`, entradas `main/preload` | **Reemplazado** | `src-tauri/tauri.conf.json`, `angular.json`, entradas `core`, `engine`, workers |
+| §5/§5.2 `electron.vite.config.ts`, `electron-builder.yml`, entradas `main/preload` | **Reemplazado** | `src/backend/shell/tauri.conf.json`, `angular.json`, entradas `core`, `engine`, workers |
 | §10.1 hardening de Electron | **Reemplazado** | Tabla de equivalencias en `spec.md` (FR-004) |
 | §10.2/§12.2 credenciales y protocolo por `MessagePort` | **Ajustado** | Misma regla (solo en `StartRun`/`ResumeRun`), transporte por tubería con mensajes enmarcados |
 | §12.1 IPC con `preload` y `senderFrame.url` | **Reemplazado** | Comandos de Tauri + capacidades + relay validado (NC-012.5) |
@@ -38,7 +38,7 @@
 | §16 estrategia de testing, §25 documentación | **Ampliado** (feature 015) | Pruebas adversariales por agente separado, perfil endurecido, todo en Docker, OWASP, comentarios en español, documentación por Haiku/Sonnet |
 | §2.2 drivers y lenguajes | **Ajustado** (features 011 y 014) | Sidecars Go y Java; Rust solo en el shell |
 | §1 lista de motores | **Ampliado** (feature 013) | Nube (v1.1); Db2, Informix, SAP ASE, Teradata, HANA, Firebird, Access, dBase/FoxPro, Excel (v2) |
-| §1 MongoDB como motor soportado | **Reemplazado** (NC-004.6; ajustado por decisión del usuario, 2026-12-13) | Obligatorio en la Etapa 10 de `ROADMAP.md` (tareas MongoDB de 013); las etiquetas v1/v2 quedan como hitos internos |
+| §1 MongoDB como motor soportado | **Reemplazado** (NC-004.6; ajustado por decisión del usuario, 2026-12-13) | Obligatorio en la Etapa 10 de `documentation/ROADMAP.md` (tareas MongoDB de 013); las etiquetas v1/v2 quedan como hitos internos |
 | §2.1 `@angular/localize`; §5/§27.6 `es.json`/`en.json` | **Reemplazado** (NC-010.4, NC-010.2) | Catálogos JSON ICU compartidos (Transloco + `intl-messageformat`); solo `es-AR` en v1 |
 | §27.2 `@tabler/icons-react`, `@mantine/charts` | **Reemplazado** (NC-010.1) | Material Symbols y Apache ECharts (`ngx-echarts`) |
 | §28.3 #27 regla `no-literal-string` | **Reemplazado** (NC-001.6) | Regla propia `dbm/no-literal-text` |
@@ -56,22 +56,24 @@
 | §11.8.1 fases y pesos | **Ajustado** (NC-007.3) | `PhaseCode` de 11 valores |
 | §18 orden de fases | **Ajustado** (NC-007.7, NC-007.10) | Producción antes que robustez/rollback; requisitos sin fase asignados |
 | §9.11 rollback | **Ajustado** (NC-007.8) | Alcance (`mode`) separado de la estrategia |
-| §2.2 y `specs/004-plugins-y-mapeo-de-tipos/plan.md`: drivers `mssql`/`tedious` y `mongodb` en Node | **Reemplazado** (NC-011.1, NC-004.6, NC-014.3) | Matriz de `specs/011-drivers-nativos-go-rust/asignacion-de-lenguajes.md` |
+| §2.2 y `documentation/specs/004-plugins-y-mapeo-de-tipos/plan.md`: drivers `mssql`/`tedious` y `mongodb` en Node | **Reemplazado** (NC-011.1, NC-004.6, NC-014.3) | Matriz de `documentation/specs/011-drivers-nativos-go-rust/asignacion-de-lenguajes.md` |
 | §2.2 Oracle por OCI (`godror`) | **Reemplazado** (NC-014.3) | Oracle 12.1+ en TS con `oracledb` Thin; anteriores a 12.1 en Java con `ojdbc8` |
 | §0 regla 3, §28.1 «`npm run verify`» como único comando | **Ajustado** (feature 015) | `make verify` dentro de Docker es el paraguas; `npm run verify` queda como la parte TS/Angular |
-| §17 CI genérico | **Ampliado** (feature 015) | Workflows en `.github/workflows/` y criterios en `docs/ci-cd.md` |
-| §18 plan por fases con corte de MVP | **Reemplazado** (decisión del usuario, 2026-12-13) | Desarrollo completo por etapas en `ROADMAP.md`, con todos los motores y lenguajes |
-| §5 y `docs/` original: `docs/ARCHITECTURE.md` (también en 001 FR-026 y T009) | **Reemplazado** (015 FR-023) | `docs/arquitectura.md` (diagramas C4) |
-| §5 `src/main/windows.ts`, §10.1 `render-process-gone`, `app://` servido por `main` | **Reemplazado** (NC-012.5, 012 FR-004) | La ventana, el protocolo propio y la recreación del WebView son del shell Rust (`src-tauri/`); `core` solo reenvía el último *snapshot* del Run por el relay |
-| §5 `src/infrastructure/secrets/SafeStorageVault` (y su mención en 003 `plan.md`) | **Reemplazado** (NC-012.2) | `ShellKeystoreVault` (clave maestra custodiada por el shell en el almacén del SO, entregada a `core` una vez por sesión) más `MasterPasswordVault` de respaldo |
-| §29.2 / §5 estructura interna de `plugins/mssql` con `connection/` y `reader/` (y `sqlserver-2008-en-adelante.md` en lo que implica código TS de conexión) | **Reemplazado** (NC-011.1) | `src/plugins/mssql` solo contiene dialecto y mapeo; conexión, TLS, TDS, NTLM, lector y carga masiva en `drivers/go/mssql/` (011 T014–T017 y T030) |
+| §17 CI genérico | **Ampliado** (feature 015) | Workflows en `.github/workflows/` y criterios en `documentation/ci-cd.md` |
+| §18 plan por fases con corte de MVP | **Reemplazado** (decisión del usuario, 2026-12-13) | Desarrollo completo por etapas en `documentation/ROADMAP.md`, con todos los motores y lenguajes |
+| §5 y `documentation/` original: `documentation/ARCHITECTURE.md` (también en 001 FR-026 y T009) | **Reemplazado** (015 FR-023) | `documentation/arquitectura.md` (diagramas C4) |
+| §5 `src/backend/main/windows.ts`, §10.1 `render-process-gone`, `app://` servido por `main` | **Reemplazado** (NC-012.5, 012 FR-004) | La ventana, el protocolo propio y la recreación del WebView son del shell Rust (`src/backend/shell/`); `core` solo reenvía el último *snapshot* del Run por el relay |
+| §5 `src/backend/infrastructure/secrets/SafeStorageVault` (y su mención en 003 `plan.md`) | **Reemplazado** (NC-012.2) | `ShellKeystoreVault` (clave maestra custodiada por el shell en el almacén del SO, entregada a `core` una vez por sesión) más `MasterPasswordVault` de respaldo |
+| §29.2 / §5 estructura interna de `plugins/mssql` con `connection/` y `reader/` (y `sqlserver-2008-en-adelante.md` en lo que implica código TS de conexión) | **Reemplazado** (NC-011.1) | `src/backend/plugins/mssql` solo contiene dialecto y mapeo; conexión, TLS, TDS, NTLM, lector y carga masiva en `src/backend/drivers/go/mssql/` (011 T014–T017 y T030) |
 | ANALISIS-DE-BRECHAS 1.4 y §2.2 (OCI/Instant Client): «Oracle Instant Client» en `THIRD-PARTY-NOTICES` | **Reemplazado** (NC-014.3, NC-001.13) | Sin Instant Client (`oracledb` Thin es TypeScript puro); se declaran el runtime Java de `jlink` y los *jars* que aporta el usuario |
-| §18 «Fase 15» y «Fases 1–5 y 15» como referencia de fases de la feature 001 | **Ajustado** | Numeración real de `specs/001-fundacion-plataforma/tasks.md` (Fase 10 = campaña final, Etapa 11 de `ROADMAP.md`); la «Fase 15» original solo se cita como origen |
+| §18 «Fase 15» y «Fases 1–5 y 15» como referencia de fases de la feature 001 | **Ajustado** | Numeración real de `documentation/specs/001-fundacion-plataforma/tasks.md` (Fase 10 = campaña final, Etapa 11 de `documentation/ROADMAP.md`); la «Fase 15» original solo se cita como origen |
 | 011 `spec.md` NC-011.5 («`go-ora` para el resto») y 011 `research.md` (candidatos Oracle `godror`, `xo/oracle`, `go-ora`, `rust-oracle`) | **Reemplazado** (NC-014.3) | Oracle 12.1+ en TS con `oracledb` Thin; anterior a 12.1 en Java con `ojdbc8`; sin `go-ora` ni OCI |
-| 011 `research.md` «Go ≥ 1.25» | **Ajustado** (NC-014.5, 011 `plan.md`) | Go 1.27.x; versión exacta fijada en `drivers/go/go.mod` y `toolchain` en la Etapa 0 (011 T003) |
-| 013 `spec.md` NC-013.7 («MongoDB … según demanda») | **Reemplazado** (decisión del usuario, 2026-12-13) | MongoDB obligatorio en la Etapa 10 de `ROADMAP.md` |
+| 011 `research.md` «Go ≥ 1.25» | **Ajustado** (NC-014.5, 011 `plan.md`) | Go 1.27.x; versión exacta fijada en `src/backend/drivers/go/go.mod` y `toolchain` en la Etapa 0 (011 T003) |
+| 013 `spec.md` NC-013.7 («MongoDB … según demanda») | **Reemplazado** (decisión del usuario, 2026-12-13) | MongoDB obligatorio en la Etapa 10 de `documentation/ROADMAP.md` |
 | 011 `tasks.md` T002 (spike Oracle en Go) y T021 (excepción de Rust); «Go o Rust» en 011 | **Reemplazado** (NC-014.3, NC-014.5, Art. XII) | T002 y T021 retiradas con el ID conservado; segundo lenguaje de drivers: Java |
 | 011 `tasks.md` T006/T009 condicionales a NC-011.3/NC-011.4 | **Ajustado** | Incondicionales: ambas aclaraciones están resueltas |
-| §1 lista de motores con etiquetas v1.1/v2 | **Ajustado** (`ROADMAP.md`) | Etapas 7 a 10; v1.0–v2.2 son hitos internos de publicación |
+| §1 lista de motores con etiquetas v1.1/v2 | **Ajustado** (`documentation/ROADMAP.md`) | Etapas 7 a 10; v1.0–v2.2 son hitos internos de publicación |
 | Anexo B «`npm run db:up`» (Compose desde el host con `docker/docker-compose.test.yml`) | **Reemplazado** (Art. XV, 015 FR-014, T002) | `make db-up` dentro de Docker con `docker/compose.yaml` |
+| Rutas de documentación en el texto fuente y en los archivos congelados: `docs/…`, `specs/…`, `PROGRESS.md`, `DECISIONS.md`, `handoff.md`, `ROADMAP.md`, `ESTADO-VIGENTE.md`, `REVISION.md`, `ANALISIS-DE-BRECHAS.md` en la raíz | **Ajustado** (pedido de Gerardo, 2026-12-19) | Toda la documentación vive en `documentation/`: `docs/X` pasa a `documentation/X`, `specs/NNN-*/` a `documentation/specs/NNN-*/` y los archivos de la raíz a `documentation/<archivo>.md`. Quedan en su lugar `CLAUDE.md`, `README.md` (portada de GitHub) y las carpetas de herramientas (`.specify/`, `.claude/`, `.github/`) |
+| Rutas de código del texto fuente congelado (§5, `contracts/`, `implementation-details/`, `data-model.md`): `src/renderer/…`, `src/{domain,application,infrastructure,plugins,engine-host,main,shared}/…`, `src-tauri/`, `drivers/` | **Ajustado** (001 FR-007a, pedido de Gerardo, 2026-12-19) | `src/renderer/` pasa a `src/frontend/`; las capas TS pasan a `src/backend/<capa>/`; `src-tauri/` pasa a `src/backend/shell/`; `drivers/` pasa a `src/backend/drivers/`. La matriz de imports de §4.2 no cambia |
 | Todo lo demás (dominio, plugins, tipos, integridad, producción segura, UX, trazabilidad) | **Vigente** | — |

@@ -1,0 +1,14 @@
+    Finished `release` profile [optimized] target(s) in 0.02s
+# node v24.21.0, 6.18.44-fc-v1607, Ubuntu 24.04.5 LTS, 4 núcleos
+## --variant base --cycles 100
+{"summary":true,"variant":"base","kill":"shell","pdeathsig":true,"cycles":100,"cycles_with_orphans":0,"orphans_total":0,"all_dead_ms":{"p50":25,"p95":26,"max":26}}
+## --variant base --cycles 100 --kill core
+{"summary":true,"variant":"base","kill":"core","pdeathsig":true,"cycles":100,"cycles_with_orphans":0,"orphans_total":0,"all_dead_ms":{"p50":25,"p95":26,"max":27}}
+## --variant core-hung --cycles 100
+{"summary":true,"variant":"core-hung","kill":"shell","pdeathsig":true,"cycles":100,"cycles_with_orphans":0,"orphans_total":0,"all_dead_ms":{"p50":25,"p95":26,"max":26}}
+## --variant core-hung --cycles 20 --no-pdeathsig
+{"summary":true,"variant":"core-hung","kill":"shell","pdeathsig":false,"cycles":20,"cycles_with_orphans":20,"orphans_total":60,"all_dead_ms":{"p50":null,"p95":null,"max":null}}
+## --variant engine-hung --cycles 20
+{"summary":true,"variant":"engine-hung","kill":"shell","pdeathsig":true,"cycles":20,"cycles_with_orphans":20,"orphans_total":40,"all_dead_ms":{"p50":null,"p95":null,"max":null}}
+## --variant engine-hung-watchdog --cycles 100
+{"summary":true,"variant":"engine-hung-watchdog","kill":"shell","pdeathsig":true,"cycles":100,"cycles_with_orphans":0,"orphans_total":0,"all_dead_ms":{"p50":76,"p95":101,"max":126}}

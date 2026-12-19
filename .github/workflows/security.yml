@@ -64,6 +64,9 @@ jobs:
 
   scorecard:
     name: OpenSSF Scorecard
+    # Scorecard solo acepta la rama predeterminada (master): en un push a develop falla con
+    # «Only the default branch master is supported». El programado ya corre sobre master.
+    if: github.event_name == 'schedule' || github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:

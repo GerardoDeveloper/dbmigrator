@@ -1,0 +1,149 @@
+# Especificación de Feature: Trazabilidad completa y reportes
+
+**Rama de feature**: `002-trazabilidad-y-reportes`
+**Creada**: 2026-12-12
+**Estado**: Borrador
+**Entrada**: Conversión de *DBMigrator — Especificación de Ejecución v5.1.0* (§10.8 auditoría, §11.9, §11.10, §15.4 trazas a prueba de caídas, §15.7, §23, §24; Fases 2 y 10–11 de §18)
+
+## Escenarios de usuario y pruebas *(obligatorio)*
+
+### Historia de usuario 1 — Reconstruir cualquier migración desde las trazas (Prioridad: P1)
+
+Como auditor u operador quiero que cada migración quede registrada en un modelo normalizado, para responder «¿quién migró qué tabla a producción y cuándo?», «¿qué confirmaciones aceptó el operador?» o «¿se degradó TLS alguna vez?» sin depender de logs.
+
+**Por qué esta prioridad**: el TraceStore es la fuente única de verdad de reportes, historial y auditoría; el motor (007) necesita escribir en él desde la primera ejecución.
+
+**Prueba independiente**: tras un Run de prueba, el Run completo (plan, opciones, confirmaciones, transiciones, fases, tablas, chunks, errores, validaciones, decisiones del governor) se reconstruye íntegramente desde `trace.db`.
+
+**Escenarios de aceptación**:
+1. **Dado** un Run finalizado, **cuando** consulto las vistas `v_run_summary`, `v_table_summary`, `v_integrity_summary`, `v_error_summary` y `v_timeline`, **entonces** obtengo el estado completo sin leer logs.
+2. **Dado** `sensitiveData = true`, **cuando** una fila es rechazada o divergente, **entonces** su PK se guarda cifrada y nunca se guardan datos de filas ni secretos.
+3. **Dado** un cambio de estado del Run, **cuando** se persiste, **entonces** la transición queda registrada **antes** de ejecutar sus efectos (*write-ahead intent*).
+
+---
+
+### Historia de usuario 2 — Trazas a prueba de manipulación y de caídas (Prioridad: P1)
+
+Como responsable de seguridad quiero que auditoría y transiciones sean *append-only* con cadena HMAC, y que las trazas sobrevivan a caídas, para detectar manipulación y no migrar nunca sin trazabilidad.
+
+**Prueba independiente**: `UPDATE`/`DELETE` sobre tablas *append-only* falla; la cadena HMAC es verificable; con el TraceStore caído se escribe un *journal* local que se reimporta.
+
+**Escenarios de aceptación**:
+1. **Dado** `security_event` o `run_state_transition`, **cuando** intento actualizar o borrar una fila, **entonces** la operación falla (trigger).
+2. **Dado** una cadena de eventos de seguridad, **cuando** se verifica, **entonces** cada entrada incluye el HMAC de la anterior y una alteración se detecta.
+3. **Dado** que `trace.db` no está disponible, **cuando** el motor sigue emitiendo eventos, **entonces** main escribe en `trace-journal-<runId>.ndjson` y lo reimporta al recuperarse; si tampoco hay disco, el Run se pausa.
+4. **Dado** un evento crítico (intención DDL, commit de lote, transición), **cuando** se emite, **entonces** el motor espera el `Ack` de persistencia antes de continuar.
+
+---
+
+### Historia de usuario 3 — Reporte final claro, completo y verificable (Prioridad: P1)
+
+Como operador quiero un reporte final en lenguaje claro con semáforo y 15 secciones, exportable a HTML, PDF, JSON y CSV, para decidir si la migración fue correcta y qué hacer después.
+
+**Prueba independiente**: el reporte generado contiene las 15 secciones, ningún secreto ni dato de fila, y «Verificar reporte» recalcula la firma.
+
+**Escenarios de aceptación**:
+1. **Dado** un Run terminado, **cuando** se construye el reporte, **entonces** se genera solo desde el TraceStore y contiene las 15 secciones en el orden de §24.2.
+2. **Dado** un problema, **cuando** se muestra, **entonces** se presenta como *Qué pasó / Impacto / Qué hacer*.
+3. **Dado** un reporte exportado, **cuando** se registra, **entonces** lleva SHA-256 y HMAC en la tabla `report` y «Verificar reporte» valida la autenticidad.
+4. **Dado** un reporte HTML, **cuando** se abre sin Internet, **entonces** es autocontenido (CSS/SVG en línea, sin scripts ni recursos externos) y legible al imprimir en A4.
+
+---
+
+### Historia de usuario 4 — Resultados e Historial (Prioridad: P2)
+
+Como operador quiero ver el resultado de una migración con acciones contextuales y consultar/clonar migraciones anteriores, para repetir procesos y auditar el pasado.
+
+**Prueba independiente**: E2E del Historial con filtros, detalle y clonado de plan; la pantalla de Resultados muestra el semáforo y las acciones.
+
+**Escenarios de aceptación**:
+1. **Dado** una migración finalizada, **cuando** abro Resultados, **entonces** veo el semáforo, la frase del resumen ejecutivo, pestañas por sección y tarjetas *Qué pasó / Impacto / Qué hacer* con su botón de acción.
+2. **Dado** el Historial, **cuando** filtro por fecha, estado, origen, destino o entorno, **entonces** la tabla paginada responde y permite ver reporte, clonar y exportar trazas.
+
+---
+
+### Historia de usuario 5 — Niveles de detalle, retención y TraceStore externo (Prioridad: P3)
+
+Como administrador quiero ajustar el nivel de detalle y la retención de trazas, rotar el archivo firmado y, opcionalmente, centralizar la auditoría en una BD externa, para controlar tamaño y cumplir políticas corporativas.
+
+**Escenarios de aceptación**:
+1. **Dado** `standard`, `detailed` o `forensic`, **cuando** corre un Run, **entonces** se registra lo definido en §23.4 y siempre las transiciones, intenciones DDL, chunks, intentos, errores, validaciones, decisiones del governor, confirmaciones y eventos de seguridad.
+2. **Dado** «Rotar archivo de trazas», **cuando** se ejecuta, **entonces** el archivo actual se exporta, firma y archiva como `trace-<fecha>.db` (solo lectura) y el nuevo `trace.db` continúa la cadena HMAC.
+3. **Dado** la retención (90 días por defecto) de tablas de alto volumen, **cuando** se purga, **entonces** la purga queda registrada en `security_event` y `security_event`/`run_state_transition` nunca se borran desde la app.
+
+### Casos límite
+
+- Journal local de contingencia y *Ack* con timeout de 10 s (→ pausa).
+- Columna `fidelity` con solo `EXACT|LOSSY` frente a columnas `UNSUPPORTED` excluidas.
+- Run reanudado: cadena de Runs (`parent_run_id`) y reporte con la cadena.
+- Reportes con datos sensibles: el muestreo de diferencias solo se incluye si el usuario lo habilita y en un reporte cifrado.
+- Exportación a SIEM (JSON/CSV) de trazas de un Run.
+- Paquete de diagnóstico: no debe contener secretos (verificado por test).
+
+## Requisitos *(obligatorio)*
+
+### Requisitos funcionales
+
+**TraceStore**
+- **FR-001**: El sistema DEBE exponer un puerto `TraceStore` con un adaptador SQLite local por defecto (`userData/trace/trace.db`, WAL, `foreign_keys=ON`) y un adaptador opcional a BD externa vía plugins. [§23.1]
+- **FR-002**: El modelo DEBE estar en 3FN, con catálogos separados sembrados desde constantes del código (verificado por test), claves foráneas en todas las relaciones y tiempos en UTC (ISO-8601) más reloj monotónico para duraciones. [§23.1]
+- **FR-003**: Las trazas NUNCA DEBEN contener datos de filas ni secretos; las PK de filas rechazadas/divergentes se cifran cuando `sensitiveData = true`. [§23.1]
+- **FR-004**: `security_event` y `run_state_transition` DEBEN ser *append-only*; `security_event` DEBE encadenar HMAC (cada entrada incluye el HMAC de la anterior). [§23.1, §10.8, §23.3]
+- **FR-005**: Solo el proceso main DEBE escribir en `trace.db` (escritor único). [§23.1, §12.2]
+- **FR-006**: El `TraceWriter` DEBE escribir en lotes (250 ms o 500 eventos), con eventos críticos síncronos y `Ack`; ante TraceStore caído DEBE usar el *journal* `trace-journal-<runId>.ndjson` y reimportarlo; sin disco, DEBE pausar el Run. [§23.5, §15.4]
+- **FR-007**: El sistema DEBE soportar los niveles `standard`/`detailed`/`forensic` y registrar siempre el conjunto mínimo de §23.4. [§23.4]
+- **FR-008**: El sistema DEBE aplicar retención configurable (90 días por defecto) a tablas de alto volumen con purga registrada, y DEBE ofrecer rotación firmada del archivo de trazas preservando la continuidad de la cadena HMAC. [§23.5]
+- **FR-009**: El sistema DEBE ofrecer vistas de lectura (`v_run_summary`, `v_table_summary`, `v_integrity_summary`, `v_error_summary`, `v_timeline`) y exportación de trazas (JSON/CSV) para SIEM. [§23.5, §12.1 `trace:export`]
+- **FR-010**: El sistema DEBE registrar las acciones auditadas de §10.8 (perfiles, test de conexión, preview, confirmación, inicio/pausa/reanudación/cancelación/fin de Run, rollback, parada de emergencia, cambios de configuración, desbloqueo del vault, exportaciones). [§10.8]
+
+**Reporte**
+- **FR-011**: `BuildReport` DEBE construir un `RunReport` tipado solo desde el TraceStore. [§24.1]
+- **FR-012**: El sistema DEBE renderizar el reporte en pantalla, HTML autocontenido, PDF (A4; maquetador Rust de la feature 012, FR-015), JSON (con `reportSchemaVersion`) y CSV por tabla (UTF-8 con BOM). [§24.1]
+- **FR-013**: El reporte DEBE incluir las 15 secciones de §24.2 en ese orden y cumplir las reglas de legibilidad de §24.3 (español claro, formato `es-AR`, *Qué pasó/Impacto/Qué hacer*, accesible AA, imprimible A4). [§24.2–24.3]
+- **FR-014**: Cada reporte exportado DEBE registrar SHA-256 y HMAC en `report`, y la app DEBE permitir «Verificar reporte». [§24.1, §9.6]
+- **FR-015**: El reporte NO DEBE incluir datos de filas ni secretos, salvo muestreo de diferencias habilitado explícitamente en un reporte cifrado. [§24.3]
+
+**Pantallas y diagnóstico**
+- **FR-016**: La pantalla de Resultados DEBE mostrar el reporte completo, estado final, duración, filas migradas/rechazadas, advertencias, validación por tabla y las acciones de §11.9. [§11.9, §27.5]
+- **FR-017**: La pantalla de Historial DEBE listar Runs con filtros (fecha, estado, origen, destino, entorno), detalle (plan, reporte, auditoría) y clonado de plan. [§11.10]
+- **FR-018**: «Exportar diagnóstico» DEBE generar un zip con logs redactados, trazas del Run (sin datos de filas), versión, entorno y configuración (sin secretos). [§15.7]
+
+### Entidades clave
+
+- **Catálogos**: `engine`, `run_status`, `phase_type`, `strategy_type`, `severity`, `event_type`, `error_category`, `validation_type`, `security_action`, `chunk_status`.
+- **Contexto**: `operator`, `host_environment`, `connection_endpoint` (sin secretos).
+- **Plan**: `plan`, `plan_version` (inmutable, con hash SHA-256).
+- **Run**: `migration_run`, `run_option`, `run_confirmation`, `run_state_transition`, `run_phase`, `ddl_statement`.
+- **Datos**: `run_table`, `column_mapping`, `table_chunk`, `chunk_attempt`, `batch` (opcional), `row_reject`.
+- **Validación**: `validation_check`, `validation_result`.
+- **Observabilidad**: `error_record`, `event`, `event_attribute`, `resource_sample`, `load_probe_sample`, `throttle_decision`.
+- **Seguridad y reportes**: `security_event`, `report`.
+
+## Criterios de éxito *(obligatorio)*
+
+### Resultados medibles
+
+- **SC-001**: Cada Run de prueba es reconstruible íntegramente desde el TraceStore. [§20]
+- **SC-002**: `UPDATE`/`DELETE` sobre tablas *append-only* falla; la cadena HMAC es verificable; el *journal* se reimporta tras simular TraceStore no disponible. [AC Fase 2]
+- **SC-003**: El reporte contiene las 15 secciones y ningún secreto ni dato de fila (verificado por test con «canarios»). [AC Fase 10, §20]
+- **SC-004**: El historial con filtros y la clonación de plan funcionan (E2E). [AC Fase 11]
+- **SC-005**: El paquete de diagnóstico no contiene secretos (test). [§15.7]
+
+## Supuestos
+
+- Un único proceso main por instalación escribe en el TraceStore local; la ejecución multinodo (v2) usará un TraceStore central.
+- La clave HMAC por instalación se crea en el primer uso y vive en el `SecretVault` (feature 003).
+
+## Aclaraciones (todas resueltas)
+
+- [RESUELTO 2026-12-12: NC-002.1 — `plan.created_by` pasa a `TEXT REFERENCES operator(id)`.]
+- [RESUELTO 2026-12-12: NC-002.2 — Orden ejecutable de creación: catálogos → `operator`, `host_environment`, `connection_endpoint` → `plan`, `plan_version` → `migration_run` → `run_option`, `run_confirmation`, `run_state_transition` → **`error_record`** → `run_phase` → **`run_table`** → `ddl_statement` → `column_mapping` → `table_chunk` → `chunk_attempt` → `batch` → `row_reject` → `validation_check` → `validation_result` → `event` → `event_attribute` → muestras y decisiones → `security_event` → `report`. Un test crea el esquema con `PRAGMA foreign_keys = ON` y falla si alguna referencia apunta a una tabla aún no creada.]
+- [RESUELTO 2026-12-12: NC-002.3 — `batch` es **obligatorio en todos los niveles** con las columnas que necesita la recuperación: `idempotency_key TEXT NOT NULL UNIQUE`, `source_range_digest TEXT NOT NULL`, `rows_expected`, `rows_read`, `rows_written`, `rows_confirmed`, `commit_state TEXT NOT NULL CHECK (commit_state IN ('pending','committed','uncertain','rolled_back'))` y `attempts`. Los tiempos (`read_ms`, `transform_ms`, `write_ms`, `commit_ms`) se registran solo en `detailed` y `forensic`. Volumen esperado: una fila por lote (100 M filas con lotes de 10 k = 10 k filas), aceptable.]
+- [RESUELTO 2026-12-12: NC-002.4 — `phase_type` = los 12 `PhaseCode` de NC-007.3 y NC-007.4. `chunk_status` = `pending`, `reading`, `writing`, `committed`, `verified`, `failed`, `commit_uncertain`, `skipped`, `cancelled` (más `leased` reservado para v2 multinodo). Ambas listas son constantes en `src/backend/domain/` y siembran los catálogos (un test verifica que coinciden).]
+- [RESUELTO 2026-12-12: NC-002.5 — `column_mapping.fidelity` admite `EXACT|LOSSY|UNSUPPORTED` y se agrega `excluded INTEGER NOT NULL DEFAULT 0 CHECK (excluded IN (0,1))`. Una columna `UNSUPPORTED` solo puede existir en un Run con `excluded = 1` (la excluyó el usuario); el reporte la lista como «columna no migrada».]
+- [RESUELTO 2026-12-12: NC-002.6 — Se agrega `schema_object_status (id TEXT PRIMARY KEY, run_id TEXT NOT NULL REFERENCES migration_run(id), object_type TEXT NOT NULL, source_schema TEXT, source_name TEXT NOT NULL, status TEXT NOT NULL, reason TEXT, ddl_sha256 TEXT)`, con `status` restringido a los seis valores de `SchemaObjectStatus` (§9.13). Alimenta «Objetos no migrados» (§24.2 punto 13).]
+- [RESUELTO 2026-12-12: NC-002.7 — No son equivalentes. `tablePlanId` es el id estable de la tabla dentro del plan (sobrevive a reanudaciones); `run_table.id` es la instancia de esa tabla en un Run. Se agrega `run_table.table_plan_id TEXT NOT NULL` y las claves de idempotencia (§9.10) usan `tablePlanId`.]
+- [RESUELTO 2026-12-12: NC-002.8 — La curva de avance va en §24.2 punto 12 («Rendimiento»), porque es una serie de tiempo; el punto 5 (línea de tiempo) muestra solo los hitos de fase.]
+- [RESUELTO 2026-12-12 (opción recomendada): NC-002.9 — Se agregan canales IPC: `results:revalidate`, `results:rerunFailedTables`, `results:dropOldTables` (borra `_dbm_old_*` y `_dbm_bak_*`), `results:listRejects` (paginado) y `trace:rotate`. Los que escriben o borran en una base pasan por `OperationAuthorizer` (NC-001.9) con confirmación tipada (NC-003.1).]
+- [RESUELTO 2026-12-12 (opción recomendada): NC-002.10 — v1: escritor único (`core`) y una sola cadena HMAC. Diseño para v2 (multinodo y TraceStore externo): una cadena HMAC **por escritor** (nodo), ordenada por `(nodo, secuencia)`, más un ancla periódica que el coordinador escribe con la raíz de Merkle de las cabezas de todas las cadenas. Así no hay carreras: nadie escribe en la cadena de otro.]
+- [RESUELTO 2026-12-12 (opción recomendada): NC-002.11 — Orden: `validating` (L0–L7) → generación del reporte **dentro de la fase `finalization`**, con el Run todavía en `validating` → al escribirse el reporte la barra llega a 100% y el Run pasa a `completed` o `completed_with_warnings`. Si el reporte falla, los datos ya están validados: el Run termina `completed_with_warnings` con la advertencia «reporte no generado» y una acción para regenerarlo.]

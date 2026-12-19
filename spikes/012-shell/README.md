@@ -1,6 +1,6 @@
 # Spikes S1, S2 y S4 de la feature 012 (shell Tauri 2 + sidecar Node)
 
-Un único proyecto mínimo sirve a los tres spikes. Los ADR con los resultados están en `docs/adr/0005`, `0006` y `0007`.
+Un único proyecto mínimo sirve a los tres spikes. Los ADR con los resultados están en `documentation/adr/0005`, `0006` y `0007`.
 
 | Carpeta | Qué es |
 |---|---|
@@ -87,3 +87,29 @@ Los mismos comandos de «Linux» de arriba: el `Dockerfile` y `build-sidecar.sh`
 | Reinstalación NSIS | Windows | `s2-nsis-reinstall.ps1` |
 | `better-sqlite3` | Windows ARM64, Linux ARM64 | `hello` del sidecar |
 | Formatos de bundle | Linux ARM64 | `ls src-tauri/target/release/bundle` |
+
+## Spikes S3, S5 y S6 (ADR `0008`, `0009`, `0010`)
+
+| Carpeta o script | Qué es |
+|---|---|
+| `s3-orphans/` | Shell Rust mínimo + `core.js`/`engine.js` + driver Go (`driver/`): matar el shell y contar huérfanos. `src/guard.rs` tiene `PR_SET_PDEATHSIG` (Linux) y el *job object* (Windows) |
+| `pdf-spike/` | Banco de pruebas de PDF (krilla, printpdf, genpdf) con el modo hijo `--render-pdf` |
+| `s6-keystore/` | `keyring` 4 + respaldo con contraseña maestra (Argon2id) |
+| `s6-updater/` | App mínima con `tauri-plugin-updater`, bloqueo con Run activo y modo informe |
+| `src-tauri/CLAUDE.md` | Guía para agentes del shell Rust (se mueve a `src-tauri/CLAUDE.md` en la Etapa 1) |
+| `Dockerfile.s6` | Imagen derivada: `gnome-keyring`, libsecret, `mitmproxy`, `sudo` |
+
+```sh
+cd spikes/012-shell
+# S3 (el driver Go se compila en el host; el resto en la imagen)
+(cd s3-orphans/driver && CGO_ENABLED=0 go build -ldflags='-s -w' -o ../bin/s3-driver .)
+DR_EXTRA=--init scripts/dr.sh scripts/s3-run.sh 100 > results/s3-orphans-linux.txt   # unos 17 min
+# S5
+scripts/dr.sh scripts/s5-run.sh | tee results/s5-bench.txt
+# S6 (imagen derivada y compilación con red; las pruebas, SIN el proxy del agente)
+docker build --network host --build-arg HTTPS_PROXY=$HTTPS_PROXY --secret id=extra_ca,src=/root/.ccr/ca-bundle.crt -f Dockerfile.s6 -t dbm-spike012-s6 .
+scripts/dr.sh scripts/s6-build-updater.sh        # clave de firma DE PRUEBA efímera; artefactos a /cache/s6-artifacts
+for t in s6-keystore-test s6-updater-test s6-updater-install; do
+  env -u HTTPS_PROXY -u https_proxy DR_IMAGE=dbm-spike012-s6 scripts/dr.sh scripts/$t.sh; done
+```
+Windows (a cargo de la persona): `scripts/windows/s3-orphans.ps1` y `scripts/windows/s6-keystore.ps1`; el detalle de qué devolver está en cada ADR («Pendiente de persona»).

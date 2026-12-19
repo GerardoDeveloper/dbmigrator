@@ -1,0 +1,71 @@
+# Estado vigente de DBMigrator (una página)
+
+> Punto de entrada. Resume lo que **rige hoy** después de todas las features y aclaraciones. Si algo de acá contradice un documento más viejo (spec, plan, tareas o texto fuente), mandan este resumen y `.specify/memory/supersede.md`. Si contradice la constitución, manda la constitución y este archivo se corrige (orden completo en «Precedencia»).
+
+## Qué es
+
+Aplicación de escritorio para migrar bases de datos entre motores con trazabilidad completa, verificación de integridad y protecciones para producción. Interfaz en español de Argentina (`es-AR`, con voseo). Plataformas: Windows 10 1809+/11 y Server 2016+ (x64 y ARM64) y Linux con WebKitGTK 4.1 (x64 y ARM64).
+
+## Procesos
+
+| Proceso | Lenguaje | Qué hace |
+|---|---|---|
+| Shell | Rust (Tauri 2, mínimo) | Ventana, capacidades, almacén de claves del SO, updater firmado, supervisa `core`; renderiza PDF como proceso hijo `--render-pdf` |
+| UI | Angular 22 + TypeScript 6.0.x | Solo presentación; habla con `core` por comandos Tauri tipados |
+| `core` | Node 24.21.0 (sidecar) | Raíz de composición, único escritor del TraceStore, bóveda, autorización de operaciones |
+| `engine` | Node 24.21.0 (sidecar) + `worker_threads` | Planifica y ejecuta la migración; lanza y supervisa los drivers |
+| `dbm-driver-go` | Go (binario estático) | SQL Server (todas las versiones, con SSPI/Kerberos/NTLM), SAP HANA, Firebird |
+| `dbm-driver-jvm` | Java 25 LTS (`jlink`) | Db2/Informix, SAP ASE, Teradata, Oracle anterior a 12.1, Access, Excel |
+
+`engine` ⇄ drivers: Protobuf enmarcado sobre `stdin`/`stdout`; `stdout` es solo del protocolo. Cuando origen y destino están en el mismo sidecar, el bombeo es directo.
+
+## Motores
+
+| Motor | Driver | Etapa (`documentation/ROADMAP.md`) |
+|---|---|---|
+| PostgreSQL, MySQL/MariaDB, SQLite, Oracle 12.1+ | TS (`pg`, `mysql2`, `better-sqlite3`, `oracledb` Thin) | 3 |
+| SQL Server 2008 a 2025 | Go (`go-mssqldb`) | 4 |
+| Variantes en la nube de los anteriores | Igual que su motor | 7 |
+| Db2/Informix, SAP ASE, Oracle anterior a 12.1 | Java (JCC, jConnect, `ojdbc8`) | 8 |
+| Firebird, SAP HANA / Teradata | Go / Java | 9 |
+| Access, Excel / dBase-FoxPro / MongoDB | Java / según gates de 011 / según gates de 011 | 10 |
+
+## Seguridad
+
+Credenciales en el almacén del SO con contraseña maestra de respaldo; HMAC-SHA256 con clave por Run en la traza; manifiesto de integridad con *hashes*; updater con firma; bloqueo del destino y huella de esquema; *staging-swap* con backup `_dbm_bak_*` y backup nativo opcional. OWASP ASVS 5.0 nivel 2, Top 10:2025, CWE Top 25 y CIS (`documentation/SECURITY.md`, se crea en 015 T017; esqueleto en 001 T009). Las claves de firma, la clave del updater y la aprobación de releases son de **una persona, nunca de un agente** (NC-011.6).
+
+**Privacidad del usuario**: nunca se envía el email ni otro dato personal del usuario en el `User-Agent`, en ninguna cabecera, URL o cuerpo de una petición a un servicio externo. Rige para los agentes y para la app (updater y cualquier cliente HTTP); se usa un nombre genérico de cliente, `DBMigrator/<versión>` (015 FR-035).
+
+## Reglas de calidad
+
+Código en inglés; comentarios y documentación en `es-AR`. SOLID, Clean Code y la arquitectura más simple que cumpla. **Patrones de diseño** (Art. XVIII, constitución 1.8.0): creacionales, estructurales y de comportamiento, más Repository o CQRS; Strategy por composición cuando un algoritmo o política tiene variantes intercambiables; el agente elige el más acorde a cada problema, o ninguno, y lo nombra con su porqué; prohibido el Singleton global (guía en `documentation/specs/015-calidad-pruebas-docker/patrones-de-diseno.md`). Todo corre en Docker; `make verify` es el comando paraguas (`documentation/docker-excepciones.md`, se crea en 015 T005, lista lo que no corre en Docker). Flujo por tarea (constitución 1.8.0): **ciclo de autocorrección** (`/autocorregir`, máximo 5 intentos por falla), **«Rigor, no parches»** (una solución mediocre se descarta y se rehace desde la especificación, una vez por tarea), `test-breaker` intenta romper cada cambio, `code-reviewer` aprueba, y la documentación la escriben solo Haiku o Sonnet. El agente principal **delega** las tareas aisladas en subagentes (`verify-runner`, `test-breaker`, `code-reviewer`, `doc-writer`) y recibe conclusiones, no logs. **Memoria viva**: las fallas corregidas dejan una lección en `CLAUDE.md` y una fila en `documentation/handoff.md`. Documentación en cada función (TS, Go, Java, Rust).
+
+**Metodología** (Art. XIX, constitución 1.8.0, ADR-0018): funcionalidad nueva, cambio de comportamiento o de contrato → **SDD** (spec, plan, tareas, implementación). Defecto contra la spec vigente, en un solo módulo y sin tocar contratos → **ODD**: prueba que reproduce el fallo, fix mínimo, mismas puertas de calidad y registro breve en `documentation/PROGRESS.md`. Si cruza el corte o la spec está mal, pasa a SDD. Ante la duda, SDD.
+
+## Flujo de ramas
+
+Los agentes empujan siempre a la rama `gerardo`. Gerardo fusiona `gerardo` → `develop`; `master` es la rama estable y predeterminada, y los tags de release `v*.*.*` los crea una persona desde `master`. CI corre en los PR y en cada push a `gerardo`, `develop` y `master`. El *rollback* se dispara desde un ref de tag.
+
+## CI/CD
+
+GitHub Actions (`.github/workflows/`): CI en cada PR, análisis de seguridad semanal, nightly con motores fuera de Docker, release por tag con firma, SBOM y procedencia SLSA, y publicación en AWS S3 + CloudFront por OIDC con aprobación humana. Las pruebas que tocan AWS corren contra **AWS Emulator**, nunca contra una cuenta real (015 FR-026). Detalle en `documentation/ci-cd.md`.
+
+**Desarrollo sin costo** (decisión del usuario, 2026-12-13): los builds salen sin firmar hasta el primer release público (el certificado Authenticode se compra entonces); los runners propios son PC del usuario, solo para `nightly.yml`; las cuentas de nube usan créditos gratuitos; el presupuesto de minutos de Actions (~2.000 por mes) está en `documentation/ci-cd.md`. Todo (la app y las pruebas) corre en el PC del usuario; GitHub se usa solo para versionar (rama `gerardo`) y Actions es un espejo que no hace falta para validar (015 FR-036).
+
+## Orden de lectura
+
+1. Este archivo.
+2. `.specify/memory/constitution.md` (reglas no negociables).
+3. `documentation/ROADMAP.md` (qué se construye y en qué orden).
+4. `.specify/memory/supersede.md` (qué texto viejo quedó reemplazado).
+5. `CLAUDE.md` (reglas para agentes) y `documentation/DECISIONS.md` (ADRs).
+6. El `spec.md`, `plan.md` y `tasks.md` de la feature en la que vas a trabajar.
+
+## Precedencia
+
+De mayor a menor:
+
+1. `.specify/memory/supersede.md`, **solo** en lo que marca como reemplazado.
+2. La constitución y sus anexos A–E. Ante una diferencia entre ellos prevalece el anexo (texto del spec original) y la constitución se corrige por enmienda, salvo lo que `supersede.md` marca como reemplazado (`constitution.md`, nota inicial y Gobernanza).
+3. Este archivo (si contradice la constitución, se corrige este archivo).
+4. `spec.md` de la feature → `plan.md` → `tasks.md` → texto fuente congelado.
