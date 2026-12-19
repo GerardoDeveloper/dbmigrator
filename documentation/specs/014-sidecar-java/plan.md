@@ -7,7 +7,7 @@
 - **Build**: Gradle con toolchain fijado; un solo artefacto `dbm-driver-jvm` (más el runtime).
 - **Protocolo**: Protobuf de `src/backend/drivers/proto` (011), con código generado para Java.
 - **Drivers**: JCC (Db2), Informix JDBC, Teradata JDBC, `ojdbc8` (Oracle < 12.1), UCanAccess/Jackcess (Access), Apache POI (Excel); jConnect y licencia Db2 Connect aportados por el usuario.
-- **Estructura**: `src/backend/drivers/jvm/` (código, `CLAUDE.md`, `build.gradle.kts`), `src/backend/drivers/proto/` compartido.
+- **Estructura**: `src/backend/drivers/jvm/` (código, `CLAUDE.md`, `build.gradle.kts`, y `lib/<módulo>/` para los módulos genéricos y agnósticos: un subproyecto Gradle por módulo con `module-info.java` que exporta solo su API; ADR-0023), `src/backend/drivers/proto/` compartido.
 
 ## Modelo de procesos
 
@@ -23,7 +23,8 @@ engine (Node) ─┬─ drivers TS en proceso
 | Artículo | Estado | Nota |
 |---|---|---|
 | IX. Documentación por función | ✅ | Javadoc + `check:docs` |
-| XII. Lenguajes por fortaleza | ✅ (enmienda 1.5.0, vigente en la constitución 1.8.1) | Sidecars: Go y Java; se retira el binario nativo (NC-014.5) |
+| II. Módulos genéricos y agnósticos (1.10.0, ADR-0023) | ✅ | Lo que el sidecar puede escribir sin conocer el dominio va en `lib/<módulo>/` (subproyecto Gradle con `module-info.java`), sin depender de los paquetes de la app; lo controla ArchUnit (015 T033) |
+| XII. Lenguajes por fortaleza | ✅ (enmienda 1.5.0, vigente en la constitución 1.10.0) | Sidecars: Go y Java; se retira el binario nativo (NC-014.5) |
 | Licencias (001 FR-027) | ✅ | Excepción GPLv2 + Classpath Exception solo para el runtime (NC-014.2) |
 | XVIII. Patrones de diseño | ✅ | Un cargador de clases aislado por driver (Registry de drivers por hash de jar, inyectado, sin `getInstance()` ni estático mutable); Adapter entre JDBC y el protocolo del sidecar; Strategy por driver para conversión de tipos y carga, con la suite de conformidad de la 011 |
 | XIX. SDD/ODD | ✅ | Se construye por SDD; el protocolo Protobuf y el contrato de carga de drivers son contratos. Un defecto del runtime `jlink` o de un jar va por ODD con una prueba que lo reproduce |

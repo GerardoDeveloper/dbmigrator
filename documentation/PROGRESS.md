@@ -159,3 +159,9 @@
 - Salida (código 0): `check-lessons: 8 lección(es) en CLAUDE.md, formato y límites correctos`.
 - `make verify`: código 2, por entorno (el build de la imagen `dev` no llega al proxy del anfitrión: `curl: (7) Failed to connect to 127.0.0.1 port <proxy>` al bajar Node).
 - Pendiente: `make verify` completo en Docker; T032 (reglas de `depcruise` y angular-eslint) depende de 001 T005.
+
+### 2026-12-19 · 015/FR-042 · Constitución 1.10.0: módulos genéricos y agnósticos en el backend
+- Etapa: 0 (especificación)
+- Agente: principal (Opus) para `CLAUDE.md`, `code-reviewer`, `test-breaker` y registros · Documentó: constitución, ADR-0023, 015 (spec, plan, tasks, guía, lista de revisión), planes de 001/011/012/014 y `supersede.md` por doc-writer-arquitectura (Sonnet); dos aclaraciones (Adapter fuera de `lib`, `lib` sin `shared`) por doc-writer (Haiku) · Rompió: no aplica (sin código)
+- Comando: `python3 scripts/dev/check-lessons.py` · Código de salida: 0 · Salida: `check-lessons: 8 lección(es) en CLAUDE.md, formato y límites correctos`
+- `make verify`: no corre en este entorno (el build de la imagen `dev` no llega al proxy del anfitrión, ver entradas anteriores). Pendiente en la PC de Gerardo.

@@ -1,6 +1,6 @@
 # Guía de patrones de diseño
 
-> Para quién: cualquier persona o agente que diseñe un componente de DBMigrator, de junior a senior. Si recién empezás, leé las secciones 1 y 3. Si ya conocés los patrones, andá directo a las tablas de la sección 2. Regla de origen: Art. XVIII de la constitución (enmiendas 1.7.0, 1.7.1 y 1.9.0) y FR-037 y FR-041 de la feature 015; la decisión está en `documentation/adr/0017-patrones-de-diseno.md`.
+> Para quién: cualquier persona o agente que diseñe un componente de DBMigrator, de junior a senior. Si recién empezás, leé las secciones 1 y 3. Si ya conocés los patrones, andá directo a las tablas de la sección 2. Regla de origen: Art. XVIII de la constitución (enmiendas 1.7.0, 1.7.1 y 1.9.0) y FR-037 y FR-041 de la feature 015; la decisión está en `documentation/adr/0017-patrones-de-diseno.md`. La sección 1.5 remite al Art. II (aclaración 1.10.0), FR-042 y ADR-0023.
 
 ## Qué es esta guía y qué no es
 
@@ -178,6 +178,39 @@ class KeystoreAdapter implements KeystorePort {
   }
 }
 ```
+
+## 1.5 Módulos genéricos del backend
+
+Desde la aclaración 1.10.0 del Art. II (FR-042, ADR-0023), lo que puede escribirse sin conocer el dominio de la migración va a la librería `lib` de su lenguaje, como módulo genérico y agnóstico. No es un patrón del catálogo: es una regla de estructura. Se combina con Strategy y Adapter, y manda KISS: **genérico no es especulativo**, no agregues opciones para casos que ninguna spec pide.
+
+```ts
+// src/backend/lib/rate-limit/token-bucket.ts
+/** Limitador por token bucket. No sabe de motores ni de corridas: el reloj llega inyectado. */
+export function createTokenBucket(opts: { capacity: number; refillPerSecond: number; clock: () => number }) {
+  let tokens = opts.capacity;
+  let last = opts.clock();
+  return {
+    /** Devuelve true si había un token y lo consumió; nunca espera ni reintenta. */
+    tryTake(): boolean {
+      const now = opts.clock();
+      tokens = Math.min(opts.capacity, tokens + ((now - last) / 1000) * opts.refillPerSecond);
+      last = now;
+      if (tokens < 1) return false;
+      tokens -= 1;
+      return true;
+    },
+  };
+}
+```
+
+El Load Governor (en `application`) usa este módulo y decide qué límite aplicar; el módulo no conoce al Governor.
+
+| Lenguaje | Dónde | Forma idiomática |
+|---|---|---|
+| TypeScript | `src/backend/lib/<módulo>/` | Funciones y clases con interfaces e inyección por parámetros |
+| Go | `src/backend/drivers/go/internal/lib/<módulo>/` | Interfaces chicas y opciones funcionales; `context.Context` en lo cancelable |
+| Java | `src/backend/drivers/jvm/lib/<módulo>/` | Subproyecto Gradle con `module-info.java` que exporta solo su API |
+| Rust | `src/backend/shell/crates/<módulo>/` | Crate del *workspace* con *traits*; sin depender de `tauri` ni de crates de la app |
 
 ## 2. Catálogo
 
