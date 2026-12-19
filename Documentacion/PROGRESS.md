@@ -105,3 +105,10 @@
 - Qué se hizo: Art. XIX (SDD para funcionalidad nueva y cambios de comportamiento o contrato; ODD, definido por el proyecto, para defectos; criterio de corte a SDD); pasos 4 y 6 del flujo de desarrollo; 015 FR-038; verificación del plan de la 015 contra 1.8.0.
 - Comando: `python3 -I scripts/dev/check-lessons.py` → «8 lección(es) en CLAUDE.md, formato y límites correctos», salida 0; `git diff --check` sin errores.
 - Pendiente: `make verify` completo en Docker; se corrió y salió con código 2 por entorno: el build de la imagen `dev` no llega al proxy (`install-tool.sh node`, curl 7) (L-001, Veces: 3; corresponde proponer su promoción en `Documentacion/DECISIONS.md`). Los `plan.md` de 001–014 re-verifican el Art. XIX en su próximo `/speckit-plan`.
+
+### 2026-12-19 · 001/FR-007a · Documentación en `Documentacion/` y código en `src/frontend` + `src/backend`
+- Etapa: 0 (especificación)
+- Agente: principal (Opus): movimiento de archivos y reescritura de rutas (mecánica, con script), FR-007a, `CLAUDE.md`, `supersede.md` y registros.
+- Qué se hizo: `docs/`, `specs/` y los registros de la raíz pasan a `Documentacion/` con `git mv`; se reescribieron las rutas y los enlaces relativos de los archivos vivos (los congelados no se tocan: sus rutas viejas se traducen con `supersede.md`). Las rutas de código de la spec viva pasan a `src/frontend/` y `src/backend/` (shell en `src/backend/shell/`, drivers en `src/backend/drivers/`); la ubicación del shell y de los drivers está a confirmar por Gerardo.
+- Comando: `python3 -I scripts/dev/check-lessons.py CLAUDE.md` → «8 lección(es) en CLAUDE.md, formato y límites correctos», salida 0; `bash scripts/dev/test-check-lessons.sh` → salida 0; control de enlaces relativos de todos los `.md` → cero rotos; `git diff --check` sin errores.
+- Pendiente: `make verify` completo en Docker; en este entorno no hay demonio de Docker (`docker info` falla) (L-001).
