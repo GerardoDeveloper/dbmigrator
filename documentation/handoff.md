@@ -28,7 +28,7 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 | Archivo | Para qué |
 |---|---|
 | `documentation/ESTADO-VIGENTE.md` | Lo que rige hoy, en una página. Punto de entrada |
-| `.specify/memory/constitution.md` | Reglas no negociables (Arts. I–XIX), versión 1.8.0 |
+| `.specify/memory/constitution.md` | Reglas no negociables (Arts. I–XIX), versión 1.9.0 |
 | `.claude/` | Agentes (`verify-runner`, `test-breaker`, `code-reviewer`, `doc-writer*`), comando `/autocorregir` y permisos |
 | `.specify/memory/supersede.md` | Índice de precedencia: qué texto viejo quedó reemplazado |
 | `documentation/ROADMAP.md` | Etapas, orden y criterios de salida |
@@ -45,6 +45,7 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 
 ## Qué cambió (última sesión)
 
+- **Constitución 1.9.0** (2026-12-19, pedido de Gerardo): el Art. XVIII exige **Atomic Design** en la UI (015 FR-041, SC-011, T032; 010 FR-011, T016) y nombra **Repository** y **Adapter** cuando son pertinentes (FR-037). Guía (secciones 1.2 a 1.4), lista de revisión, addendum del ADR-0017, `CLAUDE.md`, `code-reviewer` y `test-breaker`. Ojo: `010/tasks.md` repite el número T012 en tres tareas (no se tocó). Los `plan.md` re-verifican el Art. XVIII en su próximo `/speckit-plan`.
 - **Mejoras sumadas a la spec (2026-12-19, pedido de Gerardo)**: features 016 (CLI `dbmigrator-cli`, programación, plantillas), 017 (incremental solo lectura) y 018 (comparador y estimador), ADR-0020 a 0022 en «Propuesto», Etapa 12 del ROADMAP (se cierra antes de la 11). 27 NC nuevas esperan ratificación; cada `spec.md` tiene una sección «Contradicciones encontradas» para revisar con Gerardo.
 - **Reparación del análisis de riesgos (2026-12-19, pedido de Gerardo)**: 42 hallazgos corregidos. Constitución **1.8.1** con precedencia lineal (ADR-0019); `tasks.md` es la fuente del estado de cada tarea; NC-007.12 (ledger `dbm_batch_ledger`), NC-009.6 (parada en 10 s, `EMERGENCY_COMMIT_WAIT_MS`), NC-008.5 y `documentation/CANONICAL_ENCODING.md`, NC-012.9 (clave maestra en el shell); scripts, CI, `infra/` y spikes arreglados (detalle en `documentation/PROGRESS.md` y `documentation/DECISIONS.md`). 35 NC cerradas «por recomendación» esperan la ratificación de Gerardo (lista en DECISIONS.md).
 

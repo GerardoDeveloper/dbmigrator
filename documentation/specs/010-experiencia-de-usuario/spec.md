@@ -87,6 +87,8 @@ Como equipo quiero checklists de UX y pruebas con usuarios documentadas, para so
 - **FR-007**: Debe mantenerse documentación de revisión y pruebas de UX. [§20, §27]
 - **FR-010** *(añadido: ANALISIS-DE-BRECHAS 2.1)*: Cada pantalla DEBE tener ayuda contextual (panel lateral accesible por teclado, `F1`) y cada código de error del contrato IPC (§12.1) y cada categoría de §15.1 DEBE tener una entrada en `src/frontend/assets/help/es/errores/<código>.md` con «qué pasó», «por qué puede pasar» y «qué hacer». Los mensajes de error enlazan a su entrada. Un test de CI falla si un código no tiene entrada o si una entrada no corresponde a ningún código. La ayuda funciona sin conexión.
 
+- **FR-011** *(pedido de Gerardo, 2026-12-19)*: Toda pantalla DEBE construirse con **Atomic Design**: componentes reutilizables agnósticos en `src/frontend/shared-ui/{atoms,molecules,organisms,templates}/` y páginas en `src/frontend/features/<feature>/pages/` que son las únicas que conectan el store y la Facade. La regla, la verificación (`depcruise`, `OnPush`, prueba aislada por componente) y el criterio SC-011 están en 015 FR-041.
+
 ### Entidades clave
 
 - **DesignToken**, **ThemeMode**, **Locale**, **UiState (vacío/carga/error)**

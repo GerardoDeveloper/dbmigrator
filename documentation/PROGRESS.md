@@ -151,3 +151,11 @@
 - Qué se hizo: 016 (40 FR, 9 SC, 9 NC, 64 tareas), 017 (24 FR, 6 SC, 8 NC, 41 tareas), 018 (25 FR, 7 SC, 10 NC, 41 tareas); Etapa 12 en el ROADMAP.
 - Comandos (salida real, fuera del contenedor `dev`): `bash scripts/dev/check-speckit.sh` → «Spec-kit 1.5.1 instalado y adaptado a documentation/specs/», salida 0.
 - Pendiente: `make verify` en Docker (solo cambió documentación, L-001); ratificar ADR-0020 a 0022 y las 27 NC nuevas; resolver las tensiones anotadas en «Contradicciones encontradas» de cada `spec.md` (aprobación desatendida frente a NC-003.1, instancia única de la CLI frente al Art. V, operación `compare` sin Run en 002, ledger por delta frente a 007).
+
+### 2026-12-19 · 015/FR-041 y FR-037 · Constitución 1.9.0: Atomic Design en la UI, Repository y Adapter
+- Etapa: 0 (especificación)
+- Agente: principal (Opus) para `CLAUDE.md`, `code-reviewer`, `test-breaker` y registros · Documentó: constitución, 015 (spec, plan, tasks, guía, lista de revisión), 010 (spec, plan, tasks) y addendum del ADR-0017 por doc-writer-arquitectura (Sonnet); corrección del addendum por doc-writer (Haiku) · Rompió: no aplica (sin código)
+- Comando: `python3 scripts/dev/check-lessons.py`
+- Salida (código 0): `check-lessons: 8 lección(es) en CLAUDE.md, formato y límites correctos`.
+- `make verify`: código 2, por entorno (el build de la imagen `dev` no llega al proxy del anfitrión: `curl: (7) Failed to connect to 127.0.0.1 port <proxy>` al bajar Node).
+- Pendiente: `make verify` completo en Docker; T032 (reglas de `depcruise` y angular-eslint) depende de 001 T005.

@@ -132,3 +132,4 @@ Estas 35 aclaraciones se cerraron con «opción recomendada» sin que Gerardo la
 | NC-014.5 | Se retira el binario Go nativo; sidecars solo Go y Java |
 
 Además, las 27 aclaraciones de las features 016, 017 y 018 (NC-016.1 a 016.9, NC-017.1 a 017.8 y NC-018.1 a 018.10) esperan ratificación de Gerardo; cada `spec.md` las lista en «Aclaraciones» y sus puntos dudosos en «Contradicciones encontradas».
+| 2026-12-19 | **Enmienda 1.9.0 de la constitución** (menor): el Art. XVIII exige **Atomic Design** en la UI (`shared-ui/` con átomos, moléculas, organismos y templates agnósticos, páginas en la feature como únicas que conectan stores, `OnPush`, prueba aislada por componente, reglas de `depcruise` y angular-eslint) y nombra **Repository** (datos propios persistentes) y **Adapter** (toda tecnología externa) cuando son pertinentes. Storybook no se exige (queda como idea I-009) | Usuario; 015 FR-037, FR-041, SC-011, T032; 010 FR-011, T016; ADR-0017 (addendum 1.9.0) |

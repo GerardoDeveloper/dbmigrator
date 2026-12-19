@@ -1,6 +1,6 @@
 # Guía de patrones de diseño
 
-> Para quién: cualquier persona o agente que diseñe un componente de DBMigrator, de junior a senior. Si recién empezás, leé las secciones 1 y 3. Si ya conocés los patrones, andá directo a las tablas de la sección 2. Regla de origen: Art. XVIII de la constitución (enmiendas 1.7.0 y 1.7.1) y FR-037 de la feature 015; la decisión está en `documentation/adr/0017-patrones-de-diseno.md`.
+> Para quién: cualquier persona o agente que diseñe un componente de DBMigrator, de junior a senior. Si recién empezás, leé las secciones 1 y 3. Si ya conocés los patrones, andá directo a las tablas de la sección 2. Regla de origen: Art. XVIII de la constitución (enmiendas 1.7.0, 1.7.1 y 1.9.0) y FR-037 y FR-041 de la feature 015; la decisión está en `documentation/adr/0017-patrones-de-diseno.md`.
 
 ## Qué es esta guía y qué no es
 
@@ -77,6 +77,105 @@ interface LoadStrategy {
 /** Elige por capabilities, nunca por motor; el registro llega inyectado. */
 function selectLoadStrategy(all: readonly LoadStrategy[], caps: TargetCapabilities): LoadStrategy | undefined {
   return all.find((s) => s.supports(caps));
+}
+```
+
+## 1.2 Atomic Design en la UI
+
+Desde la aclaración 1.9.0, la UI Angular se arma con **Atomic Design** (FR-041): componentes chicos, agnósticos y reutilizables, organizados por nivel de composición.
+
+```mermaid
+flowchart BT
+    A["atoms/<br/>botón, ícono, campo"] --> M["molecules/<br/>campo con etiqueta y error"]
+    M --> O["organisms/<br/>tabla, formulario, diálogo"]
+    O --> T["templates/<br/>esqueleto de pantalla"]
+    T --> P["features/&lt;feature&gt;/pages/<br/>página: conoce el dominio"]
+    S["Store NgRx Signals + Facade"] --> P
+```
+
+**Reglas**
+- Los componentes reutilizables viven en `src/frontend/shared-ui/{atoms,molecules,organisms,templates}/`. Las **páginas** viven en `src/frontend/features/<feature>/pages/` y son las únicas que conocen el dominio: conectan el store y la Facade con los componentes de abajo.
+- Átomos, moléculas, organismos y templates reciben datos solo por `input()`/`model()`, avisan solo por `output()` y componen con `ng-content`. No inyectan stores, Facades, servicios de dominio ni `tauri-bridge`.
+- Cada nivel compone solo niveles inferiores. Todos usan `ChangeDetectionStrategy.OnPush`. Solo tokens, y textos ya traducidos o claves de i18n.
+- Cada componente tiene su prueba aislada: render, entradas, salidas, estados vacío/carga/error cuando apliquen, teclado y `axe-core`.
+
+**Señales de que hace falta**: un elemento visual se repite en dos pantallas; un componente mezcla presentación con acceso al store.
+
+**Señales de que no**: un fragmento de plantilla que se usa una sola vez y conoce el dominio. Va en su feature, no en `shared-ui/`.
+
+**Cómo en DBMigrator**: `depcruise` prohíbe que `shared-ui/**` importe `features/**`, `@ngrx/signals`, Facades o `tauri-bridge.ts`, y que un nivel importe uno superior. Angular-eslint exige `OnPush`. Un control de `make verify` pide un archivo de prueba por componente (T032, SC-011).
+
+```ts
+/** Patrón: Atomic Design (átomo), porque el botón se repite y no debe conocer el dominio. */
+@Component({
+  selector: 'dbm-button',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `<button [disabled]="disabled()" (click)="pressed.emit()"><ng-content /></button>`,
+})
+export class ButtonComponent {
+  readonly disabled = input(false);
+  readonly pressed = output<void>();
+}
+
+/** La página es la única que conoce el dominio: conecta el store con el átomo. */
+@Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `<dbm-button [disabled]="store.running()" (pressed)="facade.start()">{{ 'run.start' | t }}</dbm-button>`,
+})
+export class RunPageComponent { readonly store = inject(RunStore); readonly facade = inject(RunFacade); }
+```
+
+## 1.3 Repository: cuándo es pertinente
+
+Repository aísla el acceso a datos propios de la app detrás de una interfaz de colección.
+
+**Señales de que hace falta**
+- La lógica de `application` necesita guardar o leer datos de la App DB, el TraceStore, plantillas o configuración guardada.
+- Hay SQL de persistencia mezclado con reglas de negocio.
+- Querés probar el caso de uso con un repositorio en memoria.
+
+**Señales de que no**
+- El «repositorio» solo reexpone el cliente SQL sin ocultar nada.
+- Es un lector o escritor de las bases que se migran: eso es el plugin del motor, no un Repository.
+
+**Cómo en DBMigrator**: el puerto vive en `application/ports`, la implementación con better-sqlite3 en `infrastructure`. Las lecturas devuelven iteradores o páginas, nunca listas completas (Art. IV).
+
+```ts
+/** Patrón: Repository, porque la corrida se guarda en SQLite y `application` no debe conocerlo. */
+interface RunRepository {
+  save(run: Run): Promise<Result<void, StorageError>>;
+  findById(id: RunId): Promise<Result<Run | undefined, StorageError>>;
+  /** Página, nunca la lista completa (Art. IV). */
+  listPage(cursor: Cursor | undefined, limit: number): Promise<Result<Page<RunSummary>, StorageError>>;
+  /** Iterador para recorrer sin cargar todo en memoria. */
+  iterateEvents(id: RunId, signal: AbortSignal): AsyncIterable<RunEvent>;
+}
+```
+
+## 1.4 Adapter: cuándo es posible y necesario
+
+Adapter hace que una tecnología externa cumpla un puerto propio, para que el núcleo no dependa de ella (Art. II).
+
+**Señales de que hace falta**
+- Entra una tecnología externa: driver, sidecar, API de Tauri, almacén de claves del SO, sistema de archivos, reloj o librería de terceros.
+- Querés cambiar o simular esa tecnología sin tocar `application`.
+
+**Señales de que no**
+- La interfaz de lo externo ya coincide con el puerto: no envuelvas por envolver.
+- Es código de `domain` puro, que no usa tecnología externa.
+
+**Cómo en DBMigrator**: el puerto vive en `application/ports`, el Adapter en `infrastructure` (o en `src/backend/plugins` para un motor), inyectado en el composition root. Sin reintentos escondidos en el Adapter ante una falla ambigua (Art. VII).
+
+```ts
+/** Patrón: Adapter, porque el almacén de claves del SO llega por Tauri y el núcleo no debe conocerlo. */
+class KeystoreAdapter implements KeystorePort {
+  constructor(private readonly bridge: TauriInvoke) {}
+
+  /** Solo informa el estado: la clave maestra nunca viaja al WebView (NC-012.9, ADR-0010). */
+  async status(): Promise<Result<KeystoreStatus, KeystoreError>> {
+    const raw = await this.bridge.invoke<KeystoreStatus>('keystore_status');
+    return raw.ok ? ok(raw.value) : err(new KeystoreError(raw.error));
+  }
 }
 ```
 
