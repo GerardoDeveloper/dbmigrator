@@ -5,9 +5,9 @@
 ## Contexto técnico
 - **Lenguaje/runtime**: Java 25 LTS; runtime recortado con `jlink` por plataforma (Windows x64/ARM64, Linux x64/ARM64); caché AOT.
 - **Build**: Gradle con toolchain fijado; un solo artefacto `dbm-driver-jvm` (más el runtime).
-- **Protocolo**: Protobuf de `drivers/proto` (011), con código generado para Java.
+- **Protocolo**: Protobuf de `src/backend/drivers/proto` (011), con código generado para Java.
 - **Drivers**: JCC (Db2), Informix JDBC, Teradata JDBC, `ojdbc8` (Oracle < 12.1), UCanAccess/Jackcess (Access), Apache POI (Excel); jConnect y licencia Db2 Connect aportados por el usuario.
-- **Estructura**: `drivers/jvm/` (código, `CLAUDE.md`, `build.gradle.kts`), `drivers/proto/` compartido.
+- **Estructura**: `src/backend/drivers/jvm/` (código, `CLAUDE.md`, `build.gradle.kts`), `src/backend/drivers/proto/` compartido.
 
 ## Modelo de procesos
 

@@ -32,10 +32,10 @@ Documentacion/specs/010-experiencia-de-usuario/
 ## Estructura del código fuente
 
 ```text
-src/renderer/app/theme.ts        # tokens y tema (§27.2, §5)
-src/renderer/app/                # layout y shell (§5)
-src/renderer/i18n/               # es / en (§5)
-src/renderer/shared-ui/          # componentes base (§5)
-src/renderer/features/home/      # (§5)
+src/frontend/app/theme.ts        # tokens y tema (§27.2, §5)
+src/frontend/app/                # layout y shell (§5)
+src/frontend/i18n/               # es / en (§5)
+src/frontend/shared-ui/          # componentes base (§5)
+src/frontend/features/home/      # (§5)
 Documentacion/{UX_REVIEW,UX_TESTING}.md
 ```

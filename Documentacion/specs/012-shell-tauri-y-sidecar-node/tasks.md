@@ -7,17 +7,17 @@ Formato: `[ID] [P?] [Historia] descripción`. Cada tarea trae sus tests y su doc
 - [ ] S2 [P] [US3] Empaquetar Node 24.21.0 oficial + `better-sqlite3` en las 4 plataformas con `externalBin`; medir tamaño; confirmar `better-sqlite3` en Windows ARM64; reinstalación NSIS sobre una versión previa.
 - [ ] S3 [P] [US1] Procesos huérfanos: matar el shell y comprobar que `core`, `engine` y un driver Go mueren (regla de cierre de `stdin`, *job object*, `PR_SET_PDEATHSIG`). Incluir nietos (driver lanzado por `engine`). 100 ciclos. La misma prueba se repite con el sidecar Java en la Etapa 8 (se agrega a 014 T016).
 - [ ] S4 [P] [US2] Seguridad del WebView: capacidades vacías, CSP efectiva (sin `unsafe-inline`: verificar que Angular Material/CDK aplique el *nonce* de `CSP_NONCE`, NC-001.7), navegación y ventanas nuevas bloqueadas, instancia única, DevTools ausentes en *release*, comando no registrado rechazado, el WebView no puede emitir eventos hacia `core`; probar con WebDriver. Evaluar además el modelo de permisos de Node 24 (`--permission`) para `engine`.
-- [ ] S5 [P] PDF en Rust (NC-012.3): elegir la crate, probar A4/paginación/tipografías con un reporte grande, como proceso hijo `--render-pdf` (FR-015); crear `src-tauri/CLAUDE.md` (guía para agentes, NC-011.6).
+- [ ] S5 [P] PDF en Rust (NC-012.3): elegir la crate, probar A4/paginación/tipografías con un reporte grande, como proceso hijo `--render-pdf` (FR-015); crear `src/backend/shell/CLAUDE.md` (guía para agentes, NC-011.6).
 - [ ] S6 [P] Almacén de claves del SO (NC-012.2, incluido Linux sin Secret Service) y updater (NC-012.7): formatos Linux soportados, reemplazo de sidecars, bloqueo con Run activo.
 - [ ] S7 Registrar ADR-0002 en `Documentacion/DECISIONS.md`.
 
 **Salida**: un ADR por spike en `Documentacion/DECISIONS.md` con la salida real en `Documentacion/PROGRESS.md`; SC-001 medido en S1, SC-002 en S3 y SC-005 y NC-012.8 fijados con el mínimo de WebKitGTK/WebView2; ADR-0002 registrado (S7).
 
 ## Fase 1: Esqueleto (tras S1–S7) — Etapa 1
-- [ ] T001 [US1] Crear `src-tauri/` (shell mínimo documentado) y `angular.json` para el renderer; retirar `electron-vite`.
-- [ ] T002 [US1] Entrypoints `src/main/` (core) y `src/engine-host/main.ts` (engine) como sidecars; latido cada 2 s.
+- [ ] T001 [US1] Crear `src/backend/shell/` (shell mínimo documentado) y `angular.json` para el renderer; retirar `electron-vite`.
+- [ ] T002 [US1] Entrypoints `src/backend/main/` (core) y `src/backend/engine-host/main.ts` (engine) como sidecars; latido cada 2 s.
 - [ ] T003 [US1] Protocolo enmarcado con Zod + `protocolVersion` entre shell⇄core y core⇄engine (FR-005): desvío de `console`, regla ESLint, marca y tamaño máximo de trama, lectura continua de `stderr`; test que inyecta una escritura extra en `stdout`.
-- [ ] T004 [US2] Comandos Tauri tipados por canal, generados con sus permisos desde `src/shared/contracts/ipc.ts` (NC-012.5) más los eventos core→UI (FR-013), con test de que no sobra ni falta ninguno.
+- [ ] T004 [US2] Comandos Tauri tipados por canal, generados con sus permisos desde `src/backend/shared/contracts/ipc.ts` (NC-012.5) más los eventos core→UI (FR-013), con test de que no sobra ni falta ninguno.
 - [ ] T005 [US1] Supervisión: reinicio de `core`, limpieza de huérfanos y registro de PID (FR-008).
 - [ ] T006 [US2] Entorno mínimo por proceso hijo (lista blanca) y test de canarios en `argv`, entorno, `stderr`, logs.
 - [ ] T007 `depcruise`: regla de matriz ajustada (`preload` fuera; `tauri-bridge.ts` única entrada a `@tauri-apps/api`).

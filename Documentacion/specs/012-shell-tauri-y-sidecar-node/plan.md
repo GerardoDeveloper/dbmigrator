@@ -13,7 +13,7 @@ Un shell Rust mínimo (Tauri 2) aloja el Angular en el WebView del SO y supervis
 │ Angular 22 — sin Node. Solo `tauri-bridge.ts` → comandos permitidos │
 └───────────────▲──────────────────────────────────────────────────┘
                 │ comandos Tauri (lista cerrada, capacidades mínimas)
-┌───────────────┴──────────── SHELL (Rust, src-tauri) ──────────────┐
+┌───────────────┴──────────── SHELL (Rust, src/backend/shell) ──────┐
 │ Ventana · relay validado · supervisor de `core` · instancia única   │
 │ Clave del vault (almacén del SO) · updater · maquetador PDF (hijo)  │
 └───────────────▲──────────────────────────────────────────────────┘
@@ -42,10 +42,10 @@ Qué hace cada lenguaje y por qué: `Documentacion/specs/011-drivers-nativos-go-
 | Capa | Cambio |
 |---|---|
 | `domain`, `application`, `infrastructure`, `plugins`, `engine-host`, `shared` | **Sin cambios** |
-| `main` | Pasa a ser el entrypoint de `core` (`src/main/`); sigue siendo el único que compone todo salvo `renderer` |
+| `main` | Pasa a ser el entrypoint de `core` (`src/backend/main/`); sigue siendo el único que compone todo salvo `renderer` |
 | `preload` | **Desaparece** |
 | `renderer` | Importa solo `shared` **y** el adaptador `tauri-bridge.ts` (única importación permitida de `@tauri-apps/api`) |
-| `src-tauri/` (nuevo) | Rust; no importa nada de `src/`; comparte solo el esquema de mensajes generado desde `src/shared/contracts/` (NC-012.5) |
+| `src/backend/shell/` (nuevo) | Rust; no importa nada del código TypeScript de `src/backend/` ni de `src/frontend/`; comparte solo el esquema de mensajes generado desde `src/backend/shared/contracts/` (NC-012.5) |
 
 ## Contexto técnico
 **Lenguajes**: TypeScript estricto (core, engine, renderer), Rust (shell y PDF, mínimo), Go (drivers, feature 011), Java 25 (drivers JDBC, feature 014).
@@ -75,4 +75,4 @@ Qué hace cada lenguaje y por qué: `Documentacion/specs/011-drivers-nativos-go-
 - **R-3**: Empaquetado de `better-sqlite3` como módulo nativo junto al Node del sidecar y reinstalación NSIS (issue conocido).
 - **R-4**: Dos renderizadores del reporte (HTML en TS, PDF en Rust) pueden divergir: mismo esquema JSON y tests *golden* (FR-015).
 - **R-5**: Un `console.log` o librería que escriba en `stdout` corrompe el protocolo: FR-005 (a) y (b).
-- **R-6**: El código Rust crece (shell, vault, PDF, updater, comandos generados) y lo mantienen agentes de IA: el conocimiento vive en `src-tauri/CLAUDE.md`, el toolchain fijado y los gates de CI (NC-011.6). Una persona custodia claves y aprueba releases.
+- **R-6**: El código Rust crece (shell, vault, PDF, updater, comandos generados) y lo mantienen agentes de IA: el conocimiento vive en `src/backend/shell/CLAUDE.md`, el toolchain fijado y los gates de CI (NC-011.6). Una persona custodia claves y aprueba releases.

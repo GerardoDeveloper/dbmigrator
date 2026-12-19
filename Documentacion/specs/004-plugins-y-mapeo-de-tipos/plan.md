@@ -12,7 +12,7 @@ Definir el contrato `DialectPlugin` (+ manifest/capabilities), el registro de pl
 **Lenguaje**: TypeScript estricto
 **Dependencias**: drivers por motor según la matriz de `Documentacion/specs/011-drivers-nativos-go-rust/asignacion-de-lenguajes.md`: TS (`pg`, `mysql2`, `oracledb` Thin, `better-sqlite3`), Go (`go-mssqldb`, `go-hdb`, Firebird) y Java (JDBC de Db2/Informix, SAP ASE, Teradata, `ojdbc8`, UCanAccess, Apache POI); MongoDB en v2. Versiones por fijar en la Etapa 0 de `Documentacion/ROADMAP.md`
 **Pruebas**: contract tests (PG y SQLite en PR; resto en integración/nightly), property-based sobre mapeo y codificación
-**Restricciones**: ningún driver ni nombre de motor fuera de `src/plugins`
+**Restricciones**: ningún driver ni nombre de motor fuera de `src/backend/plugins`
 
 ## Verificación de la constitución
 
@@ -39,11 +39,11 @@ Documentacion/specs/004-plugins-y-mapeo-de-tipos/
 ## Estructura del código fuente
 
 ```text
-src/plugins/{postgres,mysql,mssql,oracle,sqlite,mongodb}/   # estructura interna: manifest.ts, connection/, introspection/, reader/, writer/, ddl/, types/, errors/, probes/, hashing/, index.ts (§5). En `mssql` solo viven dialecto y mapeo (manifest, ddl, types, errors); conexión, lector y escritor están en `drivers/go/mssql` (011); `mongodb` es de la Etapa 10
-src/plugins/_template/                                      # §7.6
-src/plugins/registry.ts
-src/application/ports/dialect/                              # puertos (§5)
-src/domain/types/                                           # tipos canónicos (§5)
+src/backend/plugins/{postgres,mysql,mssql,oracle,sqlite,mongodb}/   # estructura interna: manifest.ts, connection/, introspection/, reader/, writer/, ddl/, types/, errors/, probes/, hashing/, index.ts (§5). En `mssql` solo viven dialecto y mapeo (manifest, ddl, types, errors); conexión, lector y escritor están en `src/backend/drivers/go/mssql` (011); `mongodb` es de la Etapa 10
+src/backend/plugins/_template/                                      # §7.6
+src/backend/plugins/registry.ts
+src/backend/application/ports/dialect/                              # puertos (§5)
+src/backend/domain/types/                                           # tipos canónicos (§5)
 tests/contract/                                             # suite compartida (§5, §16.3)
 ```
 

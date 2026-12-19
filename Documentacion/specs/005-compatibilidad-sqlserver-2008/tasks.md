@@ -5,23 +5,23 @@ description: "Lista de tareas de la feature 005 — Compatibilidad SQL Server 20
 # Tareas: Compatibilidad SQL Server 2008 en adelante
 
 **Prerrequisitos**: 003, 004. **Origen**: §29 y AC-F4-SQL2008-*. Pruebas primero.
-**Rutas**: el dialecto y el mapeo en `src/plugins/mssql/…` (según §5 y §29.2, solo TS); el plano de datos (TLS, TDS, NTLM, lector, carga masiva) en `drivers/go/mssql/` (011 T014–T017 y T030). Lo que no figura allí está marcado «(propuesto)». Etapa 4 de `Documentacion/ROADMAP.md`.
+**Rutas**: el dialecto y el mapeo en `src/backend/plugins/mssql/…` (según §5 y §29.2, solo TS); el plano de datos (TLS, TDS, NTLM, lector, carga masiva) en `src/backend/drivers/go/mssql/` (011 T014–T017 y T030). Lo que no figura allí está marcado «(propuesto)». Etapa 4 de `Documentacion/ROADMAP.md`.
 
 ## Fase 1: Preparación
 - [ ] T001 [P] NC-005.1 a NC-005.3 (resueltas; NC-003.2 resuelta; 005.4 era duplicada): ya incorporadas en `spec.md`; sin trabajo propio. Se prueban en T002 (ciclo de vida), T003 (certificados SHA-1 y conexión legacy) y T015 (infraestructura de pruebas); se conserva el ID para trazabilidad
-- [ ] T002 [P] Definir `SqlServerVersionInfo` y tabla de ciclo de vida actualizada (NC-005.1) en `src/plugins/mssql/version/features.ts`
+- [ ] T002 [P] Definir `SqlServerVersionInfo` y tabla de ciclo de vida actualizada (NC-005.1) en `src/backend/plugins/mssql/version/features.ts`
 
 **Salida**: la versión y el ciclo de vida se resuelven por fecha para 2008 a 2025 (base de FR-001 y FR-009).
 
 ## Fase 2: Historia 1 — Conexión legacy (P1)
 - [ ] T003 [P] [US1] Test de integración: conexión a 2008 R2 con y sin `allowLegacyProtocols`
-- [ ] T004 [US1] Política TLS legacy por perfil: la decisión y el `security_event` en `core`; la negociación TLS/TDS y NTLM en `drivers/go/mssql/` (011 T015–T016, `tlsmin`; el sidecar no relaja TLS por su cuenta); la autenticación Windows/Kerberos/NTLM es 011 T030
+- [ ] T004 [US1] Política TLS legacy por perfil: la decisión y el `security_event` en `core`; la negociación TLS/TDS y NTLM en `src/backend/drivers/go/mssql/` (011 T015–T016, `tlsmin`; el sidecar no relaja TLS por su cuenta); la autenticación Windows/Kerberos/NTLM es 011 T030
 
 **Salida**: FR-002 y SC-003 (toda conexión con TLS heredado o `trustServerCertificate` deja `security_event` e insignia roja).
 
 ## Fase 3: Historia 2 — SQL compatible con 2008 (P1)
 - [ ] T005 [P] [US2] Test estático que rechaza funciones posteriores a 2008 en `tests/unit/` (propuesto: `plugins/mssql/sql-allowed.test.ts`)
-- [ ] T006 [US2] Implementar la introspección por QuerySets en `src/plugins/mssql/introspection/` (TS) y la lectura keyset con `TOP (@n)`, `TEXTSIZE` y opciones de sesión en `drivers/go/mssql/` (011 T016)
+- [ ] T006 [US2] Implementar la introspección por QuerySets en `src/backend/plugins/mssql/introspection/` (TS) y la lectura keyset con `TOP (@n)`, `TEXTSIZE` y opciones de sesión en `src/backend/drivers/go/mssql/` (011 T016)
 - [ ] T007 [US2] Declarar `capabilities` según versión detectada
 
 **Salida**: FR-003 y FR-004; SC-001 (consultas de introspección sin error de sintaxis en cada versión).
@@ -39,9 +39,9 @@ description: "Lista de tareas de la feature 005 — Compatibilidad SQL Server 20
 
 ## Fase 6: Historias 5–7 — Tipos, destino SQL Server y RDS PostgreSQL
 - [ ] T011 [P] [US5] Tests de round-trip y fidelidad de cada fila de §29.6, colaciones CI/AS y `TEXTSIZE`/code pages
-- [ ] T012 [US5] Implementar el mapeo de §29.6 en `src/plugins/mssql/types/` (coordinar con NC-004.3)
-- [ ] T013 [US6] Destino 2008+ (§29.7): generación de DDL y `sp_rename` en transacción en `src/plugins/mssql/ddl/` (TS); `MERGE … HOLDLOCK` y carga masiva (bulk) en `drivers/go/mssql/` (011 T015–T016)
-- [ ] T014 [US7] Preflight específico de RDS PostgreSQL (§29.8) en `src/application/preflight/` y `src/plugins/postgres/`
+- [ ] T012 [US5] Implementar el mapeo de §29.6 en `src/backend/plugins/mssql/types/` (coordinar con NC-004.3)
+- [ ] T013 [US6] Destino 2008+ (§29.7): generación de DDL y `sp_rename` en transacción en `src/backend/plugins/mssql/ddl/` (TS); `MERGE … HOLDLOCK` y carga masiva (bulk) en `src/backend/drivers/go/mssql/` (011 T015–T016)
+- [ ] T014 [US7] Preflight específico de RDS PostgreSQL (§29.8) en `src/backend/application/preflight/` y `src/backend/plugins/postgres/`
 
 **Salida**: FR-006, FR-007 y FR-008; SC-001 (ningún texto truncado ni mal decodificado).
 

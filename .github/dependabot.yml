@@ -3,8 +3,8 @@
 # Los PR van a develop (flujo gerardo → develop → master, Documentacion/ci-cd.md).
 # Dependabot falla («<directorio> not found») si una entrada apunta a un directorio que todavía no
 # existe en develop. Por eso las entradas de npm, Go, Gradle y Cargo quedan comentadas: descomentá
-# cada una en el mismo commit que crea su manifiesto (package.json, drivers/go/go.mod,
-# drivers/jvm/build.gradle.kts, src-tauri/Cargo.toml) en las Etapas 1 a 3. Lo mismo con
+# cada una en el mismo commit que crea su manifiesto (package.json, src/backend/drivers/go/go.mod,
+# src/backend/drivers/jvm/build.gradle.kts, src/backend/shell/Cargo.toml) en las Etapas 1 a 3. Lo mismo con
 # /docker/hardened/*. Los spikes no llevan Dependabot: son experimentos cerrados.
 version: 2
 updates:

@@ -10,15 +10,15 @@ description: "Lista de tareas de la feature 009 — Migraciones sobre bases prod
 
 ## Fase 1: Preparación
 - [ ] T001 [P] NC-009.1 y NC-009.2 **ya incorporadas en `spec.md`; sin trabajo propio** (009.3–009.5 son duplicadas de NC-006.3, NC-004.7 y NC-003.1). Su prueba: NC-009.1 en T010 y los marcadores de cambio del origen de NC-009.2 (conteos L0 y marcador por motor al empezar y al terminar el Run) se implementan y prueban en T014
-- [ ] T002 [P] Perfil de opciones «Seguro para producción» (valores por defecto conservadores de §22.3) en `src/domain/plan/`
+- [ ] T002 [P] Perfil de opciones «Seguro para producción» (valores por defecto conservadores de §22.3) en `src/backend/domain/plan/`
 
-**Salida**: el perfil «Seguro para producción» existe en `src/domain/plan/` con test (FR-002).
+**Salida**: el perfil «Seguro para producción» existe en `src/backend/domain/plan/` con test (FR-002).
 
 ## Fase 2: Historia 1 — Perfil conservador (P1) — Etapa 5
 - [ ] T003 [P] [US1] Test: con `production` se aplican los perfiles conservadores y se exige checklist y confirmación tipada
 - [ ] T004 [P] [US1] Test: una estrategia destructiva sobre destino `production` sin backup ni `staging_swap` es rechazada
-- [ ] T005 [US1] Reglas de preflight de producción en `src/application/preflight/` (una por archivo)
-- [ ] T006 [US1] Sesión de solo lectura, `lock_timeout` 2 s, prioridad baja, chunks con `EXPLAIN` en cada `src/plugins/<motor>/` (coordinar con 004)
+- [ ] T005 [US1] Reglas de preflight de producción en `src/backend/application/preflight/` (una por archivo)
+- [ ] T006 [US1] Sesión de solo lectura, `lock_timeout` 2 s, prioridad baja, chunks con `EXPLAIN` en cada `src/backend/plugins/<motor>/` (coordinar con 004)
 
 **Salida**: FR-002, FR-003 y FR-004 demostrados; SC-003 (ninguna sesión de origen `production` escribe ni toma locks explícitos).
 

@@ -9,13 +9,13 @@ description: "Lista de tareas de la feature 003 — Conexiones y credenciales"
 
 ## Fase 1: Preparación
 - [ ] T001 [P] NC-003.1 a NC-003.5 (resueltas): ya incorporadas en `spec.md`; sin trabajo propio. Se prueban en T015 (NC-003.1), 011 T030 (NC-003.2, autenticación integrada), T006 (NC-003.3, credenciales solo en memoria) y T010 (NC-003.4, entornos); se conserva el ID para trazabilidad
-- [ ] T002 [P] Esquemas Zod `ConnectionProfile`/`ProfileInput` (§6.2) en `src/shared/contracts/`
-- [ ] T003 [P] Puerto `SecretVault` en `src/application/ports/SecretVault.ts`
+- [ ] T002 [P] Esquemas Zod `ConnectionProfile`/`ProfileInput` (§6.2) en `src/backend/shared/contracts/`
+- [ ] T003 [P] Puerto `SecretVault` en `src/backend/application/ports/SecretVault.ts`
 
 **Salida**: los esquemas Zod y el puerto compilan con TSDoc; base de SC-001.
 
 ## Fase 2: Fundacional
-- [ ] T004 Migración de App DB (`profiles`, `secrets`, `vault_meta`; §14) en `src/infrastructure/app-db/`
+- [ ] T004 Migración de App DB (`profiles`, `secrets`, `vault_meta`; §14) en `src/backend/infrastructure/app-db/`
 - [ ] T005 Repositorio de perfiles con validación Zod al leer (registro dañado → marcado, nunca descartado en silencio)
 
 **Salida**: la App DB guarda solo `secretRef` en el perfil (FR-001) y un registro dañado queda marcado; base de SC-001.
@@ -23,9 +23,9 @@ description: "Lista de tareas de la feature 003 — Conexiones y credenciales"
 ## Fase 3: Historia 1 — Perfiles y prueba de conexión (P1)
 - [ ] T006 [P] [US1] Test de canarios: el secreto no aparece en App DB/logs/trazas/IPC/DOM en `tests/unit/security/canary.test.ts`
 - [ ] T007 [P] [US1] Test de `TestConnection` por pasos (DNS, TCP, TLS, autenticación, versión, permisos) con dobles
-- [ ] T008 [US1] Implementar `SaveProfile` y `TestConnection` en `src/application/use-cases/profiles/`
-- [ ] T009 [US1] Controladores IPC `profiles:*` en `src/main/ipc/controllers/`
-- [ ] T010 [US1] Pantalla del Paso 1 en `src/renderer/features/connections/` generada desde `manifest.connectionForm` (usa los componentes base de 010 Fases 1–2, Etapa 1)
+- [ ] T008 [US1] Implementar `SaveProfile` y `TestConnection` en `src/backend/application/use-cases/profiles/`
+- [ ] T009 [US1] Controladores IPC `profiles:*` en `src/backend/main/ipc/controllers/`
+- [ ] T010 [US1] Pantalla del Paso 1 en `src/frontend/features/connections/` generada desde `manifest.connectionForm` (usa los componentes base de 010 Fases 1–2, Etapa 1)
 
 **Salida**: SC-001 (canarios sin fugas) y SC-004 (diagnóstico paso a paso, timeout 15 s); FR-007, FR-008 y FR-011.
 
@@ -43,13 +43,13 @@ description: "Lista de tareas de la feature 003 — Conexiones y credenciales"
 
 ## Fase 6: Historia 4 — Confirmación segura (P2)
 - [ ] T015 [P] [US4] E2E de confirmación de producción, origen=destino, TLS inválido, doble envío en `tests/e2e/confirm.spec.ts`
-- [ ] T016 [US4] Implementar `ConfirmPlan` (`src/application/use-cases/planning/`) y registro en `run_confirmation` (NC-003.1 ya está en `spec.md`: la prueba es T015, que exige el nombre exacto de la base destino y la retención de 3 s en producción destructiva)
+- [ ] T016 [US4] Implementar `ConfirmPlan` (`src/backend/application/use-cases/planning/`) y registro en `run_confirmation` (NC-003.1 ya está en `spec.md`: la prueba es T015, que exige el nombre exacto de la base destino y la retención de 3 s en producción destructiva)
 
 **Salida**: FR-009 (reglas de §9.9, tests de teclado y axe en T015) y registro en `security_event` (FR-010).
 
 ## Fase 7: Historia 5 — SSH y mínimo privilegio (P3)
 - [ ] T017 [P] [US5] Test de integración con servidor SSH en Docker (TOFU y cambio de host key)
-- [ ] T018 [US5] Implementar túnel `ssh2` en `src/infrastructure/ssh-tunnel/` (propuesto)
+- [ ] T018 [US5] Implementar túnel `ssh2` en `src/backend/infrastructure/ssh-tunnel/` (propuesto)
 - [ ] T019 [US5] `SourceWriteForbiddenError` y advertencia de preflight por usuario de origen con permiso de escritura
 
 **Salida**: FR-005 (host key verificada, TOFU) y FR-006 (origen solo-lectura).

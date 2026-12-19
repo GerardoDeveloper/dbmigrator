@@ -44,8 +44,8 @@ jobs:
           flag() { if "$@"; then echo true; else echo false; fi; }
           {
             echo "has-code=$(flag test -f Makefile -a -f docker/compose.yaml)"
-            echo "has-app=$(flag test -f Makefile -a -f package.json -a -f src-tauri/Cargo.toml)"
-            echo "has-windows=$(flag test -f .nvmrc -a -f drivers/go/go.mod -a -f src-tauri/rust-toolchain.toml -a -f scripts/ci/verify-windows.ps1)"
+            echo "has-app=$(flag test -f Makefile -a -f package.json -a -f src/backend/shell/Cargo.toml)"
+            echo "has-windows=$(flag test -f .nvmrc -a -f src/backend/drivers/go/go.mod -a -f src/backend/shell/rust-toolchain.toml -a -f scripts/ci/verify-windows.ps1)"
             # test-aws se activa cuando existe el target y el RPM de AWS Emulator ya está fijado (sin el marcador
             # pendiente.invalid en docker/aws-emulator/Dockerfile); fijarlo es tarea de una persona (015 T021).
             echo "has-aws=$(flag sh -c "grep -q '^test-aws:' Makefile && ! grep -Eq '^ARG AWS_EMULATOR_RPM_URL_[A-Z0-9_]+=.*pendiente\\.invalid' docker/aws-emulator/Dockerfile")"
@@ -190,14 +190,14 @@ jobs:
           cache: npm
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version-file: drivers/go/go.mod
+          go-version-file: src/backend/drivers/go/go.mod
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "25"
       - name: Toolchain de Rust (según rust-toolchain.toml)
         run: rustup show
-        working-directory: src-tauri
+        working-directory: src/backend/shell
       - name: Unitarias y E2E en Windows (WebView2, SSPI, Credential Manager)
         shell: pwsh
         run: ./scripts/ci/verify-windows.ps1

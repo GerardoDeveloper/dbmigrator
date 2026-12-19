@@ -32,10 +32,10 @@ Documentacion/specs/005-compatibilidad-sqlserver-2008/
 ## Estructura del código fuente
 
 ```text
-src/plugins/mssql/                       # TS: solo dialecto y mapeo (manifest, version, introspection, ddl, types, errors)
-src/plugins/mssql/version/features.ts    # MssqlFeatures + resolveFeatures (§29.2)
-src/plugins/mssql/introspection/queries/ # QuerySet base 2008 + fragmentos opcionales (§29.2)
-src/plugins/mssql/types/                 # codec y matriz §29.6
-drivers/go/mssql/                        # Go (011 T015–T017, T030): TLS heredado, TDS, NTLM/SSPI/Kerberos, instancias con nombre, lector keyset TOP (@n), TEXTSIZE, snapshot (§29.4, §29.5) y carga masiva
+src/backend/plugins/mssql/                       # TS: solo dialecto y mapeo (manifest, version, introspection, ddl, types, errors)
+src/backend/plugins/mssql/version/features.ts    # MssqlFeatures + resolveFeatures (§29.2)
+src/backend/plugins/mssql/introspection/queries/ # QuerySet base 2008 + fragmentos opcionales (§29.2)
+src/backend/plugins/mssql/types/                 # codec y matriz §29.6
+src/backend/drivers/go/mssql/                        # Go (011 T015–T017, T030): TLS heredado, TDS, NTLM/SSPI/Kerberos, instancias con nombre, lector keyset TOP (@n), TEXTSIZE, snapshot (§29.4, §29.5) y carga masiva
 tests/integration/                       # matriz mssql §29.9 (subcarpeta propuesta)
 ```

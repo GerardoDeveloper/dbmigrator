@@ -44,7 +44,7 @@ Si el defecto muestra que la spec está mal, incompleta o ambigua, o que el comp
 
 ### Criterio de corte: cuándo ODD pasa a SDD
 El fix pasa a SDD si ocurre **cualquiera** de estas condiciones:
-- **Toca más de un módulo.** Módulo es la carpeta de primer nivel dentro de una capa (`src/<capa>/<módulo>`), un plugin `src/plugins/<motor>`, un sidecar o el shell. Las pruebas no cuentan.
+- **Toca más de un módulo.** Módulo es la carpeta de primer nivel dentro de una capa (`src/backend/<capa>/<módulo>`), un plugin `src/backend/plugins/<motor>`, un sidecar o el shell. Las pruebas no cuentan.
 - **Cambia un contrato**: un puerto de `application/ports`, un esquema IPC o Zod, el protocolo de un sidecar, el esquema de App DB o TraceStore, el formato de un reporte, o la API de plugins o sus *capabilities*.
 - **Cambia el comportamiento esperado.**
 - **Necesita una dependencia nueva.**

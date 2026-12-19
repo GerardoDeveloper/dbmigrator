@@ -63,10 +63,13 @@ La estructura es la de §5 (ver `implementation-details/estructura-del-repositor
 
 ```text
 dbmigrator/
-├─ src/{domain,application,infrastructure,plugins,engine-host,main,renderer,shared}/  (+ src-tauri/ en Rust)
+├─ src/
+│  ├─ frontend/   Angular (capa renderer): app/, features/, shared-ui/, i18n/, assets/
+│  └─ backend/    shared/ · domain/ · application/ · infrastructure/ · plugins/ · engine-host/ · main/ (TS)
+│                 drivers/{proto,go,jvm}/ (Go y Java) · shell/ (Tauri 2 en Rust, con el PDF)
 ├─ tests/{unit,contract,integration,chaos,e2e,bench,fixtures}/
 ├─ Documentacion/  scripts/  docker/  build/  .github/workflows/
-└─ CLAUDE.md · angular.json · src-tauri/tauri.conf.json · tsconfig*.json · eslint.config.js · .nvmrc
+└─ CLAUDE.md · angular.json · src/backend/shell/tauri.conf.json · tsconfig*.json · eslint.config.js · .nvmrc
 ```
 
 **Decisión de estructura**: monolito modular con límites verificados en CI; `tsconfig.node.json` (main, engine-host, domain, application, infrastructure, plugins, shared) y `tsconfig.web.json` (renderer y shared, sin `@types/node`).

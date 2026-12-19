@@ -13,12 +13,12 @@ Como desarrollador quiero implementar un plugin de dialecto que cumpla un contra
 
 **Por qué esta prioridad**: es la base de la extensibilidad (constitución II); todos los motores y el pipeline dependen del contrato.
 
-**Prueba independiente**: la suite de contract tests ejecutada contra un plugin falso y contra PostgreSQL/SQLite pasa; ningún `if (engine === …)` existe fuera de `src/plugins`.
+**Prueba independiente**: la suite de contract tests ejecutada contra un plugin falso y contra PostgreSQL/SQLite pasa; ningún `if (engine === …)` existe fuera de `src/backend/plugins`.
 
 **Escenarios de aceptación**:
 1. **Dado** un plugin que declara sus `capabilities`, **cuando** el planificador consulta, **entonces** adapta estrategias y UI solo según capacidades, no según el nombre del motor.
 2. **Dado** un plugin nuevo, **cuando** corre la suite de contract tests, **entonces** valida lectura por *keyset*, escritura por lote, introspección, DDL y manejo de errores clasificados.
-3. **Dado** el `PLUGIN_GUIDE.md`, **cuando** un desarrollador sigue la guía de §7.6 (copiar `src/plugins/_template`, …, `npm run test:contract -- --plugin=<motor>`), **entonces** puede agregar un motor tocando solo `src/plugins/<motor>` y `registry.ts`; el registro es explícito (sin carga dinámica de código desde disco).
+3. **Dado** el `PLUGIN_GUIDE.md`, **cuando** un desarrollador sigue la guía de §7.6 (copiar `src/backend/plugins/_template`, …, `npm run test:contract -- --plugin=<motor>`), **entonces** puede agregar un motor tocando solo `src/backend/plugins/<motor>` y `registry.ts`; el registro es explícito (sin carga dinámica de código desde disco).
 
 ---
 
@@ -85,7 +85,7 @@ Como operador quiero migrar colecciones MongoDB hacia o desde motores relacional
 ## Criterios de éxito *(obligatorio)*
 
 - **SC-001**: Un plugin falso y los reales pasan la suite de contract tests. [AC Fases 3–5]
-- **SC-002**: Ningún nombre de motor aparece fuera de `src/plugins` (check automático).
+- **SC-002**: Ningún nombre de motor aparece fuera de `src/backend/plugins` (check automático).
 - **SC-003**: La matriz de pares de motores migra la base de prueba de todos los tipos canónicos sin diferencias tras validar. [AC Fases 4–5]
 - **SC-004**: Agregar un motor de ejemplo siguiendo `PLUGIN_GUIDE.md` toca solo su carpeta y el registro. [§7.6]
 

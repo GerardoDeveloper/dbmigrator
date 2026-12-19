@@ -9,26 +9,26 @@ description: "Lista de tareas de la feature 006 — Plan, mapeo, opciones y revi
 
 ## Fase 1: Preparación
 - [ ] T001 [P] NC-006.1 (modelo de filtro), NC-006.3 (campos de opciones), NC-006.4, NC-006.2 y 006.5 (resueltas): ya incorporadas en `spec.md`; sin trabajo propio. Se prueban en T005 (006.1), T010 (006.3), T012 (006.4, hash) y T011 (006.5, presets); se conserva el ID para trazabilidad
-- [ ] T002 [P] Esquemas Zod `MigrationOptions`/`MigrationPlan` en `src/shared/contracts/`
+- [ ] T002 [P] Esquemas Zod `MigrationOptions`/`MigrationPlan` en `src/backend/shared/contracts/`
 
 **Salida**: FR-004 (esquemas con valores seguros por defecto) compilan con TSDoc; base de SC-003.
 
 ## Fase 2: Fundacional
-- [ ] T003 Entidades de dominio `MigrationPlan`, `PlanVersion`, hash canónico en `src/domain/plan/`
-- [ ] T004 Canales IPC `plan:validate`, `plan:preview`, `plan:export/import`, `plan:measureSpeed` y `presets:*` en `src/shared/contracts/ipc.ts` (§12.1; hash de confirmación: NC-006.4)
+- [ ] T003 Entidades de dominio `MigrationPlan`, `PlanVersion`, hash canónico en `src/backend/domain/plan/`
+- [ ] T004 Canales IPC `plan:validate`, `plan:preview`, `plan:export/import`, `plan:measureSpeed` y `presets:*` en `src/backend/shared/contracts/ipc.ts` (§12.1; hash de confirmación: NC-006.4)
 
 **Salida**: el test «no sobra ni falta ningún canal» de 012 T004 pasa con los canales nuevos; base de SC-002.
 
 ## Fase 3: Historia 1 — Selección y filtros (P1)
 - [ ] T005 [P] [US1] Corpus de ataques del validador de filtros (AST y SQL libre) en `tests/unit/`
-- [ ] T006 [US1] Implementar la validación de filtros (propuesto: `ValidateFilter`) y conteo (`schema:countRows`) / `EXPLAIN` (`schema:explainChunkQuery`) vía plugin en `src/application/use-cases/planning/`
-- [ ] T007 [US1] Pantalla de selección en `src/renderer/features/object-selection/` (usa los componentes base de 010 Fases 1–2, Etapa 1)
+- [ ] T006 [US1] Implementar la validación de filtros (propuesto: `ValidateFilter`) y conteo (`schema:countRows`) / `EXPLAIN` (`schema:explainChunkQuery`) vía plugin en `src/backend/application/use-cases/planning/`
+- [ ] T007 [US1] Pantalla de selección en `src/frontend/features/object-selection/` (usa los componentes base de 010 Fases 1–2, Etapa 1)
 
 **Salida**: SC-001 (filtro SQL libre peligroso rechazado en el 100 % del corpus); FR-001 y FR-002.
 
 ## Fase 4: Historia 2 — Mapeo editable (P1)
 - [ ] T008 [P] [US2] E2E: continuar bloqueado sin reconocer `LOSSY`
-- [ ] T009 [US2] Pantalla de mapeo con validación de colisiones en `src/renderer/features/mapping/` (usa los componentes base de 010 Fases 1–2, Etapa 1)
+- [ ] T009 [US2] Pantalla de mapeo con validación de colisiones en `src/frontend/features/mapping/` (usa los componentes base de 010 Fases 1–2, Etapa 1)
 
 **Salida**: FR-003 (mapeo editable, colisiones y reconocimiento de pérdidas).
 

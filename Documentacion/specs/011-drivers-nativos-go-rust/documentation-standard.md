@@ -52,7 +52,7 @@ func (r *Reader) ReadBatch(ctx context.Context, chunk Chunk) (*Batch, error) {
 
 ## Java — Javadoc
 
-Aplica a `drivers/jvm/` (feature 014 FR-009). Misma regla: todo método, constructor, clase, interfaz, `record` y *lambda* con nombre, **incluidos los privados y los de paquete**.
+Aplica a `src/backend/drivers/jvm/` (feature 014 FR-009). Misma regla: todo método, constructor, clase, interfaz, `record` y *lambda* con nombre, **incluidos los privados y los de paquete**.
 
 ```java
 /**

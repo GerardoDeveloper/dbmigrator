@@ -15,8 +15,8 @@ description: "Lista de tareas de la feature 008 — Integridad de datos"
 **Salida**: `Documentacion/CANONICAL_ENCODING.md` cubre todos los tipos canónicos con las reglas de NC-008.1 a NC-008.4 (prueba de SC-002 en la Fase 3).
 
 ## Fase 2: Fundacional
-- [ ] T003 Value object `Digest` en `src/domain/value-objects/` y `MerkleTree` en `src/domain/validation/` con tests
-- [ ] T004 **Etapa 3 (adelantada: la necesita la salida de la Etapa 3)**. Implementar `CanonicalEncoder` en `src/infrastructure/canonical-encoding/` con vectores conocidos (dorados) en `tests/golden/` y `tests/fixtures/`
+- [ ] T003 Value object `Digest` en `src/backend/domain/value-objects/` y `MerkleTree` en `src/backend/domain/validation/` con tests
+- [ ] T004 **Etapa 3 (adelantada: la necesita la salida de la Etapa 3)**. Implementar `CanonicalEncoder` en `src/backend/infrastructure/canonical-encoding/` con vectores conocidos (dorados) en `tests/golden/` y `tests/fixtures/`
 - [ ] T005 Property-based: determinismo e independencia del motor de origen
 
 **Salida**: `Digest`, `MerkleTree` y `CanonicalEncoder` pasan sus tests y el property-based; los vectores dorados existen para que el sidecar Go los reutilice (SC-002).
@@ -24,7 +24,7 @@ description: "Lista de tareas de la feature 008 — Integridad de datos"
 ## Fase 3: Historia 2 — Codificación canónica (P1)
 - [ ] T006 [P] [US2] **Etapa 3 (adelantada: la necesita la salida de la Etapa 3)**. Contract test de vectores conocidos por motor en `tests/contract/canonical-encoding.contract.test.ts`
 - [ ] T007 [P] [US2] Tests de NFC/NFD, `CHAR(n)`, NULL vs cadena vacía, JSON (JCS), fecha/hora con precisión mínima común
-- [ ] T008 [US2] Integrar el codificador en el pipeline (`CanonicalHasher`, §9.3) en `src/application/pipeline/`
+- [ ] T008 [US2] Integrar el codificador en el pipeline (`CanonicalHasher`, §9.3) en `src/backend/application/pipeline/`
 
 **Salida**: SC-002 demostrado (bytes idénticos para todos los motores soportados) y FR de codificación canónica cubiertos por T006–T007.
 
@@ -37,7 +37,7 @@ description: "Lista de tareas de la feature 008 — Integridad de datos"
 ## Fase 5: Historia 1 — Niveles L0–L7 (P1) — Etapa 5, núcleo de la feature
 - [ ] T011 [P] [US1] Test: alterar 1 byte en el destino se detecta y se localiza (L2 + `LocateDivergentRows`)
 - [ ] T012 [P] [US1] Test: `integrity.levels` rechaza la ausencia de L1 (esquema de §11.6)
-- [ ] T013 [US1] Implementar L0, L1 y L7 en `src/application/use-cases/validation/`
+- [ ] T013 [US1] Implementar L0, L1 y L7 en `src/backend/application/use-cases/validation/`
 - [ ] T014 [US1] Implementar L2 (relectura + Merkle) y `LocateDivergentRows` (búsqueda binaria por sub-rangos)
 - [ ] T015 [US1] Implementar L3, L4 (muestreo `sampleRowsPerTable`), L5 y L6
 - [ ] T016 [US1] Calcular el resultado por tabla (`verified` | `verified_with_warnings` | `mismatch`) y re-migrar chunks si `autoRemigrateMismatchedChunks`
@@ -48,7 +48,7 @@ description: "Lista de tareas de la feature 008 — Integridad de datos"
 ## Fase 6: Historia 4 — Evidencia autenticada y hash del lado del servidor (P2)
 - [ ] T018 [P] [US4] Test: «Verificar reporte» detecta la alteración de 1 byte
 - [ ] T019 [US4] HMAC-SHA256 de digests, raíces y resumen con la clave del `SecretVault`
-- [ ] T020 [US4] `ServerSideHasher` por plugin (`src/plugins/<motor>/hashing/`) usado solo entre el mismo motor
+- [ ] T020 [US4] `ServerSideHasher` por plugin (`src/backend/plugins/<motor>/hashing/`) usado solo entre el mismo motor
 
 **Salida**: NC-008.1 demostrada (sin la clave del Run no se fabrican filas con el mismo digest) y «Verificar reporte» detecta la alteración de 1 byte.
 

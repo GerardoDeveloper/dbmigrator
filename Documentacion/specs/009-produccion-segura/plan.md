@@ -30,11 +30,11 @@ Documentacion/specs/009-produccion-segura/
 ## Estructura del código fuente (según §5; lo no listado en §5 se marca «propuesto»)
 
 ```text
-src/application/policies/LoadGovernor.ts           # (§22.2, feature 007)
-src/application/preflight/                         # reglas de preflight, una por archivo (§5)
-src/application/use-cases/execution/               # StartRun, PauseRun, CancelRun… (§5)
-src/application/policies/MaintenanceWindowPolicy.ts   # (propuesto)
-src/plugins/<motor>/probes/                        # LoadProbe por motor (§5)
-src/renderer/features/execution/                   # botón de parada de emergencia (§5)
-src/renderer/features/review/                      # checklist de producción (§5)
+src/backend/application/policies/LoadGovernor.ts           # (§22.2, feature 007)
+src/backend/application/preflight/                         # reglas de preflight, una por archivo (§5)
+src/backend/application/use-cases/execution/               # StartRun, PauseRun, CancelRun… (§5)
+src/backend/application/policies/MaintenanceWindowPolicy.ts   # (propuesto)
+src/backend/plugins/<motor>/probes/                        # LoadProbe por motor (§5)
+src/frontend/features/execution/                   # botón de parada de emergencia (§5)
+src/frontend/features/review/                      # checklist de producción (§5)
 ```

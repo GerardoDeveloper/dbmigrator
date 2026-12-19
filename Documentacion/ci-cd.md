@@ -26,7 +26,7 @@ Reglas de costo (detalle en «Presupuesto de minutos»): el job de Windows corre
 
 ### Activación por job
 
-Los jobs de `ci.yml` no dependen de un interruptor global: cada uno se **activa según sus propias entradas** con `hashFiles(...)` (por ejemplo, el job de Go corre si existe `drivers/go/go.mod`). El job `detect` informa `has-code` y, mientras el repositorio tenga solo la especificación, devuelve `false`; los controles de seguridad sobre los workflows (`workflows-lint`, zizmor, secretos) corren igual. Al aparecer los archivos de cada pila, su job se activa solo, sin tocar el workflow. Así, un job con entradas faltantes se saltea; nunca falla por no encontrarlas.
+Los jobs de `ci.yml` no dependen de un interruptor global: cada uno se **activa según sus propias entradas** con `hashFiles(...)` (por ejemplo, el job de Go corre si existe `src/backend/drivers/go/go.mod`). El job `detect` informa `has-code` y, mientras el repositorio tenga solo la especificación, devuelve `false`; los controles de seguridad sobre los workflows (`workflows-lint`, zizmor, secretos) corren igual. Al aparecer los archivos de cada pila, su job se activa solo, sin tocar el workflow. Así, un job con entradas faltantes se saltea; nunca falla por no encontrarlas.
 
 ## Workflows
 
@@ -116,8 +116,8 @@ Los jobs se activan solos cuando aparece cada entrada (ver «Activación por job
 | Entrada | La crea | Job que se activa |
 |---|---|---|
 | `.nvmrc` | 001 T002 | Node, lint, tipos, pruebas TS |
-| `drivers/go/go.mod` | 011 (T015) | Go: `go vet`, `golangci-lint`, `go test`, `govulncheck` |
-| `src-tauri/rust-toolchain.toml` | 012 | Rust: `cargo clippy`, `cargo test`, `cargo audit` |
+| `src/backend/drivers/go/go.mod` | 011 (T015) | Go: `go vet`, `golangci-lint`, `go test`, `govulncheck` |
+| `src/backend/shell/rust-toolchain.toml` | 012 | Rust: `cargo clippy`, `cargo test`, `cargo audit` |
 | `Documentacion/docker-excepciones.md` | 015 T005 | Verificación de excepciones de Docker |
 | `scripts/ci/build-release.sh` | Etapa 1 (release; 001 T038) | Build firmado de `release.yml` |
 | `scripts/ci/verify-windows.ps1` | Etapa 1 | Pruebas en Windows de `ci.yml` |

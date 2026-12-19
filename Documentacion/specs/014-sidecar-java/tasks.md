@@ -10,7 +10,7 @@
 **Salida**: un ADR por spike en `Documentacion/DECISIONS.md` con los números medidos (tamaño, arranque, memoria) que definen NC-014.1; FR-003 con evidencia de aislamiento de dos `ojdbc`.
 
 ## Fase 1: Esqueleto (US1) — Etapa 8
-- [ ] T004 `drivers/jvm/` con Gradle, toolchain Java 25 fijado, `CLAUDE.md` para agentes y gates de CI (FR-010).
+- [ ] T004 `src/backend/drivers/jvm/` con Gradle, toolchain Java 25 fijado, `CLAUDE.md` para agentes y gates de CI (FR-010).
 - [ ] T005 Servidor del protocolo Protobuf sobre `stdin`/`stdout` con las reglas de 012 FR-005 y FR-008 (cierre de `stdin` ⇒ terminar).
 - [ ] T006 Codificación canónica y *digest* L1 en Java contra `tests/golden/`; la suite de conformidad corre contra Go y Java (FR-008). **Necesita** el codificador canónico de 008 (T002, T004 y T006 de la 008), adelantado a la Etapa 3.
 - [ ] T007 Cargador de clases aislado por driver y gestión de *jars* del usuario con *hash* y confirmación (FR-003, FR-004).

@@ -82,7 +82,7 @@ test-e2e:
 test-mutation:
 	@bash scripts/dev/pending.sh $@ "015 T010 (mutación por lenguaje)"
 dev:
-	@bash scripts/dev/pending.sh $@ "012 T001 y T002 (src-tauri/ y los sidecars core y engine) y 015 T003/T028 (noVNC)"
+	@bash scripts/dev/pending.sh $@ "012 T001 y T002 (src/backend/shell/ y los sidecars core y engine) y 015 T003/T028 (noVNC)"
 dev-web:
 	@bash scripts/dev/pending.sh $@ "015 T022 (Angular con IPC simulado) sobre el renderer de la feature 010"
 bench:
@@ -90,7 +90,7 @@ bench:
 docs:
 	@bash scripts/dev/pending.sh $@ "015 T020 (esqueleto de documentación) y T008 (check:docs)"
 build-linux:
-	@bash scripts/dev/pending.sh $@ "la feature 012 (shell Tauri en src-tauri/)"
+	@bash scripts/dev/pending.sh $@ "la feature 012 (shell Tauri en src/backend/shell/)"
 build-windows:
 	@bash scripts/dev/pending.sh $@ "015 T004 (cargo-xwin, experimental) y T028; el camino principal es el PC Windows del usuario"
 

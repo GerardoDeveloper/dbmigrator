@@ -5,7 +5,7 @@
 **Estado**: Borrador
 **Entrada**: *DBMigrator — Especificación de Ejecución v5.1.0* (§29.1–§29.10; Fase 4 de §18)
 
-> **Fuente normativa**: `implementation-details/sqlserver-2008-en-adelante.md` (§29, texto sin modificar). El plugin se llama `mssql` (`src/plugins/mssql`) y **solo** contiene el dialecto y el mapeo (versión, consultas de introspección, tipos, DDL). El plano de datos (conexión, TLS, TDS, NTLM/SSPI/Kerberos, lectura y carga masiva) corre en el sidecar Go `dbm-driver-go` con `go-mssqldb`, en `drivers/go/mssql/` (NC-011.1; el texto original con `tedious` está reemplazado, ver `.specify/memory/supersede.md`). Todo lo de esta feature vive exclusivamente en esos dos lugares, salvo el campo genérico `tls.allowLegacyProtocols` y la capability `database_snapshot` (documentados en `DECISIONS.md`, §29.10).
+> **Fuente normativa**: `implementation-details/sqlserver-2008-en-adelante.md` (§29, texto sin modificar). El plugin se llama `mssql` (`src/backend/plugins/mssql`) y **solo** contiene el dialecto y el mapeo (versión, consultas de introspección, tipos, DDL). El plano de datos (conexión, TLS, TDS, NTLM/SSPI/Kerberos, lectura y carga masiva) corre en el sidecar Go `dbm-driver-go` con `go-mssqldb`, en `src/backend/drivers/go/mssql/` (NC-011.1; el texto original con `tedious` está reemplazado, ver `.specify/memory/supersede.md`). Todo lo de esta feature vive exclusivamente en esos dos lugares, salvo el campo genérico `tls.allowLegacyProtocols` y la capability `database_snapshot` (documentados en `DECISIONS.md`, §29.10).
 
 ## Escenarios de usuario y pruebas *(obligatorio)*
 
@@ -119,7 +119,7 @@ Como operador quiero que los textos y fechas antiguos lleguen íntegros.
 ## Criterios de éxito *(obligatorio)*
 
 - **SC-001**: Se cumplen los criterios `AC-F4-SQL2008-*` de §29.10: migración 2008 (sin parche TLS, por túnel SSH) → RDS PostgreSQL 16 con L0–L7 en verde o advertencias LOSSY explicadas; igual desde 2008 R2–2016 con TLS 1.2 `verify-full`; ningún texto truncado ni mal decodificado; el DDL y las consultas de introspección se ejecutan sin error de sintaxis en cada versión.
-- **SC-002**: Ningún archivo fuera de `src/plugins/mssql` y `drivers/go/mssql` se modificó para soportar estas versiones, salvo `tls.allowLegacyProtocols` y la capability `database_snapshot`.
+- **SC-002**: Ningún archivo fuera de `src/backend/plugins/mssql` y `src/backend/drivers/go/mssql` se modificó para soportar estas versiones, salvo `tls.allowLegacyProtocols` y la capability `database_snapshot`.
 - **SC-003**: Toda conexión con TLS heredado o `trustServerCertificate` deja `security_event` e insignia roja.
 
 ## Supuestos

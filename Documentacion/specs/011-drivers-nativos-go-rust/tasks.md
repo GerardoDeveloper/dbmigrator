@@ -5,23 +5,23 @@ Formato: `[ID] [P?] [Historia] descripción`. `[P]` = paralelizable. Cada tarea 
 ## Fase 0: Verificación previa (bloquea todo lo demás) — Etapa 0
 - [ ] T001 [US2] Spike TLS: conectar a SQL Server 2008 R2 (VM, TLS 1.0) desde un binario Go mínimo con `go-mssqldb` (`tlsmin=1.0`, `GODEBUG` de RSA kex). Registrar resultado en Windows y Linux (x64 y ARM64). **Solo valida** que el sidecar Go cubre ese caso (R-1): SQL Server va entero a Go por NC-011.1, así que el resultado no decide si el sidecar hace falta; si falla en alguna plataforma, se registra la limitación con evidencia (SC-002).
 - [ ] T002 [P] [US2] **Retirada: NC-014.3.** (Era el spike Oracle con `godror`, `xo/oracle` e Instant Client; Oracle 12.1+ va en TS con `oracledb` Thin y Oracle anterior a 12.1 en Java con `ojdbc8`, sin cliente nativo.) Se conserva el ID para no renumerar.
-- [ ] T003 [P] [US2] Spike de mínimos y versiones: (a) **Etapa 0**: mínimos reales de `go-mssqldb` y versión de Go; se fija Go 1.27.x en `drivers/go/go.mod` y su directiva `toolchain`; (b) **Etapa 3**: MySQL 5.x con el driver Go fijado (alimenta T019); (c) **Etapa 10**: MongoDB 4.0 con el driver Go fijado (alimenta T020 y la feature 013).
+- [ ] T003 [P] [US2] Spike de mínimos y versiones: (a) **Etapa 0**: mínimos reales de `go-mssqldb` y versión de Go; se fija Go 1.27.x en `src/backend/drivers/go/go.mod` y su directiva `toolchain`; (b) **Etapa 3**: MySQL 5.x con el driver Go fijado (alimenta T019); (c) **Etapa 10**: MongoDB 4.0 con el driver Go fijado (alimenta T020 y la feature 013).
 - [ ] T004 Registrar NC-011.1 a NC-011.6 (resueltas) en `Documentacion/DECISIONS.md`.
 
 **Salida**: ADR de cada spike en `Documentacion/DECISIONS.md`; SC-002 con evidencia (conecta en las 4 plataformas o limitación registrada).
 
 ## Fase 1: Documentación por función (antes de escribir sidecars) — Etapa 3
 - [ ] T010 [US3] Reglas ESLint (`jsdoc`/`tsdoc`) y `check:docs` para TS; baja el conteo a 0 en el código existente.
-- [ ] T011 [P] [US3] Lints de Rust para el shell y el PDF (`missing_docs`, `missing_docs_in_private_items`, `missing_errors_doc`, `missing_panics_doc`, `undocumented_unsafe_blocks`) y `cargo test --doc`. **Siempre aplican**: `src-tauri/` existe desde la Etapa 1 (012 FR-012); no dependen de ningún ADR de excepción porque Rust no se usa en drivers (NC-014.5).
+- [ ] T011 [P] [US3] Lints de Rust para el shell y el PDF (`missing_docs`, `missing_docs_in_private_items`, `missing_errors_doc`, `missing_panics_doc`, `undocumented_unsafe_blocks`) y `cargo test --doc`. **Siempre aplican**: `src/backend/shell/` existe desde la Etapa 1 (012 FR-012); no dependen de ningún ADR de excepción porque Rust no se usa en drivers (NC-014.5).
 - [ ] T012 [US3] Verificador propio `go/ast` para funciones no exportadas + verificador de comentarios en `.proto`; conectar todo a `make verify`. El verificador de Javadoc lo entrega la 014 (FR-009).
 - [ ] T013 [US3] Agregar el punto «¿solo con su doc se puede usar esta función?» al checklist de code review (Anexo D).
 
 **Salida**: SC-003 demostrado para TS, Go y Rust (0 funciones sin documentación; `make verify` falla al agregar una sin doc).
 
 ## Fase 2: Protocolo y conformidad (US1, US2) — Etapa 3
-- [ ] T005 Definir `drivers/proto/driver.proto` (mensajes de `contracts/driver-protocol.md`) con documentación de cada campo.
+- [ ] T005 Definir `src/backend/drivers/proto/driver.proto` (mensajes de `contracts/driver-protocol.md`) con documentación de cada campo.
 - [ ] T006 Confirmar Protobuf como formato (NC-011.4, resuelta) con el spike de esta tarea y activar el verificador de rupturas (`buf breaking`) en CI.
-- [ ] T007 Cliente `src/infrastructure/driver-ipc/` + puerto `DriverTransport` (NC-011.3, resuelta) con supervisión (§15.4).
+- [ ] T007 Cliente `src/backend/infrastructure/driver-ipc/` + puerto `DriverTransport` (NC-011.3, resuelta) con supervisión (§15.4).
 - [ ] T008 Suite `tests/conformance/` caja negra: vectores dorados de tipos, memoria acotada, cancelación, corte de red, secretos fuera de `argv`/entorno/`stderr`.
 - [ ] T009 Enmendar la matriz de §4.2 y `depcruise` con la arista `DriverTransport` (NC-011.3, resuelta).
 
@@ -29,7 +29,7 @@ Formato: `[ID] [P?] [Historia] descripción`. `[P]` = paralelizable. Cada tarea 
 
 ## Fase 3: Primer sidecar — SQL Server (US1, US2)
 - [ ] T014 **Etapa 4**. ADR `Documentacion/adr/drivers/mssql.md` aplicando `decision-framework.md` (usar resultados de T001).
-- [ ] T015 **Etapa 4**. `drivers/go/` con `go.mod`, `govulncheck`, `README.md` y paquete `mssql`; pasa la suite de conformidad. El esqueleto del sidecar (módulo, servidor del protocolo, cierre por `stdin`) se entrega en la Etapa 3 para cumplir su criterio de salida; el paquete `mssql` va en la Etapa 4.
+- [ ] T015 **Etapa 4**. `src/backend/drivers/go/` con `go.mod`, `govulncheck`, `README.md` y paquete `mssql`; pasa la suite de conformidad. El esqueleto del sidecar (módulo, servidor del protocolo, cierre por `stdin`) se entrega en la Etapa 3 para cumplir su criterio de salida; el paquete `mssql` va en la Etapa 4.
 - [ ] T016 **Etapa 4**. Integración con la feature 005: opciones de sesión, `TEXTSIZE`, `tlsmin`, NTLM; el sidecar no relaja TLS por su cuenta.
 - [ ] T017 **Etapa 4**. Empaquetado y firma del binario en Windows/Linux x64/ARM64 (coordinar con 001 Fase 7, empaquetado, firma y release); SBOM.
 
@@ -55,7 +55,7 @@ Formato: `[ID] [P?] [Historia] descripción`. `[P]` = paralelizable. Cada tarea 
 **Salida**: FR-013 (SC-001: bytes idénticos TS y Go contra `tests/golden/`), FR-014 y FR-015 demostrados; SC-004 con el test de memoria de 10×.
 
 ## Mantenimiento por agentes (NC-011.6) — Etapa 3
-- [ ] T031 Crear `drivers/go/CLAUDE.md` (comandos, convenciones, cómo correr la suite de conformidad y los vectores dorados) y fijar el toolchain en `go.mod` (Go 1.27.x, T003). La guía de `drivers/jvm/` la crea la 014 (FR-010).
+- [ ] T031 Crear `src/backend/drivers/go/CLAUDE.md` (comandos, convenciones, cómo correr la suite de conformidad y los vectores dorados) y fijar el toolchain en `go.mod` (Go 1.27.x, T003). La guía de `src/backend/drivers/jvm/` la crea la 014 (FR-010).
 - [ ] T032 Gates obligatorios de fusión en CI: Go (`golangci-lint`, `govulncheck`), Rust del shell (`clippy -D warnings`, `cargo deny`) y Java (compilación con advertencias como error, análisis estático, verificación de vulnerabilidades de dependencias y Javadoc; los activa la 014 FR-010 en la Etapa 8, pero el trabajo de CI se declara aquí para que los tres lenguajes tengan el mismo contrato).
 
 **Salida**: NC-011.6 demostrada: un PR que rompe un gate de Go o de Rust no se puede fusionar; los gates de Java quedan declarados y se activan con la 014.

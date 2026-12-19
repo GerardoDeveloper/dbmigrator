@@ -40,7 +40,7 @@ Como operador quiero migrar Oracle anterior a 12.1 (por ejemplo 11.2) con el dri
 - **FR-007**: El sidecar Java lo lanza y supervisa `engine`, con las mismas reglas que el de Go: termina al cerrarse su `stdin`, `stdout` solo para el protocolo, entorno mínimo, sin puertos (012 FR-005, FR-008).
 - **FR-008**: La codificación canónica tiene una tercera implementación (Java) atada a los mismos vectores dorados de `tests/golden/` (001 FR-028); la suite de conformidad de la 011 corre igual contra Go y contra Java.
 - **FR-009**: Documentación por función con Javadoc, verificada por `check:docs` (constitución, Art. IX).
-- **FR-010**: Mantenimiento por agentes (NC-011.6): `drivers/jvm/CLAUDE.md`, toolchain fijado (Java 25, versión de Gradle), y gates de CI obligatorios (compilación con advertencias como error, análisis estático, verificación de vulnerabilidades de dependencias, Javadoc).
+- **FR-010**: Mantenimiento por agentes (NC-011.6): `src/backend/drivers/jvm/CLAUDE.md`, toolchain fijado (Java 25, versión de Gradle), y gates de CI obligatorios (compilación con advertencias como error, análisis estático, verificación de vulnerabilidades de dependencias, Javadoc).
 
 ### Entidades clave
 - **UserProvidedArtifact**: ruta, nombre, versión, SHA-256, confirmado por, fecha.

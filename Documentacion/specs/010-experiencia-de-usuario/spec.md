@@ -85,13 +85,13 @@ Como equipo quiero checklists de UX y pruebas con usuarios documentadas, para so
 - **FR-005**: La pantalla de Inicio y el layout general DEBEN seguir §11.0–11.1 y §27.5 «Inicio». [§11.0, §11.1]
 - **FR-006**: Las pantallas de Resultados, Historial y Configuración DEBEN seguir §27.5. [§27.5]
 - **FR-007**: Debe mantenerse documentación de revisión y pruebas de UX. [§20, §27]
-- **FR-010** *(añadido: ANALISIS-DE-BRECHAS 2.1)*: Cada pantalla DEBE tener ayuda contextual (panel lateral accesible por teclado, `F1`) y cada código de error del contrato IPC (§12.1) y cada categoría de §15.1 DEBE tener una entrada en `src/renderer/assets/help/es/errores/<código>.md` con «qué pasó», «por qué puede pasar» y «qué hacer». Los mensajes de error enlazan a su entrada. Un test de CI falla si un código no tiene entrada o si una entrada no corresponde a ningún código. La ayuda funciona sin conexión.
+- **FR-010** *(añadido: ANALISIS-DE-BRECHAS 2.1)*: Cada pantalla DEBE tener ayuda contextual (panel lateral accesible por teclado, `F1`) y cada código de error del contrato IPC (§12.1) y cada categoría de §15.1 DEBE tener una entrada en `src/frontend/assets/help/es/errores/<código>.md` con «qué pasó», «por qué puede pasar» y «qué hacer». Los mensajes de error enlazan a su entrada. Un test de CI falla si un código no tiene entrada o si una entrada no corresponde a ningún código. La ayuda funciona sin conexión.
 
 ### Entidades clave
 
 - **DesignToken**, **ThemeMode**, **Locale**, **UiState (vacío/carga/error)**
 
-> *Añadido (asignación de lenguajes, 011)*: Angular solo presenta. Los formularios reutilizan los esquemas Zod de `src/shared/` para mostrar errores al instante; la validación que decide es la de `core`. La UI nunca recibe filas de datos, solo *snapshots* agregados.
+> *Añadido (asignación de lenguajes, 011)*: Angular solo presenta. Los formularios reutilizan los esquemas Zod de `src/backend/shared/` para mostrar errores al instante; la validación que decide es la de `core`. La UI nunca recibe filas de datos, solo *snapshots* agregados.
 
 ## Criterios de éxito *(obligatorio)*
 
@@ -107,5 +107,5 @@ Como equipo quiero checklists de UX y pruebas con usuarios documentadas, para so
 
 - [RESUELTO 2026-12-12 (opción recomendada): NC-010.1 — Íconos: **Material Symbols** con `mat-icon` (licencia Apache-2.0, coherente con Angular Material). Gráficos: **Apache ECharts** con `ngx-echarts` (Apache-2.0, con soporte ARIA). ECharts también renderiza SVG en Node, así que el mismo gráfico sirve para el reporte HTML y, como SVG, para el PDF en Rust.]
 - [RESUELTO 2026-12-12, confirmada por el usuario el 2026-12-13: NC-010.2 — **Español de Argentina (`es-AR`, con voseo)** es el único idioma de v1 en UI, reportes, ayuda y mensajes de error, y también en comentarios y documentación del código (feature 015). Fechas, números y tamaños con formato `es-AR` (coma decimal). Los catálogos quedan preparados para agregar otros idiomas (NC-010.4).]
-- [RESUELTO 2026-12-12 (opción recomendada): NC-010.4 — Definitivo: **catálogos JSON con mensajes ICU** en `src/shared/i18n/es-AR.json`, usados por Angular en tiempo de ejecución (Transloco con su complemento de MessageFormat) y por `core` (reportes y ayuda de errores, con `intl-messageformat`). Una sola fuente de textos para UI, reportes y ayuda; `@angular/localize` no se usa.]
+- [RESUELTO 2026-12-12 (opción recomendada): NC-010.4 — Definitivo: **catálogos JSON con mensajes ICU** en `src/backend/shared/i18n/es-AR.json`, usados por Angular en tiempo de ejecución (Transloco con su complemento de MessageFormat) y por `core` (reportes y ayuda de errores, con `intl-messageformat`). Una sola fuente de textos para UI, reportes y ayuda; `@angular/localize` no se usa.]
 - [RESUELTO 2026-12-12 (duplicada; se decide en NC-001.6): NC-010.3 — misma pregunta que NC-001.6.]

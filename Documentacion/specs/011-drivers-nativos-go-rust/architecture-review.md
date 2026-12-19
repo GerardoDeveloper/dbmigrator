@@ -28,13 +28,13 @@ Revisión del spec v5.1.0 (§2.2, §4.2, §5, §7.1) y de lo que introduce esta 
 ## Estructura de directorios propuesta (a confirmar)
 
 ```
-src/plugins/<motor>/…            # sin cambios: manifest, ddl, types (TS)
-src/infrastructure/driver-ipc/   # cliente del protocolo + supervisión del proceso
-drivers/proto/                   # esquemas del protocolo (fuente única)
-drivers/go/  (go.mod)            # binario dbm-driver-go; un paquete por motor
-drivers/jvm/  (build.gradle.kts) # binario dbm-driver-jvm (feature 014)
-tests/conformance/               # suite caja negra en TS
-Documentacion/adr/drivers/<motor>.md      # ADR de lenguaje por motor
+src/backend/plugins/<motor>/…                # sin cambios: manifest, ddl, types (TS)
+src/backend/infrastructure/driver-ipc/       # cliente del protocolo + supervisión del proceso
+src/backend/drivers/proto/                   # esquemas del protocolo (fuente única)
+src/backend/drivers/go/  (go.mod)            # binario dbm-driver-go; un paquete por motor
+src/backend/drivers/jvm/  (build.gradle.kts) # binario dbm-driver-jvm (feature 014)
+tests/conformance/                           # suite caja negra en TS
+Documentacion/adr/drivers/<motor>.md         # ADR de lenguaje por motor
 ```
 
 ## Qué mantiene esto entendible en 3 años

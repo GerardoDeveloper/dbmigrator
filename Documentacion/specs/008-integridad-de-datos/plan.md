@@ -32,12 +32,12 @@ Documentacion/specs/008-integridad-de-datos/
 ## Estructura del código fuente (según §5; lo no listado en §5 se marca «propuesto»)
 
 ```text
-src/domain/validation/                      # ValidationLevel, ValidationOutcome, MerkleTree (§5)
-src/domain/value-objects/                   # Digest (§5)
-src/infrastructure/canonical-encoding/      # codificación canónica (§5, §9.6)
-src/infrastructure/crypto/                  # hashing streaming, HMAC (§5)
-src/application/use-cases/validation/       # ValidateRun, VerifyChunk, LocateDivergentRows (§5)
-src/application/ports/dialect/              # ServerSideHasher es parte de los puertos del plugin (§7.1)
-src/plugins/<motor>/hashing/                # hashing del lado del servidor por motor (§5)
+src/backend/domain/validation/                      # ValidationLevel, ValidationOutcome, MerkleTree (§5)
+src/backend/domain/value-objects/                   # Digest (§5)
+src/backend/infrastructure/canonical-encoding/      # codificación canónica (§5, §9.6)
+src/backend/infrastructure/crypto/                  # hashing streaming, HMAC (§5)
+src/backend/application/use-cases/validation/       # ValidateRun, VerifyChunk, LocateDivergentRows (§5)
+src/backend/application/ports/dialect/              # ServerSideHasher es parte de los puertos del plugin (§7.1)
+src/backend/plugins/<motor>/hashing/                # hashing del lado del servidor por motor (§5)
 Documentacion/CANONICAL_ENCODING.md                  # (§5)
 ```

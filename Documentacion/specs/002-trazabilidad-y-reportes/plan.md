@@ -39,13 +39,13 @@ Documentacion/specs/002-trazabilidad-y-reportes/
 ## Estructura del código fuente
 
 ```text
-src/application/ports/TraceStore.ts
-src/application/use-cases/reporting/{BuildReport,ExportReport,VerifyReportSignature}.ts
-src/infrastructure/trace-store/sqlite/       # adaptador por defecto + migraciones SQL
-src/infrastructure/trace-store/sql-generic/  # BD externa vía plugin (DdlDialect)
-src/infrastructure/crypto/                   # HMAC, SHA-256
-src/main/ipc/controllers/{reports,history,trace}.ts
-src/renderer/features/{results,history}/
+src/backend/application/ports/TraceStore.ts
+src/backend/application/use-cases/reporting/{BuildReport,ExportReport,VerifyReportSignature}.ts
+src/backend/infrastructure/trace-store/sqlite/       # adaptador por defecto + migraciones SQL
+src/backend/infrastructure/trace-store/sql-generic/  # BD externa vía plugin (DdlDialect)
+src/backend/infrastructure/crypto/                   # HMAC, SHA-256
+src/backend/main/ipc/controllers/{reports,history,trace}.ts
+src/frontend/features/{results,history}/
 ```
 
 ## Decisiones de diseño relevantes

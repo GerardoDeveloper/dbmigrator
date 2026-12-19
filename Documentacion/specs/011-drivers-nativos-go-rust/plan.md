@@ -8,7 +8,7 @@
 Primero se **verifica** (spikes de TLS y de empaquetado), luego se define el protocolo y la suite de conformidad, luego se implementa el primer sidecar (Go, SQL Server) y recién entonces se evalúan los demás motores con el marco. La documentación por función se activa **antes** de escribir el primer sidecar para que nazca documentado.
 
 ## Contexto técnico
-**Lenguajes**: TypeScript estricto (host, plugins, conformidad); Go 1.27.x (la versión exacta se fija en `drivers/go/go.mod` y su directiva `toolchain` durante la Etapa 0, tarea T003); Java 25 para el sidecar de la feature 014. Rust solo en el shell y el PDF (Art. XII, NC-014.5), nunca en drivers.
+**Lenguajes**: TypeScript estricto (host, plugins, conformidad); Go 1.27.x (la versión exacta se fija en `src/backend/drivers/go/go.mod` y su directiva `toolchain` durante la Etapa 0, tarea T003); Java 25 para el sidecar de la feature 014. Rust solo en el shell y el PDF (Art. XII, NC-014.5), nunca en drivers.
 **Protocolo**: Protobuf sobre `stdio` con prefijo de longitud (NC-011.4, resuelta; se confirma con el spike T006).
 **Pruebas**: conformidad caja negra, unitarias por lenguaje, doctests, integración Docker contra versiones legacy (VM para SQL Server 2008).
 **Plataformas**: Windows 10 1809+/11/Server y Linux glibc ≥ 2.28, x64 y ARM64.
@@ -36,4 +36,4 @@ Primero se **verifica** (spikes de TLS y de empaquetado), luego se define el pro
 `research.md`, `decision-framework.md`, `architecture-review.md`, `documentation-standard.md`, `contracts/driver-protocol.md`, `quickstart.md`, `tasks.md`.
 
 ## Estructura del código fuente (propuesta; ver `architecture-review.md`)
-`src/infrastructure/driver-ipc/`, `drivers/proto/`, `drivers/go/`, `drivers/jvm/` (feature 014), `tests/conformance/`, `Documentacion/adr/drivers/`.
+`src/backend/infrastructure/driver-ipc/`, `src/backend/drivers/proto/`, `src/backend/drivers/go/`, `src/backend/drivers/jvm/` (feature 014), `tests/conformance/`, `Documentacion/adr/drivers/`.

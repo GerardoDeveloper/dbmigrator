@@ -93,8 +93,8 @@ Como auditor quiero que los digests, raíces de Merkle y el resumen final lleven
 ### Entidades clave
 
 - **ValidationCheck / ValidationResult** (`validation_check`, `validation_result`)
-- **ChunkDigest** (ordenado | multiset | cubo hash), **MerkleTree** (`src/domain/validation/`)
-- **CanonicalEncoding** (`src/infrastructure/canonical-encoding/`, implementación de referencia en TS; segunda implementación en el sidecar Go para el bombeo directo, atada por vectores dorados comunes: feature 011, FR-013)
+- **ChunkDigest** (ordenado | multiset | cubo hash), **MerkleTree** (`src/backend/domain/validation/`)
+- **CanonicalEncoding** (`src/backend/infrastructure/canonical-encoding/`, implementación de referencia en TS; segunda implementación en el sidecar Go para el bombeo directo, atada por vectores dorados comunes: feature 011, FR-013)
 
 ## Criterios de éxito *(obligatorio)*
 

@@ -8,22 +8,22 @@ description: "Lista de tareas de la feature 004 — Plugins y mapeo de tipos"
 **Rutas**: según §5; lo que no figura en §5 está marcado «(propuesto)».
 
 ## Fase 1: Preparación
-- [ ] T001 [P] Fijar la interfaz `DialectPlugin` y `DialectManifest` en `src/application/ports/dialect/`, con los ajustes de NC-004.1, 004.2 y 004.8 (ya incorporados en `spec.md`). **Salida**: T005 (conformidad de `capabilities` y de `consistency.mode`) pasa con el plugin falso
-- [ ] T002 [P] Crear `src/plugins/registry.ts`, `src/plugins/_template` y un plugin falso en `tests/fixtures/FakeDialectPlugin.ts` (propuesto)
+- [ ] T001 [P] Fijar la interfaz `DialectPlugin` y `DialectManifest` en `src/backend/application/ports/dialect/`, con los ajustes de NC-004.1, 004.2 y 004.8 (ya incorporados en `spec.md`). **Salida**: T005 (conformidad de `capabilities` y de `consistency.mode`) pasa con el plugin falso
+- [ ] T002 [P] Crear `src/backend/plugins/registry.ts`, `src/backend/plugins/_template` y un plugin falso en `tests/fixtures/FakeDialectPlugin.ts` (propuesto)
 
 **Salida**: el contrato y el registro compilan y `depcruise` pasa; base de SC-001 y SC-004.
 
 ## Fase 2: Fundacional
-- [ ] T003 Modelo de tipos canónicos y `CanonicalValue` en `src/domain/types/` (NC-004.3 resuelta)
+- [ ] T003 Modelo de tipos canónicos y `CanonicalValue` en `src/backend/domain/types/` (NC-004.3 resuelta)
 - [ ] T004 Suite compartida de contract tests en `tests/contract/`
 
 **Salida**: la suite corre contra el plugin falso (SC-001) y los tipos canónicos tienen sus tests (base de SC-003).
 
 ## Fase 3: Historia 1 — Contrato y registro (P1)
 - [ ] T005 [P] [US1] Test: plugin falso pasa la suite; conformidad de `capabilities`
-- [ ] T006 [P] [US1] Check: ningún nombre de motor ni driver fuera de `src/plugins` (los drivers Go y Java viven en `drivers/`, fuera de esa regla)
-- [ ] T007 [US1] Implementar plugin SQLite en `src/plugins/sqlite/` (lectura keyset, escritura por lote, introspección)
-- [ ] T008 [US1] Implementar plugin PostgreSQL en `src/plugins/postgres/`
+- [ ] T006 [P] [US1] Check: ningún nombre de motor ni driver fuera de `src/backend/plugins` (los drivers Go y Java viven en `src/backend/drivers/`, fuera de esa regla)
+- [ ] T007 [US1] Implementar plugin SQLite en `src/backend/plugins/sqlite/` (lectura keyset, escritura por lote, introspección)
+- [ ] T008 [US1] Implementar plugin PostgreSQL en `src/backend/plugins/postgres/`
 
 **Salida**: SC-001 (plugin falso, SQLite y PostgreSQL pasan la suite) y SC-002 (T006).
 
@@ -35,15 +35,15 @@ description: "Lista de tareas de la feature 004 — Plugins y mapeo de tipos"
 **Salida**: SC-003 para los pares de SQLite y PostgreSQL (los demás pares se suman en la Fase 5).
 
 ## Fase 5: Historia 3 — Conectores restantes (P2)
-- [ ] T012 [P] [US3] Plugin MySQL/MariaDB en `src/plugins/mysql/` (ubicación de MariaDB: NC-004.9)
-- [ ] T013 [P] [US3] *(Etapa 4)* Plugin SQL Server en `src/plugins/mssql/` con **solo** dialecto y mapeo de tipos (manifest, `ddl/`, `types/`, `errors/`); el plano de datos (conexión, TLS, lector, escritor) está en `drivers/go/mssql` (011 T014–T017; NC-011.1) y la compatibilidad 2008 en la feature 005
+- [ ] T012 [P] [US3] Plugin MySQL/MariaDB en `src/backend/plugins/mysql/` (ubicación de MariaDB: NC-004.9)
+- [ ] T013 [P] [US3] *(Etapa 4)* Plugin SQL Server en `src/backend/plugins/mssql/` con **solo** dialecto y mapeo de tipos (manifest, `ddl/`, `types/`, `errors/`); el plano de datos (conexión, TLS, lector, escritor) está en `src/backend/drivers/go/mssql` (011 T014–T017; NC-011.1) y la compatibilidad 2008 en la feature 005
 - [ ] T014 [P] [US3] Plugin Oracle 12.1+ (`oracledb` modo Thin; ver licencias/imagen de pruebas); Oracle anterior a 12.1 es del sidecar Java (NC-014.3, Etapa 8)
 - [ ] T015 [US3] Matriz de integración por pares con Docker (NC-004.5 ya está en `spec.md`: se prueban el mínimo y el máximo de cada rango declarado). **Salida**: la matriz de `Documentacion/TEST_MATRIX.md` lista, por motor, la versión mínima y la máxima probadas
 
 **Salida**: SC-001 con todos los plugins de la fase y SC-003 para todos los pares de la matriz; SC-004 (T017).
 
 ## Fase 6: Historia 4 — MongoDB (Etapa 10; NC-004.6)
-- [ ] T016 [US4] *(Etapa 10)* Implementar `src/plugins/mongodb/` con tipo canónico `document`, inferencia de esquema y mapeo documental. Es la misma entrega que las tareas MongoDB de 013 (driver y conformidad); acá solo el dialecto y el mapeo. **Salida**: MongoDB pasa la suite de `tests/contract/` y migra de ida y vuelta la base de prueba con todos los tipos canónicos, sin cambios fuera de `src/plugins/mongodb/`
+- [ ] T016 [US4] *(Etapa 10)* Implementar `src/backend/plugins/mongodb/` con tipo canónico `document`, inferencia de esquema y mapeo documental. Es la misma entrega que las tareas MongoDB de 013 (driver y conformidad); acá solo el dialecto y el mapeo. **Salida**: MongoDB pasa la suite de `tests/contract/` y migra de ida y vuelta la base de prueba con todos los tipos canónicos, sin cambios fuera de `src/backend/plugins/mongodb/`
 
 **Salida**: NC-004.6 cumplida (MongoDB con su mapeo documental); coincide con la salida de la Etapa 10 de `Documentacion/ROADMAP.md`.
 

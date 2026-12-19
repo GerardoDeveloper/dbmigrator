@@ -40,15 +40,15 @@ Documentacion/specs/007-motor-de-migracion/
 ## Estructura del código fuente
 
 ```text
-src/domain/run/                              # RunStatus, RunStateMachine (§5)
-src/domain/chunk/                            # (§5)
-src/application/use-cases/execution/         # StartRun, PauseRun, ResumeRun, CancelRun, RollbackRun (§5)
-src/application/pipeline/                    # (§5)
-src/application/policies/                    # LoadGovernor, … (§5)
-src/application/preflight/                   # reglas de preflight (§5)
-src/engine-host/{main.ts,composition-root.ts,protocol.ts,heartbeat.ts,worker-pool/}   # (§5)
-src/main/supervisor/                         # supervisor y watchdogs (§5, §15.4)
-src/renderer/features/execution/             # (§5)
+src/backend/domain/run/                              # RunStatus, RunStateMachine (§5)
+src/backend/domain/chunk/                            # (§5)
+src/backend/application/use-cases/execution/         # StartRun, PauseRun, ResumeRun, CancelRun, RollbackRun (§5)
+src/backend/application/pipeline/                    # (§5)
+src/backend/application/policies/                    # LoadGovernor, … (§5)
+src/backend/application/preflight/                   # reglas de preflight (§5)
+src/backend/engine-host/{main.ts,composition-root.ts,protocol.ts,heartbeat.ts,worker-pool/}   # (§5)
+src/backend/main/supervisor/                         # supervisor y watchdogs (§5, §15.4)
+src/frontend/features/execution/             # (§5)
 # Subcarpetas para chunker/escritores/recuperación dentro de application/ o engine-host/: (propuesto)
 ```
 

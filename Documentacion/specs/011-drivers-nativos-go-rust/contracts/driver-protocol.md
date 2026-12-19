@@ -4,7 +4,7 @@
 
 ## Corte control plane / data plane
 
-| Se queda en TypeScript (`src/plugins/<motor>`) | Pasa al sidecar (opcional por motor) |
+| Se queda en TypeScript (`src/backend/plugins/<motor>`) | Pasa al sidecar (opcional por motor) |
 |---|---|
 | `manifest`, `capabilities`, generación de DDL, mapeo de tipos, decisiones de estrategia | `ConnectionFactory`, `RowReader`, `BulkWriter`, `ChunkBoundaryProvider`, `LoadProbe`, `ServerSideHasher` y la introspección que lee del catálogo |
 

@@ -16,13 +16,13 @@ description: "Lista de tareas de la feature 001 — Fundación de la plataforma"
 
 ## Fase 1: Preparación (infraestructura compartida)
 
-- [ ] T001 Inicializar el proyecto con la estructura de §5 (`src/…`, `src-tauri/`, `tests/…`, `Documentacion/…`, `scripts/…`, `docker/…`) en la raíz del repositorio *(shell y renderer: tareas de la feature 012)*
+- [ ] T001 Inicializar el proyecto con la estructura de §5 (`src/…`, `src/backend/shell/`, `tests/…`, `Documentacion/…`, `scripts/…`, `docker/…`) en la raíz del repositorio *(shell y renderer: tareas de la feature 012)*
 - [ ] T002 [P] Crear `.nvmrc`, `.node-version`, `engines`, `.gitattributes` (`* text=auto eol=lf`) y fijar versiones exactas en `package.json` (NC-001.1 y NC-001.4 resueltas: Node 24.21.0, TypeScript 6.0.x)
 - [ ] T003 [P] Configurar `tsconfig.node.json` y `tsconfig.web.json` con las opciones estrictas y alias de §5.2
 - [ ] T004 [P] Configurar ESLint flat config (`typescript-eslint` strict-type-checked, `sonarjs` (complejidad cognitiva ≤ 15), `complexity 10`, `max-depth 3`, `max-params 3`, `max-lines-per-function 40`, `max-lines 300`), Prettier, Husky y lint-staged (`eslint.config.js`)
 - [ ] T005 [P] Configurar `.dependency-cruiser.cjs` con la matriz de §4.2 y prohibición de ciclos
 - [ ] T006 [P] Configurar `vitest.config.ts` (proyectos `unit`, `native`, `contract`, `integration`, `chaos`, `bench`), `stryker.config.mjs`, `playwright.config.ts`, `knip.json`
-- [ ] T007 [P] Crear `scripts/check-forbidden.ts` (TODO, FIXME, `.only`, `.skip`, `console.log`, `@ts-ignore`, `eslint-disable` sin justificación, nombres de motores fuera de `src/plugins`) y `scripts/test-inventory.ts` (con `ts-morph`; genera `Documentacion/TEST_MATRIX.md`)
+- [ ] T007 [P] Crear `scripts/check-forbidden.ts` (TODO, FIXME, `.only`, `.skip`, `console.log`, `@ts-ignore`, `eslint-disable` sin justificación, nombres de motores fuera de `src/backend/plugins`) y `scripts/test-inventory.ts` (con `ts-morph`; genera `Documentacion/TEST_MATRIX.md`)
 - [ ] T008 [P] Crear los scripts de `package.json` de §5.1 y `docker/docker-compose.test.yml` con *healthchecks*
 - [ ] T009 [P] Crear `Documentacion/` (`arquitectura.md` con diagramas C4 —nombre de 015 FR-023—, DECISIONS.md, PROGRESS.md, SECURITY.md, IDEAS.md) y mantener `CLAUDE.md` alineado con la constitución y con `Documentacion/ESTADO-VIGENTE.md` (ya existe; no se copia de nuevo). **Salida**: `check:docs` pasa (existen los archivos y `CLAUDE.md` enlaza la constitución) y el cotejo de `CLAUDE.md` contra `Documentacion/ESTADO-VIGENTE.md` queda registrado en `Documentacion/PROGRESS.md`
 
@@ -30,12 +30,12 @@ description: "Lista de tareas de la feature 001 — Fundación de la plataforma"
 
 ## Fase 2: Fundacional (bloquea todas las historias)
 
-- [ ] T010 [P] Implementar `src/shared/result.ts` (`Result<T,E>`, `ok()`, `err()`) con tests (AC-F0-*)
-- [ ] T011 [P] Definir puertos `Clock`, `IdGenerator`, `Logger` en `src/application/ports/` y adaptadores en `src/infrastructure/` (+ `FakeClock`, `SequentialIdGenerator`)
-- [ ] T012 [P] Implementar identificadores tipados y UUID v7 (`src/domain/value-objects/`, §6.1)
-- [ ] T013 Definir `RUN_STATUSES`, `TERMINAL_STATUSES` en `src/domain/run/RunStatus.ts` (fuente única, §6.3) *(depende de NC-007.1)*
-- [ ] T014 Crear el tema Angular Material/CDK con tokens de §27.2 (`src/renderer/app/theme.ts` es **propiedad de 010 T004**: acá solo se consume, no se crea dos veces), recursos i18n en `src/renderer/i18n/` (mecanismo: NC-010.4), layout base de §27.3 y manejador de errores global del renderer en `src/renderer/app/`
-- [ ] T015 Crear `src/main/composition-root.ts` y `src/engine-host/composition-root.ts` (DI manual)
+- [ ] T010 [P] Implementar `src/backend/shared/result.ts` (`Result<T,E>`, `ok()`, `err()`) con tests (AC-F0-*)
+- [ ] T011 [P] Definir puertos `Clock`, `IdGenerator`, `Logger` en `src/backend/application/ports/` y adaptadores en `src/backend/infrastructure/` (+ `FakeClock`, `SequentialIdGenerator`)
+- [ ] T012 [P] Implementar identificadores tipados y UUID v7 (`src/backend/domain/value-objects/`, §6.1)
+- [ ] T013 Definir `RUN_STATUSES`, `TERMINAL_STATUSES` en `src/backend/domain/run/RunStatus.ts` (fuente única, §6.3) *(depende de NC-007.1)*
+- [ ] T014 Crear el tema Angular Material/CDK con tokens de §27.2 (`src/frontend/app/theme.ts` es **propiedad de 010 T004**: acá solo se consume, no se crea dos veces), recursos i18n en `src/frontend/i18n/` (mecanismo: NC-010.4), layout base de §27.3 y manejador de errores global del renderer en `src/frontend/app/`
+- [ ] T015 Crear `src/backend/main/composition-root.ts` y `src/backend/engine-host/composition-root.ts` (DI manual)
 
 **Checkpoint**: base lista; las historias pueden comenzar.
 
@@ -48,12 +48,12 @@ description: "Lista de tareas de la feature 001 — Fundación de la plataforma"
 
 ### Pruebas (escribir primero; deben fallar)
 - [ ] T016 [P] [US1] Test de la regla de dependencias: fixture con import prohibido debe hacer fallar `depcruise` en `tests/unit/architecture/layers.test.ts` (AC-F0-1)
-- [ ] T017 [P] [US1] Test de lint: `if (engine === …)` e imports de drivers fuera de `src/plugins` fallan en `tests/unit/architecture/no-engine-conditionals.test.ts`
+- [ ] T017 [P] [US1] Test de lint: `if (engine === …)` e imports de drivers fuera de `src/backend/plugins` fallan en `tests/unit/architecture/no-engine-conditionals.test.ts`
 
 ### Implementación
-- [ ] T018 [US1] Crear `src/main/index.ts` (entrypoint del sidecar `core`: arranque ordenado y cableado del relay con el shell) y `security.ts` (validación de canal y payload). La ventana, el protocolo propio de la aplicación que sirve el *build* y su CSP son del shell Rust (`src-tauri/`, feature 012 FR-004 y T001), no de `core`
-- [ ] T019 [US1] Crear `src/engine-host/main.ts` (entrypoint del sidecar `engine`) y `heartbeat.ts` (latido cada 2 s)
-- [ ] T020 [US1] Crear `src/renderer/app/tauri-bridge.ts` (único módulo que importa `@tauri-apps/api`) exponiendo la API mínima *(reemplaza el preload; ver feature 012 T004)*
+- [ ] T018 [US1] Crear `src/backend/main/index.ts` (entrypoint del sidecar `core`: arranque ordenado y cableado del relay con el shell) y `security.ts` (validación de canal y payload). La ventana, el protocolo propio de la aplicación que sirve el *build* y su CSP son del shell Rust (`src/backend/shell/`, feature 012 FR-004 y T001), no de `core`
+- [ ] T019 [US1] Crear `src/backend/engine-host/main.ts` (entrypoint del sidecar `engine`) y `heartbeat.ts` (latido cada 2 s)
+- [ ] T020 [US1] Crear `src/frontend/app/tauri-bridge.ts` (único módulo que importa `@tauri-apps/api`) exponiendo la API mínima *(reemplaza el preload; ver feature 012 T004)*
 - [ ] T021 [US1] Configurar `angular.json` (renderer) y los entrypoints de `core`, `engine-host` y workers *(resuelve NC-001.3; ver feature 012)*
 - [ ] T022 [US1] Ejecutar los tests de T016–T017 y confirmar que pasan; registrar la salida de `make verify` en `Documentacion/PROGRESS.md`
 
@@ -68,9 +68,9 @@ description: "Lista de tareas de la feature 001 — Fundación de la plataforma"
 - [ ] T024 [P] [US2] Test de contrato de protocolo: mensajes inválidos/versión desconocida rechazados, `tests/unit/engine-host/protocol.test.ts`
 
 ### Implementación
-- [ ] T025 [US2] Implementar `src/engine-host/protocol.ts` (mensajes Zod versionados, §12.2) y `src/main/supervisor/EngineSupervisor.ts` (lanzar, heartbeat a 2 s, 30 s sin latido = colgado, máx. 3 reinicios en 30 min; §15.4)
-- [ ] T026 [US2] Resincronizar la UI cuando el WebView se cierra o se cuelga: el shell (`src-tauri/`, supervisión de 012 FR-001/T005) recrea la ventana y `core` reenvía el último *snapshot* del Run por el relay (`src/main/ipc/`). Prueba: E2E que mata el WebView y verifica que el Run en curso no se interrumpe (SC-006)
-- [ ] T027 [US2] Implementar escritor único y `Ack` crítico (stub de `TraceWriter` hasta la feature 002) en `src/main/` *(depende de 002)*
+- [ ] T025 [US2] Implementar `src/backend/engine-host/protocol.ts` (mensajes Zod versionados, §12.2) y `src/backend/main/supervisor/EngineSupervisor.ts` (lanzar, heartbeat a 2 s, 30 s sin latido = colgado, máx. 3 reinicios en 30 min; §15.4)
+- [ ] T026 [US2] Resincronizar la UI cuando el WebView se cierra o se cuelga: el shell (`src/backend/shell/`, supervisión de 012 FR-001/T005) recrea la ventana y `core` reenvía el último *snapshot* del Run por el relay (`src/backend/main/ipc/`). Prueba: E2E que mata el WebView y verifica que el Run en curso no se interrumpe (SC-006)
+- [ ] T027 [US2] Implementar escritor único y `Ack` crítico (stub de `TraceWriter` hasta la feature 002) en `src/backend/main/` *(depende de 002)*
 
 ---
 
@@ -81,8 +81,8 @@ description: "Lista de tareas de la feature 001 — Fundación de la plataforma"
 - [ ] T029 [P] [US3] Unit: `safeHandler` rechaza canal desconocido/payload inválido sin *stack trace* en `tests/unit/main/ipc/safeHandler.test.ts`
 
 ### Implementación
-- [ ] T030 [US3] Aplicar el hardening de la feature 012 (capacidades mínimas, CSP, navegación, instancia única) en `src-tauri/` y verificación de integridad de sidecars (NC-012.4)
-- [ ] T031 [US3] Implementar `src/shared/contracts/ipc.ts` (mapa único), `src/main/ipc/router.ts` y `safeHandler` (valida request/response; el origen lo valida el relay del shell)
+- [ ] T030 [US3] Aplicar el hardening de la feature 012 (capacidades mínimas, CSP, navegación, instancia única) en `src/backend/shell/` y verificación de integridad de sidecars (NC-012.4)
+- [ ] T031 [US3] Implementar `src/backend/shared/contracts/ipc.ts` (mapa único), `src/backend/main/ipc/router.ts` y `safeHandler` (valida request/response; el origen lo valida el relay del shell)
 - [ ] T032 [US3] Documentar en `Documentacion/SECURITY.md` el estado de cada control de la tabla FR-004 (feature 012)
 
 ---
@@ -108,8 +108,8 @@ description: "Lista de tareas de la feature 001 — Fundación de la plataforma"
 ## Fase 8: Historia 6 — Ciclo de vida (P3)
 
 - [ ] T041 [P] [US6] Tests de arranque: instancia única, migración fallida con `.bak`, *downgrade* de base en `tests/unit/main/lifecycle/*.test.ts`
-- [ ] T042 [US6] Implementar App DB (`src/infrastructure/app-db/`, §14) con migraciones forward-only y validación Zod al leer
-- [ ] T043 [US6] Implementar el arranque ordenado de §26.1 y el cierre de §26.6 en `src/main/index.ts`
+- [ ] T042 [US6] Implementar App DB (`src/backend/infrastructure/app-db/`, §14) con migraciones forward-only y validación Zod al leer
+- [ ] T043 [US6] Implementar el arranque ordenado de §26.1 y el cierre de §26.6 en `src/backend/main/index.ts`
 - [ ] T044 [US6] Bloqueo de actualizaciones con Runs no terminales y verificación de versión mayor al reanudar (§26.3)
 
 ---
@@ -117,7 +117,7 @@ description: "Lista de tareas de la feature 001 — Fundación de la plataforma"
 ## Fase 9: Historia 7 — Logging (P3)
 
 - [ ] T045 [P] [US7] Test: redacción de `password|secret|token|connectionString|*.password` en `tests/unit/infrastructure/logging/redact.test.ts`
-- [ ] T046 [US7] Implementar `src/infrastructure/logging/` (pino, rotación 10 MB/diaria, un archivo por proceso y por Run, canal de logs del renderer con límite de tasa)
+- [ ] T046 [US7] Implementar `src/backend/infrastructure/logging/` (pino, rotación 10 MB/diaria, un archivo por proceso y por Run, canal de logs del renderer con límite de tasa)
 
 ---
 

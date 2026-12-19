@@ -36,14 +36,14 @@ Documentacion/specs/003-conexiones-y-credenciales/
 ## Estructura del código fuente (según §5; lo no listado en §5 se marca «propuesto»)
 
 ```text
-src/application/ports/SecretVault.ts                  # (§5)
-src/application/use-cases/profiles/                   # SaveProfile, TestConnection, DeleteProfile (§5)
-src/application/use-cases/planning/ConfirmPlan.ts     # (§5)
-src/infrastructure/secrets/                           # ShellKeystoreVault (clave maestra que custodia el shell en el almacén de claves del SO y entrega a `core` una vez por sesión por la tubería shell⇄core, 012 FR-007), MasterPasswordVault (respaldo; reemplaza a `SafeStorageVault`, NC-012.2)
-src/infrastructure/app-db/                            # perfiles, settings, drafts (§5)
-src/infrastructure/ssh-tunnel/                        # (propuesto)
-src/main/ipc/controllers/                             # profiles:*, vault:* (§5, §12.1)
-src/renderer/features/connections/                    # (§5)
+src/backend/application/ports/SecretVault.ts                  # (§5)
+src/backend/application/use-cases/profiles/                   # SaveProfile, TestConnection, DeleteProfile (§5)
+src/backend/application/use-cases/planning/ConfirmPlan.ts     # (§5)
+src/backend/infrastructure/secrets/                           # ShellKeystoreVault (clave maestra que custodia el shell en el almacén de claves del SO y entrega a `core` una vez por sesión por la tubería shell⇄core, 012 FR-007), MasterPasswordVault (respaldo; reemplaza a `SafeStorageVault`, NC-012.2)
+src/backend/infrastructure/app-db/                            # perfiles, settings, drafts (§5)
+src/backend/infrastructure/ssh-tunnel/                        # (propuesto)
+src/backend/main/ipc/controllers/                             # profiles:*, vault:* (§5, §12.1)
+src/frontend/features/connections/                    # (§5)
 ```
 
 ## Seguimiento de complejidad

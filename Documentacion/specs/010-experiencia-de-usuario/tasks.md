@@ -10,13 +10,13 @@ description: "Lista de tareas de la feature 010 — Experiencia de usuario"
 
 ## Fase 1: Preparación
 - [ ] T001 [P] NC-010.1 (íconos y gráficos), NC-001.6 (lint de literales; 010.3 era duplicada) y NC-010.4 (mecanismo i18n) **ya están incorporadas en `spec.md`; el trabajo es instalarlas**: dependencias y configuración de Material Symbols, ECharts y la regla `dbm/no-literal-text`
-- [ ] T002 [P] Configurar i18n (mecanismo según NC-010.4) con `es-AR` por defecto e inglés preparado en `src/renderer/i18n/`
+- [ ] T002 [P] Configurar i18n (mecanismo según NC-010.4) con `es-AR` por defecto e inglés preparado en `src/frontend/i18n/`
 
 **Salida**: la regla `dbm/no-literal-text` corre en `npm run verify` y el catálogo `es-AR` carga en la app (FR-003).
 
 ## Fase 2: Historia 1 — Sistema de diseño (P1)
 - [ ] T003 [P] [US1] Test de contraste y de tokens en claro/oscuro
-- [ ] T004 [US1] Implementar tokens y tema Angular Material en `src/renderer/app/theme.ts` y componentes base en `src/renderer/shared-ui/`. **Esta tarea es la dueña de `theme.ts`**: la T014 de la feature 001 difiere a esta
+- [ ] T004 [US1] Implementar tokens y tema Angular Material en `src/frontend/app/theme.ts` y componentes base en `src/frontend/shared-ui/`. **Esta tarea es la dueña de `theme.ts`**: la T014 de la feature 001 difiere a esta
 - [ ] T005 [US1] Componentes de estado vacío/carga/error
 
 **Salida**: la galería de componentes y el E2E de Inicio muestran el tema en claro y oscuro sin violaciones de contraste (prueba independiente de la US1; FR-001 y FR-004).

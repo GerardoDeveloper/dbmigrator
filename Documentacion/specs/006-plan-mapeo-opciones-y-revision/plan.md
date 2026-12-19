@@ -38,8 +38,8 @@ Documentacion/specs/006-plan-mapeo-opciones-y-revision/
 ## Estructura del código fuente
 
 ```text
-src/application/use-cases/planning/   # IntrospectSchema, SuggestMapping, ValidatePlan, PreviewPlan, ConfirmPlan (§5); validador de filtros (propuesto)
-src/domain/plan/                       # MigrationPlan, MigrationOptions, FilterExpression
-src/domain/schema/                     # modelo de esquema y SchemaObjectStatus
-src/renderer/features/{object-selection,mapping,options,review,settings}/   # (§5)
+src/backend/application/use-cases/planning/   # IntrospectSchema, SuggestMapping, ValidatePlan, PreviewPlan, ConfirmPlan (§5); validador de filtros (propuesto)
+src/backend/domain/plan/                       # MigrationPlan, MigrationOptions, FilterExpression
+src/backend/domain/schema/                     # modelo de esquema y SchemaObjectStatus
+src/frontend/features/{object-selection,mapping,options,review,settings}/   # (§5)
 ```

@@ -12,7 +12,7 @@ Escenarios clave para validar la feature 001 (no son instrucciones de uso del pr
 3. Resultado esperado: SC-001.
 
 ## Escenario 2 — La arquitectura se hace cumplir sola
-1. Agregar temporalmente en `src/domain/…` un `import '@tauri-apps/api'` o un driver.
+1. Agregar temporalmente en `src/backend/domain/…` un `import '@tauri-apps/api'` o un driver.
 2. `npm run depcruise` y `npm run lint` → ambos deben **fallar** con la regla violada.
 3. Revertir el cambio.
 
