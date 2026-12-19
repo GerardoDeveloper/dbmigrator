@@ -2,7 +2,7 @@
 
 > Ayuda memoria para el próximo agente. Leelo **antes** que cualquier otro archivo y actualizalo **al terminar** cada sesión: reescribí las secciones con el estado nuevo (no agregues historia; la historia va en `REVISION.md` y `docs/PROGRESS.md`). Mantenelo en una pantalla.
 
-**Última actualización**: 2026-12-18 · **Fase del proyecto**: Etapa 0 en curso; entorno Docker y spikes hechos en Linux x64, todavía sin código de producto.
+**Última actualización**: 2026-12-19 · **Fase del proyecto**: Etapa 0 en curso; entorno Docker y spikes hechos en Linux x64, todavía sin código de producto.
 
 ## Objetivo
 
@@ -16,7 +16,7 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 
 ## Dónde me quedé
 
-- Especificación cerrada y auditada (constitución 1.7.1). Rama de trabajo: **`gerardo`** (regla en `CLAUDE.md`, «Git y flujo de ramas»).
+- Especificación cerrada y auditada (constitución 1.8.0). Rama de trabajo: **`gerardo`** (regla en `CLAUDE.md`, «Git y flujo de ramas»).
 - **Entorno (015 T001, T002, T005)**: contenedor `dev` (Ubuntu 22.04, toolchains con hash en `docker/dev/tools.lock`), `docker/compose.yaml` con sus siete perfiles, `Makefile` con todos los targets de T002 (los que necesitan código todavía fallan a propósito diciendo qué tarea los habilita) y `docs/docker-excepciones.md` con el sustituto local de cada excepción (FR-036).
 - **`make verify` en Docker pasa** (actionlint, terraform, shellcheck, control de lecciones). Acá terraform necesitó un espejo local del proveedor (L-001); en CI usa el registro real.
 - **Spikes hechos en Linux x64**: 012 S1–S6 (ADR-0005 a 0010; S7 = sección «Validación por spikes» en ADR-0002), 011 T001/T003/T024 (ADR-0011 a 0013), 014 T002/T003 (ADR-0014, 0015). Todos «Propuesto»: falta que Gerardo los acepte y las corridas de Windows, ARM64 y SQL Server 2008 R2 (scripts listos en cada `spikes/*/README.md`).
@@ -27,12 +27,12 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 | Archivo | Para qué |
 |---|---|
 | `ESTADO-VIGENTE.md` | Lo que rige hoy, en una página. Punto de entrada |
-| `.specify/memory/constitution.md` | Reglas no negociables (Arts. I–XVIII), versión 1.7.1 |
+| `.specify/memory/constitution.md` | Reglas no negociables (Arts. I–XIX), versión 1.8.0 |
 | `.claude/` | Agentes (`verify-runner`, `test-breaker`, `code-reviewer`, `doc-writer*`), comando `/autocorregir` y permisos |
 | `.specify/memory/supersede.md` | Índice de precedencia: qué texto viejo quedó reemplazado |
 | `ROADMAP.md` | Etapas, orden y criterios de salida |
 | `CLAUDE.md` | Reglas para agentes |
-| `docs/DECISIONS.md` | Índice de ADRs (0002 Tauri, 0003 Java, 0004 CI/CD, 0005–0015 spikes de la Etapa 0, 0016 enmiendas 1.6.x, 0017 patrones de diseño) y decisiones de alcance |
+| `docs/DECISIONS.md` | Índice de ADRs (0002 Tauri, 0003 Java, 0004 CI/CD, 0005–0015 spikes de la Etapa 0, 0016 enmiendas 1.6.x, 0017 patrones de diseño, 0018 metodología SDD/ODD) y decisiones de alcance |
 | `docs/PROGRESS.md` | Bitácora con la salida real de `make verify` |
 | `Makefile`, `docker/`, `scripts/dev/` | Entorno de la Etapa 0; `make help` lista los targets |
 | `spikes/` | Código y resultados de los spikes (no es producto: `verify` no lo incluye) |
@@ -44,6 +44,7 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 
 ## Qué cambió (última sesión)
 
+- **Constitución 1.8.0** (2026-12-19, pedido de Gerardo): Art. XIX, **SDD** para funcionalidad nueva y cambios de comportamiento o contrato; **ODD** (definido por el proyecto) para defectos: prueba que reproduce, fix mínimo, mismas puertas, registro breve; corte a SDD si toca más de un módulo o un contrato. 015 FR-038, lista de revisión, `code-reviewer`, `CLAUDE.md`, ADR-0018.
 - **Constitución 1.7.1** (2026-12-18, pedido de Gerardo): el Art. XVIII nombra **Strategy** como el patrón a usar cuando un algoritmo o política tiene variantes intercambiables (composición, selección por *capabilities* o registro, *contract tests* compartidos). FR-037, `CLAUDE.md`, lista de revisión, `code-reviewer`, guía (sección 1.1) y addendum del ADR-0017.
 - **Constitución 1.7.0** (2026-12-14, pedido de Gerardo): Art. XVIII, patrones de diseño elegidos por el problema (el agente elige el más acorde, o ninguno; formas prohibidas como el Singleton global). 015 FR-037, SC-010 y T029; guía `specs/015-calidad-pruebas-docker/patrones-de-diseno.md`; ADR-0017. `make verify` de esta sesión quedó **pendiente por entorno** (el build de `dev` no llegó al proxy); `check-lessons` pasó fuera del contenedor. Los `plan.md` de 001–014 siguen verificados contra 1.6.2: re-verifican el Art. XVIII en su próximo `/speckit-plan`.
 - Entorno Docker, `Makefile` y `docs/docker-excepciones.md` (ver arriba). `infra/aws/.terraform.lock.hcl` versionado.
@@ -57,6 +58,7 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 
 | Sección del proyecto | Archivo o carpeta | Qué falló | Por qué | Qué hacer |
 |---|---|---|---|---|
+| Verificación (enmienda 1.8.0) | `make verify` | No se pudo correr | El daemon de Docker no está disponible en este entorno (L-001, Veces: 3) | Correr `make verify` en la PC de Gerardo; decidir la promoción de L-001 (`docs/DECISIONS.md`) |
 | CI/CD: Trivy (`ci.yml`) | `infra/aws/main.tf` | AWS-0011 (CloudFront sin WAF) y AWS-0132 (bucket sin CMK) | La infra no tenía WAF ni clave KMS propia | Agregados (WAF en us-east-1 con reputación de IP y límite por IP; CMK con rotación). Confirmado por Gerardo el 2026-12-18 |
 | CI/CD: Trivy y OSV-Scanner | `spikes/012-shell/` (Dockerfiles, `pdf-spike`, `src-tauri`, `s6-keystore`) y `spikes/011-go/go.mod` | Trivy (DS-0002, lopdf GHSA-6fj4) y OSV (mongo-driver/v2 GO-2026-5327 y crates sin mantenimiento) | Son hallazgos de los spikes, no del producto; el modo automático bloqueó excluirlos o exceptuarlos sin aprobación | Gerardo aprobó (2026-12-18) excepciones puntuales con vencimiento 2027-06-30: `.trivyignore.yaml` y un `osv-scanner.toml` por spike. Al vencer, decidir de nuevo; el producto no lleva excepciones |
 | Spike 011 T003 | `spikes/011-go/go.mod` | Subir mongo-driver/v2 a 2.4.2 (corrige GO-2026-5327) rompe MongoDB 4.0 | 2.4.x exige wire version 8 (MongoDB 4.2) | No se subió. Para el producto: MongoDB 4.0 va con mongo-driver v1.17.x; v2 ≥ 2.4.2 solo desde 4.2 (L-005) |

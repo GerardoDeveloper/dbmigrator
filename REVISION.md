@@ -290,3 +290,8 @@ La lista consolidada está en `README.md`.
 
 - Pedido de Gerardo: que el agente use Strategy cuando sea necesario y pertinente, además de los otros patrones.
 - Constitución 1.7.1 (parche: precisa el Art. XVIII; Strategy ya estaba en el catálogo). FR-037, `CLAUDE.md`, `code-review-checklist.md`, `code-reviewer`, plan de la 015, `ESTADO-VIGENTE.md`, `handoff.md` y `docs/DECISIONS.md` actualizados. Guía (sección 1.1) y addendum del ADR-0017 por `doc-writer-arquitectura` (Sonnet).
+
+## 2026-12-19 — Enmienda 1.8.0: SDD para construir, ODD para corregir
+
+- Pedido de Gerardo: SDD para el desarrollo desde cero y ODD para correcciones y bugs. Como ODD no es un estándar reconocido, el proyecto lo define: prueba que reproduce el fallo, fix mínimo, mismas puertas de calidad y registro breve; la spec sigue siendo la fuente de verdad; si el fix toca más de un módulo o cambia un contrato, pasa a SDD.
+- Constitución 1.8.0 (menor): Art. XIX nuevo y pasos 4 y 6 del flujo de desarrollo. 015 FR-038 y verificación del plan; punto de metodología en `code-review-checklist.md` y en `code-reviewer`; `CLAUDE.md`, `ESTADO-VIGENTE.md`, `ROADMAP.md`, `handoff.md` y `docs/DECISIONS.md` actualizados. ADR-0018 por `doc-writer-arquitectura` (Sonnet).

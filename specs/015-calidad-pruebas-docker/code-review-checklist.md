@@ -30,6 +30,7 @@
 - **Sin email ni datos personales** del usuario en el `User-Agent`, en cabeceras, URL o cuerpo de peticiones a servicios externos (FR-035); el cliente se identifica como `DBMigrator/<versión>`.
 
 ## 6. Pruebas
+- **Metodología** (Art. XIX, FR-038, ADR-0018): ¿el cambio entró por el flujo correcto? Un PR `fix` (ODD) trae una prueba que reproduce el defecto y falla sin el fix, la causa en una línea y el registro en `docs/PROGRESS.md`; toca un solo módulo, no cambia contratos, comportamiento esperado ni dependencias, y no edita la especificación. Si cruza el corte, se devuelve para hacerlo por SDD.
 - Informe de `test-breaker` sin fallos abiertos; categorías de FR-011 cubiertas.
 - Pruebas deterministas; ninguna debilitada o borrada sin justificación.
 - Pruebas de migración en `test-hardened`.

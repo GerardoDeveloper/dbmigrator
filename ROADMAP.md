@@ -6,6 +6,7 @@
 
 - Una etapa se cierra solo con **todos** sus criterios de salida demostrados por pruebas y con la salida real de `make verify` registrada en `docs/PROGRESS.md`.
 - En cada tarea: código con sus pruebas → **ciclo de autocorrección** (`/autocorregir`, hasta cero errores; una solución mediocre se descarta y se rehace desde la especificación, una sola vez por tarea: «Rigor, no parches») → `test-breaker` intenta romper el código, con el ciclo de autocorrección sobre sus hallazgos → `make verify` corre en Docker → `code-reviewer` aprueba → `doc-writer` o `doc-writer-arquitectura` documenta (constitución, flujo de desarrollo y Arts. XIII–XVIII; detalle en `CLAUDE.md` y 015 FR-029 a FR-034).
+- **Metodología** (Art. XIX, constitución 1.8.0): las tareas de las etapas se construyen con SDD; los defectos que aparezcan se corrigen con ODD (prueba que reproduce el fallo, fix mínimo, mismas puertas, registro breve) salvo que crucen el criterio de corte, que los manda a SDD.
 - Las pruebas de migración corren en el perfil `test-hardened` (servidores configurados como en producción: TLS obligatorio, usuarios con mínimo privilegio, auditoría activa).
 - Cada etapa termina con un tag `vX.Y.Z` que pasa por el pipeline de release (`docs/ci-cd.md`); la publicación la aprueba siempre una persona.
 - Los motores que no corren en Docker (SQL Server 2008–2016, Db2 z/OS e IBM i, Teradata, funciones solo de Windows) se prueban en los runners propios del workflow `nightly` (`docs/docker-excepciones.md`).

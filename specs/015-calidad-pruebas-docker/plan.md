@@ -74,8 +74,9 @@ Transversal: Semgrep o CodeQL, gitleaks (en `make verify`) y TruffleHog (en CI),
 | Privacidad del usuario, Art. V (1.6.2) | Cumple: FR-035 la implementa con `check:forbidden`, la lista de revisión y los agentes; sin desvíos |
 | Documentación por función con Java (1.6.2) | Cumple: `check:docs` cubre Javadoc (T008) |
 | XVIII. Patrones de diseño elegidos por el problema (1.7.0; Strategy cuando es pertinente, 1.7.1) | Cumple: FR-037 lo implementa con la guía `patrones-de-diseno.md`, la lista de revisión y T029 (singletons globales en `check:forbidden` y linters); Art. XIII ajustado: los patrones del catálogo no requieren ADR |
+| XIX. Metodología por tipo de cambio: SDD para construir, ODD para corregir (1.8.0) | Cumple: FR-038 la define y la lista de revisión la verifica; sin desvíos |
 
-Versión de la constitución verificada: **1.7.1** (`docs/adr/0016-enmiendas-constitucion-1-6.md` y `docs/adr/0017-patrones-de-diseno.md`).
+Versión de la constitución verificada: **1.8.0** (`docs/adr/0016-enmiendas-constitucion-1-6.md`, `docs/adr/0017-patrones-de-diseno.md` y `docs/adr/0018-metodologia-sdd-y-odd.md`).
 | IX (documentación por función) | Ajustado: comentarios en español de Argentina (reemplaza NC-011.2) |
 | VIII (pruebas primero) | Reforzado por XIV |
 

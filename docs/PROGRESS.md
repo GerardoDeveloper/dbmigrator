@@ -98,3 +98,10 @@
 - Agente: principal (Opus) para constitución, spec, `CLAUDE.md`, lista de revisión, agentes y registros · Documentó: sección 1.1 de `patrones-de-diseno.md` y addendum del ADR-0017 por doc-writer-arquitectura (Sonnet) · Rompió: no aplica (sin código)
 - Comando: `python3 scripts/dev/check-lessons.py` → «8 lección(es) en CLAUDE.md, formato y límites correctos», salida 0.
 - Pendiente: `make verify` completo en Docker; en este entorno el build de la imagen `dev` no llega al proxy (ver entrada del 2026-12-14).
+
+### 2026-12-19 · 015/FR-038 · Constitución 1.8.0: SDD para construir, ODD para corregir (Art. XIX)
+- Etapa: 0 (especificación)
+- Agente: principal (Opus) para constitución, spec 015, `CLAUDE.md`, lista de revisión, `code-reviewer` y registros · Documentó: ADR-0018 por doc-writer-arquitectura (Sonnet).
+- Qué se hizo: Art. XIX (SDD para funcionalidad nueva y cambios de comportamiento o contrato; ODD, definido por el proyecto, para defectos; criterio de corte a SDD); pasos 4 y 6 del flujo de desarrollo; 015 FR-038; verificación del plan de la 015 contra 1.8.0.
+- Comando: `python3 -I scripts/dev/check-lessons.py` → «8 lección(es) en CLAUDE.md, formato y límites correctos», salida 0; `git diff --check` sin errores.
+- Pendiente: `make verify` completo en Docker; en este entorno el daemon de Docker no está disponible (L-001, Veces: 3; corresponde proponer su promoción en `docs/DECISIONS.md`). Los `plan.md` de 001–014 re-verifican el Art. XIX en su próximo `/speckit-plan`.
