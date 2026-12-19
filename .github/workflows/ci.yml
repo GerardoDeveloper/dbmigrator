@@ -1,6 +1,6 @@
 # Integración continua: corre en cada PR, en cada push a gerardo, develop y master, y en la cola de merge.
 # Flujo de ramas: los agentes suben a gerardo; Gerardo fusiona gerardo → develop; master es la rama estable
-# de donde salen los tags de release (docs/ci-cd.md).
+# de donde salen los tags de release (Documentacion/ci-cd.md).
 # Todo lo que se puede correr en Docker corre en Docker (constitución, Art. XV).
 # Las acciones están fijadas por SHA de commit; Dependabot las actualiza (ver dependabot.yml).
 name: CI
@@ -169,7 +169,7 @@ jobs:
       - run: make test-e2e
 
   windows:
-    name: Pruebas en Windows (fuera de Docker; ver docs/docker-excepciones.md)
+    name: Pruebas en Windows (fuera de Docker; ver Documentacion/docker-excepciones.md)
     needs: detect
     # Windows consume minutos al doble: solo en develop, master, tags y a mano (no en PR ni en gerardo).
     if: >-

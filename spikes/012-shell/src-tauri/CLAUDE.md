@@ -15,10 +15,10 @@ El shell es un **relay y supervisor**: ventana + WebView, relay IPC hacia `core`
 - Abrir sockets de red locales para hablar con los sidecars: solo tuberías estándar con tramas (FR-005).
 
 ## Diseño que ya está decidido (no lo reinventes)
-- **Hijos y huérfanos (FR-008)**: todo hijo termina cuando se cierra su `stdin` (≤ 2 s). En Linux, `core` se lanza con `PR_SET_PDEATHSIG(SIGKILL)` desde un `pre_exec` y desde el **hilo principal** (la señal se dispara con la muerte del hilo que hizo el `fork`); en Windows, *job object* con `KILL_ON_JOB_CLOSE`. Ver `docs/adr/0008-spike-procesos-huerfanos.md`. Cualquier hijo nuevo hereda esta regla.
+- **Hijos y huérfanos (FR-008)**: todo hijo termina cuando se cierra su `stdin` (≤ 2 s). En Linux, `core` se lanza con `PR_SET_PDEATHSIG(SIGKILL)` desde un `pre_exec` y desde el **hilo principal** (la señal se dispara con la muerte del hilo que hizo el `fork`); en Windows, *job object* con `KILL_ON_JOB_CLOSE`. Ver `Documentacion/adr/0008-spike-procesos-huerfanos.md`. Cualquier hijo nuevo hereda esta regla.
 - **Entorno de los hijos (FR-006)**: `env_clear()` y una lista blanca explícita (en Windows suele hacer falta `SystemRoot`). Nunca heredar el entorno del shell.
-- **PDF (FR-015, NC-012.3)**: el maquetador es un proceso hijo del mismo binario (`--render-pdf`), con límite de memoria (`RLIMIT_AS`/*job object*) y de tiempo; entrada: JSON versionado (`schema_version`) por `stdin`; salida: archivo. Un fallo del maquetador nunca tumba al shell. Crate elegida y cómo se usa: `docs/adr/0009-spike-pdf-en-rust.md`.
-- **Almacén de claves (FR-007)**: `keyring` con el almacén del SO; si no está disponible, **contraseña maestra** (Argon2id + XChaCha20-Poly1305). Ver `docs/adr/0010-spike-almacen-claves-y-updater.md`.
+- **PDF (FR-015, NC-012.3)**: el maquetador es un proceso hijo del mismo binario (`--render-pdf`), con límite de memoria (`RLIMIT_AS`/*job object*) y de tiempo; entrada: JSON versionado (`schema_version`) por `stdin`; salida: archivo. Un fallo del maquetador nunca tumba al shell. Crate elegida y cómo se usa: `Documentacion/adr/0009-spike-pdf-en-rust.md`.
+- **Almacén de claves (FR-007)**: `keyring` con el almacén del SO; si no está disponible, **contraseña maestra** (Argon2id + XChaCha20-Poly1305). Ver `Documentacion/adr/0010-spike-almacen-claves-y-updater.md`.
 - **Updater (FR-016, FR-017)**: descarga en cualquier momento, instalación solo con **ningún Run activo** y tras confirmación; shell y sidecars se reemplazan juntos; FR-014 detecta un sidecar viejo.
 
 ## Convenciones
@@ -44,6 +44,6 @@ cargo test
 `clippy -D warnings`, `cargo deny`, `cargo audit`, `check:docs`, test de que **no sobra ni falta** ningún comando respecto de `ipc.ts` (T004), test de huérfanos (SC-002) y vectores dorados del PDF (HTML y PDF con las mismas secciones y cifras).
 
 ## Antes de tocar nada
-1. Leé `specs/012-shell-tauri-y-sidecar-node/{spec,plan,tasks}.md` y los ADR 0005 a 0010.
+1. Leé `Documentacion/specs/012-shell-tauri-y-sidecar-node/{spec,plan,tasks}.md` y los ADR 0005 a 0010.
 2. Si el cambio agrega un permiso, un comando o una dependencia: va con su test y con una línea en el ADR que corresponda.
 3. Ante la duda entre «hacerlo en el shell» o en `core`: **en `core`**.

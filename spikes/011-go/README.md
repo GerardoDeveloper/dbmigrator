@@ -1,7 +1,7 @@
 # Spikes de la feature 011 (drivers nativos en Go)
 
 Tareas: **T001** (TLS legacy con SQL Server), **T003** (mínimos de drivers Go) y **T024** (bombeo mixto vs. directo).
-ADR: `docs/adr/0011-spike-tls-sqlserver-2008r2.md`, `0012-spike-minimos-drivers-go.md`, `0013-spike-bombeo-mixto-vs-directo.md`.
+ADR: `Documentacion/adr/0011-spike-tls-sqlserver-2008r2.md`, `0012-spike-minimos-drivers-go.md`, `0013-spike-bombeo-mixto-vs-directo.md`.
 
 ## Qué hay
 

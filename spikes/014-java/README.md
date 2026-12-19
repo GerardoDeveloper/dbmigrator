@@ -1,8 +1,8 @@
 # Spike 014-java (T002 y T003)
 
 Mide el runtime `jlink` del sidecar Java (T002) y prueba dos `ojdbc` en cargadores aislados (T003).
-Los resultados y las decisiones están en `docs/adr/0014-spike-runtime-jlink.md` y
-`docs/adr/0015-spike-ojdbc-cargadores-aislados.md`. Todo lo medido sale de `results/`.
+Los resultados y las decisiones están en `Documentacion/adr/0014-spike-runtime-jlink.md` y
+`Documentacion/adr/0015-spike-ojdbc-cargadores-aislados.md`. Todo lo medido sale de `results/`.
 
 ## Requisitos
 - Docker (imagen `eclipse-temurin:25-jdk`) o un JDK 25 local con `jlink`, `jdeps` y `jar`.

@@ -1,6 +1,6 @@
 # Spikes S1, S2 y S4 de la feature 012 (shell Tauri 2 + sidecar Node)
 
-Un único proyecto mínimo sirve a los tres spikes. Los ADR con los resultados están en `docs/adr/0005`, `0006` y `0007`.
+Un único proyecto mínimo sirve a los tres spikes. Los ADR con los resultados están en `Documentacion/adr/0005`, `0006` y `0007`.
 
 | Carpeta | Qué es |
 |---|---|

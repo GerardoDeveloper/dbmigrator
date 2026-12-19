@@ -1,0 +1,45 @@
+# Lista de revisión de código
+
+> Para el agente `code-reviewer` y cualquier persona que revise. Al implementarse la feature 015 se copia a `Documentacion/code-review-checklist.md`. Complementa el Anexo D del texto fuente (§25.4).
+
+## 1. Diseño y simplicidad
+- ¿Resuelve el problema con el diseño más simple que funciona? ¿Hay abstracciones, capas o patrones sin un problema concreto detrás?
+- ¿Respeta la arquitectura hexagonal y la matriz de imports (§4.2)?
+- **Patrones de diseño** (Art. XVIII, FR-037, `patrones-de-diseno.md`): ¿el patrón elegido es el más acorde al problema, que está dicho en una oración? ¿Está nombrado con su porqué en la documentación de la clase o módulo y en el PR? ¿Hay algún patrón sin problema detrás (sobrediseño) o un problema que pedía uno y quedó resuelto con `if` acumulados? ¿Un algoritmo o política con dos o más variantes intercambiables usa **Strategy** por composición (no `if`/`switch` por modo ni herencia), con las variantes bajo la misma suite de *contract tests* (1.7.1)? ¿Alguna forma prohibida: Singleton global (`getInstance()`, estático mutable, variable global de paquete), Service Locator, E/S en `domain`, reintento escondido en un Decorator o Proxy, Factory con `switch` por motor, herencia profunda? ¿Tiene ADR si agrega capa, almacén o infraestructura (CQRS con base de lectura, Event Sourcing, bus, Mediator global)?
+- ¿Cada clase o módulo tiene una sola responsabilidad (S)? ¿Se extiende sin modificar lo existente (O)? ¿Las implementaciones son intercambiables (L)? ¿Las interfaces son chicas (I)? ¿Depende de abstracciones, inyectadas por constructor (D)?
+
+## 2. Clean Code
+- Nombres en inglés que revelan intención; sin abreviaturas crípticas.
+- Límites: funciones ≤ 40 líneas y ≤ 3 parámetros, complejidad ≤ 10, archivos ≤ 300 líneas, anidamiento ≤ 3.
+- Sin código muerto, duplicado ni comentado; sin `TODO` en una tarea cerrada.
+
+## 3. Comentarios y documentación
+- Español de Argentina (`es-AR`, con voseo), simple y claro; explican el porqué, no repiten el código.
+- Cada función documentada (contrato, errores, efectos, invariantes).
+- Escrita solo por los agentes `doc-writer` (Haiku) o `doc-writer-arquitectura` (Sonnet), nunca Opus ni Fable (declarado en el PR). Los registros de trabajo (`Documentacion/handoff.md`, lecciones, `PROGRESS.md`) están fuera de esta regla (Art. XVII, 1.6.1).
+
+## 4. Errores
+- Errores esperados como `Result`/valores; nada de `catch` vacío; mensajes útiles sin secretos.
+- Condiciones excepcionales manejadas (OWASP Top 10:2025 A10).
+
+## 5. Seguridad
+- Entradas validadas en el borde (Zod/Protobuf); consultas parametrizadas; rutas normalizadas.
+- Secretos nunca en logs, trazas ni errores; credenciales solo donde la arquitectura lo permite.
+- Dependencias nuevas justificadas, con licencia permitida (NC-001.13) y sin vulnerabilidades conocidas.
+- **AWS solo por el emulador** (FR-026): ninguna prueba ni script llama a una cuenta real; los scripts de `scripts/ci/` se niegan a correr fuera del emulador o del environment `production`.
+- **Sin email ni datos personales** del usuario en el `User-Agent`, en cabeceras, URL o cuerpo de peticiones a servicios externos (FR-035); el cliente se identifica como `DBMigrator/<versión>`.
+
+## 6. Pruebas
+- **Metodología** (Art. XIX, FR-038, ADR-0018): ¿el cambio entró por el flujo correcto? Un PR `fix` (ODD) trae una prueba que reproduce el defecto y falla sin el fix, la causa en una línea y el registro en `Documentacion/PROGRESS.md`; toca un solo módulo, no cambia contratos, comportamiento esperado ni dependencias, y no edita la especificación. Si cruza el corte, se devuelve para hacerlo por SDD.
+- Informe de `test-breaker` sin fallos abiertos; categorías de FR-011 cubiertas.
+- Pruebas deterministas; ninguna debilitada o borrada sin justificación.
+- Pruebas de migración en `test-hardened`.
+- **Evidencia del ciclo de autocorrección** (SC-007): la entrada de `Documentacion/PROGRESS.md` trae el comando, el código de salida, la ruta `reports/verify/<fecha-hora>.log` y los intentos usados; si el cambio toca la UI, la consola de Chrome quedó sin errores ni advertencias nuevas (captura y `axe-core` incluidos). Sin esa evidencia, no se aprueba.
+
+## 8. Veredicto «rehacer» (FR-034)
+- Corresponde **rehacer** (no una lista de arreglos) si el problema es de diseño: parche para una entrada puntual, `catch` que traga el error, espera o reintento que esconde una carrera, `as`/`any`/`unwrap` para callar al compilador, regla apagada, código duplicado, el mismo componente con 3 correcciones o más, `test-breaker` con fallas en 3 categorías de FR-011 o más en una ronda, o un autor que no puede explicar en dos oraciones por qué funciona.
+- No corresponde si es un nombre, un comentario, el formato, un caso de prueba que faltaba o una falla puntual con causa clara.
+- Se rehace una sola vez por tarea; si la segunda versión también sale mediocre, se pide ayuda a una persona. Las pruebas y la especificación no se descartan.
+
+## 7. Rendimiento y memoria
+- Memoria acotada respecto del volumen (Art. IV); sin cargar tablas completas en memoria.

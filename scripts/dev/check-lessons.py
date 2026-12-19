@@ -86,7 +86,7 @@ def check_numbers_and_count(lines: list[tuple[int, str]]) -> list[str]:
         elif match:
             seen[match.group(1)] = number
     if len(lines) > MAX_LESSONS:
-        problems.append(f"hay {len(lines)} lecciones y el máximo es {MAX_LESSONS}: promové alguna a regla (docs/DECISIONS.md)")
+        problems.append(f"hay {len(lines)} lecciones y el máximo es {MAX_LESSONS}: promové alguna a regla (Documentacion/DECISIONS.md)")
     return problems
 
 

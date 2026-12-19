@@ -1,6 +1,6 @@
 # Actualizaciones de dependencias. La espera (cooldown) evita tomar versiones recién publicadas,
 # que es cuando suelen detectarse los paquetes comprometidos (OWASP Top 10:2025 A03).
-# Los PR van a develop (flujo gerardo → develop → master, docs/ci-cd.md).
+# Los PR van a develop (flujo gerardo → develop → master, Documentacion/ci-cd.md).
 # Dependabot falla («<directorio> not found») si una entrada apunta a un directorio que todavía no
 # existe en develop. Por eso las entradas de npm, Go, Gradle y Cargo quedan comentadas: descomentá
 # cada una en el mismo commit que crea su manifiesto (package.json, drivers/go/go.mod,

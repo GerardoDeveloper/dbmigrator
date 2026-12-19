@@ -12,11 +12,11 @@
 - [ ] Pruebas unitarias, de integración y E2E según corresponda; informe de `test-breaker` sin fallos abiertos.
 - [ ] Ninguna prueba debilitada, salteada ni borrada (o justificación aceptada por el revisor).
 - [ ] Pruebas de migración corridas en el perfil `test-hardened`.
-- [ ] Controles OWASP afectados actualizados en `docs/SECURITY.md`.
-- [ ] `make verify` en verde dentro de Docker. Referencia a la **salida real**: entrada de `docs/PROGRESS.md` con el comando, el código de salida y la ruta `reports/verify/<fecha-hora>.log` (no un resumen).
+- [ ] Controles OWASP afectados actualizados en `Documentacion/SECURITY.md`.
+- [ ] `make verify` en verde dentro de Docker. Referencia a la **salida real**: entrada de `Documentacion/PROGRESS.md` con el comando, el código de salida y la ruta `reports/verify/<fecha-hora>.log` (no un resumen).
 - [ ] Evidencia del ciclo de autocorrección (SC-007): intentos usados y, si toca la UI, consola de Chrome sin errores ni advertencias nuevas.
 - [ ] Si toca AWS: `make test-aws` en verde contra AWS Emulator; ninguna llamada a una cuenta real (FR-026).
 - [ ] Sin email ni otro dato personal del usuario en el `User-Agent`, cabeceras, URL o cuerpo de peticiones externas (FR-035).
-- [ ] Reescritura (FR-034): ☐ no ☐ sí (motivo en `docs/PROGRESS.md`; una sola por tarea).
+- [ ] Reescritura (FR-034): ☐ no ☐ sí (motivo en `Documentacion/PROGRESS.md`; una sola por tarea).
 - [ ] Documentación escrita por: ☐ Haiku (`doc-writer`) ☐ Sonnet (`doc-writer-arquitectura`) — nunca Opus ni Fable.
 - [ ] Aprobación de `code-reviewer` (veredicto distinto de «rehacer»).
