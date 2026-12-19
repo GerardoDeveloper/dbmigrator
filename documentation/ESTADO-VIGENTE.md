@@ -30,9 +30,9 @@ Aplicación de escritorio para migrar bases de datos entre motores con trazabili
 | Firebird, SAP HANA / Teradata | Go / Java | 9 |
 | Access, Excel / dBase-FoxPro / MongoDB | Java / según gates de 011 / según gates de 011 | 10 |
 
-## Etapa 12 (features 016, 017 y 018, añadidas 2026-12-19)
+## Etapa 12 (features 016, 017, 018 y 019, añadidas 2026-12-19)
 
-Automatización, comparación e incremental, antes de la campaña final (Etapa 11). **016**: CLI headless `dbmigrator-cli` (binario Rust sin WebView, códigos de salida fijos, vault sin secretos en argumentos ni entorno, aprobación desatendida firmada para producción), programación de corridas y plantillas de plan. **017**: migración incremental **solo lectura** (carga inicial, deltas por `watermark` o por `log` ya preparado por el DBA, corte con validación completa; sin replicación continua ni modo log de PostgreSQL). **018**: comparador de esquemas y datos sin migrar (valores ocultos por defecto) y estimador de tiempo y volumen como rango p50/p90. Orden interno 018 → 016 → 017. Detalle en `documentation/ROADMAP.md`.
+Automatización, comparación, mapeo a un destino existente e incremental, antes de la campaña final (Etapa 11). **016**: CLI headless `dbmigrator-cli` (binario Rust sin WebView, códigos de salida fijos, vault sin secretos en argumentos ni entorno, aprobación desatendida firmada para producción), programación de corridas y plantillas de plan. **017**: migración incremental **solo lectura** (carga inicial, deltas por `watermark` o por `log` ya preparado por el DBA, corte con validación completa; sin replicación continua ni modo log de PostgreSQL). **018**: comparador de esquemas y datos sin migrar (valores ocultos por defecto) y estimador de tiempo y volumen como rango p50/p90. **019**: modo opt-in «Mapear a un destino existente» (apagado por defecto) en el paso de mapeo: la persona elige tablas y columnas del origen y del destino real, 1:1, con sugerencia por nombre que debe confirmar; solo se aceptan tipos iguales o que contienen al origen sin pérdida (regla de tipos pendiente de la tarjeta de decisión de Gerardo); estrategias solo `append`, `upsert` y `truncate_and_load`, sin DDL de estructura sobre las tablas emparejadas; sin transformaciones. Orden interno 018 → 019 → 016 → 017. Detalle en `documentation/ROADMAP.md`.
 
 ## Seguridad
 

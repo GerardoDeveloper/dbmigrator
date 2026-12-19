@@ -99,15 +99,16 @@ De la 013 (T012–T015): **Access** (UCanAccess/Jackcess, origen y destino; 014 
 
 *(Añadida por pedido de Gerardo, 2026-12-19. Se numera 12 para no renumerar las referencias a la Etapa 11, pero **se cierra antes que la Etapa 11**: la campaña final la cubre.)*
 
-Tres features nuevas, en este orden interno:
+Cuatro features nuevas, en este orden interno:
 
 1. **018** (`documentation/specs/018-comparador-y-estimador/`): comparador de esquemas y datos sin migrar y estimador de tiempo y volumen. Va primero porque 017 usa su `ChunkDiffService` para detectar borrados y 016 integra el comando `compare`.
-2. **016** (`documentation/specs/016-cli-programacion-y-plantillas/`): CLI headless `dbmigrator-cli`, programación de corridas y plantillas de plan. Necesita un spike propio (que el binario arranque sin WebKitGTK y reutilice los *crates* del shell).
-3. **017** (`documentation/specs/017-migracion-incremental/`): migración incremental solo lectura (carga inicial, deltas y corte). Usa el comparador de 018 y puede programarse y correr desde la CLI de 016. ADR: `documentation/adr/0020-cli-headless-y-aprobacion-desatendida.md`, `0021-migracion-incremental-solo-lectura.md` y `0022-comparador-y-estimador.md`.
+2. **019** (`documentation/specs/019-mapeo-a-destino-existente/`): mapeo a un destino existente (check opt-in en el paso de mapeo: la persona elige tablas y columnas del origen y del destino real, 1:1, con tipos sin pérdida y solo `append`, `upsert` y `truncate_and_load`). Va segunda porque reutiliza `ObjectPair` de 018 y porque las plantillas y la CLI de 016 tienen que guardar y validar los pares desde el principio. Necesita 004, 006, 007, 008 y la UI de 010 (ya cubiertas por las Etapas 3 a 6). ADR: `documentation/adr/0024-mapeo-a-destino-existente.md`.
+3. **016** (`documentation/specs/016-cli-programacion-y-plantillas/`): CLI headless `dbmigrator-cli`, programación de corridas y plantillas de plan. Necesita un spike propio (que el binario arranque sin WebKitGTK y reutilice los *crates* del shell).
+4. **017** (`documentation/specs/017-migracion-incremental/`): migración incremental solo lectura (carga inicial, deltas y corte). Usa el comparador de 018 y puede programarse y correr desde la CLI de 016. ADR: `documentation/adr/0020-cli-headless-y-aprobacion-desatendida.md`, `0021-migracion-incremental-solo-lectura.md` y `0022-comparador-y-estimador.md`.
 
 **Dependencias**: Etapas 5 y 6 cerradas (necesita 006, 007, 008, 009 y la UI). Puede correr **en paralelo con las Etapas 7 a 10**. El modo `log` de 017 de cada motor se entrega cuando ya existe su motor (Etapas 7 a 10); el modo `watermark` no espera a nadie.
 
-**Salida**: comparar una migración recién validada da cero diferencias y el comparador no escribe en ningún lado con usuarios solo lectura (018); la CLI corre un plan guardado en un servidor Linux sin entorno gráfico y devuelve los códigos de salida fijos, y una programación fuera de lo acordado nunca arranca (016); una cadena de sincronización llega al corte con validación completa L1/L2 sin crear ni alterar nada en el origen (017); todo con pruebas en `test-hardened` y la salida real de `make verify` en `documentation/PROGRESS.md`.
+**Salida**: comparar una migración recién validada da cero diferencias y el comparador no escribe en ningún lado con usuarios solo lectura (018); con el check apagado el plan es idéntico al de siempre y con el modo de destino existente no se ejecuta ningún DDL de estructura sobre las tablas emparejadas, un par con pérdida de tipo se bloquea y un cambio en el destino entre la Revisión y el preflight da `PLAN_CHANGED` (019); la CLI corre un plan guardado en un servidor Linux sin entorno gráfico y devuelve los códigos de salida fijos, y una programación fuera de lo acordado nunca arranca (016); una cadena de sincronización llega al corte con validación completa L1/L2 sin crear ni alterar nada en el origen (017); todo con pruebas en `test-hardened` y la salida real de `make verify` en `documentation/PROGRESS.md`.
 
 ## Antes del primer release público
 
@@ -120,7 +121,7 @@ Pasos que hace una persona antes del primer tag de release. No bloquean las etap
 
 ## Etapa 11: campaña final de pruebas y endurecimiento
 
-Campaña final de la 001 (T047–T052, que solo corre con 002–010 **y 016–018** completas, más las tareas nuevas T055–T058). Depende también de la Etapa 12: el inventario, las propiedades, Stryker, la matriz de pruebas y la revisión OWASP cubren la CLI, la programación, las plantillas, el modo incremental, el comparador y el estimador:
+Campaña final de la 001 (T047–T052, que solo corre con 002–010 **y 016–019** completas, más las tareas nuevas T055–T058). Depende también de la Etapa 12: el inventario, las propiedades, Stryker, la matriz de pruebas y la revisión OWASP cubren la CLI, la programación, las plantillas, el modo incremental, el comparador, el estimador y el mapeo a un destino existente:
 
 - 001 T047–T052: inventario y tests de cada función con las 10 técnicas, propiedades, Stryker sobre todo `src/`, integración/contract/caos/E2E en Linux y Windows, corrección de defectos en el código y `TEST_MATRIX.md` sin huecos.
 - 001 T055: matriz completa origen × destino de todos los motores en `test-hardened`.
@@ -136,7 +137,7 @@ Campaña final de la 001 (T047–T052, que solo corre con 002–010 **y 016–01
 0 → 1 → 2 → 3 → 4 → 5 → 6 → 7
                     4 → 8 → 9 → 10
           (5 y 8 deben estar cerradas antes de 9)
-5, 6 → 12   (018 → 016 → 017; en paralelo con 7–10; el modo `log` de 017 espera a su motor)
+5, 6 → 12   (018 → 019 → 016 → 017; en paralelo con 7–10; el modo `log` de 017 espera a su motor)
 6, 7, 10, 12 → 11
 ```
 

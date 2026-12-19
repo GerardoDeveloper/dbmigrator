@@ -165,3 +165,10 @@
 - Agente: principal (Opus) para `CLAUDE.md`, `code-reviewer`, `test-breaker` y registros · Documentó: constitución, ADR-0023, 015 (spec, plan, tasks, guía, lista de revisión), planes de 001/011/012/014 y `supersede.md` por doc-writer-arquitectura (Sonnet); dos aclaraciones (Adapter fuera de `lib`, `lib` sin `shared`) por doc-writer (Haiku) · Rompió: no aplica (sin código)
 - Comando: `python3 scripts/dev/check-lessons.py` · Código de salida: 0 · Salida: `check-lessons: 8 lección(es) en CLAUDE.md, formato y límites correctos`
 - `make verify`: no corre en este entorno (el build de la imagen `dev` no llega al proxy del anfitrión, ver entradas anteriores). Pendiente en la PC de Gerardo.
+
+### 2026-12-19 · Feature nueva 019 · Mapeo a un destino existente (pedido de Gerardo)
+- Etapa: 0 (solo especificación; no hay código)
+- Agente: principal (Opus) decidió el alcance y el diseño (las decisiones quedaron como NC-019.1 a 019.11 y ADR-0024) · Escribió: `doc-writer-arquitectura` (Sonnet): spec, plan, tasks, quickstart, ADR-0024, notas de cruce en 006 FR-003, 016 y 018 FR-002, `supersede.md`, ROADMAP, ESTADO-VIGENTE e IDEAS I-010
+- Qué se hizo: 019 (24 FR, 7 SC, 11 NC, 33 tareas). Check opcional en el paso de mapeo para emparejar tablas y columnas de origen con las de un destino que ya existe; Etapa 12 en orden 018 → 019 → 016 → 017.
+- Comandos (salida real, fuera del contenedor `dev`): `bash scripts/dev/check-speckit.sh` → «Spec-kit 1.5.1 instalado y adaptado a documentation/specs/», salida 0; `python3 scripts/dev/check-lessons.py` → «8 lección(es) en CLAUDE.md, formato y límites correctos», salida 0.
+- Pendiente: `make verify` en Docker (solo cambió documentación, L-001); respuesta de Gerardo a la regla de tipos (NC-019.3); ratificar ADR-0024 y las 11 NC; enmiendas a 006, 007 y 008 que pide la tarea T003 de 019 (ver «Contradicciones encontradas» de su `spec.md`).

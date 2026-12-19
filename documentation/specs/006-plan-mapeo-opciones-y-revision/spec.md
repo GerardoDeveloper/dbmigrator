@@ -88,7 +88,7 @@ Como operador quiero ver y decidir qué objetos programáticos se migran, se tra
 
 - **FR-001**: El sistema DEBE ofrecer selección de objetos con árbol de origen, dependencias y filtros. [§11.3]
 - **FR-002**: Los filtros de filas DEBEN modelarse con el AST restringido de §9.12 por defecto; el SQL libre es un modo avanzado explícito con las reglas de §9.12/§10.6, siempre visible en Revisión. [§9.12, §10.6, §11.3]
-- **FR-003**: El mapeo DEBE ser editable por el usuario con validación de colisiones y reconocimiento de pérdidas. [§11.4]
+- **FR-003**: El mapeo DEBE ser editable por el usuario con validación de colisiones y reconocimiento de pérdidas. [§11.4] *(ampliado: feature 019, 2026-12-19 — con el check «Mapear a un destino existente» el destino se **elige** entre los objetos reales del destino, 1:1, en lugar de escribirse; ver `documentation/specs/019-mapeo-a-destino-existente/spec.md`)*
 - **FR-004**: `MigrationOptions` DEBE definirse con Zod, con valores seguros por defecto y catálogo 1:1 con la UI. [§11.6, §11.12.2]
 - **FR-005**: La revisión DEBE cumplir todo el contenido de §11.7 (incluida la confirmación reforzada para acciones destructivas y el hash SHA-256 del plan guardado al confirmar) y exigir nueva vista previa ante cambios. [§11.7, §12.1]
 - **FR-006**: El plan DEBE ser exportable/importable como JSON versionado. [§11.5, §26.4] *(ampliado: feature 016, 2026-12-19 — las plantillas de plan `.dbmtemplate.json` extienden este requisito; ver `documentation/specs/016-cli-programacion-y-plantillas/spec.md`)*
