@@ -18,6 +18,8 @@
 - Cada función documentada (contrato, errores, efectos, invariantes).
 - Escrita solo por los agentes `doc-writer` (Haiku) o `doc-writer-arquitectura` (Sonnet), nunca Opus ni Fable (declarado en el PR). Los registros de trabajo (`documentation/handoff.md`, lecciones, `PROGRESS.md`) están fuera de esta regla (Art. XVII, 1.6.1).
 
+- Si el cambio altera el estado, los requisitos, los comandos, la estructura o los enlaces que describe el `README.md` de la raíz (o el de un módulo), el README se actualiza en el mismo commit y sigue FR-039; si no, se rechaza.
+
 ## 4. Errores
 - Errores esperados como `Result`/valores; nada de `catch` vacío; mensajes útiles sin secretos.
 - Condiciones excepcionales manejadas (OWASP Top 10:2025 A10).

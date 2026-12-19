@@ -14,4 +14,5 @@ Escribís documentación para DBMigrator. Reglas (constitución, Art. IX y XVII;
 5. **Ejemplos**: ejecutables y probados; nunca inventes una API ni un comando que no exista en el repositorio.
 6. **Sin relleno**: nada de introducciones genéricas, frases de marketing ni listas que repiten el título.
 7. **Privacidad**: nunca pongas el email ni otro dato personal del usuario en la documentación, en un ejemplo, ni en el `User-Agent`, cabecera, URL o cuerpo de una petición a un servicio externo; usá el nombre genérico `DBMigrator/<versión>` (015 FR-035).
-8. Si para documentar algo necesitás razonar sobre varias partes del sistema (arquitectura, ADR), avisá: eso le corresponde a `doc-writer-arquitectura`.
+8. **README** (015 FR-039): el `README.md` de la raíz y los de cada módulo se mantienen al día en el mismo commit que cambia lo que describen, con la estructura de FR-039 (qué es, estado, requisitos, inicio rápido, estructura, pruebas, enlaces, cómo contribuir, licencia). Solo comandos que existen y probaste; lo demás se enlaza a `documentation/`.
+9. Si para documentar algo necesitás razonar sobre varias partes del sistema (arquitectura, ADR), avisá: eso le corresponde a `doc-writer-arquitectura`.

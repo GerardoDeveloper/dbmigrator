@@ -112,3 +112,9 @@
 - Qué se hizo: `docs/`, `specs/` y los registros de la raíz pasan a `documentation/` con `git mv`; se reescribieron las rutas y los enlaces relativos de los archivos vivos (los congelados no se tocan: sus rutas viejas se traducen con `supersede.md`). Las rutas de código de la spec viva pasan a `src/frontend/` y `src/backend/` (shell en `src/backend/shell/`, drivers en `src/backend/drivers/`); Gerardo confirmó la ubicación del shell y de los drivers dentro de `src/backend/`.
 - Comando: `python3 -I scripts/dev/check-lessons.py CLAUDE.md` → «8 lección(es) en CLAUDE.md, formato y límites correctos», salida 0; `bash scripts/dev/test-check-lessons.sh` → salida 0; control de enlaces relativos de todos los `.md` → cero rotos; `git diff --check` sin errores.
 - Pendiente: `make verify` completo en Docker; se corrió y salió con código 2 por entorno: el build de la imagen `dev` no llega al proxy (`install-tool.sh node`, curl 7) (L-001). Como el cambio es solo de documentación y rutas, no afecta a lo que corre `verify`.
+
+### 2026-12-19 · 015/FR-039 · README de la raíz vivo y con buenas prácticas
+- Etapa: 0 (especificación)
+- Agente: principal (Opus): FR-039, T030, regla en `CLAUDE.md`, `doc-writer`, lista de `code-reviewer` y registros (solo reglas, sin redactar el README).
+- Comando: `python3 -I scripts/dev/check-lessons.py CLAUDE.md` → «8 lección(es) en CLAUDE.md, formato y límites correctos», salida 0; `git diff --check` sin errores.
+- Pendiente: `make verify` completo en Docker (el build de la imagen `dev` no llega al proxy en este entorno, L-001).
