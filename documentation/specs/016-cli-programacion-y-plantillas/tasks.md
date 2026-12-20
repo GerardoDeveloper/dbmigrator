@@ -104,6 +104,8 @@ Tareas nuevas, numeradas a continuación de T064 sin renumerar (NC-016.12 a NC-0
 - [ ] T072 Aprobación de alcance `chain` para 017: atada al hash del plan, la huella del destino y el id de la cadena; vence en la fecha de corte con tope `MAX_CHAIN_APPROVAL_DAYS` = 30; cada delta respeta las ventanas; cualquier cambio la invalida; pruebas adversariales (FR-043, NC-016.16).
 - [ ] T073 Regla de no reanudación automática: `autoResume`, apertura de ventana (009 T009), programación y cadenas no reanudan un Run en `commit_uncertain`, `recovery_required` o `manual_intervention_required`; la reanudación manual exige confirmación tipada en la UI o terminal, id del Run y contraseña maestra tipeada en la CLI; desde `paused` en producción se reutiliza la aprobación solo si plan y destino coinciden y no venció (FR-044, NC-016.14).
 
+- [ ] T074 Modelo `src/backend/tla-tsTest/instance-lock-signals.tla.ts` (015 FR-043, FR-046, NC-016.17; pedido de Gerardo, 2026-12-20): dos procesos que compiten por el bloqueo, muerte del dueño, Run con `COMMIT` en vuelo y hasta dos señales; invariantes y vivacidad de FR-046, cada una con TSDoc que cita su FR/NC. Corre con `make test-tla`; los agentes evalúan el resultado según 015 FR-043 (un contraejemplo corrige el diseño o el código y después el modelo, nunca la propiedad). **Depende de 015 T034 y de T010 y T015** (bloqueo y señales, el diseño que modela; T003 fija la primitiva). **Salida**: `make test-tla` en verde con el modelo y su extracto real en `documentation/PROGRESS.md`.
+
 **Salida**: SC-001 a SC-009 demostrados con la salida real; Etapa 12 lista para 017.
 
 ## Dependencias

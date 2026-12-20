@@ -39,6 +39,7 @@
 - Informe de `test-breaker` sin fallos abiertos; categorías de FR-011 cubiertas.
 - Pruebas deterministas; ninguna debilitada o borrada sin justificación.
 - Pruebas de migración en `test-hardened`.
+- **Verificación formal con `tla-ts`** (FR-043, ADR-0026): ¿el diseño tiene concurrencia, intercalado, fallas parciales o reanudación, y una invariante o propiedad que la spec exige que ninguna otra técnica recorre entera? Si el modelo no está en la lista de partida, ¿trae su justificación de una oración? ¿Vive en `src/backend/tla-tsTest/`, es autocontenido y cita FR/NC en la cabecera y en cada invariante? ¿Se corrigió el diseño o el código (y después el modelo) ante un contraejemplo, sin borrar ni debilitar propiedades, achicar dominios para esconderlo, agregar `@fair`/`@strongFair` sin respaldo real, usar `-continue`/`-deadlock` ni etiquetas eliminadas? ¿`make test-tla` quedó en verde con su código de salida y extracto en `PROGRESS.md`?
 - **Evidencia del ciclo de autocorrección** (SC-007): la entrada de `documentation/PROGRESS.md` trae el comando, el código de salida, la ruta `reports/verify/<fecha-hora>.log` y los intentos usados; si el cambio toca la UI, la consola de Chrome quedó sin errores ni advertencias nuevas (captura y `axe-core` incluidos). Sin esa evidencia, no se aprueba.
 
 ## 8. Veredicto «rehacer» (FR-034)

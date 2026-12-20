@@ -3,7 +3,7 @@
 **Entrada**: `spec.md`, `plan.md` · **Orden de la Etapa 12**: 018 → 019 → 016 → 017 · **Prerrequisitos** (según `documentation/ROADMAP.md`, Etapa 12): Etapas 5 y 6 cerradas (006, 007, 008, 009 y la UI), y el **comparador de la feature 018** (se usa para los borrados). El modo `log` de cada motor se entrega cuando ese motor ya existe. Marco de decisión de la 011 vigente.
 
 ## Fase 0: Decisiones y ADR por motor
-- [ ] T001 Registrar NC-017.1 a NC-017.10 (resueltas, pendientes de ratificar; NC-017.9 y NC-017.10 vienen de la reauditoría del 2026-12-19) en `documentation/DECISIONS.md`.
+- [ ] T001 Registrar NC-017.1 a NC-017.11 (resueltas, pendientes de ratificar; NC-017.9 y NC-017.10 vienen de la reauditoría del 2026-12-19 y NC-017.11, del modelo `tla-ts` del 2026-12-20) en `documentation/DECISIONS.md`.
 - [ ] T002 [P] ADR de driver `documentation/adr/drivers/sqlserver-change-tracking.md`: lector de CT/CDC con los gates de la 011 (hipótesis: driver Go del motor).
 - [ ] T003 [P] ADR de driver `documentation/adr/drivers/mysql-binlog.md` para MySQL/MariaDB (hipótesis: Go).
 - [ ] T004 [P] ADR de driver `documentation/adr/drivers/oracle-logminer.md` (según el driver del motor; confirmar qué hace en la sesión del origen, ver «Contradicciones» del spec).
@@ -24,6 +24,8 @@
 - [ ] T015 Pruebas en `test-hardened` con inyección de fallas en cada punto de un delta (lectura, lote, `COMMIT`, ledger, fin).
 - [ ] T016 Prueba de propiedades: base + deltas = estado final de una carga completa (L1/L2).
 - [ ] T017 Prueba de solo lectura: un usuario del origen sin permisos de escritura ni DDL; cualquier sentencia de escritura o DDL hace fallar la prueba.
+
+- [ ] T042 Modelo `src/backend/tla-tsTest/incremental-watermark.tla.ts` (015 FR-043, FR-025, NC-017.11; pedido de Gerardo, 2026-12-20): escritor del origen con transacciones largas, carga base, deltas con `hi` y ventana de solapamiento, y caídas entre deltas; invariantes de FR-025 (posición monótona, sin huecos, sin duplicados, caída sin retroceso ni salto), cada una con TSDoc que cita su FR/NC. Corre con `make test-tla`; los agentes evalúan el resultado según 015 FR-043 (un contraejemplo corrige el diseño o el código y después el modelo, nunca la propiedad). **Depende de 015 T034 y de T009 y T010** (el algoritmo y la estrategia que modela). Se corre antes de T015 y T016. **Salida**: `make test-tla` en verde con el modelo y su extracto real en `documentation/PROGRESS.md`.
 
 **Salida**: historia 1 demostrada; SC-001, SC-002, SC-004.
 

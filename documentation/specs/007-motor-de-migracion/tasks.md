@@ -105,5 +105,9 @@ description: "Lista de tareas de la feature 007 — Motor de migración"
 
 **Salida**: NC-007.13 a NC-007.17 demostradas por T034–T038; ninguna reanudación automática sobre un estado incierto.
 
+## Verificación formal del ledger (FR-018, NC-007.18; pedido de Gerardo, 2026-12-20)
+
+- [ ] T040 [US2] Modelo `src/backend/tla-tsTest/batch-ledger.tla.ts` (015 FR-043): escritor, sidecar, `COMMIT`, caída en cualquier punto y reanudación del operador; invariantes de FR-018 (ninguna fila perdida ni duplicada, un lote `commit_uncertain` no se reenvía en la misma ejecución, intención antes del efecto) y la vivacidad de la reanudación, cada una con TSDoc que cita su FR/NC. Corre con `make test-tla` y los agentes evalúan el resultado según 015 FR-043: un contraejemplo corrige el diseño o el código (y después el modelo), nunca la propiedad. **Depende de 015 T034** (instala `tla-ts` y la carpeta) **y de T028 y T029** (el protocolo del ledger que modela; T030 si el modelo cubre al `BatchReconciler`). Se corre **antes** de T032 y T033 para que el diseño esté verificado antes de las pruebas de inyección de fallas. **Salida**: `make test-tla` en verde con el modelo y su extracto real en `documentation/PROGRESS.md`.
+
 ## Dependencias
 US1 → US2 → US3 → (US5, US4) → US6 → US7. NC-007.1, NC-007.5 y NC-002.3 bloquean la implementación de T004, T014 y T005 respectivamente.

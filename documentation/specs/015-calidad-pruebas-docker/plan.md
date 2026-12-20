@@ -28,8 +28,25 @@ docker/
 documentation/ (nuevos, sin tocar el texto fuente conservado)
   onboarding.md · arquitectura.md · glosario.md · code-review-checklist.md
   pruebas.md · docker.md · docker-excepciones.md · SECURITY.md (mapeo OWASP)
-Makefile                        # verify, test-* (incl. test-aws), dev-web, aws-emulator-up, db-up, bench, docs, build-linux
+Makefile                        # verify, test-* (incl. test-aws y test-tla), dev-web, aws-emulator-up, db-up, bench, docs, build-linux
+src/backend/tla-tsTest/         # modelos tla-ts (<tema>.tla.ts), README.md y fixtures; única carpeta con modelos (FR-043, T034)
 ```
+
+## Verificación formal (FR-043, ADR-0026)
+
+```mermaid
+flowchart LR
+    M["Modelo <tema>.tla.ts<br/>src/backend/tla-tsTest/"] --> R["make test-tla<br/>npx tla -noGenerateSpecTE -workers 1"]
+    R -->|"código 0"| OK["Sigue; evidencia en PROGRESS.md"]
+    R -->|"11 a 14"| T["Leer la traza estado por estado<br/>causa en una línea"]
+    T -->|"defecto del diseño o del código"| C["Corregir diseño o código y luego el modelo<br/>nunca la propiedad"]
+    T -->|"el modelo no refleja la spec"| F["Corregir el modelo y citar el FR"]
+    R -->|"10, 75 a 77, 150, 151"| F
+    C --> R
+    F --> R
+```
+
+`make test-tla` entra en `make verify`. Los agentes siguen el ciclo de FR-029 a FR-031 (5 intentos, corte a la tercera repetición) y la regla de rigor de FR-034.
 
 ## Flujo por tarea (agentes)
 
@@ -79,6 +96,7 @@ Transversal: Semgrep o CodeQL, gitleaks (en `make verify`) y TruffleHog (en CI),
 | XVIII. Patrones de diseño elegidos por el problema (1.7.0; Strategy cuando es pertinente, 1.7.1; Atomic Design en la UI, Repository y Adapter, 1.9.0) | Cumple: FR-037 lo implementa con la guía `patrones-de-diseno.md`, la lista de revisión y T029 (singletons globales en `check:forbidden` y linters); FR-041 y T032 verifican Atomic Design con `depcruise`, lint y control de pruebas por componente; Art. XIII ajustado: los patrones del catálogo no requieren ADR |
 | XIX. Metodología por tipo de cambio: SDD para construir, ODD para corregir (1.8.0) | Cumple: FR-038 la define y la lista de revisión la verifica; sin desvíos |
 | II. Arquitectura limpia: módulos genéricos y agnósticos en el backend (1.10.0) | Cumple: FR-042 y T033 (a–e, uno por lenguaje, cada uno al aparecer su primer manifiesto) verifican `lib` con `depcruise`, `depguard`, ArchUnit, un control de crates (solo `shell/crates/`) y `check:forbidden`; ADR-0023 es el ADR que exige el Art. XIII para la carpeta nueva |
+| XIV. Pruebas: verificación formal de diseños concurrentes (FR-043, ADR-0026) | Cumple: se suma como técnica **acotada** a diseños con concurrencia, fallas parciales o reanudación; no reemplaza ninguna técnica de FR-011 y FR-012; suma una dependencia fijada (Art. XIII: ADR-0026) |
 | IX (documentación por función) | Ajustado: comentarios en español de Argentina (reemplaza NC-011.2) |
 | VIII (pruebas primero) | Reforzado por XIV |
 
@@ -88,4 +106,5 @@ Versión de la constitución verificada: **1.10.1** (`documentation/adr/0016-enm
 - **R-1**: Pruebas en el perfil endurecido son más lentas: paralelizar por motor y cachear imágenes.
 - **R-2**: Compilación de Windows en Docker es experimental: mantener el *runner* Windows como camino principal de release.
 - **R-3**: La regla de modelo para la documentación no se puede verificar automáticamente: se declara en el PR y la revisa el agente revisor.
+- **R-5**: `tla-ts` es una herramienta 0.0.x, muy nueva y de un solo mantenedor (ADR-0026). Mitigación: versión exacta con integridad, modelos chicos, subir de versión como cambio revisado y respaldo con TLC sobre el `.tla`/`.cfg` equivalente.
 - **R-4**: Motores sin contenedor (SQL Server 2008–2016, Db2 z/OS, IBM i, Teradata): VM por script o entorno del cliente (`documentation/docker-excepciones.md`).

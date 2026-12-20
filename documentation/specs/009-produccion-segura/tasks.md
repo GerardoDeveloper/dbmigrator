@@ -75,5 +75,9 @@ description: "Lista de tareas de la feature 009 — Migraciones sobre bases prod
 
 **Salida**: NC-009.7 demostrada por T023.
 
+## Verificación formal de la parada de emergencia (FR-013, NC-009.8; pedido de Gerardo, 2026-12-20)
+
+- [ ] T025 [US3] Modelo `src/backend/tla-tsTest/emergency-stop.tla.ts` (015 FR-043): la parada, los lotes en vuelo, los `COMMIT` con y sin respuesta, el vencimiento de `EMERGENCY_COMMIT_WAIT_MS` como evento con `@fair` justificado (NC-009.8) y los motores con `transactionalWrites: none`; invariantes y vivacidad de FR-013, cada una con TSDoc que cita su FR/NC. Corre con `make test-tla`; los agentes evalúan el resultado según 015 FR-043 (un contraejemplo corrige el diseño o el código y después el modelo, nunca la propiedad). **Depende de 015 T034, de T022 y T024** (el diseño que modela) **y de 007 T040** (reutiliza el vocabulario del lote y del estado `commit_uncertain`). Se escribe después de T022 y T024 para que el modelo refleje el diseño implementado; si el modelo halla un defecto, se corrige el código de esas tareas y se repite T021 y T023. **Salida**: `make test-tla` en verde con el modelo y su extracto real en `documentation/PROGRESS.md`.
+
 ## Dependencias
 US1 → US2 → US3 → US4 → US5. El Load Governor (§22.2) lo entrega la feature 007; aquí solo se configuran sus umbrales por entorno.

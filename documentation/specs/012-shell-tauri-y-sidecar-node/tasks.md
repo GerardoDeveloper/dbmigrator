@@ -48,5 +48,8 @@ Formato: `[ID] [P?] [Historia] descripción`. Cada tarea trae sus tests y su doc
 
 **Salida**: la persona responsable confirma por escrito que tiene las claves y el procedimiento (ROADMAP, Etapa 0); FR-017 probado con proxy de inspección TLS.
 
+## Verificación formal del ciclo de vida (FR-018, NC-012.10; pedido de Gerardo, 2026-12-20) — Etapa 1
+- [ ] T018 Modelo `src/backend/tla-tsTest/process-lifecycle.tla.ts` (015 FR-043): muerte del shell en cualquier punto, cierre de `stdin`, watchdog de `ppid`, reinicio de `core`, limpieza de restos con PID más hora de inicio y entrega única de la clave maestra con puesta en cero; invariantes y vivacidad de FR-018, cada una con TSDoc que cita su FR/NC, y equidad solo donde NC-012.10 la justifica. Corre con `make test-tla`; los agentes evalúan el resultado según 015 FR-043 (un contraejemplo corrige el diseño o el código y después el modelo, nunca la propiedad). **Depende de 015 T034 y de T005** (supervisión y limpieza de huérfanos, que es el diseño que modela) **y de T017** (entrega de la clave maestra). **Salida**: `make test-tla` en verde con el modelo y su extracto real en `documentation/PROGRESS.md`.
+
 ## Dependencias
 S1–S7 → Fase 1 → Fase 2 → Fase 3. S2–S6 son paralelos entre sí. Si S1 muestra que una distribución no alcanza el mínimo de NC-012.8 aun actualizada, se retira de la lista en vez de cambiar de shell.
