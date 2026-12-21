@@ -12,7 +12,7 @@ description: "Lista de tareas de la feature 002 — Trazabilidad y reportes"
 ## Fase 1: Preparación
 
 - [ ] T001 [P] Definir el puerto `TraceStore` con TSDoc en `src/backend/application/ports/TraceStore.ts` y `InMemoryTraceStore` (fake) para tests
-- [ ] T002 [P] Crear las migraciones SQL en `src/backend/infrastructure/trace-store/sqlite/migrations/001_init.sql` a partir de §23.3 con los ajustes de NC-002.1, 002.2, 002.5, 002.6 y 002.7 (ya incorporados en `spec.md`; el trabajo es la migración). **Salida**: `tests/unit/infrastructure/trace-store/schema-order.test.ts` crea el esquema con `PRAGMA foreign_keys = ON` y falla si una referencia apunta a una tabla aún no creada (NC-002.2); el mismo test verifica `created_by → operator(id)`, `fidelity`/`excluded`, `schema_object_status` y `run_table.table_plan_id`
+- [ ] T002 [P] Crear las migraciones SQL en `src/backend/infrastructure/trace-store/sqlite/migrations/001_init.sql` a partir de §23.3 con los ajustes de NC-002.1, 002.2, 002.3, 002.5, 002.6 y 002.7 (ya incorporados en `spec.md`; el trabajo es la migración). **Salida**: `tests/unit/infrastructure/trace-store/schema-order.test.ts` crea el esquema con `PRAGMA foreign_keys = ON` y falla si una referencia apunta a una tabla aún no creada (NC-002.2); el mismo test verifica `created_by → operator(id)`, `fidelity`/`excluded`, `schema_object_status` y `run_table.table_plan_id`, y que `batch` trae las columnas obligatorias de NC-002.3 (test de esquema)
 
 ## Fase 2: Fundacional
 
@@ -88,7 +88,7 @@ description: "Lista de tareas de la feature 002 — Trazabilidad y reportes"
 
 ## Reauditoría 2026-12-19 (NC-002.12)
 
-- [ ] T036 [P] Test primero y migración del esquema: `batch.commit_state` admite `partial` (CHECK ampliado), el catálogo y la constante de dominio coinciden y un test lo verifica; `results:dropOldTables` borra las filas del ledger `_dbm_batch_ledger` de los Runs fuera de retención y la tabla cuando queda vacía (NC-007.16). Aplicar **junto con** T005 (no después de que exista el esquema).
+- [ ] T036 [P] Test primero y migración del esquema: `batch.commit_state` admite `partial` (CHECK ampliado), el catálogo y la constante de dominio coinciden y un test lo verifica; `results:dropOldTables` borra las filas del ledger `_dbm_batch_ledger` de los Runs fuera de retención y la tabla cuando queda vacía (NC-007.16). Aplicar **junto con** T002 (no después de que exista el esquema).
 
 ---
 

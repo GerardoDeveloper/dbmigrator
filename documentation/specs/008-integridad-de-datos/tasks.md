@@ -47,7 +47,7 @@ description: "Lista de tareas de la feature 008 — Integridad de datos"
 
 ## Fase 6: Historia 4 — Evidencia autenticada y hash del lado del servidor (P2)
 - [ ] T018 [P] [US4] Test: «Verificar reporte» detecta la alteración de 1 byte
-- [ ] T019 [US4] HMAC-SHA256 de digests, raíces y resumen con la clave del `SecretVault`
+- [ ] T019 [US4] HMAC-SHA256 de digests y raíces con la clave HMAC del Run; firma del resumen y del reporte con la clave por instalación (NC-008.6)
 - [ ] T020 [US4] `ServerSideHasher` por plugin (`src/backend/plugins/<motor>/hashing/`) usado solo entre el mismo motor
 
 **Salida**: NC-008.1 demostrada (sin la clave del Run no se fabrican filas con el mismo digest) y «Verificar reporte» detecta la alteración de 1 byte.
@@ -65,7 +65,7 @@ description: "Lista de tareas de la feature 008 — Integridad de datos"
 ## Reauditoría 2026-12-19 (NC-008.6, NC-008.7, NC-008.8)
 - [ ] T025 [P] Reglas de NC-008.7 en `documentation/CANONICAL_ENCODING.md` (sección «Reglas de la reauditoría») y sus vectores dorados en `tests/golden/`, comunes a TS y Go: `roundingMode` `HALF_AWAY_FROM_ZERO` con baja de escala y de precisión, `timestamptz → datetime` en reloj de pared UTC, Oracle `''` = NULL, fecha cero de MySQL (`zero-date` y política a NULL), `numeric` `+inf`/`-inf`/`nan`, y `CHAR` frente a `VARCHAR`. Se hace junto con T023 (Etapa 3). **Salida**: TS y Go producen los mismos bytes para cada regla (SC-002).
 - [ ] T026 [P] Tests primero y luego implementación de las dos claves de NC-008.6: la clave HMAC por Run se genera en `core`, se guarda cifrada en el vault asociada al `runId`, sobrevive a una caída (la reanudación recalcula el mismo digest) y se borra con la retención del Run; la clave por instalación firma reportes y traza y no firma digests (y viceversa). Misma regla para la clave por comparación de la feature 018. **Salida**: test de caída y reanudación con el mismo digest, y test de que cada clave rechaza la firma de la otra.
-- [ ] T027 [US1] Validación sobre destino existente (NC-008.8): L0 y L2 con el conjunto de claves del ledger (conteo y digest sobre ese conjunto, no por rango; conteo total con `truncate_and_load`) y L5/L6 acotados a lo que creó o cargó el Run. Depende de 007 T029 (ledger) y de 019 T003. **Salida**: test con un destino que ya tiene filas ajenas al Run: la validación da `verified` y no `mismatch`.
+- [ ] T027 [US1] Validación sobre destino existente (NC-008.8): L0 y L2 con el conjunto de claves leídas del origen con el filtro y el snapshot del Run, consultado en el destino por lista de claves en trozos y sin acumular en memoria (conteo y digest sobre ese conjunto, no por rango; conteo total con `truncate_and_load`) y L5/L6 acotados a lo que creó o cargó el Run. Depende de 007 T037 (consulta por lista de claves en trozos, NC-007.16) y de 019 T003. **Salida**: test con un destino que ya tiene filas ajenas al Run: la validación da `verified` y no `mismatch`.
 
 ## Dependencias
 Fundacional → US2 → US3 → US1 → US4. L1 (T013) depende del pipeline de la feature 007.

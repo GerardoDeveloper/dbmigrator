@@ -76,12 +76,12 @@ Como equipo quiero checklists de UX y pruebas con usuarios documentadas, para so
 **Prueba independiente**: un E2E recorre el catálogo completo de atajos y los grupos de pestañas de 002, 003 y 006, y verifica que «Ayuda → Atajos» lista todos.
 
 **Escenarios de aceptación**:
-1. **Dado** el catálogo de atajos (FR-012), **cuando** uso cada uno (`Ctrl+Enter`, `Alt+←`, `Ctrl+K`, `Ctrl+,`, `F1`, el de parada de emergencia, `Ctrl+1`…`Ctrl+9`, `Ctrl+Tab`, `Ctrl+Shift+Tab`, `Ctrl+/`), **entonces** hace lo suyo y nada más.
+1. **Dado** el catálogo de atajos (FR-012), **cuando** uso cada uno (`Ctrl+Enter`, `Alt+←`, `Ctrl+K`, `Ctrl+,`, `F1`, el de parada de emergencia, `Ctrl+1`…`Ctrl+9`, `Ctrl+Tab`, `Ctrl+Shift+Tab`, `Shift+F1`), **entonces** hace lo suyo y nada más.
 2. **Dado** un grupo de pestañas, **cuando** lo miro, **entonces** cada una de las primeras 9 muestra su número (1–9) como texto visible junto a la etiqueta, y **cuando** presiono `Ctrl+N`, **entonces** se activa la pestaña N y el foco queda en ella.
 3. **Dado** el foco en un campo de texto con distribución de teclado español o latinoamericano, **cuando** presiono `AltGr+2` (que en Windows llega como `Ctrl+Alt`), **entonces** se escribe «@» y la pestaña activa no cambia.
-4. **Dado** un diálogo modal abierto, **cuando** presiono un atajo de la página (por ejemplo `Ctrl+2` o `Ctrl+K`), **entonces** no pasa nada fuera del diálogo; solo valen los atajos del propio diálogo.
+4. **Dado** un diálogo modal abierto, **cuando** presiono un atajo de la página (por ejemplo `Ctrl+2` o `Ctrl+K`), **entonces** no pasa nada fuera del diálogo; solo valen los atajos del propio diálogo, salvo el de parada de emergencia, que es global y abre su confirmación por encima del diálogo (FR-012).
 5. **Dado** cualquier atajo, **cuando** lo uso, **entonces** nunca dispara una acción destructiva: como mucho lleva el foco a un botón o abre su confirmación (en Revisión, `Ctrl+Enter` lleva el foco a «Iniciar migración» y no lo activa; la parada de emergencia abre su confirmación de un clic, según 009).
-6. **Dado** cualquier pantalla, **cuando** abro «Ayuda → Atajos» o presiono `Ctrl+/`, **entonces** veo la lista completa del catálogo con su descripción, y es la misma lista de la que sale el manejo de teclado.
+6. **Dado** cualquier pantalla, **cuando** abro «Ayuda → Atajos» o presiono `Shift+F1`, **entonces** veo la lista completa del catálogo con su descripción, y es la misma lista de la que sale el manejo de teclado.
 7. **Dado** un grupo de pestañas, **cuando** cambio de pestaña, **entonces** lo que tipeé en los formularios de las otras pestañas se conserva.
 
 ### Casos límite
@@ -94,8 +94,8 @@ Como equipo quiero checklists de UX y pruebas con usuarios documentadas, para so
 - Dos grupos de pestañas en la misma pantalla: ver NC-010.6.
 - Foco en un campo de texto: los atajos con modificador siguen valiendo, salvo los que pisarían la edición de texto (`Ctrl+C/V/X/Z/Y/A`), que nunca se capturan.
 - Distribución de teclado español o latinoamericano (`AltGr`): ver el escenario 3 de la historia 6 y NC-010.5.
-- Diálogo modal abierto: los atajos de la página no actúan.
-- Composición IME en curso (`isComposing`): ningún atajo actúa.
+- Diálogo modal abierto: los atajos de la página no actúan (excepción: la parada de emergencia, FR-012).
+- Composición IME en curso (`isComposing`): ningún atajo actúa (excepción: la parada de emergencia, FR-012).
 
 ## Requisitos *(obligatorio)*
 
@@ -114,13 +114,15 @@ Como equipo quiero checklists de UX y pruebas con usuarios documentadas, para so
 
 - **FR-011** *(pedido de Gerardo, 2026-12-19)*: Toda pantalla DEBE construirse con **Atomic Design**: componentes reutilizables agnósticos en `src/frontend/shared-ui/{atoms,molecules,organisms,templates}/` y páginas en `src/frontend/features/<feature>/pages/` que son las únicas que conectan el store y la Facade. La regla, la verificación (`depcruise`, `OnPush`, prueba aislada por componente) y el criterio SC-011 están en 015 FR-041.
 
-- **FR-012** *(pedido de Gerardo, 2026-12-19)* **Atajos de teclado**: DEBE existir un **catálogo único** de atajos (fuente única, propuesto `src/frontend/app/keyboard/shortcuts.ts`, con las descripciones desde i18n) del que salen el manejo del teclado y la pantalla «Ayuda → Atajos». Contenido: los de §27.8 (`Ctrl+Enter` = Siguiente, `Alt+←` = Volver, `Ctrl+K` = buscar tablas y columnas, `Ctrl+,` = Configuración, `F1` = ayuda contextual, y el atajo de parada de emergencia configurable) más `Ctrl+1`…`Ctrl+9` (ir a la pestaña N), `Ctrl+Tab` / `Ctrl+Shift+Tab` (pestaña siguiente / anterior del grupo) y `Ctrl+/` (abrir la lista de atajos). Reglas:
+- **FR-012** *(pedido de Gerardo, 2026-12-19)* **Atajos de teclado**: DEBE existir un **catálogo único** de atajos (fuente única, propuesto `src/frontend/app/keyboard/shortcuts.ts`, con las descripciones desde i18n) del que salen el manejo del teclado y la pantalla «Ayuda → Atajos». Contenido: los de §27.8 (`Ctrl+Enter` = Siguiente, `Alt+←` = Volver, `Ctrl+K` = buscar tablas y columnas, `Ctrl+,` = Configuración, `F1` = ayuda contextual, y el atajo de parada de emergencia configurable) más `Ctrl+1`…`Ctrl+9` (ir a la pestaña N), `Ctrl+Tab` / `Ctrl+Shift+Tab` (pestaña siguiente / anterior del grupo) y `Shift+F1` (abrir la lista de atajos; no se usa `Ctrl+/` porque en distribuciones es/latam la tecla `Slash` escribe «-» y `Ctrl+-` es zoom del WebView). Reglas:
   - Todos usan un modificador (WCAG 2.2 2.1.4: sin atajos de un solo carácter), salvo `F1`, que es una tecla de función.
   - Se reconocen por `KeyboardEvent.code` (independiente de la distribución del teclado) y con la **combinación exacta** de modificadores: `Ctrl+dígito` exige `Ctrl` sin `Alt`, sin `Shift` y sin `Meta`, así que `AltGr` nunca dispara.
-  - No se ejecutan durante la composición IME (`isComposing`).
+  - No se ejecutan durante la composición IME (`isComposing`), salvo la parada de emergencia (ver la excepción abajo).
   - Nunca pisan los atajos de edición de texto (`Ctrl+C/V/X/Z/Y/A`) ni los del lector de pantalla.
   - Con un modal abierto solo valen los atajos del propio diálogo.
-  - Ninguno ejecuta una acción destructiva: como mucho lleva el foco o abre la confirmación. La parada de emergencia mantiene la regla de 009: el atajo abre la confirmación de un clic (FR-008). La tecla por defecto de la parada de emergencia la define 009 (T011), no esta feature.
+  - **Excepción: el atajo de parada de emergencia tiene ámbito global**; vale con un modal abierto y durante `isComposing`, y abre su confirmación por encima del diálogo (009; ajustado 2026-12-21, tercera auditoría, H-06).
+  - Cada atajo capturado hace `preventDefault`; el shell desactiva las aceleradoras del navegador (WebView2 `AreBrowserAcceleratorKeysEnabled=false`) y la recarga (`F5`, `Ctrl+R`), para que `Alt+←` no ejecute `history.back` (012 FR-004; H-27).
+  - Ninguno ejecuta una acción destructiva: como mucho lleva el foco o abre la confirmación. La parada de emergencia mantiene la regla de 009: el atajo abre la confirmación de un clic (FR-008). La tecla por defecto de la parada de emergencia es `Ctrl+Shift+F12` (fijada en 009 T011); al configurarla se valida contra el catálogo y contra `Ctrl+C/V/X/Z/Y/A`, y exige un modificador (H-25).
   - Cada control que tiene atajo lo declara en `aria-keyshortcuts` y en su tooltip.
 - **FR-013** *(pedido de Gerardo, 2026-12-19)* **Pestañas numeradas**: todo grupo de pestañas de la app DEBE usar un único componente agnóstico de `shared-ui` (organismo `dbm-tabs`, Atomic Design de FR-011) que sigue el patrón *Tabs* de WAI-ARIA: roles `tablist`/`tab`/`tabpanel`, flechas izquierda/derecha e Inicio/Fin dentro de la lista, activación manual con Enter o Espacio, y solo la pestaña activa en el orden de Tab. Las primeras 9 pestañas muestran su número (1–9) junto a la etiqueta, como texto visible y no solo con color; `Ctrl+N` activa la pestaña N; las pestañas 10 en adelante no llevan número y se alcanzan con flechas o `Ctrl+Tab`. Una pestaña deshabilitada no se activa por atajo. Cambiar de pestaña conserva el estado del formulario (no descarta lo tipeado). Lo usan 002 (Resultados), 003 (pantalla de conexión) y 006 (DDL) sin cambiar sus requisitos.
 

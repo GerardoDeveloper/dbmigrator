@@ -15,7 +15,7 @@ RUN_DEV = $(HOST_USER) $(COMPOSE) run --rm dev make $@ $(FORWARD_VARS)
 DB_SERVICES := postgres mysql mariadb sqlserver
 
 .DEFAULT_GOAL := help
-.PHONY: help verify speckit-init test-unit test-integration test-hardened test-e2e test-mutation test-aws aws-emulator-up dev dev-web bench db-up docs build-linux build-windows test-legacy-sqlserver
+.PHONY: help verify speckit-init test-unit test-integration test-hardened test-e2e test-mutation test-tla test-aws aws-emulator-up dev dev-web bench db-up docs build-linux build-windows test-legacy-sqlserver
 
 help: ## Lista los targets
 	@printf 'Targets de DBMigrator (todo corre en Docker; ver docker/compose.yaml):\n\n'
@@ -27,6 +27,7 @@ help: ## Lista los targets
 	  test-hardened 'Pruebas contra servidores endurecidos, ENGINE=<motor> (pendiente: 015 T012-T016)' \
 	  test-e2e 'E2E de Linux con xvfb y tauri-driver (pendiente: 015 T011/T022)' \
 	  test-mutation 'Pruebas de mutación (pendiente: 015 T010)' \
+	  test-tla 'Modelos tla-ts de verificación formal (pendiente: 015 T034)' \
 	  test-aws 'Prueba de humo contra AWS Emulator, nunca AWS real (015 T021)' \
 	  aws-emulator-up 'Levanta AWS Emulator en 127.0.0.1:9297 (015 T021)' \
 	  dev 'App de escritorio con tauri dev y los sidecars core y engine (pendiente: 012 T001-T002, 015 T003/T028)' \
@@ -44,7 +45,7 @@ ifneq ($(DBM_IN_CONTAINER),1)
 
 # test-integration y test-hardened van a necesitar `make db-up` antes (los motores viven en el anfitrión de Docker); se agrega
 # cuando existan las pruebas, para no bajar imágenes de varios GB para un target que hoy falla.
-verify speckit-init test-unit test-integration test-hardened test-mutation bench docs build-linux build-windows:
+verify speckit-init test-unit test-integration test-hardened test-mutation test-tla bench docs build-linux build-windows:
 	@$(RUN_DEV)
 
 # El E2E necesita pantalla: corre en el servicio `test-e2e`, cuyo comando es `xvfb-run --auto-servernum make test-e2e`.
@@ -92,6 +93,8 @@ test-e2e:
 	@bash scripts/dev/pending.sh $@ "015 T011 y T022 (tauri-driver y Playwright en el perfil test-e2e)"
 test-mutation:
 	@bash scripts/dev/pending.sh $@ "015 T010 (mutación por lenguaje)"
+test-tla:
+	@bash scripts/dev/pending.sh $@ "015 T034 (tla-ts 0.0.22 y modelos en src/backend/tla-tsTest/)"
 dev:
 	@bash scripts/dev/pending.sh $@ "012 T001 y T002 (src/backend/shell/ y los sidecars core y engine) y 015 T003/T028 (noVNC)"
 dev-web:

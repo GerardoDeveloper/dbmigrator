@@ -47,7 +47,7 @@ Como desarrollador que llega al proyecto quiero que cada función diga qué gara
 - **FR-001**: Existe un protocolo versionado entre `engine-host` y los sidecars (`contracts/driver-protocol.md`) y una suite de conformidad caja negra única para todos los lenguajes.
 - **FR-002**: Cada motor tiene un ADR de lenguaje con gates G1–G5, puntaje y condición de revisión antes de implementarse su driver.
 - **FR-003**: Go es el sidecar por defecto cuando hay driver Go puro; Java cuando el driver de referencia del fabricante es JDBC tipo 4 (feature 014, ADR-0003). Rust no es sidecar de drivers.
-- **FR-004**: Se permiten como máximo dos lenguajes de sidecar y un binario por lenguaje.
+- **FR-004**: Se permiten como máximo dos lenguajes de sidecar y un binario por lenguaje; de cada binario puede haber una o más instancias en ejecución (por ejemplo, una instancia dedicada con `GODEBUG` propio para el TLS heredado de SQL Server, NC-005.5).
 - **FR-005**: Las credenciales solo viajan en `Connect`; ni `argv`, ni entorno, ni `stderr`, ni archivos. La imposibilidad de garantizar el borrado de memoria se documenta como limitación.
 - **FR-006**: Los sidecars no contienen lógica de negocio, no reintentan y no escriben en `trace.db`.
 - **FR-007**: Toda función, método y *closure* con nombre (público o privado) en TS, Go, Java y Rust lleva documentación según `documentation-standard.md`, y `check:docs` forma parte de `make verify`.
@@ -56,8 +56,8 @@ Como desarrollador que llega al proyecto quiero que cada función diga qué gara
 - **FR-010**: Un motor tiene **una** implementación activa de driver; no coexisten TS y sidecar para el mismo motor y versión.
 - **FR-011**: La cadena de suministro de cada sidecar usa dependencias bloqueadas (lockfile), análisis de vulnerabilidades en CI, SBOM y binarios firmados junto con la app.
 - **FR-012**: Cada responsabilidad se asigna según `asignacion-de-lenguajes.md`; las decisiones (estrategia, mapeo, reintentos, clasificación) quedan en TypeScript.
-- **FR-013**: El sidecar Go implementa el bombeo directo (`CopyChunk`) con plan de conversión declarativo de conjunto cerrado y *digest* L1 con la codificación canónica de 008; TS y Go comparten vectores dorados y la suite de conformidad los compara.
-- **FR-014**: Para motores atendidos por el sidecar, el sondeo de conexión (`Probe`) y el túnel SSH se ejecutan en el sidecar; la política de *host keys* se decide y guarda en `core`.
+- **FR-013**: El sidecar Go implementa el bombeo directo (`CopyChunk`) con plan de conversión declarativo de conjunto cerrado y *digest* L1 con la codificación canónica de 008; TS, Go y Java (y el PDF en Rust para el modelo del reporte) comparten vectores dorados y la suite de conformidad los compara.
+- **FR-014**: Para motores atendidos por un sidecar (Go o Java), el sondeo de conexión (`Probe`) y el túnel SSH se ejecutan en el sidecar; la política de *host keys* se decide y guarda en `core`. En el sidecar Java el túnel SSH aplica la misma política y la CA del almacén del SO entra a la JVM (H-15; 014 T023).
 - **FR-015**: La autenticación integrada de Windows (NC-003.2, aprobada para v1) se implementa para SQL Server en el sidecar Go (`go-mssqldb`: SSPI en Windows; Kerberos o NTLM en Linux), sin credenciales en disco salvo *keytab* elegido por el usuario.
 
 ## Criterios de éxito

@@ -58,7 +58,7 @@ SQL Server (todas las versiones) va a Go. El resto de la tabla sigue siendo hip�
 |---|---|---|
 | SQL Server (todas las versiones) | **Go (`go-mssqldb`), decidido** | Fabricante, sin cgo, `tlsmin`; TLS propio |
 | Oracle | Cerrado (NC-014.3): 12.1+ en TS con `oracledb` modo Thin; anteriores a 12.1 en el sidecar Java con `ojdbc8` | Go descartado para Oracle |
-| MongoDB legacy (≤ 4.0) | Go, versión del driver fijada | Rust 3.x no cubre < 3.6 (4.2 desde 3.5) |
+| MongoDB legacy (≤ 4.0) | Go, versión del driver fijada | ADR-0012: `mongo-driver/v2` v2.3.1 cubre 4.0 (wire 7); ≥ 2.4.0 exige 4.2 (L-005) |
 | MySQL/MariaDB legacy 5.x | Go, tras spike TLS | Ídem SQL Server |
 | PostgreSQL, SQLite, MySQL moderno | **TS (sin cambios)** salvo gate fallido o regla de bombeo (Paso 4) | Alcance exacto |
 | Java | Db2, Informix, SAP ASE, Teradata, Oracle < 12.1, Access, Excel (feature 014) | Drivers JDBC puros del fabricante |

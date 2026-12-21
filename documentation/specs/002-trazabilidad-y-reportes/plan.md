@@ -26,7 +26,7 @@ Implementar el `TraceStore` (puerto + adaptador SQLite + adaptador SQL genérico
 | VI. Trazabilidad | ✅ | Intención previa, `Ack` crítico |
 | VII. Producción | ✅ | NC-002.3 resuelta: `batch` es obligatorio en todos los niveles, con las columnas que necesita la recuperación de commits inciertos |
 | VIII. Pruebas | ✅ | Tests de triggers, cadena HMAC, journal, canarios |
-| XVIII. Patrones de diseño | ✅ | Strategy por **formato de reporte** (HTML, PDF, JSON: variantes intercambiables con los mismos *contract tests*); Repository para el TraceStore con escritor único en main. Sin Singleton global ni E/S en `domain`. Verificada contra la constitución 1.8.1 |
+| XVIII. Patrones de diseño | ✅ | Strategy por **formato de reporte** (HTML, PDF, JSON: variantes intercambiables con los mismos *contract tests*); Repository para el TraceStore con escritor único en main. Sin Singleton global ni E/S en `domain`. Verificada contra la constitución 1.10.1 |
 | XIX. SDD/ODD | ✅ | Se construye por SDD; un defecto del esquema de `trace.db` o del reporte cambia un contrato y corta a SDD |
 
 ## Estructura de la documentación

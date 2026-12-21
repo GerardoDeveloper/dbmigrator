@@ -68,7 +68,7 @@ description: "Lista de tareas de la feature 001 — Fundación de la plataforma"
 - [ ] T024 [P] [US2] Test de contrato de protocolo: mensajes inválidos/versión desconocida rechazados, `tests/unit/engine-host/protocol.test.ts`
 
 ### Implementación
-- [ ] T025 [US2] Implementar `src/backend/engine-host/protocol.ts` (mensajes Zod versionados, §12.2) y `src/backend/main/supervisor/EngineSupervisor.ts` (lanzar, heartbeat a 2 s, 30 s sin latido = colgado, máx. 3 reinicios en 30 min; §15.4)
+- [ ] T025 [US2] Implementar `src/backend/engine-host/protocol.ts` (mensajes Zod versionados, §12.2) y `src/backend/main/supervisor/EngineSupervisor.ts` (lanzar, heartbeat a 2 s, 30 s sin latido = colgado, máx. 3 reinicios en 30 min; §15.4). Si al reiniciar hay lotes en `sent_unacked` o sin `CommitState` final, el Run pasa a `commit_uncertain` y no se reanuda automáticamente (NC-001.14, NC-007.14, NC-011.7); test primero con el `COMMIT` en vuelo
 - [ ] T026 [US2] Resincronizar la UI cuando el WebView se cierra o se cuelga: el shell (`src/backend/shell/`, supervisión de 012 FR-001/T005) recrea la ventana y `core` reenvía el último *snapshot* del Run por el relay (`src/backend/main/ipc/`). Prueba: E2E que mata el WebView y verifica que el Run en curso no se interrumpe (SC-006)
 - [ ] T027 [US2] Implementar escritor único y `Ack` crítico (stub de `TraceWriter` hasta la feature 002) en `src/backend/main/` *(depende de 002)*
 
@@ -130,7 +130,7 @@ Las tareas T047–T052 son la campaña final de la Etapa 11 de `documentation/RO
 - [ ] T049 *(Etapa 11)* Ejecutar Stryker sobre todo `src/` y matar mutantes sobrevivientes hasta cumplir §16.8 (AC-F15-2)
 - [ ] T050 *(Etapa 11)* Ejecutar integración (matriz de pares), contract, caos y E2E (§16.6) en Linux y Windows; ejecutar bench de volumen y comparar con línea base
 - [ ] T051 *(Etapa 11)* Corregir defectos **en el código** (nunca ajustando tests) con un test de regresión por defecto. **Salida**: cada defecto de T047–T050 tiene su test de regresión nombrado en `documentation/PROGRESS.md`; el diff de la etapa no modifica, saltea ni borra ningún test existente (`check:forbidden` y revisión de `code-reviewer`); `make verify` en verde
-- [ ] T052 *(Etapa 11)* Validar `quickstart.md` de las 15 features y completar `documentation/TEST_MATRIX.md` sin huecos (AC-F15-3: 0 tests saltados)
+- [ ] T052 *(Etapa 11)* Validar `quickstart.md` de las 19 features y completar `documentation/TEST_MATRIX.md` sin huecos (AC-F15-3: 0 tests saltados)
 - [ ] T055 *(Etapa 11)* Matriz completa origen × destino de **todos** los motores (núcleo, nube, Java, Go, formatos de escritorio y MongoDB) en el perfil `test-hardened`, con integridad L1/L2 en cada par. **Salida**: `documentation/TEST_MATRIX.md` lista cada par con resultado; 0 pares sin ejecutar o saltados; los pares que no corren en Docker salen del workflow `nightly` en runners propios (`documentation/docker-excepciones.md`) y su salida real queda en `documentation/PROGRESS.md`
 - [ ] T056 *(Etapa 11)* Pruebas de carga contra los objetivos de NC-007.9 en el **hardware de referencia**, incluyendo preparar y documentar el *runner* de referencia (especificación, aprovisionamiento y versión fijada; lo adquiere una persona, ver ROADMAP Etapa 0). Reutiliza los *benchmarks* de 007 T027. **Salida**: informe en `documentation/PERFORMANCE.md` con filas/s, CPU y memoria pico por escenario contra cada objetivo de NC-007.9 y contra la línea base; ningún objetivo incumplido sin ADR
 - [ ] T057 *(Etapa 11)* Revisión final de OWASP ASVS 5.0 nivel 2 según `documentation/SECURITY.md`, con evidencia por requisito aplicable. El pentest externo lo contrata **una persona**; el agente solo prepara el alcance y corrige hallazgos. **Salida**: tabla ASVS completa en `documentation/SECURITY.md` (requisito, control, prueba); cero hallazgos críticos o altos abiertos; los del pentest quedan registrados al recibirse
@@ -147,7 +147,7 @@ Las tareas T047–T052 son la campaña final de la Etapa 11 de `documentation/RO
 
 - Preparación (Fase 1) → Fundacional (Fase 2) → historias en orden de prioridad (US1, US2, US3 → US4, US5 → US6, US7) → Cierre.
 - US2 depende parcialmente de la feature 002 (TraceStore) para el `Ack` real; usar un doble hasta entonces.
-- La campaña final (T047–T052 y T055–T058, Etapa 11) solo se ejecuta cuando todas las features 001–015 estén completas (ROADMAP: las Etapas 6, 7 y 10 la preceden).
+- La campaña final (T047–T052 y T055–T058, Etapa 11) solo se ejecuta cuando todas las features 001–019 estén completas (ROADMAP: las Etapas 6, 7 y 10 la preceden).
 
 ## Estrategia de implementación
 

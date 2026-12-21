@@ -6,7 +6,7 @@ description: "Lista de tareas de la feature 010 — Experiencia de usuario"
 
 **Prerrequisitos**: 001. **Origen**: §27 y §11.0–11.1. Pruebas primero.
 **Rutas**: según §5; lo que no figura en §5 está marcado «(propuesto)».
-**Etapa del ROADMAP**: la 6 (experiencia de usuario), salvo T001–T005 y T016, que van en la **Etapa 1** (junto a la fundación; reauditoría 2026-12-19, hallazgo 35).
+**Etapa del ROADMAP**: la 6 (experiencia de usuario), salvo T001–T005, T016 y T019, que van en la **Etapa 1** (junto a la fundación; reauditoría 2026-12-19, hallazgo 35; T019 `dbm-tabs` la necesitan 002, 003 y 006 en las Etapas 2 y 4: tercera auditoría, H-05).
 
 ## Fase 1: Preparación
 - [ ] T001 [P] NC-010.1 (íconos y gráficos), NC-001.6 (lint de literales; 010.3 era duplicada) y NC-010.4 (mecanismo i18n) **ya están incorporadas en `spec.md`; el trabajo es instalarlas**: dependencias y configuración de Material Symbols, ECharts y la regla `dbm/no-literal-text`
@@ -45,10 +45,10 @@ description: "Lista de tareas de la feature 010 — Experiencia de usuario"
 
 **Salida**: FR-007 cubierto: ambos documentos existen y `check:docs` los valida.
 
-## Fase 5b: Historia 6 — Atajos y pestañas numeradas (P2)
-*(Pedido de Gerardo, 2026-12-19. Etapa 6 del ROADMAP.)*
-- [ ] T017 [P] [US6] Pruebas primero: de unidad del catálogo (sin combinaciones duplicadas en el mismo ámbito, descripción i18n en cada atajo, `AltGr` no dispara `Ctrl+dígito`, ningún atajo actúa con `isComposing`) y E2E de SC-004 y SC-005 en `tests/e2e/keyboard.spec.ts` (propuesto): recorrido del catálogo, `Ctrl+1`…`Ctrl+9` y flechas en los grupos de 002, 003 y 006, `AltGr+2` en un campo, modal abierto y axe
-- [ ] T018 [US6] Catálogo y servicio de atajos en `src/frontend/app/keyboard/` (propuesto), pantalla «Ayuda → Atajos» y `Ctrl+/` (FR-012), con `aria-keyshortcuts` y tooltip en cada control. Depende de la T002 (i18n) y de la T014 (panel de ayuda)
+## Fase 6b: Historia 6 — Atajos y pestañas numeradas (P2)
+*(Pedido de Gerardo, 2026-12-19. Etapa 6 del ROADMAP, salvo T019 en la Etapa 1.)*
+- [ ] T017 [P] [US6] Pruebas primero: de unidad del catálogo (sin combinaciones duplicadas en el mismo ámbito, descripción i18n en cada atajo, `AltGr` no dispara `Ctrl+dígito`, ningún atajo actúa con `isComposing`) y E2E de SC-004 y SC-005 en `tests/e2e/keyboard.spec.ts` (propuesto): recorrido del catálogo, `Ctrl+1`…`Ctrl+9` y flechas en los grupos de 002, 003 y 006, `AltGr+2` en un campo, modal abierto y axe; y el caso de la parada de emergencia (H-06): con un modal abierto y con `isComposing` el atajo global sigue disparando y abre su confirmación por encima del diálogo; y que cada atajo capturado hace `preventDefault`
+- [ ] T018 [US6] Catálogo y servicio de atajos en `src/frontend/app/keyboard/` (propuesto), pantalla «Ayuda → Atajos» y `Shift+F1` (FR-012), con `aria-keyshortcuts` y tooltip en cada control. Depende de la T002 (i18n) y de la T014 (panel de ayuda). El catálogo y el servicio (sin la pantalla de ayuda) se adelantan a la tarea que primero los necesite: 009 T011 registra ahí su atajo de parada (H-29)
 - [ ] T019 [US6] Organismo `dbm-tabs` numerado en `src/frontend/shared-ui/organisms/tabs/` (propuesto), con su prueba aislada (teclado, estados, `axe-core`) (FR-013). Depende de la T016. Lo adoptan las pantallas de 002, 003 y 006 en sus propias tareas de UI
 
 **Salida**: SC-004 y SC-005 demostrados, y FR-012 y FR-013 cubiertos: el E2E recorre el 100 % del catálogo y los grupos de pestañas sin violaciones de axe.

@@ -8,7 +8,7 @@
 - [ ] T003 Enmienda de 002 (`/speckit-clarify`): tipo de operación `compare` en el TraceStore, con identificador propio, estados y HMAC, y el generador de reportes aceptándola como fuente (NC-018.1).
 
 ## Fase 1: Dominio, puertos y protocolo — base de todo
-- [ ] T004 [P] Tipos de dominio del comparador en `src/backend/domain/comparison/`: `ComparisonSpec`, `ObjectPair`, `SchemaDifference`, `TableComparison`, `RowDifference`, con esquemas Zod en los bordes. Sin E/S.
+- [ ] T004 [P] Tipos de dominio del comparador en `src/backend/domain/comparison/`: `ComparisonSpec`, `SchemaDifference`, `TableComparison`, `RowDifference`, con esquemas Zod en los bordes. Sin E/S. Además crea `ObjectPair` en `src/backend/domain/pairing/` (lugar neutral; 019 T005 solo le agrega `pairOrigin`; tercera auditoría, H-43).
 - [ ] T005 [P] Tipos de dominio del estimador en `src/backend/domain/estimation/`: `Estimate`, `TableEstimate`, `PhaseEstimate`, `CalibrationSample`. Filas y bytes en `bigint` o *string* decimal (FR-022).
 - [ ] T006 Puertos `SchemaComparator`, `ChunkDiffService` y `StatisticsProvider` en `src/backend/application/ports/`, y *capability* opcional `tableStatistics` en el manifest del plugin (puerto opcional, NC-004.1). Sin `if/switch` por motor.
 - [ ] T007 Contract tests de los tres puertos con dobles de prueba; `depcruise` verde (la matriz de capas de §4.2 no se rompe).

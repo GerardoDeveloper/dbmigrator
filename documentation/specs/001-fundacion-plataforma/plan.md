@@ -76,7 +76,7 @@ dbmigrator/
 └─ CLAUDE.md · angular.json · src/backend/shell/tauri.conf.json · tsconfig*.json · eslint.config.js · .nvmrc
 ```
 
-**Decisión de estructura**: monolito modular con límites verificados en CI; `tsconfig.node.json` (main, engine-host, domain, application, infrastructure, plugins, shared) y `tsconfig.web.json` (renderer y shared, sin `@types/node`).
+**Decisión de estructura**: monolito modular con límites verificados en CI; `tsconfig.node.json` (main, engine-host, domain, application, infrastructure, plugins, lib, shared) y `tsconfig.web.json` (renderer y shared, sin `@types/node`).
 
 ## Fases de diseño
 

@@ -50,7 +50,7 @@ Versión de referencia: constitución **1.10.1**. Se verifican el Art. II (módu
 
 ## Riesgos
 - **R-1**: `watermark` depende de una columna monótona fiable; una tabla sin ella solo admite recarga completa.
-- **R-2**: Transacciones largas y relojes desfasados pueden dejar filas atrás; se mitigan con el margen y con la validación del corte.
+- **R-2**: Transacciones largas y relojes desfasados pueden dejar filas atrás; se mitigan con el margen y con la validación del corte. Supuesto declarado (H-09): ninguna transacción del origen dura más que el margen de NC-017.2 (en SQL Server, `MIN_ACTIVE_ROWVERSION()` lo elimina); el modelo `tla-ts` lo acota y el reporte advierte que no se verifica.
 - **R-3**: El binlog o la retención de CT pueden vencer entre deltas: la cadena se rompe y exige nueva carga base (FR-015).
 - **R-4**: LogMiner y la lectura del binlog requieren permisos y configuración que pone el DBA; el preflight debe explicarlo bien.
 - **R-5**: Costo de pruebas por motor en `test-hardened` (CT/CDC, binlog, LogMiner).

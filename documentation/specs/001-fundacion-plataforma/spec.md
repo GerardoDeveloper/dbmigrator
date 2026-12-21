@@ -37,7 +37,7 @@ Como operador quiero que el procesamiento de datos corra en un proceso aislado, 
 1. **Dado** el proceso motor en ejecución, **cuando** el proceso termina abruptamente, **entonces** main y la UI siguen vivos y el supervisor lo detecta.
 2. **Dado** un WebView que se cierra o queda sin respuesta (el equivalente Tauri de `render-process-gone`), **cuando** el shell lo detecta y recrea la ventana, **entonces** la UI se resincroniza con el estado del Run que sigue en `core` (feature 012: el shell supervisa; el Run vive en `core`/`engine`).
 3. **Dado** el motor y `core` comunicándose por tubería enmarcada, **cuando** llega un mensaje con forma o versión de protocolo inválida, **entonces** se rechaza y se registra.
-4. **Dado** un proceso motor que deja de enviar heartbeat (cada 2 s) durante 30 s, **cuando** el supervisor lo detecta, **entonces** lo considera colgado, lo termina y lo reinicia para reanudar desde el último checkpoint; se admiten como máximo 3 reinicios en 30 minutos (§15.4).
+4. **Dado** un proceso motor que deja de enviar heartbeat (cada 2 s) durante 30 s, **cuando** el supervisor lo detecta, **entonces** lo considera colgado, lo termina y lo reinicia para reanudar desde el último checkpoint; se admiten como máximo 3 reinicios en 30 minutos (§15.4). Si había lotes en `sent_unacked` o sin `CommitState` final, el Run pasa a `commit_uncertain` y no se reanuda automáticamente (NC-007.14, NC-011.7; NC-001.14).
 
 ---
 
@@ -75,7 +75,7 @@ Como usuario final quiero instalar la herramienta en Windows o Linux (x64/ARM64)
 
 **Escenarios de aceptación**:
 1. **Dado** un tag `v*`, **cuando** corre `release.yml`, **entonces** se construyen los artefactos por SO/arquitectura, se firman, se publican con SHA-256 y SBOM CycloneDX como borrador.
-2. **Dado** el AppImage, **cuando** se prueba en Ubuntu 20.04, Debian 11, Fedora y Rocky 8, **entonces** arranca y muestra la ventana.
+2. **Dado** el AppImage, **cuando** se prueba en Ubuntu 22.04/24.04, Debian 12/13 y la Fedora vigente (Linux con WebKitGTK 4.1, NC-012.1), **entonces** arranca y muestra la ventana.
 3. **Dado** la app empaquetada, **cuando** se ejecuta un Run de prueba, **entonces** los *entrypoints* del motor y de los workers se resuelven desde `out/`.
 
 ---
@@ -118,9 +118,9 @@ Como operador quiero logs JSON por proceso y por Run con redacción obligatoria 
 ### Requisitos funcionales
 
 **Plataforma y compatibilidad**
-- **FR-001**: El sistema DEBE ser una aplicación de escritorio multiplataforma para Windows 10 (1809+), Windows 11 y Windows Server 2016/2019/2022/2025 (x64 y ARM64) y Linux con glibc ≥ ~2.28 (x64 y ARM64), con soporte de Wayland y X11. [§3.1–3.2]
+- **FR-001**: El sistema DEBE ser una aplicación de escritorio multiplataforma para Windows 10 (1809+), Windows 11 y Windows Server 2016/2019/2022/2025 (x64 y ARM64) y Linux con WebKitGTK 4.1: Ubuntu 22.04/24.04, Debian 12/13 y Fedora vigente (NC-012.1) (x64 y ARM64), con soporte de Wayland y X11. [§3.1–3.2]
 - **FR-002**: El sistema NO DEBE declarar soporte para Windows 7/8/8.1 ni para distribuciones con musl; solo se declara soportado lo que pasa la matriz de CI. [§3.1–3.2, §28.3 #35]
-- **FR-003**: El código DEBE cumplir las reglas multiplataforma de §3.3 (rutas con `path`, directorios de la app vía `app.getPath`, `eol=lf`, nombres de archivo sanitizados, sin *shell*, módulos nativos reconstruidos por plataforma). [§3.3]
+- **FR-003**: El código DEBE cumplir las reglas multiplataforma de §3.3 (rutas con `path`, directorios de la app vía la API de rutas de Tauri, `eol=lf`, nombres de archivo sanitizados, sin *shell*, módulos nativos reconstruidos por plataforma). [§3.3]
 
 **Stack y versionado**
 - **FR-004**: El proyecto DEBE fijar versiones exactas (sin `^`) de Node.js, Tauri (y su CLI), la toolchain de Rust, TypeScript, Angular y dependencias, con `package-lock.json` versionado, y fijar en la Fase 0 el binario Node oficial que se empaqueta como sidecar. [§2.1, §2.3]
@@ -131,9 +131,9 @@ Como operador quiero logs JSON por proceso y por Run con redacción obligatoria 
 - **FR-007**: El sistema DEBE organizarse en `domain`, `application`, `infrastructure`, `plugins`, `engine-host`, `main` (entrypoint de `core`), `renderer` y `shared` (más `src/backend/shell/`, el shell Rust; sin `preload`), con la matriz de imports de §4.2 verificada en CI. [§4.1–4.2]
 - **FR-007a**: Todo el código de la aplicación vive en `src/`, en solo dos carpetas (pedido de Gerardo, 2026-12-19): `src/frontend/` contiene la UI Angular (la capa `renderer`) y `src/backend/` contiene todo lo demás: `shared`, `domain`, `application`, `infrastructure`, `plugins`, `engine-host` y `main` en TypeScript, los drivers en `src/backend/drivers/{proto,go,jvm}/` y el shell Tauri 2 con el PDF en Rust en `src/backend/shell/`. La matriz de imports no cambia: `src/frontend/` solo importa `src/backend/shared/`. La documentación vive en `documentation/` y nunca dentro de `src/` (salvo los `CLAUDE.md` y `README.md` de cada sidecar o del shell). Las rutas del texto fuente congelado se traducen con el índice `.specify/memory/supersede.md`.
 - **FR-008**: La inyección de dependencias DEBE ser manual por constructor en los *composition roots* de `main` y `engine-host`; PROHIBIDOS los singletons globales mutables y los contenedores con decoradores. [§4.4]
-- **FR-009**: El sistema DEBE aplicar los patrones de §4.5 (Abstract Factory, Registry, Strategy, Pipes & Filters, State Machine, Specification, Command, Observer, Unit of Work, Circuit Breaker, Builder, Adapter, Null Object, Result, Read Model). [§4.5]
+- **FR-009**: El sistema DEBE elegir patrones por problema según el Art. XVIII (no hay lista fija); §4.5 (Abstract Factory, Registry, Strategy, Pipes & Filters, State Machine, Specification, Command, Observer, Unit of Work, Circuit Breaker, Builder, Adapter, Null Object, Result, Read Model) es un catálogo orientativo. [§4.5, Art. XVIII]
 - **FR-010**: El sistema DEBE separar plano de control (UI + shell + `core`) de plano de datos (sidecar `engine` con `worker_threads`), con mensajes enmarcados validados por Zod y versionados (`protocolVersion`). [§4.6, §12.2]
-- **FR-011**: El renderer DEBE correr sin Node (sandbox) y solo comunicarse con main mediante `window.api`. [§4.6, §10.1]
+- **FR-011**: El renderer DEBE correr sin Node (sandbox) y solo comunicarse con `core` mediante `tauri-bridge` (el único módulo con `@tauri-apps/api`). [§4.6, §10.1]
 
 **Contratos**
 - **FR-012**: Los canales IPC DEBEN definirse una sola vez en `src/backend/shared/contracts/ipc.ts`; el relay del shell, los controladores y el cliente se derivan de ese mapa; todo handler valida request y response con Zod, verifica el origen en el relay y devuelve `{ok:true,data}|{ok:false,error}` sin *stack traces*. [§12.1]
@@ -149,7 +149,7 @@ Como operador quiero logs JSON por proceso y por Run con redacción obligatoria 
 - **FR-018**: El logging DEBE usar `pino` con salida JSON, rotación diaria y por tamaño, un archivo por proceso y por Run, `redact` de secretos y prohibición de `console.log` en producción. [§13]
 
 **Ciclo de vida**
-- **FR-019**: El arranque DEBE seguir el orden de §26.1 (instancia única → handlers globales → `whenReady` → App DB y TraceStore con migraciones y copia `.bak` → `SecretVault` → protocolo/CSP/IPC → ventana oculta hasta `ready-to-show` → banner de reanudación → búsqueda de actualizaciones). [§26.1]
+- **FR-019**: El arranque DEBE seguir el orden de §26.1 (instancia única → handlers globales → arranque del shell → App DB y TraceStore con migraciones y copia `.bak` → `SecretVault` → IPC; la ventana y la CSP siguen el orden del shell, 012 FR-004 → banner de reanudación → búsqueda de actualizaciones). [§26.1]
 - **FR-020**: Los formatos versionados (`planSchemaVersion`, `reportSchemaVersion`, `protocolVersion`, esquemas de App DB y TraceStore) DEBEN aceptar la versión actual y las anteriores soportadas, y rechazar las desconocidas con un mensaje claro. [§26.4]
 - **FR-021**: Un Run DEBE reanudarse solo con la misma versión mayor de la app y del protocolo del motor; las actualizaciones se bloquean mientras existan Runs no terminales. [§26.3, §9.2]
 - **FR-022**: El cierre con un Run activo DEBE pausar con checkpoint, esperar el `Ack` final (máx. 15 s), cerrar conexiones y vaciar logs; el apagado del SO usa el mismo procedimiento acelerado. [§26.6]
@@ -160,7 +160,7 @@ Como operador quiero logs JSON por proceso y por Run con redacción obligatoria 
 - **FR-025**: La estrategia de testing DEBE cumplir §16: proyectos Vitest (`unit`, `native`, `contract`, `integration`, `chaos`, `bench`), property-based, mutation testing, E2E con Playwright, Toxiproxy, inventario `test:inventory` y umbrales por capa de §16.8. [§16]
 - **FR-026**: La documentación de proyecto DEBE incluir `CLAUDE.md`, `PROGRESS.md`, `DECISIONS.md` (ADR), `SECURITY.md`, `arquitectura.md` (C4; nombre fijado por la feature 015 FR-023, reemplaza a `ARCHITECTURE.md`, ver `.specify/memory/supersede.md`), `PLUGIN_GUIDE.md`, `CONTINGENCY.md`, `TEST_MATRIX.md`, `SPEC_COVERAGE.md`, `UX_REVIEW.md`, `UX_TESTING.md`, `PERFORMANCE.md`, `CANONICAL_ENCODING.md`, `IDEAS.md` y `USER_GUIDE.md`. [§5, §20]
 - **FR-027** *(añadido: ANALISIS-DE-BRECHAS 1.4)*: Cada build DEBE generar `THIRD-PARTY-NOTICES` desde el SBOM (npm, *crates*, módulos Go, binario Node, tipografías del PDF y el runtime Java empaquetado con `jlink` más los *jars* que aporta el usuario, según la feature 014; no hay Oracle Instant Client porque `oracledb` Thin es TypeScript puro) e incluirlo en el instalador y en «Acerca de». El build falla si aparece una dependencia con licencia fuera de la lista permitida (NC-001.13) o sin licencia identificada.
-- **FR-028** *(añadido: ANALISIS-DE-BRECHAS 2.5)*: Los vectores dorados compartidos entre lenguajes (codificación canónica de 008, plan de conversión y protocolo de 011, modelo del reporte de 002 para el PDF de 012) viven en `tests/golden/`, versionados y con *schema* propio. Las suites de TS, Go y Rust los consumen desde ahí; ningún lenguaje guarda copias propias. Un cambio en un vector exige cambiar su versión.
+- **FR-028** *(añadido: ANALISIS-DE-BRECHAS 2.5)*: Los vectores dorados compartidos entre lenguajes (codificación canónica de 008, plan de conversión y protocolo de 011, modelo del reporte de 002 para el PDF de 012) viven en `tests/golden/`, versionados y con *schema* propio. Las suites de TS, Go y Java (y el PDF en Rust para el modelo del reporte) los consumen desde ahí; ningún lenguaje guarda copias propias. Un cambio en un vector exige cambiar su versión.
 
 ### Entidades clave
 
@@ -168,7 +168,7 @@ Como operador quiero logs JSON por proceso y por Run con redacción obligatoria 
 - **Identificadores tipados (`RunId`, `ChunkId`, `ProfileId`, …)**: UUID v7 con *branded types*. [§6.1]
 - **Contrato IPC**: mapa único `canal → {request, response}`.
 - **Mensaje de protocolo**: `{protocolVersion, messageId, type, payload}`.
-- **App DB**: archivo SQLite con `profiles`, `secrets`, `vault_meta`, `settings`, `drafts`.
+- **App DB**: archivo SQLite con `profiles`, `secrets`, `vault_meta`, `settings`, `drafts`, `preset` (NC-006.5).
 
 ## Criterios de éxito *(obligatorio)*
 
@@ -189,7 +189,7 @@ Como operador quiero logs JSON por proceso y por Run con redacción obligatoria 
 
 ## Aclaraciones (todas resueltas)
 
-- [RESUELTO 2026-12-12: NC-001.1 — La matriz de CI usa **Node 24.21.0** exacto (el mismo binario que se empaqueta como sidecar, feature 012) en Ubuntu y Windows; Node 20 y 22 salen, como exige §2.3. Opcional: un job no bloqueante con la siguiente LTS (Node 26), para detectar rupturas antes de actualizar.]`, pero §2.3 declara «Node.js 24.21.0 es obligatorio… Node.js 22 no está permitido». ¿Cuál es la matriz correcta?]
+- [RESUELTO 2026-12-12: NC-001.1 — La matriz de CI usa **Node 24.21.0** exacto (el mismo binario que se empaqueta como sidecar, feature 012) en Ubuntu y Windows; Node 20 y 22 salen, como exige §2.3. Opcional: un job no bloqueante con la siguiente LTS (Node 26), para detectar rupturas antes de actualizar.]
 - [RESUELTO 2026-12-12: NC-001.2 — Todas las referencias a React del original se leen como su equivalente Angular: `hooks/` → servicios y *signals*; `ErrorBoundary` → `ErrorHandler` de Angular; `@testing-library/react` → `@testing-library/angular`; «Componentes React» → componentes Angular; `React.lazy` → `loadComponent`/`@defer`; la excepción de 80 líneas para `.tsx` → plantillas `.html` de componentes; `eslint-plugin-react-hooks` → `angular-eslint`; §28.4 → «Angular + Angular Material/CDK». La elección de librerías de íconos y gráficos queda en NC-010.1. Registrado en `documentation/specs/012-shell-tauri-y-sidecar-node/supersede.md`.]
 - [RESUELTO 2026-12-12: NC-001.3 — Se confirma la propuesta de la feature 012: el renderer se compila con `@angular/build` (`angular.json`); `core`, `engine-host` y los workers se empaquetan con esbuild (el mismo motor que usa `@angular/build`) desde un script del repositorio. `electron-vite` desaparece.]
 - [RESUELTO 2026-12-12: NC-001.4 — **No es compatible.** Angular 22 exige TypeScript `>=6.0.0 <6.1.0` (angular.dev/reference/versions) y TypeScript 7.0 se publicó sin API programática (prevista para 7.1), que usan el compilador de Angular, `typescript-eslint`, `ts-morph` y otras herramientas. Decisión: se fija **TypeScript 6.0.x** como `typescript`. Opcional: TypeScript 7 en paralelo con un alias (`@typescript/native`) solo para un `typecheck:fast` de `core`/`engine`/`domain`, sin reemplazar al 6.0. Se revisa cuando Angular y `typescript-eslint` soporten TypeScript 7.1.]
@@ -199,7 +199,8 @@ Como operador quiero logs JSON por proceso y por Run con redacción obligatoria 
 - [RESUELTO 2026-12-12 (opción recomendada): NC-001.8 — `engine-host` puede importar de `infrastructure`: `canonical-encoding`, `crypto` (solo *hash*/HMAC), `logging` (pino con redacción), `system` (memoria, energía, CPU), `driver-ipc` (011) y `temp-files` (solo el directorio temporal del Run, para derrame de LOB). **No** puede importar `trace-store` (único escritor: `core`), `vault`, `settings`, `app-db` ni `report`. dependency-cruiser lo hace cumplir.]
 - [RESUELTO 2026-12-12: NC-001.9 — Se agregan en `src/backend/application/ports/`: `Hasher` y `CanonicalEncoder` (la criptografía queda en `infrastructure`), `PowerMonitor`, `Notifier`, `ProfileRepository`, `DraftRepository`, `SettingsRepository`, `PresetRepository` y `ReportRenderer` (HTML en TS; PDF vía el shell, 012 FR-015). El «servicio central de autorización operativa» (§0 regla 18) es el puerto `OperationAuthorizer`: `authorize(acción, destino, entorno, confirmaciones) → Result<Permiso, Rechazo>`, que revisa reglas de entorno (§9.9), confirmación tipada, ventana de mantenimiento, bloqueo de destino (007 FR-014) y backup si la estrategia es destructiva. Todo caso de uso que escribe, borra, trunca, renombra o altera una base lo llama; un test de arquitectura falla si alguno no lo hace; cada decisión se registra en `security_event`.]
 - [RESUELTO 2026-12-12: NC-001.10 — No se renumera. Las referencias «§» siguen la numeración del original (que se conserva sin modificar en `documentation/` y anexos), para que todas las citas sigan resolviendo; el índice del README mapea secciones a features.]
-- [RESUELTO 2026-12-12 por NC-012.1: NC-001.11 — ( el mínimo ya no lo fija Electron sino WebKitGTK 4.1 y el Node empaquetado.) Linux: glibc ≥ 2.28 «aprox.» y Ubuntu 20.04+ (§3.2) pueden no corresponderse con el mínimo real de Electron 44; verificar la matriz de distribuciones soportadas.]
+- [RESUELTO 2026-12-12 por NC-012.1: NC-001.11 — el mínimo de Linux ya no lo fija Electron sino WebKitGTK 4.1 y el Node empaquetado (NC-012.1).]
 - [RESUELTO 2026-12-12 (opción recomendada): NC-001.12 — Vitest es el *runner* de todo, incluidos los componentes Angular, mediante el builder `@angular/build:unit-test` (Vitest es el *runner* por defecto desde Angular 21) con Angular Testing Library. Los proyectos `unit`, `native`, `contract`, etc. usan Vitest directo.]
 - [RESUELTO 2026-12-12 (opción recomendada): NC-001.13 — Licencia de la app: **propietaria (uso interno) por defecto** hasta que se decida publicarla; es la opción reversible (abrirla después es posible, cerrarla no). Lista de licencias permitidas en dependencias, válida para cualquier licencia futura: MIT, BSD-2/3, Apache-2.0, ISC, Zlib, 0BSD, MPL-2.0 (archivo a archivo); LGPL revisión caso por caso; GPL y AGPL prohibidas, con una única excepción: `GPL-2.0-with-classpath-exception` del runtime Java (NC-014.2). El build falla fuera de la lista (FR-027).]
+- [RESUELTO 2026-12-21 (opción recomendada, tercera auditoría, hallazgo H-03; pendiente de ratificar por Gerardo): NC-001.14 — Tras un cuelgue del motor, el supervisor reinicia `engine` y reanuda desde el checkpoint solo si no quedó ningún lote con `COMMIT` en vuelo. Si había lotes en `sent_unacked` o sin `CommitState` final, el Run pasa a `commit_uncertain` y no se reanuda automáticamente: evita una escritura doble (NC-007.14, NC-011.7). Cubre US2 AC4 y la tarea T025.]
 > Las versiones concretas (Node 24.21.0, TypeScript 6.0.x según NC-001.4, Tauri 2.x, Angular 22) están fijadas (Node 24.21.0 es el binario oficial que se empaqueta). Solo se re-verifican ante una actualización deliberada (§2.1, política de actualización); no hay re-verificación pendiente en la Fase 0.

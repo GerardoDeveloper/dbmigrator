@@ -32,13 +32,13 @@ Resuelve lo que hoy es incierto antes de escribir código de producto.
 
 ## Etapa 1: fundación
 
-Features **001** (plataforma), **012** (shell Tauri y sidecars Node), **015** (calidad y Docker) y la base de la **010** (sistema de diseño), en este orden interno: 012 Fase 1 → 001 Fases 1–2 (Preparación y Fundacional, T001–T015) → 015 completa → 010 Fases 1–2 (T001–T005 y T016: i18n, tokens, tema, componentes base y T016, de los que dependen las tareas de UI de 002, 003, 006, 007 y 009) → 012 Fases 2–3. De 015 T033 la Etapa 1 exige solo **T033a** (control de `lib` en TS) y **T033d** (Rust, con 012 T001); **T033b** (Go) se cumple en la Etapa 3, con el primer código Go de producto (011), y **T033c** (Java) con 014 T004 (Etapa 8). **015 T034** (`tla-ts` y `src/backend/tla-tsTest/`, FR-043) también va en la Etapa 1, junto con el primer código TS, y con **012 T018** (modelo del ciclo de vida de procesos); los demás modelos se entregan en la etapa de su feature: 007 T040 (Etapa 4, tras T028 y T029), 009 T025 (Etapa 5), 016 T074 y 017 T042 (Etapa 12). `theme.ts` lo crean 001 T014 y 010 T004: **010 T004 es su dueña**; 001 T014 solo agrega layout base, recursos i18n y el manejador de errores, y consume ese tema.
+Features **001** (plataforma), **012** (shell Tauri y sidecars Node), **015** (calidad y Docker) y la base de la **010** (sistema de diseño), en este orden interno: 012 Fase 1 → 001 Fases 1–2 (Preparación y Fundacional, T001–T015) → 015 completa → 010 Fases 1–2 (T001–T005, T016 y T019: i18n, tokens, tema, componentes base, T016 y el organismo `dbm-tabs`, de los que dependen las tareas de UI de 002, 003, 006, 007 y 009; tercera auditoría, H-05) → 012 Fases 2–3. De 015 T033 la Etapa 1 exige solo **T033a** (control de `lib` en TS) y **T033d** (Rust, con 012 T001); **T033b** (Go) se cumple en la Etapa 3, con el primer código Go de producto (011), y **T033c** (Java) con 014 T004 (Etapa 8). **015 T034** (`tla-ts` y `src/backend/tla-tsTest/`, FR-043) también va en la Etapa 1, junto con el primer código TS, y con **012 T018** (modelo del ciclo de vida de procesos; su parte (b), la entrega única de la clave maestra, se cierra en la Etapa 2 con 012 T017 y 003 T011, H-30); los demás modelos se entregan en la etapa de su feature: 007 T040 (Etapa 4, tras T028 y T029), 009 T025 (Etapa 5), 016 T074 y 017 T042 (Etapa 12). `theme.ts` lo crean 001 T014 y 010 T004: **010 T004 es su dueña**; 001 T014 solo agrega layout base, recursos i18n y el manejador de errores, y consume ese tema.
 
 **Salida**: la app abre en Windows x64/ARM64 y Linux x64/ARM64; `core` y `engine` corren como sidecars supervisados; CSP, capacidades y entorno mínimo verificados; instaladores **sin firmar** salen del pipeline de release a un bucket de prueba (la firma Authenticode se verifica cuando se compre el certificado, antes del primer release público); mutación con umbral activo. La app abre desde `make dev` y desde un instalador sin firmar construido localmente (`make build-linux`).
 
 ## Etapa 2: trazabilidad y conexiones
 
-Features **002** (TraceStore, reportes, PDF en Rust) y **003** (conexiones, bóveda, CA corporativas del SO: 003 FR-014). El proxy corporativo no es parte de la 003: lo cubre 012 FR-017 (el updater usa el proxy y el almacén de certificados del SO) y se entrega en la Etapa 1. La tarea 002 T035 (TraceStore externo) va en la Etapa 10.
+Features **002** (TraceStore, reportes, PDF en Rust) y **003** (conexiones, bóveda, CA corporativas del SO: 003 FR-014). El proxy corporativo no es parte de la 003: lo cubre 012 FR-017 (el updater usa el proxy y el almacén de certificados del SO) y se entrega en la Etapa 1. La tarea 002 T035 (TraceStore externo) va en la Etapa 10. Entran también en esta etapa **012 T017** (límites de secretos del shell, NC-012.9) y la parte (b) de **012 T018** (entrega única de la clave maestra al proceso `core`), junto con 003 T011, el canal de la clave (tercera auditoría, H-30). **003 T023** (NC-003.5, rotación y vault bloqueado) se escribe en esta etapa, pero su prueba de reanudación se cierra en la Etapa 4, cuando existe la reanudación de 007.
 
 **Salida**: un Run vacío deja traza completa con HMAC por Run; el PDF se genera desde el proceso hijo; las credenciales viven en el almacén del SO con contraseña maestra de respaldo; pruebas de canarios sin fugas.
 
@@ -50,19 +50,19 @@ Feature **004** (contrato `DialectPlugin`, mapeo de tipos; el plugin SQL Server,
 
 ## Etapa 4: SQL Server completo y motor de migración
 
-Features **005** (SQL Server 2008 en adelante, ahora en Go), **006** (plan, mapeo y revisión) y **007** (motor de migración; sus T031 y T032 van en la Etapa 10 y su T030 en la Etapa 5, porque depende de 008 T010), más las tareas de SQL Server que no entran en la Etapa 3: 004 T013 (plugin `mssql`) y 011 T014–T017 (ADR, paquete `mssql`, integración con 005, empaquetado) y T030 (autenticación integrada).
+Features **005** (SQL Server 2008 en adelante, ahora en Go), **006** (plan, mapeo y revisión) y **007** (motor de migración; sus T031 y T032 van en la Etapa 10 y su T030 en la Etapa 5, porque depende de 008 T010), más las tareas de SQL Server que no entran en la Etapa 3: 004 T013 (plugin `mssql`) y 011 T014–T017 (ADR, paquete `mssql`, integración con 005, empaquetado) y T030 (autenticación integrada), más **011 T036** (instancia dedicada de `dbm-driver-go` con `GODEBUG` para el TLS heredado, NC-005.5; tercera auditoría, H-01). **007 T041** (huella del destino por tabla emparejada, NC-007.19) depende de 007 T030 y va en la Etapa 5.
 
 **Salida**: SQL Server 2008 a 2025 con autenticación SQL, Windows (SSPI) y Kerberos/NTLM; migración de punta a punta entre todos los motores de la Etapa 3 más SQL Server, con *staging-swap*, reanudación y la máquina de estados completa.
 
 ## Etapa 5: integridad y producción segura
 
-Features **008** (integridad de datos, digests L1/L2; lo que no se hizo en la Etapa 3), **007 T030** (necesita 008 T010; 007 lista a 008 como prerrequisito de esa tarea) y **009** (producción segura: bloqueo del destino, backup, parada de emergencia, ventanas de mantenimiento, runbook de corte).
+Features **008** (integridad de datos, digests L1/L2; lo que no se hizo en la Etapa 3), **007 T030** (necesita 008 T010; 007 lista a 008 como prerrequisito de esa tarea) y **007 T041** (NC-007.19, depende de T030) y **009** (producción segura: bloqueo del destino, backup, parada de emergencia, ventanas de mantenimiento, runbook de corte).
 
 **Salida**: verificación de integridad en todos los pares de motores; las pruebas de `test-hardened` cubren cortes, caídas de red y `commit_uncertain`.
 
 ## Etapa 6: experiencia de usuario
 
-Feature **010** (UI en `es-AR`, accesibilidad, ECharts, Material Symbols), lo que no se hizo en la Etapa 1: Fases 3–7, pulido y brechas N2 (T006–T015).
+Feature **010** (UI en `es-AR`, accesibilidad, ECharts, Material Symbols), lo que no se hizo en la Etapa 1: Fases 3–7, pulido y brechas N2 (T006–T015, T017 y T018; T001–T005, T016 y T019 ya entraron en la Etapa 1).
 
 **Salida**: flujo completo desde la UI con pruebas E2E en Windows y Linux; auditoría de accesibilidad sin fallos bloqueantes. **Hito v1.0** (motores núcleo: PostgreSQL, MySQL/MariaDB, SQL Server todas las versiones, Oracle 12.1+, SQLite).
 
@@ -78,7 +78,7 @@ Feature **013**, bloque nube (NC-013.7; T003–T005): variantes administradas de
 
 ## Etapa 8: sidecar Java y motores empresariales
 
-Feature **014** salvo Teradata (T011, Etapa 9) y Access y Excel (T013 y T014, Etapa 10): `dbm-driver-jvm`, cargadores aislados, runtime `jlink`, empaquetado y drivers de Db2 (T008), Informix (T009), SAP ASE (T010) y Oracle anterior a 12.1 (T012, `ojdbc8`). De la 013: **Db2/Informix** (JCC e Informix JDBC), **SAP ASE** (jConnect aportado por el usuario), **Oracle anterior a 12.1** y el perfil de servicio `aws-rds-db2` (013 T003).
+Feature **014** salvo Teradata (T011, Etapa 9) y Access y Excel (T013 y T014, Etapa 10): `dbm-driver-jvm`, cargadores aislados, runtime `jlink`, empaquetado y drivers de Db2 (T008), Informix (T009), SAP ASE (T010) y Oracle anterior a 12.1 (T012, `ojdbc8`). De la 013: **Db2/Informix** (JCC e Informix JDBC), **SAP ASE** (jConnect aportado por el usuario), **Oracle anterior a 12.1** y el perfil de servicio `aws-rds-db2` (013 T003). Suma **014 T023** (`Probe`, túnel SSH y CA del almacén del SO en el sidecar Java; tercera auditoría, H-15).
 
 **Dependencia**: necesita el Load Governor de la 007 (el tope de heap de la JVM se ata a él, 014 T016), así que arranca cuando cierra la Etapa 4, no antes.
 

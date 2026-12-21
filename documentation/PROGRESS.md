@@ -186,3 +186,17 @@
   - `bash -n scripts/dev/verify.sh` · salida 0; `run_gradle_roots` probado con un build de raíz y un subproyecto: corre solo `./a/jvm`, y sin builds avisa «omitido».
 - `make verify`: no corre en este entorno (sin Docker). shellcheck no está instalado acá: pendiente en la PC de Gerardo o en CI.
 - Pendiente: ratificar las 29 NC nuevas; confirmar el código 130 de la CLI (NC-016.10); medir 011 T035 (GODEBUG con Go 1.27.5).
+
+### 2026-12-21 · Tercera auditoría de la spec: 64 hallazgos corregidos (ADR-0027)
+- Etapa: 0 (especificación)
+- Pedido: Gerardo pidió revisar las specs, clasificar errores e inconsistencias por nivel y aplicar los fix con la opción recomendada.
+- Agente: principal (Opus) para la auditoría (tres revisores en paralelo, solo lectura), el reparto, el `Makefile` y los registros · Documentó: `doc-writer-arquitectura` (cuatro grupos: 001–005/011/014; 006–010/012 y `CANONICAL_ENCODING.md`; 013/015–019 y ADR-0024/0026; ROADMAP, `supersede.md`, ADR-0027, DECISIONS, REVISION, ESTADO-VIGENTE).
+- Hallazgos: 0 N0, 11 N1, 33 N2, 20 N3 (lista en ADR-0027). NC nuevas: NC-001.14, NC-005.5, NC-007.19; 12 NC ajustadas. Tareas nuevas: 003 T023, 007 T041, 011 T036, 014 T023.
+- Código: `Makefile` suma `test-tla` como target pendiente (`pending.sh`, 015 T034).
+- Comandos (salida real, fuera del contenedor `dev`):
+  - `bash scripts/dev/check-frozen.sh` · salida 0 · `Archivos congelados intactos: 51`
+  - `bash scripts/dev/check-speckit.sh` · salida 0 · `check-speckit: Spec-kit 1.5.1 instalado y adaptado a documentation/specs/`
+  - `python3 scripts/dev/check-lessons.py` · salida 0 · `check-lessons: 8 lección(es) en CLAUDE.md, formato y límites correctos`
+  - `DBM_IN_CONTAINER=1 make test-tla` · salida 2 · `make test-tla todavía no está habilitado: lo habilita 015 T034 (...)` (fallo intencional del stub)
+- `make verify`: no corre en este entorno (sin Docker: `failed to connect to the docker API`). Pendiente en la PC de Gerardo o en CI.
+- Pendiente: ratificar NC-001.14, NC-005.5, NC-007.19 y los ajustes; confirmar `Ctrl+Shift+F12` (parada) y `Shift+F1` (lista de atajos).

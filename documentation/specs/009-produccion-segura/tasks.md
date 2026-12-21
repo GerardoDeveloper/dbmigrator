@@ -31,7 +31,7 @@ description: "Lista de tareas de la feature 009 — Migraciones sobre bases prod
 
 ## Fase 4: Historia 3 — Parada de emergencia (P1)
 - [ ] T010 [P] [US3] Test de caos: parada < 10 s, también con un lote en `commit_uncertain` (NC-009.1; presupuesto de tiempo en NC-009.6, tareas T021–T022)
-- [ ] T011 [US3] Botón siempre visible con un solo clic de confirmación; atajo en ventana y `globalShortcut` donde el SO lo permita (§22.6)
+- [ ] T011 [US3] Botón siempre visible con un solo clic de confirmación; atajo en ventana y atajo global donde el SO lo permita (§22.6), que registra el shell del lado Rust y no el WebView (012 FR-001, H-28). Tecla por defecto `Ctrl+Shift+F12` (H-25) y registro en el catálogo de atajos de 010 FR-012, que se adelanta con el servicio de 010 T018 (H-29). Depende de 010 T018 (catálogo y servicio)
 - [ ] T012 [US3] Cablear `emergencyStop` (`MigrationEngine`, §9.1) y el comando `EmergencyStop` del protocolo (§12.2); auditar en `security_event`
 
 **Salida**: SC-001 demostrado (parada < 10 s en el test de caos) y FR-009 cubierto, con NC-009.1 verificada (aborta lo no confirmado; sin reintento automático).

@@ -1,6 +1,6 @@
 # Tareas: Shell Tauri 2 con sidecar Node
 
-Formato: `[ID] [P?] [Historia] descripción`. Cada tarea trae sus tests y su documentación (Art. VIII, IX). Orden dentro de la Etapa 1 del ROADMAP: 012 Fase 1 → 001 Fases 0–1 → 015 completa → 012 Fases 2–3.
+Formato: `[ID] [P?] [Historia] descripción`. Cada tarea trae sus tests y su documentación (Art. VIII, IX). Orden dentro de la Etapa 1 del ROADMAP: 012 Fase 1 → 001 Fases 1–2 (T001–T015) → 015 completa → 012 Fases 2–3.
 
 ## Fase 0: Spikes (bloquean la reescritura de 001; resultados a `documentation/PROGRESS.md`) — Etapa 0
 - [ ] S1 [US1] *(parcial: Linux x64 medido, ADR-0005; faltan Windows, ARM64, Debian y Fedora — ver PROGRESS 2026-12-13)* «Hola mundo»: Tauri 2 + Angular 22 + Material con un sidecar Node que emite latidos. Probar en Windows 10 22H2, Windows 11 x64/ARM64, Windows Server 2019, Ubuntu 22.04/24.04, Debian 12/13 y Fedora vigente. Medir arranque en frío; registrar versión de WebKitGTK y problemas de render; fijar el mínimo de WebKitGTK/WebView2 que cumple el conjunto de navegadores de Angular 22 (NC-012.8). Confirmar que el bundler produce los formatos de §3.4.
@@ -44,11 +44,11 @@ Formato: `[ID] [P?] [Historia] descripción`. Cada tarea trae sus tests y su doc
 - [ ] T015 Adquisición de credenciales de publicación (brecha 1.3), con **una persona** como custodio (no un agente, NC-011.6) y fecha: certificado de firma de código de Windows (o servicio de firma en la nube), clave GPG del repositorio `deb`/`rpm`, clave del updater con copia de respaldo fuera de línea, y procedimiento escrito de rotación y de pérdida.
 - [ ] T016 Probar el updater detrás de un proxy con inspección TLS y CA corporativa (FR-017), dentro de S6.
 
-- [ ] T017 Límites de secretos del shell (NC-012.9): test de canarios que escribe un secreto de prueba en el campo de la UI y comprueba que (a) llega a `core` una sola vez, (b) no aparece en `argv`, entorno, `stderr`, logs ni trazas del shell, (c) ninguna respuesta ni evento hacia el WebView lo contiene, y (d) el búfer de la clave maestra queda en cero tras entregarla (`zeroize`, test en Rust). Mismo caso con la contraseña maestra de respaldo.
+- [ ] T017 **Etapa 2** (con 003 T011, el canal de la clave; H-30) Límites de secretos del shell (NC-012.9): test de canarios que escribe un secreto de prueba en el campo de la UI y comprueba que (a) llega a `core` una sola vez, (b) no aparece en `argv`, entorno, `stderr`, logs ni trazas del shell, (c) ninguna respuesta ni evento hacia el WebView lo contiene, y (d) el búfer de la clave maestra queda en cero tras entregarla (`zeroize`, test en Rust). Mismo caso con la contraseña maestra de respaldo.
 
 **Salida**: la persona responsable confirma por escrito que tiene las claves y el procedimiento (ROADMAP, Etapa 0); FR-017 probado con proxy de inspección TLS.
 
-## Verificación formal del ciclo de vida (FR-018, NC-012.10; pedido de Gerardo, 2026-12-20) — Etapa 1
+## Verificación formal del ciclo de vida (FR-018, NC-012.10; pedido de Gerardo, 2026-12-20) — Etapa 1 (la parte (b), entrega única de la clave, en la Etapa 2 con T017; H-30)
 - [ ] T018 Modelo `src/backend/tla-tsTest/process-lifecycle.tla.ts` (015 FR-043): muerte del shell en cualquier punto, cierre de `stdin`, watchdog de `ppid`, reinicio de `core`, limpieza de restos con PID más hora de inicio y entrega única de la clave maestra con puesta en cero; invariantes y vivacidad de FR-018, cada una con TSDoc que cita su FR/NC, y equidad solo donde NC-012.10 la justifica. Corre con `make test-tla`; los agentes evalúan el resultado según 015 FR-043 (un contraejemplo corrige el diseño o el código y después el modelo, nunca la propiedad). **Depende de 015 T034 y de T005** (supervisión y limpieza de huérfanos, que es el diseño que modela) **y de T017** (entrega de la clave maestra). **Salida**: `make test-tla` en verde con el modelo y su extracto real en `documentation/PROGRESS.md`.
 
 ## Dependencias

@@ -21,27 +21,27 @@ description: "Lista de tareas de la feature 005 — Compatibilidad SQL Server 20
 
 ## Fase 3: Historia 2 — SQL compatible con 2008 (P1)
 - [ ] T005 [P] [US2] Test estático que rechaza funciones posteriores a 2008 en `tests/unit/` (propuesto: `plugins/mssql/sql-allowed.test.ts`)
-- [ ] T006 [US2] Implementar la introspección por QuerySets en `src/backend/plugins/mssql/introspection/` (TS) y la lectura keyset con `TOP (@n)`, `TEXTSIZE` y opciones de sesión en `src/backend/drivers/go/mssql/` (011 T016)
+- [ ] T006 [US2] [US3] Implementar la introspección por QuerySets en `src/backend/plugins/mssql/introspection/` (TS) y la lectura keyset con `TOP (@n)`, `TEXTSIZE` y opciones de sesión en `src/backend/drivers/go/mssql/` (011 T016)
 - [ ] T007 [US2] Declarar `capabilities` según versión detectada
 
 **Salida**: FR-003 y FR-004; SC-001 (consultas de introspección sin error de sintaxis en cada versión).
 
 ## Fase 4: Historia 3 — Consistencia (P2)
-- [ ] T008 [P] [US3] Test de integración de snapshot/`SNAPSHOT` isolation y degradación con advertencia
-- [ ] T009 [US3] Implementar `database_snapshot`/aislamiento según edición
+- [ ] T008 [P] [US4] Test de integración de snapshot/`SNAPSHOT` isolation y degradación con advertencia
+- [ ] T009 [US4] Implementar `database_snapshot`/aislamiento según edición
 
 **Salida**: FR-005 (lectura consistente sin modificar la configuración de producción).
 
-## Fase 5: Historia 4 — Estado de soporte (P3)
-- [ ] T010 [US4] Insignia de ciclo de vida en la UI del Paso 1 (usa los componentes base de 010 Fases 1–2, Etapa 1)
+## Fase 5: Historia 8 — Estado de soporte (P3)
+- [ ] T010 [US8] Insignia de ciclo de vida en la UI del Paso 1 (usa los componentes base de 010 Fases 1–2, Etapa 1)
 
 **Salida**: FR-009 (versión, edición, service pack e insignia visibles).
 
 ## Fase 6: Historias 5–7 — Tipos, destino SQL Server y RDS PostgreSQL
-- [ ] T011 [P] [US5] Tests de round-trip y fidelidad de cada fila de §29.6, colaciones CI/AS y `TEXTSIZE`/code pages
+- [ ] T011 [P] [US3] [US5] Tests de round-trip y fidelidad de cada fila de §29.6, colaciones CI/AS y `TEXTSIZE`/code pages
 - [ ] T012 [US5] Implementar el mapeo de §29.6 en `src/backend/plugins/mssql/types/` (coordinar con NC-004.3)
 - [ ] T013 [US6] Destino 2008+ (§29.7): generación de DDL y `sp_rename` en transacción en `src/backend/plugins/mssql/ddl/` (TS); `MERGE … HOLDLOCK` y carga masiva (bulk) en `src/backend/drivers/go/mssql/` (011 T015–T016)
-- [ ] T014 [US7] Preflight específico de RDS PostgreSQL (§29.8) en `src/backend/application/preflight/` y `src/backend/plugins/postgres/`
+- [ ] T014 [US7] Preflight específico de RDS PostgreSQL (§29.8) con los checks de RDS en `src/backend/plugins/postgres/preflight/` detrás de un puerto genérico de preflight; `src/backend/application/preflight/` solo orquesta, sin lógica por motor (Art. II; 001 T007 `check:forbidden`; SC-002)
 
 **Salida**: FR-006, FR-007 y FR-008; SC-001 (ningún texto truncado ni mal decodificado).
 
@@ -52,4 +52,4 @@ description: "Lista de tareas de la feature 005 — Compatibilidad SQL Server 20
 **Salida**: FR-010 y SC-001 a SC-003: cada versión se declara soportada solo si pasa toda su fila de §29.9.
 
 ## Dependencias
-US1 → US2 → US3 → US5 → US6/US7; US4 (insignia) es independiente.
+US1 → US2 → US3 → US4 y US5 → US6/US7; US8 (insignia) es independiente.

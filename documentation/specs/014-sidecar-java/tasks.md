@@ -13,7 +13,7 @@
 - [ ] T004 `src/backend/drivers/jvm/` con Gradle, toolchain Java 25 fijado, `CLAUDE.md` para agentes y gates de CI (FR-010). Activa el control de `lib` de Java (015 T033c, ArchUnit) y arma la imagen `jlink` modular que corre en el module path (plan, hallazgo 49); ningún código en `lib/` antes de ese control.
 - [ ] T005 Servidor del protocolo Protobuf sobre `stdin`/`stdout` con las reglas de 012 FR-005 y FR-008 (cierre de `stdin` ⇒ terminar).
 - [ ] T006 Codificación canónica y *digest* L1 en Java contra `tests/golden/`; la suite de conformidad corre contra Go y Java (FR-008). **Necesita** el codificador canónico de 008 (T002, T004 y T006 de la 008), adelantado a la Etapa 3.
-- [ ] T007 Cargador de clases aislado por driver y gestión de *jars* del usuario con *hash* y confirmación (FR-003, FR-004).
+- [ ] T007 Cargador de clases aislado por driver y gestión de *jars* del usuario con *hash* y confirmación (FR-003, FR-004). Un *jar* nuevo o cambiado se aplica reiniciando el sidecar, nunca en caliente ni con un Run activo que lo use (se bloquea hasta que termine; ADR-0015); prueba: cambiar el *jar* con un Run activo queda bloqueado y, al terminar, el sidecar reinicia con el *jar* nuevo.
 
 **Salida**: FR-001, FR-003, FR-004, FR-007 y FR-008 demostrados; SC-002 (la suite de conformidad pasa idéntica contra Go y Java con los mismos vectores dorados).
 
@@ -36,6 +36,9 @@
 
 ## Reauditoría 2026-12-19 (NC-011.7)
 - [ ] T022 **Etapa 8**. Implementar en el sidecar Java la ejecución mecánica de `ledger_write` dentro de la transacción del lote y la emisión de `CommitState` al enviar el `COMMIT` y al recibir la respuesta (011 NC-011.7 y T033). Los casos «ledger y lote en la misma transacción» y «`CommitState`» de la suite de conformidad pasan contra Java con los mismos vectores que Go y el driver TS. El sidecar no decide nada: ejecuta la sentencia que arma `engine`. **Salida**: la suite de conformidad con los dos casos nuevos en verde contra Db2, Informix y Oracle < 12.1.
+
+## Tercera auditoría 2026-12-21 (H-15)
+- [ ] T023 **Etapa 8**. `Probe`, túnel SSH y CA del almacén del SO en el sidecar Java (011 FR-014, 003 FR-005 y FR-013, 003 T022): el túnel SSH aplica la política de *host key* de `core` recibida en `Connect` (test con clave cambiada, como 011 T028); el `Probe` recorre DNS, TCP, TLS y autenticación con la misma pila TLS de la migración; la CA del almacén del SO entra a la JVM como *trust store* adicional sin tocar el de la JVM del sistema. Depende de T005 y T007. **Salida**: casos de `Probe` y de túnel de la suite de conformidad en verde contra Java.
 
 ## Dependencias
 Fase 0 → Fase 1 → Fase 2 (en el orden de entrega de NC-013.7 y de las etapas de arriba) → Fase 3. T006 depende del codificador de 008 (adelantado a la Etapa 3) y T016 del Load Governor de 007 (Etapa 4).

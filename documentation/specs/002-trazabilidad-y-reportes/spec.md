@@ -114,7 +114,7 @@ Como administrador quiero ajustar el nivel de detalle y la retención de trazas,
 - **Contexto**: `operator`, `host_environment`, `connection_endpoint` (sin secretos).
 - **Plan**: `plan`, `plan_version` (inmutable, con hash SHA-256).
 - **Run**: `migration_run`, `run_option`, `run_confirmation`, `run_state_transition`, `run_phase`, `ddl_statement`.
-- **Datos**: `run_table`, `column_mapping`, `table_chunk`, `chunk_attempt`, `batch` (opcional), `row_reject`.
+- **Datos**: `run_table`, `column_mapping`, `table_chunk`, `chunk_attempt`, `batch` (NC-002.3), `row_reject`.
 - **Validación**: `validation_check`, `validation_result`.
 - **Observabilidad**: `error_record`, `event`, `event_attribute`, `resource_sample`, `load_probe_sample`, `throttle_decision`.
 - **Seguridad y reportes**: `security_event`, `report`.

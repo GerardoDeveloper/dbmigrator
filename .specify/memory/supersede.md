@@ -11,6 +11,7 @@
 | §2.1 stack: Electron 44.6.0, `electron-vite`, `electron-builder`, `@electron/fuses` | **Reemplazado** | Tauri 2.x (shell Rust), Angular CLI (`@angular/build`) para el renderer, bundler de Tauri; versiones a fijar en Fase 0 |
 | §2.1/§2.3 «Node embebido en Electron» | **Reemplazado** | Binario Node 24.21.0 oficial, empaquetado como sidecar y lanzado por nosotros |
 | §3.2 Linux «glibc ≥ 2.28 aprox., Ubuntu 20.04+» | **Reemplazado** (NC-012.1) | Mínimos determinados por WebKitGTK 4.1 y por el Node empaquetado |
+| Textos congelados que dicen «glibc ≥ ~2.28 / Ubuntu 20.04, Debian 11, Fedora y Rocky 8» (001 FR-001 y US5 AC2 en su versión original, 011 `plan.md`) | **Reemplazado** (NC-012.1, tercera auditoría 2026-12-21, H-12) | «Linux con WebKitGTK 4.1: Ubuntu 22.04/24.04, Debian 12/13, Fedora vigente»; esas distros más viejas no traen WebKitGTK 4.1 |
 | §4.1–4.2 capas y matriz (`main`, `preload`) | **Ajustado** | `preload` desaparece; `main` pasa a ser el sidecar `core` (TS); aparece `src/backend/shell/` (Rust, shell). Matriz en `plan.md` |
 | §4.6 modelo de procesos | **Reemplazado** | Shell Rust ↔ `core` (Node) ↔ `engine` (Node) ↔ drivers Go (ver `plan.md`) |
 | §5/§5.2 `electron.vite.config.ts`, `electron-builder.yml`, entradas `main/preload` | **Reemplazado** | `src/backend/shell/tauri.conf.json`, `angular.json`, entradas `core`, `engine`, workers |
@@ -31,6 +32,7 @@
 | §7.1 `DialectPlugin` | **Ajustado** (NC-004.1) | Puertos opcionales nuevos |
 | §17.2 matriz de CI con Node 20/22 | **Reemplazado** (NC-001.1) | Node 24.21.0 exacto |
 | §23.3/§23.4 `batch` opcional | **Reemplazado** (NC-002.3) | Obligatorio con columnas de recuperación |
+| 002 `data-model.md` (congelado): columnas `batch` como opcionales | **Reemplazado** (NC-002.3, tercera auditoría 2026-12-21, H-22) | Las columnas `batch` son obligatorias; el esquema de `trace.db` y su prueba las exigen |
 | §9.2 paso 3, §15.6 backup; §9.x staging-swap | **Ajustado** (NC-007.6, NC-007.5) | Copia `_dbm_bak_*` + nativo opcional; reglas de staging-swap |
 | §0 regla 18 «servicio central de autorización» | **Ajustado** (NC-001.9) | Puerto `OperationAuthorizer` |
 | §6.5 valores canónicos y §8.1–8.2 tipos y matriz | **Ajustado** (NC-004.3, NC-004.4) | Nanosegundos; sin `nchar`/`nvarchar` canónicos; filas nuevas de la matriz |
@@ -55,7 +57,7 @@
 | §23.3 DDL del TraceStore (tipo de `created_by`, orden de creación, `fidelity`, tablas nuevas) | **Ajustado** (NC-002.1, 002.2, 002.5, 002.6, 002.7) | Según esas aclaraciones resueltas |
 | §14 App DB | **Ajustado** (NC-006.5) | Tabla `preset` |
 | §7.1 `DialectManifest` y *capability* `consistency` | **Ajustado** (NC-004.2, NC-004.8) | `settings` agregado; correspondencia entre *capability* y `consistency.mode` |
-| §11.8.1 fases y pesos | **Ajustado** (NC-007.3) | `PhaseCode` de 11 valores |
+| §11.8.1 fases y pesos | **Ajustado** (NC-007.3) | `PhaseCode` de 12 valores |
 | §18 orden de fases | **Ajustado** (NC-007.7, NC-007.10) | Producción antes que robustez/rollback; requisitos sin fase asignados |
 | §9.11 rollback | **Ajustado** (NC-007.8) | Alcance (`mode`) separado de la estrategia |
 | §2.2 y `documentation/specs/004-plugins-y-mapeo-de-tipos/plan.md`: drivers `mssql`/`tedious` y `mongodb` en Node | **Reemplazado** (NC-011.1, NC-004.6, NC-014.3) | Matriz de `documentation/specs/011-drivers-nativos-go-rust/asignacion-de-lenguajes.md` |

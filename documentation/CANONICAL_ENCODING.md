@@ -5,7 +5,7 @@
 
 ## Para qué sirve
 
-El digest de un chunk del origen y el del destino solo se pueden comparar si ambos lados codifican el mismo valor lógico con los mismos bytes. Esta codificación es ese contrato. La implementan dos veces: TypeScript (referencia, `src/backend/infrastructure/canonical-encoding/`) y Go (sidecar de bombeo directo, feature 011 FR-013). Las dos se atan por vectores dorados comunes en `tests/golden/`.
+El digest de un chunk del origen y el del destino solo se pueden comparar si ambos lados codifican el mismo valor lógico con los mismos bytes. Esta codificación es ese contrato. La implementan tres veces: TypeScript (referencia, `src/backend/infrastructure/canonical-encoding/`), Go (sidecar de bombeo directo, feature 011 FR-013) y Java (sidecar JVM, feature 014 FR-008). Las dos se atan por vectores dorados comunes en `tests/golden/`.
 
 Cuando origen y destino son del mismo motor y de la misma versión mayor, con mapeo identidad (*passthrough*), no se usa esta codificación sino el digest nativo (NC-008.2).
 
@@ -14,7 +14,7 @@ Cuando origen y destino son del mismo motor y de la misma versión mayor, con ma
 - Cada valor se codifica como `tag (1 byte) + longitud (varint) + bytes`.
 - `NULL` tiene su propio tag: distingue `NULL` de la cadena vacía.
 - Las filas se codifican en el orden de columnas del plan.
-- El hash de fila es HMAC-SHA256 con la clave secreta del Run (32 bytes, solo en `core`, NC-008.1). Los vectores dorados usan una clave de prueba fija.
+- El hash de fila es HMAC-SHA256 con la clave secreta del Run (32 bytes, generada en `core`; viaja a `engine` y a los sidecars Go y Java como las credenciales, NC-008.1). Los vectores dorados usan una clave de prueba fija.
 - Los valores de los tags **no están definidos en el texto fuente**. Los fija la tarea T002 de 008 y los congelan los vectores dorados (ver «Vectores»).
 
 ## Reglas por tipo
@@ -55,8 +55,8 @@ Cuando origen y destino son del mismo motor y de la misma versión mayor, con ma
 
 ### Flotantes (NC-008.5)
 
-- `-0.0` se canonicaliza a `+0.0`. NaN tiene una única forma canónica.
-- El tag lleva el ancho. `float32` en ambos lados: 4 bytes IEEE-754 big-endian. Si los anchos difieren, el valor se ensancha de forma exacta a `float64` (8 bytes) **en ambos lados**.
+- `-0.0` se canonicaliza a `+0.0`. NaN tiene una única forma canónica: `0x7FF8000000000000` en `float64` y `0x7FC00000` en `float32`.
+- El tag lleva el ancho. `float32` en ambos lados: 4 bytes IEEE-754 big-endian. Si los anchos difieren, el valor se ensancha de forma exacta a `float64` (8 bytes) **en ambos lados**. Una baja de ancho (por ejemplo `float64` → `float32`) es `LOSSY` (NC-008.7): el origen se convierte al ancho del destino antes de codificar.
 
 ### XML (NC-008.5)
 
