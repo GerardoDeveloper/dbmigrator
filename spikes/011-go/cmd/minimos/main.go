@@ -10,6 +10,7 @@ package main
 import (
 	"context"
 	"flag"
+	"fmt"
 	"os"
 	"time"
 
@@ -19,6 +20,7 @@ import (
 const (
 	exitFailed  = 1
 	exitUsage   = 2
+	exitReport  = 3 // no se pudo escribir el reporte: el resultado del caso se perdería
 	caseTimeout = 30 * time.Second
 )
 
@@ -69,7 +71,10 @@ func main() {
 	failed := false
 	for _, l := range lines {
 		l.Godebug = os.Getenv("GODEBUG")
-		_ = t003report.Write(os.Stdout, l)
+		if err := t003report.Write(os.Stdout, l); err != nil {
+			fmt.Fprintln(os.Stderr, "minimos: no pude escribir el reporte:", err)
+			os.Exit(exitReport)
+		}
 		failed = failed || !l.OK
 	}
 	if failed {

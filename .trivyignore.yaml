@@ -1,0 +1,25 @@
+# Excepciones de Trivy: una por hallazgo, con ruta, motivo y vencimiento.
+# Solo se aceptan hallazgos de `spikes/` (experimentos cerrados de la Etapa 0 que no se empaquetan
+# ni se publican); aprobado por Gerardo el 2026-12-18. El código del producto no lleva excepciones: se corrige.
+# Al vencer, Trivy vuelve a fallar y alguien decide de nuevo.
+
+misconfigurations:
+  - id: DS-0002
+    paths:
+      - "spikes/012-shell/Dockerfile"
+      - "spikes/012-shell/Dockerfile.s6"
+    statement: >-
+      Imágenes de los spikes S1, S2, S4 y S6 de la 012: corren como root a propósito porque instalan
+      paquetes, prueban la instalación de .deb/.rpm con pkexec/sudo y escriben en el volumen /cache.
+      No se publican. La imagen de desarrollo (docker/dev) sí corre sin root.
+    expired_at: 2027-06-30
+
+vulnerabilities:
+  - id: GHSA-6fj4-rcr3-r7rr
+    paths:
+      - "spikes/012-shell/pdf-spike/Cargo.lock"
+    statement: >-
+      lopdf 0.26 llega por genpdf 0.2, uno de los tres crates que comparó el spike S5 (no se eligió).
+      La falla está en el parser de PDF; el spike solo escribe PDF y nunca lee uno. genpdf no tiene
+      versión que use lopdf corregido, y quitarlo rompe la prueba de aislamiento de S5 (FR-015).
+    expired_at: 2027-06-30

@@ -1,13 +1,13 @@
 # Spike 014-java (T002 y T003)
 
 Mide el runtime `jlink` del sidecar Java (T002) y prueba dos `ojdbc` en cargadores aislados (T003).
-Los resultados y las decisiones están en `docs/adr/0014-spike-runtime-jlink.md` y
-`docs/adr/0015-spike-ojdbc-cargadores-aislados.md`. Todo lo medido sale de `results/`.
+Los resultados y las decisiones están en `documentation/adr/0014-spike-runtime-jlink.md` y
+`documentation/adr/0015-spike-ojdbc-cargadores-aislados.md`. Todo lo medido sale de `results/`.
 
 ## Requisitos
 - Docker (imagen `eclipse-temurin:25-jdk`) o un JDK 25 local con `jlink`, `jdeps` y `jar`.
 - `mvn` solo para bajar los jars de Maven Central (`scripts/fetch-jars.sh`; versiones fijas en `poms/`).
-- Los jars van a `jars/` (ignorado por git). Hashes de lo bajado: `jars/SHA256SUMS.txt`.
+- Los jars van a `jars/` (ignorado por git). `scripts/fetch-jars.sh` los verifica contra los SHA-256 fijados en `jars.sha256` (versionado) y falla si no coinciden; lo bajado queda en `jars/SHA256SUMS.txt`.
 
 ## Cómo correr (Linux x64, lo medido en esta sesión)
 ```bash

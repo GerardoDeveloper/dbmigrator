@@ -1,0 +1,27 @@
+# Imagen derivada para el spike S6 (almacén de claves y updater): suma gnome-keyring (Secret Service),
+# herramientas de libsecret y mitmproxy (proxy con inspección TLS) a la imagen base dbm-spike012.
+# Build: docker build --network host --build-arg HTTPS_PROXY=$HTTPS_PROXY --secret id=extra_ca,src=/root/.ccr/ca-bundle.crt -f Dockerfile.s6 -t dbm-spike012-s6 .
+# Fuera de este entorno se omiten --network, --build-arg y --secret.
+ARG BASE=dbm-spike012
+FROM ${BASE}
+ENV DEBIAN_FRONTEND=noninteractive
+RUN --mount=type=secret,id=extra_ca,required=false \
+    if [ -f /run/secrets/extra_ca ]; then \
+      cp /run/secrets/extra_ca /tmp/apt-ca.crt && chmod 644 /tmp/apt-ca.crt; \
+      printf 'Acquire::https::CaInfo "/tmp/apt-ca.crt";\n' > /etc/apt/apt.conf.d/99ca; \
+    fi; \
+    apt-get update && \
+    apt-get install -y --no-install-recommends gnome-keyring libsecret-tools libsecret-1-dev \
+      libdbus-1-dev python3-venv python3-pip openssl psmisc procps iproute2 && \
+    rm -f /etc/apt/apt.conf.d/99ca /tmp/apt-ca.crt && rm -rf /var/lib/apt/lists/*
+RUN --mount=type=secret,id=extra_ca,required=false \
+    with-ca.sh sh -c 'python3 -m venv /opt/mitm && PIP_CERT=${SSL_CERT_FILE:-} /opt/mitm/bin/pip install --no-cache-dir mitmproxy' \
+    && /opt/mitm/bin/mitmdump --version | head -2
+# sudo: el updater de Tauri instala deb/rpm con `pkexec`, luego un diálogo gráfico y por último `sudo`.
+RUN --mount=type=secret,id=extra_ca,required=false \
+    if [ -f /run/secrets/extra_ca ]; then \
+      cp /run/secrets/extra_ca /tmp/apt-ca.crt && chmod 644 /tmp/apt-ca.crt; \
+      printf 'Acquire::https::CaInfo "/tmp/apt-ca.crt";\n' > /etc/apt/apt.conf.d/99ca; \
+    fi; \
+    apt-get update && apt-get install -y --no-install-recommends sudo && \
+    rm -f /etc/apt/apt.conf.d/99ca /tmp/apt-ca.crt && rm -rf /var/lib/apt/lists/*

@@ -1,0 +1,13 @@
+# Excepciones de OSV-Scanner para este spike (experimento cerrado de la Etapa 0, no se empaqueta).
+# Aprobadas por Gerardo el 2026-12-18. Al vencer, OSV-Scanner vuelve a fallar y alguien decide de nuevo.
+
+[[IgnoredVulns]]
+id = "GO-2026-5327"
+ignoreUntil = 2027-06-30T00:00:00Z
+reason = "mongo-driver/v2 2.3.1: la versión corregida (2.4.2) exige MongoDB 4.2 y el spike T003 mide MongoDB 4.0. Ver L-005 y handoff."
+
+[[IgnoredVulns]]
+id = "GHSA-cp6g-7hqx-qxhp"
+ignoreUntil = 2027-06-30T00:00:00Z
+reason = "Alias de GO-2026-5327."
+

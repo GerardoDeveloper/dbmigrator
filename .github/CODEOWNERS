@@ -3,5 +3,5 @@
 /.github/            @REEMPLAZAR-USUARIO
 /infra/              @REEMPLAZAR-USUARIO
 /scripts/ci/         @REEMPLAZAR-USUARIO
-/docs/SECURITY.md    @REEMPLAZAR-USUARIO
+/documentation/SECURITY.md    @REEMPLAZAR-USUARIO
 /.specify/memory/    @REEMPLAZAR-USUARIO

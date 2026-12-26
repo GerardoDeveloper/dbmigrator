@@ -1,0 +1,69 @@
+# syntax=docker/dockerfile:1
+# Contexto de build: este directorio (docker/dev), para no enviar el repo entero al daemon.
+# Contenedor de desarrollo de DBMigrator (015 T001, FR-014): todo lo que `make verify` y los perfiles de Docker necesitan.
+# Base: Ubuntu 22.04 fijada por digest. Por qué 22.04: los binarios Linux se compilan en la distro soportada más vieja,
+# porque el glibc del compilador manda (ADR-0005). Para subir la base: cambiá el digest (tag ubuntu:22.04).
+# Versiones y hashes de los toolchains: docker/dev/tools.lock (amd64 y arm64, según TARGETARCH).
+# La CA del proxy entra solo como secreto de build opcional (`--secret id=extra_ca,src=<ca.crt>`) y nunca queda en la imagen;
+# sin el secreto (CI) el build funciona igual.
+FROM ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb
+
+# bash con pipefail para todo RUN: así `herramienta -version | sed -n 1p` falla si falla la herramienta. Se usa `sed -n 1p` y
+# no `head -1`: head cierra la tubería antes y, con pipefail, un SIGPIPE del escritor rompería el build.
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
+ARG TARGETARCH
+ENV DEBIAN_FRONTEND=noninteractive
+COPY tools.lock specify-cli.lock /usr/local/share/dbm/
+COPY with-ca.sh fetch-verified.sh install-tool.sh /usr/local/bin/
+
+# Paquetes del sistema. Con el secreto del proxy, apt usa https (el proxy solo admite https) y la CA se quita al terminar.
+# Los paquetes de apt no se fijan por versión: salen del archivo de Ubuntu 22.04 vigente el día del build (excepción a
+# FR-014 registrada en documentation/DECISIONS.md, 2026-12-13). Los toolchains sí van por versión y hash (tools.lock).
+# Dependencias de Tauri 2 en Linux: WebKitGTK 4.1, GTK 3, librsvg, appindicator, openssl, xdo; xvfb y webkit2gtk-driver para el E2E.
+RUN --mount=type=secret,id=extra_ca,required=false \
+    if [ -s /run/secrets/extra_ca ]; then \
+      for f in /etc/apt/sources.list /etc/apt/sources.list.d/ubuntu.sources; do \
+        [ -f "$f" ] && sed -i 's#http://archive.ubuntu.com#https://archive.ubuntu.com#; s#http://security.ubuntu.com#https://security.ubuntu.com#' "$f"; \
+      done; \
+      cp /run/secrets/extra_ca /tmp/apt-ca.crt && chmod 644 /tmp/apt-ca.crt; \
+      printf 'Acquire::https::CaInfo "/tmp/apt-ca.crt";\n' > /etc/apt/apt.conf.d/99ca; \
+    fi; \
+    apt-get update && apt-get install -y --no-install-recommends ca-certificates curl xz-utils unzip && \
+    rm -f /etc/apt/apt.conf.d/99ca /tmp/apt-ca.crt && \
+    with-ca.sh sh -c 'apt-get install -y --no-install-recommends \
+      build-essential pkg-config make git python3 file patchelf rpm squashfs-tools \
+      libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev libssl-dev libxdo-dev libfuse2 \
+      xvfb webkit2gtk-driver dbus dbus-x11 xdg-utils fonts-dejavu-core jq' && \
+    rm -rf /var/lib/apt/lists/*
+
+# Toolchains fijados por versión y hash (cada RUN usa el secreto solo mientras corre).
+RUN --mount=type=secret,id=extra_ca,required=false with-ca.sh install-tool.sh node && node --version
+RUN --mount=type=secret,id=extra_ca,required=false with-ca.sh install-tool.sh go && /usr/local/go/bin/go version
+RUN --mount=type=secret,id=extra_ca,required=false with-ca.sh install-tool.sh jdk && /opt/jdk/bin/java -version
+ENV RUSTUP_HOME=/opt/rustup CARGO_HOME=/opt/cargo
+RUN --mount=type=secret,id=extra_ca,required=false with-ca.sh install-tool.sh rust && /opt/cargo/bin/rustc --version
+RUN --mount=type=secret,id=extra_ca,required=false sh -c 'for t in actionlint terraform shellcheck golangci-lint gitleaks; do with-ca.sh install-tool.sh $t || exit 1; done' \
+    && actionlint -version | sed -n 1p && terraform version | sed -n 1p && shellcheck --version | sed -n 2p \
+    && golangci-lint --version | sed -n 1p && gitleaks version
+
+# GitHub Spec-kit (015 FR-040): CLI `specify` fijado por versión y hash, para `make speckit-init` y sus actualizaciones.
+# Los comandos /speckit-* ya están versionados en el repo (.claude/skills/ y .specify/): para usarlos no hace falta el CLI.
+RUN --mount=type=secret,id=extra_ca,required=false sh -c 'with-ca.sh install-tool.sh uv && with-ca.sh install-tool.sh specify' \
+    && uv --version && specify version >/dev/null && echo "specify-cli instalado"
+
+# Usuario sin privilegios (uid 1000). El HOME es de escritura general porque compose puede correr con el uid del anfitrión
+# (CI usa 1001): dentro del contenedor no hay secretos y el repo se monta aparte.
+RUN groupadd --gid 1000 dev && useradd --uid 1000 --gid 1000 --create-home --shell /bin/bash dev \
+    && chmod 1777 /home/dev && mkdir -p /cache && chmod 1777 /cache \
+    && git config --system --add safe.directory '*' \
+    && printf '\n# Las dependencias de las pruebas viven en /cache (volumen), no en el repo.\n' >> /etc/bash.bashrc
+
+ENV DBM_IN_CONTAINER=1 \
+    JAVA_HOME=/opt/jdk GOROOT=/usr/local/go GOTOOLCHAIN=local GOPATH=/cache/go GOCACHE=/cache/go-build \
+    CARGO_HOME=/cache/cargo CARGO_TARGET_DIR=/cache/target npm_config_cache=/cache/npm \
+    APPIMAGE_EXTRACT_AND_RUN=1 \
+    PATH=/cache/cargo/bin:/opt/cargo/bin:/usr/local/go/bin:/opt/jdk/bin:/cache/go/bin:$PATH
+USER 1000:1000
+WORKDIR /work
+CMD ["bash"]

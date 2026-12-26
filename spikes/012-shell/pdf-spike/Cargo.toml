@@ -1,0 +1,19 @@
+[package]
+name = "dbm-pdf-spike"
+version = "0.0.1"
+description = "Spike S5 (feature 012): comparación de crates de PDF en Rust y modo --render-pdf como proceso hijo"
+edition = "2021"
+rust-version = "1.85"
+publish = false
+
+[dependencies]
+krilla = "0.8"
+printpdf = { version = "0.13", default-features = false }
+genpdf = { version = "0.2", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ttf-parser = "0.25"
+libc = "0.2"
+
+[profile.release]
+opt-level = 3

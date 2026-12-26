@@ -1,0 +1,19 @@
+{
+  // Contenedor de desarrollo (015 T001, FR-014): usa la misma imagen que `docker compose` (docker/dev/Dockerfile).
+  "name": "DBMigrator dev",
+  "build": {
+    "dockerfile": "../docker/dev/Dockerfile",
+    "context": "../docker/dev"
+  },
+  "remoteUser": "dev",
+  "containerUser": "dev",
+  "workspaceFolder": "/work",
+  "workspaceMount": "source=${localWorkspaceFolder},target=/work,type=bind",
+  "mounts": ["source=dbm-cache,target=/cache,type=volume"],
+  "containerEnv": { "DBM_IN_CONTAINER": "1" },
+  "customizations": {
+    "vscode": {
+      "extensions": ["dbaeumer.vscode-eslint", "angular.ng-template", "rust-lang.rust-analyzer", "golang.go", "hashicorp.terraform", "timonwong.shellcheck"]
+    }
+  }
+}

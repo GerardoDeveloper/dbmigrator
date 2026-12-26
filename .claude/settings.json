@@ -49,7 +49,31 @@
       "Bash(git push origin master:*)",
       "Bash(git push origin develop:*)",
       "Bash(git push -u origin master:*)",
-      "Bash(git push -u origin develop:*)"
+      "Bash(git push -u origin develop:*)",
+      "Bash(git push -f:*)",
+      "Bash(git push --force-with-lease:*)",
+      "Bash(git push --force-if-includes:*)",
+      "Bash(git push * -f*)",
+      "Bash(git push *--force*)",
+      "Bash(git push *+*)",
+      "Bash(git push *--delete*)",
+      "Bash(git push * -d *)",
+      "Bash(git push *--mirror*)",
+      "Bash(git push *--all*)",
+      "Bash(git push *:master*)",
+      "Bash(git push *:develop*)",
+      "Bash(git push *refs/heads/master*)",
+      "Bash(git push *refs/heads/develop*)",
+      "Bash(git push * master*)",
+      "Bash(git push * develop*)",
+      "Bash(terraform *apply*)",
+      "Bash(terraform *destroy*)",
+      "Bash(terraform destroy:*)",
+      "Bash(terraform -chdir=* apply*)",
+      "Bash(terraform -chdir=* destroy*)",
+      "Bash(terraform *import*)",
+      "Bash(terraform *state rm*)",
+      "Bash(terraform *state push*)"
     ]
   }
 }

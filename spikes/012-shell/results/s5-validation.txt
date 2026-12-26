@@ -1,0 +1,62 @@
+== krilla (5000 filas)
+Pages:           212
+Page size:       595.276 x 841.89 pts (A4)
+fuente: TUQERP+DejaVuSans-Bold incrustada=yes subconjunto=yes
+fuente: VBIAFY+DejaVuSans incrustada=yes subconjunto=yes
+ocurrencias de «Informe de migración»: 213  «Diferencia de conversión»: 658
+DBMigrator · Informe de migración
+
+
+
+
+Informe de migración: validación de datos
+Origen SQL Server 2008 R2 → destino PostgreSQL 16. Informe generado sin credenciales.
+
+Resumen
+Indicador                                                                                    Valor
+
+Tablas migradas                                                                                                          412
+
+Filas copiadas                                                                                                   18.442.907
+== printpdf (5000 filas)
+Pages:           212
+Page size:       595.276 x 841.89 pts (A4)
+fuente: HEIGIDGCBAAHFGBHAEFHCBHGAJHCJDHF incrustada=yes subconjunto=no
+fuente: HGJBDAIGCHFGIHDGCIGHCIGJEBHIGBEF incrustada=yes subconjunto=no
+ocurrencias de «Informe de migración»: 213  «Diferencia de conversión»: 658
+DBMigrator · Informe de migración
+
+
+
+
+Informe de migración: validación de datos
+Origen SQL Server 2008 R2 → destino PostgreSQL 16. Informe generado sin credenciales.
+
+Resumen
+Indicador                                                                                    Valor
+
+Tablas migradas                                                                                                          412
+
+Filas copiadas                                                                                                  18.442.907
+== genpdf (5000 filas)
+Pages:           179
+Page size:       595.28 x 841.89 pts (A4)
+fuente: F0 incrustada=yes subconjunto=no
+fuente: F1 incrustada=yes subconjunto=no
+fuente: F2 incrustada=yes subconjunto=no
+fuente: F3 incrustada=yes subconjunto=no
+ocurrencias de «Informe de migración»: 180  «Diferencia de conversión»: 658
+DBMigrator · Informe de migración — Página 1
+
+Informe de migración: validación de datos
+Origen SQL Server 2008 R2 → destino PostgreSQL 16. Informe generado sin credenciales.
+Resumen
+Indicador                                                                                    Valor
+Tablas migradas                                                                              412
+Filas copiadas                                                                               18.442.907
+Diferencias halladas                                                                         5000
+
+Hallazgos
+N.º    Tabla                    Columna        Tipo       Detalle                                              Severidad
+1      dbo.tabla_año_134        columna_6                 Columna «descripción» ampliada de VARCHAR(50)        Advertencia
+                                                          a VARCHAR(255) sin pérdida de datos

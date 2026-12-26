@@ -1,0 +1,8 @@
+error: el hijo terminó con estado 6: memory allocation of 224 bytes failed
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+{"child":"memory allocation of 224 bytes failed\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace","child_peak_rss_mib":2022.84375,"cpu_sys_s":0.832172,"cpu_user_s":1.618836,"engine":"genpdf","exit_status":6,"rows":50000,"wall_ms":2459}
+codigo=1
+{"child":"{\"engine\":\"krilla\",\"layout_ms\":692,\"pages_layout\":4243,\"parse_ms\":59,\"pdf_bytes\":13960320,\"total_ms\":14534}","child_peak_rss_mib":186.09765625,"cpu_sys_s":0.267119,"cpu_user_s":14.263398,"engine":"krilla","exit_status":0,"rows":100000,"wall_ms":14555}
+-rw-r--r-- 1 root root   714799 Dec 13 20:52 krilla-5000.pdf
+-rw-r--r-- 1 root root  3072952 Dec 13 20:52 printpdf-20000.pdf
+-rw-r--r-- 1 root root  1321742 Dec 13 20:52 printpdf-5000.pdf

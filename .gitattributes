@@ -1,0 +1,71 @@
+# Fin de línea por tipo de archivo, sin depender del core.autocrlf de cada equipo (el usuario trabaja también en Windows).
+# LF para todo lo que corre en Linux/Docker o lo procesan herramientas que fallan con CRLF (bash: «$'\r': command not found»);
+# CRLF solo para los scripts nativos de Windows. Los binarios no se tocan ni se comparan como texto.
+
+# Por defecto: Git decide si es texto y, si lo es, lo guarda con LF.
+* text=auto eol=lf
+
+# Scripts y configuración de Linux, Docker, CI e infraestructura: siempre LF.
+*.sh text eol=lf
+*.bash text eol=lf
+*.py text eol=lf
+*.mjs text eol=lf
+*.js text eol=lf
+*.ts text eol=lf
+*.go text eol=lf
+*.rs text eol=lf
+*.java text eol=lf
+*.kts text eol=lf
+*.gradle text eol=lf
+*.tf text eol=lf
+*.hcl text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.json text eol=lf
+*.toml text eol=lf
+*.lock text eol=lf
+*.md text eol=lf
+*.html text eol=lf
+*.css text eol=lf
+*.scss text eol=lf
+Makefile text eol=lf
+Dockerfile text eol=lf
+Dockerfile.* text eol=lf
+*.Dockerfile text eol=lf
+go.mod text eol=lf
+go.sum text eol=lf
+gradlew text eol=lf
+.gitattributes text eol=lf
+.gitignore text eol=lf
+
+# Scripts nativos de Windows: CRLF.
+*.ps1 text eol=crlf
+*.psm1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binarios: sin conversión ni diff de texto.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.icns binary
+*.webp binary
+*.pdf binary
+*.jar binary
+*.zip binary
+*.gz binary
+*.tgz binary
+*.xz binary
+*.exe binary
+*.dll binary
+*.so binary
+*.dylib binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.pfx binary
+*.p12 binary
+*.der binary

@@ -26,6 +26,7 @@ const (
 	defaultTimeout = 20 * time.Second
 	exitUsage      = 2
 	exitFailed     = 1
+	exitReport     = 3 // no se pudo escribir el resultado: la medición se perdería
 )
 
 // options agrupa los parámetros de una corrida.
@@ -101,7 +102,7 @@ func main() {
 	cfg, err := buildConfig(o, os.Getenv(passwordEnv))
 	if err != nil {
 		res.ErrorClass, res.Error = tlsresult.ClassOther, "dsn: "+err.Error()
-		_ = tlsresult.Write(os.Stdout, res)
+		writeResult(res)
 		os.Exit(exitUsage)
 	}
 	applyCiphers(&cfg, o.ciphers)
@@ -115,8 +116,20 @@ func main() {
 	if err != nil {
 		res.ErrorClass, res.Error = tlsresult.ClassifyError(err), err.Error()
 	}
-	_ = tlsresult.Write(os.Stdout, res)
+	writeResult(res)
 	if err != nil {
 		os.Exit(exitFailed)
+	}
+}
+
+// writeResult escribe res como una línea JSON en stdout.
+//
+// Errores: si la escritura falla, avisa por stderr y sale con exitReport,
+// porque un intento sin su línea de resultado se confundiría con uno que no
+// corrió (antes el error se descartaba con `_ =`).
+func writeResult(res tlsresult.Result) {
+	if err := tlsresult.Write(os.Stdout, res); err != nil {
+		fmt.Fprintln(os.Stderr, "mssqltls: no pude escribir el resultado:", err)
+		os.Exit(exitReport)
 	}
 }

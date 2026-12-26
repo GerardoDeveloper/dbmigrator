@@ -1,0 +1,14 @@
+    Finished `release` profile [optimized] target(s) in 0.12s
+# Linux 6.18.44-fc-v1607, 4 núcleos, rustc 1.97.0, DejaVu Sans 2.37-8
+{"child":"{\"engine\":\"krilla\",\"layout_ms\":34,\"pages_layout\":212,\"parse_ms\":5,\"pdf_bytes\":714799,\"total_ms\":749}","child_peak_rss_mib":17.796875,"cpu_sys_s":0.015836,"cpu_user_s":0.707985,"engine":"krilla","exit_status":0,"rows":5000,"wall_ms":753}
+{"child":"{\"engine\":\"printpdf\",\"layout_ms\":33,\"pages_layout\":212,\"parse_ms\":3,\"pdf_bytes\":1321742,\"total_ms\":331}","child_peak_rss_mib":70.7109375,"cpu_sys_s":0.024145,"cpu_user_s":0.30955,"engine":"printpdf","exit_status":0,"rows":5000,"wall_ms":335}
+{"child":"{\"engine\":\"genpdf\",\"layout_ms\":0,\"pages_layout\":0,\"parse_ms\":3,\"pdf_bytes\":14074742,\"total_ms\":782}","child_peak_rss_mib":353.67578125,"cpu_sys_s":0.135436,"cpu_user_s":0.654255,"engine":"genpdf","exit_status":0,"rows":5000,"wall_ms":792}
+{"child":"{\"engine\":\"krilla\",\"layout_ms\":174,\"pages_layout\":848,\"parse_ms\":18,\"pdf_bytes\":2794207,\"total_ms\":2910}","child_peak_rss_mib":44.28125,"cpu_sys_s":0.055947,"cpu_user_s":2.850136,"engine":"krilla","exit_status":0,"rows":20000,"wall_ms":2918}
+{"child":"{\"engine\":\"printpdf\",\"layout_ms\":185,\"pages_layout\":848,\"parse_ms\":11,\"pdf_bytes\":3072952,\"total_ms\":1143}","child_peak_rss_mib":237.8671875,"cpu_sys_s":0.096253,"cpu_user_s":1.041106,"engine":"printpdf","exit_status":0,"rows":20000,"wall_ms":1152}
+{"child":"{\"engine\":\"genpdf\",\"layout_ms\":0,\"pages_layout\":0,\"parse_ms\":11,\"pdf_bytes\":45303321,\"total_ms\":2698}","child_peak_rss_mib":1341.16015625,"cpu_sys_s":0.481652,"cpu_user_s":2.241297,"engine":"genpdf","exit_status":0,"rows":20000,"wall_ms":2737}
+45303321 genpdf-20000.pdf
+14074742 genpdf-5000.pdf
+2794207 krilla-20000.pdf
+714799 krilla-5000.pdf
+3072952 printpdf-20000.pdf
+1321742 printpdf-5000.pdf

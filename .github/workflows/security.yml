@@ -1,4 +1,8 @@
 # Análisis de seguridad programado: CodeQL por lenguaje, OSV-Scanner y OpenSSF Scorecard.
+# CodeQL y la subida de SARIF (code scanning) exigen GitHub Advanced Security en un repo privado: sin GHAS responden
+# 403, como la revisión de dependencias de ci.yml. Por eso corren solo si el repo es público o si una persona define la
+# variable de repositorio HAS_GHAS=true al contratarlo. Mientras tanto CodeQL queda «skipped» y Scorecard guarda su SARIF
+# como artefacto de la corrida.
 name: Security
 
 on:
@@ -13,6 +17,7 @@ permissions: {}
 jobs:
   codeql:
     name: CodeQL (${{ matrix.language }})
+    if: vars.HAS_GHAS == 'true' || !github.event.repository.private
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
@@ -64,6 +69,9 @@ jobs:
 
   scorecard:
     name: OpenSSF Scorecard
+    # Scorecard solo acepta la rama predeterminada (master): en un push a develop falla con
+    # «Only the default branch master is supported». El programado ya corre sobre master.
+    if: github.event_name == 'schedule' || github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -80,6 +88,16 @@ jobs:
           results_format: sarif
           # Repositorio privado (licencia propietaria, NC-001.13): no se publica.
           publish_results: false
-      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+      - name: Subir SARIF a code scanning (requiere GHAS en repo privado)
+        if: vars.HAS_GHAS == 'true' || !github.event.repository.private
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           sarif_file: scorecard.sarif
+      - name: Guardar el SARIF como artefacto (sin GHAS)
+        if: vars.HAS_GHAS != 'true' && github.event.repository.private
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: scorecard-sarif
+          path: scorecard.sarif
+          if-no-files-found: error
+          retention-days: 30

@@ -1,0 +1,31 @@
+manifiesto: ['linux-x86_64', 'linux-x86_64-appimage', 'linux-x86_64-deb', 'linux-x86_64-rpm']
+== AppImage: instalada v0.0.1, servidor ofrece v0.0.2 ==
+sha256 v0.0.1=e6e402a5cb6f2882  v0.0.2=a82d998e90653fe1
+{"appimage":"/tmp/s6w/app/DBM.AppImage","exe":"/tmp/appimage_extracted_290115e3061736c8fdac574022e13add/usr/bin/dbm-s6-updater","marker":"marker-0.0.1","sidecar_says":"dbm-fake-node sidecar 0.0.1"}
+-- con Run activo (archivo DBM_S6_RUN_FLAG presente), máx. 6 s de espera --
+tras 9 s con Run activo: sha256 del AppImage instalada=e6e402a5cb6f2882 (debe seguir siendo v0.0.1)
+start|update_found|downloaded_and_signature_verified|install_blocked_run_active
+salida del updater tras terminar el Run: 0
+sha256 de la AppImage instalada=a82d998e90653fe1 (debe ser v0.0.2)
+start|update_found|downloaded_and_signature_verified|install_blocked_run_active|install_allowed|installed
+-- reporte de la AppImage ya actualizada (sidecar y marca de versión) --
+{"appimage":"/tmp/s6w/app/DBM.AppImage","exe":"/tmp/appimage_extracted_f90fdd7e6789b38cc34aefdd8fc0b600/usr/bin/dbm-s6-updater","marker":"marker-0.0.2","sidecar_says":"dbm-fake-node sidecar 0.0.2"}
+total 79248
+drwxr-xr-x 2 root root     4096 Dec 13 21:02 .
+drwxr-xr-x 4 root root     4096 Dec 13 21:02 ..
+-rwxr-xr-x 1 root root 81140216 Dec 13 21:02 DBM.AppImage
+
+== deb: dpkg -i vía sudo (sin pkexec ni zenity en el contenedor) ==
+Setting up dbms6-updater (0.0.1) ...
+Processing triggers for hicolor-icon-theme (0.17-2) ...
+instalado: dbms6-updater 0.0.1
+dbm-fake-node sidecar 0.0.1
+salida del updater (deb): 0
+start {"appimage": null, "exe": "/usr/bin/dbm-s6-updater", "target": "linux-x86_64", "version": "0.0.1"}
+update_found 
+downloaded_and_signature_verified 
+install_allowed 
+installed 
+instalado ahora: dbms6-updater 0.0.2
+dbm-fake-node sidecar 0.0.2
+marker-0.0.2

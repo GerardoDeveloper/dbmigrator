@@ -41,3 +41,13 @@ variable "price_class" {
   type        = string
   default     = "PriceClass_All"
 }
+
+variable "waf_rate_limit" {
+  description = "Pedidos máximos por IP en una ventana de 5 minutos antes de que el WAF bloquee (mínimo de AWS: 10)."
+  type        = number
+  default     = 300
+  validation {
+    condition     = var.waf_rate_limit >= 10
+    error_message = "AWS exige un límite de al menos 10 pedidos cada 5 minutos."
+  }
+}

@@ -1,0 +1,18 @@
+# Excepciones de OSV-Scanner para este spike (experimento cerrado de la Etapa 0, no se empaqueta).
+# Aprobadas por Gerardo el 2026-12-18. Al vencer, OSV-Scanner vuelve a fallar y alguien decide de nuevo.
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0370"
+ignoreUntil = 2027-06-30T00:00:00Z
+reason = "zvariant: zbus 5 (vía Tauri 2) todavía usa este crate; lo marcan sin mantenimiento por la fusión en zbus 6, sin parche ni falla explotable."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0371"
+ignoreUntil = 2027-06-30T00:00:00Z
+reason = "zbus_names: zbus 5 (vía Tauri 2) todavía usa este crate; lo marcan sin mantenimiento por la fusión en zbus 6, sin parche ni falla explotable."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0372"
+ignoreUntil = 2027-06-30T00:00:00Z
+reason = "zvariant_derive: zbus 5 (vía Tauri 2) todavía usa este crate; lo marcan sin mantenimiento por la fusión en zbus 6, sin parche ni falla explotable."
+

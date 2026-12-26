@@ -1,0 +1,211 @@
+# Progreso
+
+> Bitácora de trabajo. Una entrada por tarea cerrada, con la **salida real** de `make verify` (no un resumen). Nunca se declara «hecho» algo que no se ejecutó (constitución, Art. VIII). La etapa actual sale de `documentation/ROADMAP.md`.
+
+**Etapa actual**: 0 (spikes, entorno y compras). **Estado**: en curso; entorno Docker y spikes hechos en Linux x64, faltan las corridas de Windows, ARM64 y SQL Server 2008 R2, el RPM de AWS Emulator y las compras (las hace una persona).
+
+## Plantilla de entrada
+
+```
+### AAAA-MM-DD · <feature>/<tarea> · <título corto>
+- Etapa: <n>
+- Agente: <desarrollador> · Revisó: code-reviewer · Rompió: test-breaker (<n> rondas)
+- Documentó: <doc-writer (Haiku) | doc-writer-arquitectura (Sonnet) | no aplica>
+- Equipo (FR-044, si aplica): <encargos (experto · rama · archivos)> · modelo con el que corrió cada agente: <orchestrator, expertos, test-breaker, code-reviewer> · rondas de devolución: <n>
+- Qué se hizo: <una o dos líneas>
+- Decisiones: <ADR o NC, si hubo>
+- Comando: <el comando exacto, p. ej. `make verify`>
+- Código de salida: <0 o el real>
+- Log completo: `reports/verify/<fecha-hora>.log`
+- Intentos del ciclo de autocorrección: <n por falla; «0» si pasó a la primera> (SC-007)
+- Consola de Chrome (solo si toca la UI): <sin errores ni advertencias nuevas | detalle>
+- Reescritura: <no | sí: motivo> (una sola por tarea, FR-034)
+- Salida de `make verify`:
+  <pegar la salida real, no un resumen>
+- Pendiente: <lo que queda, o «nada»>
+```
+
+## Entradas
+
+### 2026-12-13 · transversal · Auditoría de la especificación y el plan (sin código de producto)
+- Etapa: 0 (preparación; no cierra ninguna tarea de la etapa)
+- Agente: principal (Opus) con 3 auditorías `Explore` y 3 `doc-writer-arquitectura` · Revisó: no aplica (no hay código de producto) · Rompió: no aplica
+- Documentó: doc-writer-arquitectura (Sonnet)
+- Qué se hizo: auditoría integral y correcciones (ver `documentation/REVISION.md`, sección del 2026-12-13).
+- Comando: `actionlint` 1.7.12, `zizmor --offline --min-severity medium .github/workflows` 1.33.1, `shellcheck -x scripts/ci/*.sh`, `terraform validate` 1.14.3 (provider aws 6.75.0 desde un espejo local) — **fuera del contenedor `dev`**, que todavía no existe (L-001)
+- Código de salida: 0 en los cuatro
+- Log completo: no aplica (corridas manuales del agente)
+- Salida: actionlint sin hallazgos (con `.github/actionlint.yaml` para las etiquetas `bench` y `hyperv`); zizmor «No findings to report. Good job! (1 ignored, 14 suppressed)»; shellcheck sin hallazgos; terraform «Success! The configuration is valid.»
+- Pendiente: repetir las cuatro dentro del contenedor `dev` al cerrar la Etapa 0; `make verify` todavía no existe.
+
+### 2026-12-13 · 015/T001, T002 y T005 · Contenedor `dev`, `compose.yaml`, `Makefile` y excepciones de Docker
+- Etapa: 0
+- Agente: principal (Opus) orquestando; entorno Docker por un subagente `general-purpose` (Sonnet) · Revisó: pendiente de `code-reviewer` · Rompió: no aplica todavía (no hay código de producto; el control de lecciones trae su prueba de 12 casos)
+- Documentó: doc-writer (Haiku) `documentation/docker-excepciones.md`; doc-writer-arquitectura (Sonnet) su sección de FR-036 y la validación del ADR-0002 (012 S7)
+- Qué se hizo: `docker/dev/Dockerfile` (Ubuntu 22.04 por digest, Node 24.21.0, Rust 1.97.0, Go 1.26.12, Temurin 25.0.5, Terraform 1.17.3, actionlint 1.7.12, shellcheck 0.12.0, golangci-lint 2.16.0, gitleaks 8.30.1, todo con SHA-256 en `docker/dev/tools.lock`; 3,69 GB), `.devcontainer/`, `docker/compose.yaml` con sus siete perfiles, `docker/aws-emulator/` (falta fijar el RPM) y `Makefile` con todos los targets de T002, incluidos `dev`, `build-windows` y `test-legacy-sqlserver`. `make verify` corre actionlint, terraform, shellcheck y el control de lecciones (015 T023). `infra/aws/.terraform.lock.hcl` versionado. Gate de `test-aws` en `ci.yml` hasta que el RPM esté fijado.
+- Decisiones: ver `documentation/DECISIONS.md` (2026-12-13, contenedor `dev`, gate de `test-aws`, lock de Terraform)
+- Comando: `make verify` (como en CI: `docker compose -f docker/compose.yaml run --rm dev make verify`), y la misma verificación con un espejo local del proveedor de Terraform: `docker run --rm -e DBM_IN_CONTAINER=1 -e TF_CLI_CONFIG_FILE=/mirror/tf.rc -v /tmp/tfmirror:/mirror:ro -v "$PWD":/work -w /work dbmigrator-dev:local make verify`
+- Código de salida: 2 con la primera forma (solo falla terraform: este entorno no resuelve `registry.terraform.io`, L-001); 0 con el espejo
+- Log completo: `reports/verify/20261213-2108-1.log`, `reports/verify/20261213-2110-final.log` (locales, no versionados)
+- Intentos del ciclo de autocorrección: 2 en el Dockerfile (rustup-init, `ADD --checksum`, L-007); 0 en el resto
+- Consola de Chrome: no aplica
+- Reescritura: no
+- Salida de `make verify` (con espejo):
+  ```
+  AVISO: omitido TypeScript/Angular (npm run verify): no hay package.json (todavía no existe esa parte del producto)
+  AVISO: omitido Go (vet, golangci-lint, test): no hay go.mod (todavía no existe esa parte del producto)
+  AVISO: omitido Rust (clippy, test): no hay Cargo.toml (todavía no existe esa parte del producto)
+  AVISO: omitido Java (Gradle check): no hay build.gradle* (todavía no existe esa parte del producto)
+     ok: actionlint
+     ok: terraform (fmt, init, validate) en infra/aws
+     ok: shellcheck (scripts/ y docker/)
+  check-lessons: 8 lección(es) en CLAUDE.md, formato y límites correctos
+     ok: lecciones aprendidas (CLAUDE.md)
+  test-check-lessons: todos los casos se comportan como se espera
+     ok: prueba del control de lecciones
+  verify: todos los controles que corresponden a esta etapa pasaron (ver los AVISO de lo omitido)
+  ```
+- Pendiente: fijar el RPM de AWS Emulator y correr `make test-aws` (persona; `docker/aws-emulator/README.md`); `make verify` contra el registro real de Terraform (CI lo hace); 015 T003, T004, T021 completa y T028; revisión de `code-reviewer`.
+
+### 2026-12-13 · 012 S1–S7, 011 T001/T003/T024, 014 T002/T003 · Spikes de la Etapa 0
+- Etapa: 0
+- Agente: principal (Opus) orquestando; un subagente `general-purpose` (Sonnet) por bloque de spikes, máximo 3 en paralelo · Revisó: no aplica (código de spike, no de producto) · Rompió: no aplica
+- Documentó: los ADR los escribió Sonnet; ADR-0002 actualizado por doc-writer-arquitectura (Sonnet)
+- Qué se hizo: código y mediciones reales en `spikes/` (resultados recortados en cada `results/`); ADR-0005 a ADR-0015 en estado «Propuesto»; ADR-0002 con la sección «Validación por spikes» (S7).
+- Resultados clave: Tauri 2.13 + Angular 22.3 abre bajo xvfb y el latido llega (447 ms en frío en 22.04); CSP sin `unsafe-inline` con Material; 0 huérfanos en 100 ciclos con watchdog en `engine`; PDF con `krilla` (20 000 filas, 848 páginas, 2,9 s, 44 MiB); `go-mssqldb` necesita `GODEBUG=tlsrsakex=1` para TLS 1.0 y `tedious` también llega con modo legacy; PostgreSQL queda en TS (directo 0,84×/1,27× filas/s, no llega a 1,5×); runtime `jlink` de 62,8 MiB y arranque de 98 ms con caché AOT; dos `ojdbc` conviven aislados pero sus cargadores no se descargan.
+- Comando: los scripts de cada `spikes/*/README.md`; todos con salida 0 salvo los casos negativos a propósito
+- Pendiente: corridas de la persona en Windows 10/11 x64 y ARM64, Server 2019, Linux ARM64, Debian, Fedora y contra SQL Server 2008 R2 (scripts listos en cada README); revisión legal de redistribución de JCC, Teradata y ojdbc; decisiones abiertas listadas en `documentation/DECISIONS.md`.
+
+### 2026-12-13 · 015/T001–T002 · Correcciones de la revisión de `code-reviewer`
+- Etapa: 0
+- Agente: principal (Opus) · Revisó: code-reviewer (Sonnet), veredicto «cambios» sin bloqueantes · Rompió: no aplica
+- Qué se hizo: los 4 hallazgos importantes. (1) El gate `has-aws` de `ci.yml` buscaba `pendiente.invalid` en todo el Dockerfile y nunca se iba a activar: ahora mira solo los `ARG` de las URL. (2) CI pasa `DBM_UID`/`DBM_GID` del runner al contenedor. (3) `aws-cli` en compose corre sin root, sin capacidades, con `no-new-privileges` y con el *endpoint* del emulador fijo (no lo toma del anfitrión). (4) El compilador de Rust queda fijado por el SHA-256 del manifiesto de su canal; los paquetes de `apt` quedan como excepción registrada en `documentation/DECISIONS.md`. Menores: `curl --proto =https --tlsv1.2` en las descargas verificadas y borrado del volumen de estado del emulador al terminar `test-aws`.
+- Comando: `docker build` de la imagen `dev` y `make verify` dentro de ella con espejo local de Terraform (L-001)
+- Código de salida: 0 y 0
+- Log completo: `reports/verify/<fecha-hora>-post-review.log` (local)
+- Salida de `make verify`: `rustc 1.97.0`; ok: actionlint, terraform, shellcheck, lecciones y su prueba; «verify: todos los controles que corresponden a esta etapa pasaron».
+- Pendiente: menores de la revisión sin aplicar (servicios de perfil de compose sin uso, ancla `&dev-env` sin uso, `runArgs` del devcontainer, renombres en `install-tool.sh`, arreglo en `verify.sh`): van con 015 T003/T011.
+
+### 2026-12-14 · 015/FR-037 · Constitución 1.7.0: patrones de diseño (Art. XVIII)
+- Etapa: 0 (especificación)
+- Agente: principal (Opus) para constitución, spec 015, `CLAUDE.md`, agentes y registros · Documentó: guía `documentation/specs/015-calidad-pruebas-docker/patrones-de-diseno.md` y ADR-0017 por doc-writer-arquitectura (Sonnet) · Rompió: no aplica (sin código)
+- Qué se hizo: Art. XVIII (el agente elige el patrón más acorde a cada problema, o ninguno; formas prohibidas; ADR solo si agrega capa, almacén o infraestructura); Art. XIII ajustado; 015 FR-037, SC-010, T029; punto en la lista de revisión; `code-reviewer` y `test-breaker`.
+- Comando: `make verify` (vía verify-runner) · Código de salida: 2, **por entorno**: el build de la imagen `dev` no llega al proxy del anfitrión (`curl: (7) Failed to connect to 127.0.0.1:<puerto>` al bajar Node). Log: `reports/verify/2026-12-14_04-17-41.log` (local).
+- Controles que aplican a este cambio, corridos fuera del contenedor: `python3 scripts/dev/check-lessons.py` → «8 lección(es) en CLAUDE.md, formato y límites correctos», salida 0; `scripts/dev/test-check-lessons.sh` → salida 0.
+- Pendiente: `make verify` completo en Docker con red al proxy (L-001); los `plan.md` de 001–014 re-verifican el Art. XVIII en su próximo `/speckit-plan`.
+
+### 2026-12-18 · 015/FR-037 · Constitución 1.7.1: Strategy cuando es pertinente
+- Etapa: 0 (especificación)
+- Agente: principal (Opus) para constitución, spec, `CLAUDE.md`, lista de revisión, agentes y registros · Documentó: sección 1.1 de `patrones-de-diseno.md` y addendum del ADR-0017 por doc-writer-arquitectura (Sonnet) · Rompió: no aplica (sin código)
+- Comando: `python3 scripts/dev/check-lessons.py` → «8 lección(es) en CLAUDE.md, formato y límites correctos», salida 0.
+- Pendiente: `make verify` completo en Docker; en este entorno el build de la imagen `dev` no llega al proxy (ver entrada del 2026-12-14).
+
+### 2026-12-19 · 015/FR-038 · Constitución 1.8.0: SDD para construir, ODD para corregir (Art. XIX)
+- Etapa: 0 (especificación)
+- Agente: principal (Opus) para constitución, spec 015, `CLAUDE.md`, lista de revisión, `code-reviewer` y registros · Documentó: ADR-0018 por doc-writer-arquitectura (Sonnet).
+- Qué se hizo: Art. XIX (SDD para funcionalidad nueva y cambios de comportamiento o contrato; ODD, definido por el proyecto, para defectos; criterio de corte a SDD); pasos 4 y 6 del flujo de desarrollo; 015 FR-038; verificación del plan de la 015 contra 1.8.0.
+- Comando: `python3 -I scripts/dev/check-lessons.py` → «8 lección(es) en CLAUDE.md, formato y límites correctos», salida 0; `git diff --check` sin errores.
+- Pendiente: `make verify` completo en Docker; se corrió y salió con código 2 por entorno: el build de la imagen `dev` no llega al proxy (`install-tool.sh node`, curl 7) (L-001, Veces: 3; corresponde proponer su promoción en `documentation/DECISIONS.md`). Los `plan.md` de 001–014 re-verifican el Art. XIX en su próximo `/speckit-plan`.
+
+### 2026-12-19 · 001/FR-007a · Documentación en `documentation/` y código en `src/frontend` + `src/backend`
+- Etapa: 0 (especificación)
+- Agente: principal (Opus): movimiento de archivos y reescritura de rutas (mecánica, con script), FR-007a, `CLAUDE.md`, `supersede.md` y registros.
+- Qué se hizo: `docs/`, `specs/` y los registros de la raíz pasan a `documentation/` con `git mv`; se reescribieron las rutas y los enlaces relativos de los archivos vivos (los congelados no se tocan: sus rutas viejas se traducen con `supersede.md`). Las rutas de código de la spec viva pasan a `src/frontend/` y `src/backend/` (shell en `src/backend/shell/`, drivers en `src/backend/drivers/`); Gerardo confirmó la ubicación del shell y de los drivers dentro de `src/backend/`.
+- Comando: `python3 -I scripts/dev/check-lessons.py CLAUDE.md` → «8 lección(es) en CLAUDE.md, formato y límites correctos», salida 0; `bash scripts/dev/test-check-lessons.sh` → salida 0; control de enlaces relativos de todos los `.md` → cero rotos; `git diff --check` sin errores.
+- Pendiente: `make verify` completo en Docker; se corrió y salió con código 2 por entorno: el build de la imagen `dev` no llega al proxy (`install-tool.sh node`, curl 7) (L-001). Como el cambio es solo de documentación y rutas, no afecta a lo que corre `verify`.
+
+### 2026-12-19 · 015/FR-039 · README de la raíz vivo y con buenas prácticas
+- Etapa: 0 (especificación)
+- Agente: principal (Opus): FR-039, T030, regla en `CLAUDE.md`, `doc-writer`, lista de `code-reviewer` y registros (solo reglas, sin redactar el README).
+- Comando: `python3 -I scripts/dev/check-lessons.py CLAUDE.md` → «8 lección(es) en CLAUDE.md, formato y límites correctos», salida 0; `git diff --check` sin errores.
+- Pendiente: `make verify` completo en Docker (el build de la imagen `dev` no llega al proxy en este entorno, L-001).
+
+### 2026-12-19 · 015/T031 · Spec-kit instalado, fijado y versionado (FR-040)
+- Etapa: 0
+- Agente: principal (Opus) · Revisó: code-reviewer (cambios: restauración segura, versión leída del paquete, control de carpetas, modos 755; corregidos) · Rompió: no aplica (scripts de entorno; pruebas manuales abajo)
+- Documentó: doc-writer (Haiku): `documentation/speckit.md` y sección del `README.md`
+- Qué se hizo: `uv` 0.14.0 y `specify-cli` 1.5.1 (PyPI) en la imagen `dev`, con hash; `make speckit-init`; `scripts/dev/check-speckit.sh` en `make verify`; skills `/speckit-*` y plantillas versionadas y adaptadas a `documentation/specs/`.
+- Decisiones: fila del 2026-12-19 en `documentation/DECISIONS.md`.
+- Comando: `docker compose -f docker/compose.yaml build dev` → salida 0 (`reports/verify/build-dev.log`); `make speckit-init` → salida 0, «check-speckit: Spec-kit 1.5.1 instalado y adaptado a documentation/specs/»; `make verify` → salida 2: pasan actionlint, shellcheck, lecciones y Spec-kit; falla terraform por entorno (`registry.terraform.io` bloqueado, L-001).
+- Log completo: `reports/verify/20261219T072931Z-verify.log`
+- Pruebas manuales: un `specify` falso que toca `CLAUDE.md` deja el archivo restaurado y sale con 1; dos corridas dan el mismo árbol salvo `installed_at`; una ruta `specs/` sembrada hace fallar `check-speckit`; `create-new-feature.sh --dry-run` propone `documentation/specs/016-*`.
+- Intentos del ciclo de autocorrección: 2 (trap con variable local; SC2016/SC2015 de shellcheck).
+- Pendiente: terraform de `make verify` con el registro real (PC de Gerardo o CI).
+
+### 2026-12-19 · Análisis de riesgos · Reparación de los 42 hallazgos (pedido de Gerardo)
+- Etapa: 0
+- Agente: principal (Opus) orquestó y decidió; un agente `general-purpose` hizo scripts, CI, Docker, `infra/` y spikes; tres `doc-writer-arquitectura` (Sonnet) escribieron spec, constitución 1.8.1, ADR-0019, `CANONICAL_ENCODING.md`, `CLAUDE.md`, `supersede.md`, casillas de `tasks.md` y planes.
+- Qué se hizo: N0 de spec cerrados (NC-007.12 ledger `dbm_batch_ledger`, NC-009.6 presupuesto de la parada, NC-008.5 codificación canónica, NC-012.9 custodia de la clave maestra); precedencia lineal (ADR-0019); `tasks.md` como fuente del estado; `publish-aws.sh` reordenado y reintentable; `verify.sh` falla con `src/` sin manifiestos y corre gitleaks; `gradle_check`, `aws-smoke.sh`, `aws-guard.sh`, `check-lessons.py`, nightly, CodeQL condicionado, `.gitattributes`, `.gitleaks.toml`, Go 1.27.5, política S3 inmutable, overrides es-AR de Spec-kit. Detalle en `documentation/DECISIONS.md` (filas del 2026-12-19).
+- Comandos (salida real, fuera del contenedor `dev`):
+  - `bash scripts/dev/test-check-lessons.sh` → «todos los casos se comportan como se espera», salida 0
+  - `bash scripts/ci/test-aws-guard.sh` → «todos los casos se comportan como se espera», salida 0
+  - `python3 -I scripts/dev/check-lessons.py` → «8 lección(es) en CLAUDE.md, formato y límites correctos», salida 0
+  - `actionlint .github/workflows/*.yml` (1.7.12) → sin hallazgos, salida 0
+  - `shellcheck -S warning` sobre los scripts modificados → sin hallazgos (quedan avisos previos en spikes no tocados)
+  - `bash scripts/dev/check-speckit.sh` → «Spec-kit 1.5.1 instalado y adaptado a documentation/specs/», salida 0
+  - `go vet ./...` en `spikes/011-go` → sin hallazgos; `terraform fmt -check` y `validate` en `infra/aws` → «Success!» (espejo local verificado, L-001)
+- Pendiente: `make verify` completo dentro de Docker (no se construyó la imagen en este entorno, L-001); `code-reviewer` sobre este cambio; variables de repo `HAS_GHAS`, `HAS_BENCH_RUNNER` y `HAS_HYPERV_RUNNER` (persona); ratificar las 35 NC listadas en DECISIONS.md (Gerardo).
+
+### 2026-12-19 · Mejoras propuestas · Features 016, 017 y 018 (pedido de Gerardo)
+- Etapa: 0 (solo especificación; no hay código)
+- Agente: principal (Opus) decidió el diseño (brief no versionado; las decisiones quedaron como NC y ADR) · Escribieron: tres `doc-writer-arquitectura` (Sonnet): 016 + ADR-0020; 017 + ADR-0021; 018 + ADR-0022, ROADMAP, ESTADO-VIGENTE, `supersede.md`, IDEAS y notas de cruce en 006, 007 y 009
+- Qué se hizo: 016 (40 FR, 9 SC, 9 NC, 64 tareas), 017 (24 FR, 6 SC, 8 NC, 41 tareas), 018 (25 FR, 7 SC, 10 NC, 41 tareas); Etapa 12 en el ROADMAP.
+- Comandos (salida real, fuera del contenedor `dev`): `bash scripts/dev/check-speckit.sh` → «Spec-kit 1.5.1 instalado y adaptado a documentation/specs/», salida 0.
+- Pendiente: `make verify` en Docker (solo cambió documentación, L-001); ratificar ADR-0020 a 0022 y las 27 NC nuevas; resolver las tensiones anotadas en «Contradicciones encontradas» de cada `spec.md` (aprobación desatendida frente a NC-003.1, instancia única de la CLI frente al Art. V, operación `compare` sin Run en 002, ledger por delta frente a 007).
+
+### 2026-12-19 · 015/FR-041 y FR-037 · Constitución 1.9.0: Atomic Design en la UI, Repository y Adapter
+- Etapa: 0 (especificación)
+- Agente: principal (Opus) para `CLAUDE.md`, `code-reviewer`, `test-breaker` y registros · Documentó: constitución, 015 (spec, plan, tasks, guía, lista de revisión), 010 (spec, plan, tasks) y addendum del ADR-0017 por doc-writer-arquitectura (Sonnet); corrección del addendum por doc-writer (Haiku) · Rompió: no aplica (sin código)
+- Comando: `python3 scripts/dev/check-lessons.py`
+- Salida (código 0): `check-lessons: 8 lección(es) en CLAUDE.md, formato y límites correctos`.
+- `make verify`: código 2, por entorno (el build de la imagen `dev` no llega al proxy del anfitrión: `curl: (7) Failed to connect to 127.0.0.1 port <proxy>` al bajar Node).
+- Pendiente: `make verify` completo en Docker; T032 (reglas de `depcruise` y angular-eslint) depende de 001 T005.
+
+### 2026-12-19 · 015/FR-042 · Constitución 1.10.0: módulos genéricos y agnósticos en el backend
+- Etapa: 0 (especificación)
+- Agente: principal (Opus) para `CLAUDE.md`, `code-reviewer`, `test-breaker` y registros · Documentó: constitución, ADR-0023, 015 (spec, plan, tasks, guía, lista de revisión), planes de 001/011/012/014 y `supersede.md` por doc-writer-arquitectura (Sonnet); dos aclaraciones (Adapter fuera de `lib`, `lib` sin `shared`) por doc-writer (Haiku) · Rompió: no aplica (sin código)
+- Comando: `python3 scripts/dev/check-lessons.py` · Código de salida: 0 · Salida: `check-lessons: 8 lección(es) en CLAUDE.md, formato y límites correctos`
+- `make verify`: no corre en este entorno (el build de la imagen `dev` no llega al proxy del anfitrión, ver entradas anteriores). Pendiente en la PC de Gerardo.
+
+### 2026-12-19 · Feature nueva 019 · Mapeo a un destino existente (pedido de Gerardo)
+- Etapa: 0 (solo especificación; no hay código)
+- Agente: principal (Opus) decidió el alcance y el diseño (las decisiones quedaron como NC-019.1 a 019.11 y ADR-0024) · Escribió: `doc-writer-arquitectura` (Sonnet): spec, plan, tasks, quickstart, ADR-0024, notas de cruce en 006 FR-003, 016 y 018 FR-002, `supersede.md`, ROADMAP, ESTADO-VIGENTE e IDEAS I-010
+- Qué se hizo: 019 (24 FR, 7 SC, 11 NC, 33 tareas). Check opcional en el paso de mapeo para emparejar tablas y columnas de origen con las de un destino que ya existe; Etapa 12 en orden 018 → 019 → 016 → 017.
+- Comandos (salida real, fuera del contenedor `dev`): `bash scripts/dev/check-speckit.sh` → «Spec-kit 1.5.1 instalado y adaptado a documentation/specs/», salida 0; `python3 scripts/dev/check-lessons.py` → «8 lección(es) en CLAUDE.md, formato y límites correctos», salida 0.
+- Pendiente: `make verify` en Docker (solo cambió documentación, L-001); respuesta de Gerardo a la regla de tipos (NC-019.3); ratificar ADR-0024 y las 11 NC; enmiendas a 006, 007 y 008 que pide la tarea T003 de 019 (ver «Contradicciones encontradas» de su `spec.md`).
+
+### 2026-12-19 · Reauditoría de la spec: 49 hallazgos corregidos (ADR-0025, constitución 1.10.1)
+- Etapa: 0 (especificación)
+- Pedido: Gerardo aprobó arreglar los 49 hallazgos de la reauditoría (Claude Doc «Reauditoría de la spec de DBMigrator por niveles») con la opción recomendada de cada uno.
+- Agente: principal (Opus) para el reparto, `scripts/dev/verify.sh`, `scripts/dev/check-frozen.sh`, `documentation/frozen-files.sha256` y registros · Documentó: `doc-writer-arquitectura` (tres grupos: integridad 002/004/006–009/011/013/014 y `supersede.md`; features 016–019, ADR-0020 a 0024, ROADMAP y ESTADO-VIGENTE; constitución 1.10.1, ADR-0023 y 0025, 001/003/005/010/012/015, `CLAUDE.md`, skills y plantillas) y `doc-writer` (cabos sueltos).
+- Código: `verify.sh` corre Gradle solo en la raíz de cada build (hallazgo 32) y suma el control de archivos congelados (hallazgo 12).
+- Tareas: 015 T009 y T019 marcadas hechas (los agentes `test-breaker`, `doc-writer` y `doc-writer-arquitectura` existen con su modelo); T007 queda parcial; 019 T003 hecha (NC-006.7, NC-007.17, NC-008.8).
+- Comandos (salida real, fuera del contenedor `dev`):
+  - `bash scripts/dev/check-frozen.sh` · salida 0 · `Archivos congelados intactos: 51`
+  - `bash scripts/dev/check-speckit.sh` · salida 0
+  - `python3 scripts/dev/check-lessons.py CLAUDE.md` · salida 0 · `check-lessons: 8 lección(es) en CLAUDE.md, formato y límites correctos`
+  - `bash -n scripts/dev/verify.sh` · salida 0; `run_gradle_roots` probado con un build de raíz y un subproyecto: corre solo `./a/jvm`, y sin builds avisa «omitido».
+- `make verify`: no corre en este entorno (sin Docker). shellcheck no está instalado acá: pendiente en la PC de Gerardo o en CI.
+- Pendiente: ratificar las 29 NC nuevas; confirmar el código 130 de la CLI (NC-016.10); medir 011 T035 (GODEBUG con Go 1.27.5).
+
+### 2026-12-21 · Tercera auditoría de la spec: 64 hallazgos corregidos (ADR-0027)
+- Etapa: 0 (especificación)
+- Pedido: Gerardo pidió revisar las specs, clasificar errores e inconsistencias por nivel y aplicar los fix con la opción recomendada.
+- Agente: principal (Opus) para la auditoría (tres revisores en paralelo, solo lectura), el reparto, el `Makefile` y los registros · Documentó: `doc-writer-arquitectura` (cuatro grupos: 001–005/011/014; 006–010/012 y `CANONICAL_ENCODING.md`; 013/015–019 y ADR-0024/0026; ROADMAP, `supersede.md`, ADR-0027, DECISIONS, REVISION, ESTADO-VIGENTE).
+- Hallazgos: 0 N0, 11 N1, 33 N2, 20 N3 (lista en ADR-0027). NC nuevas: NC-001.14, NC-005.5, NC-007.19; 12 NC ajustadas. Tareas nuevas: 003 T023, 007 T041, 011 T036, 014 T023.
+- Código: `Makefile` suma `test-tla` como target pendiente (`pending.sh`, 015 T034).
+- Comandos (salida real, fuera del contenedor `dev`):
+  - `bash scripts/dev/check-frozen.sh` · salida 0 · `Archivos congelados intactos: 51`
+  - `bash scripts/dev/check-speckit.sh` · salida 0 · `check-speckit: Spec-kit 1.5.1 instalado y adaptado a documentation/specs/`
+  - `python3 scripts/dev/check-lessons.py` · salida 0 · `check-lessons: 8 lección(es) en CLAUDE.md, formato y límites correctos`
+  - `DBM_IN_CONTAINER=1 make test-tla` · salida 2 · `make test-tla todavía no está habilitado: lo habilita 015 T034 (...)` (fallo intencional del stub)
+- `make verify`: no corre en este entorno (sin Docker: `failed to connect to the docker API`). Pendiente en la PC de Gerardo o en CI.
+- Pendiente: ratificar NC-001.14, NC-005.5, NC-007.19 y los ajustes; confirmar `Ctrl+Shift+F12` (parada) y `Shift+F1` (lista de atajos).
+
+### 2026-12-26 · 015 FR-044/T035 · Equipo de agentes: orquestador Fable 5.1 y expertos Opus 5.5 (parcial)
+- Etapa: 0 (especificación y configuración de agentes; sin código de producto)
+- Pedido: Gerardo pidió que un orquestador Fable 5.1 reparta las tareas, pruebe, revise, devuelva los hallazgos y junte el código, y que cada agente sea experto en algo con Opus 5.5.
+- Agente: principal (Opus) para `.claude/agents/` (`orchestrator`, ocho `expert-*`, modelos de `test-breaker` y `code-reviewer`), `.gitignore`, `scripts/dev/verify.sh` y registros · Documentó: `doc-writer-arquitectura` (Sonnet): constitución 1.11.0 (Art. XX), 015 FR-044, SC-014, NC-015.2 a 015.5, T035, plan, quickstart, lista de revisión, ADR-0028, `CLAUDE.md`, `supersede.md`, ROADMAP, ESTADO-VIGENTE y plantilla de PR · Rompió: no aplica (sin código)
+- Verificado contra la documentación oficial de subagentes de Claude Code (code.claude.com/docs/en/sub-agents): `model:` acepta IDs completos; `Agent(tipo, ...)` solo restringe en la sesión principal (`claude --agent`); si el modelo fijado no está disponible, Claude Code usa otro.
+- Comandos: ver la sección de salida real abajo.
+- Pendiente: T035 (prueba real del ciclo con la primera tarea de producto de la Etapa 1, sección en `onboarding.md`); ratificar NC-015.2 a 015.5; `.claude/settings.json` no permite todavía `Task(expert-*)` ni `Task(orchestrator)` (lo decide Gerardo); `make verify` en Docker.
