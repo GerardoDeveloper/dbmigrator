@@ -16,7 +16,9 @@ Agregar las políticas y controles de producción de §22 (clasificación de ent
 
 | Principio | Estado |
 |---|---|
-| VII. Operación segura sobre producción | ✅ NC-009.1 y NC-009.2 (resueltas) |
+| Constitución 1.10.1 | ✅ Se verifica contra la versión 1.10.1 (reauditoría 2026-12-19, hallazgo 36) |
+| II. Capas y módulos genéricos (`lib`) | ✅ Las políticas (`MaintenanceWindowPolicy`, parada de emergencia) dependen del dominio y quedan en `application/policies/`. La evaluación genérica de ventanas horarias con zona IANA (sin conocer corridas ni motores) puede ir en `lib/` y la política la compone con el reloj inyectado |
+| VII. Operación segura sobre producción | ✅ NC-009.1, NC-009.2 y NC-009.7 (resueltas; NC-009.7: `CommitState`, motores `none`, sin reanudación automática de estados inciertos) |
 | VI. Trazabilidad | ✅ |
 | XVIII. Patrones de diseño (1.8.1) | ✅ Strategy para el rollback por estrategia de migración y para la política de la parada de emergencia; la lista de verificación previa al corte puede ser una cadena de controles si crece. Si una sola variante alcanza, no se aplica ningún patrón |
 | XIX. SDD/ODD (1.8.1) | ✅ Se construye por SDD; un cambio en el comportamiento de la parada de emergencia (NC-009.1) cambia el comportamiento esperado y va por SDD |

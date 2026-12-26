@@ -30,10 +30,10 @@ Opción 2. El Art. II suma una viñeta *(aclaración 1.10.0)* y la matriz de dep
 | Java | `src/backend/drivers/jvm/lib/<módulo>/` | Subproyecto Gradle con `module-info.java` que exporta solo su API |
 | Rust | `src/backend/shell/crates/<módulo>/` | Crate del *workspace* |
 
-**Qué entra**: todo módulo que puede escribirse sin conocer el dominio de la migración (motores, planes, corridas, tablas). Ejemplos orientativos: codificador y decodificador de tramas del protocolo enmarcado, *pipeline* con *backpressure* y colas acotadas, limitador por *token bucket* (base del Load Governor), utilidades de cancelación (`AbortSignal`, `context.Context`), redacción de secretos en logs, generador de UUID v7 con reloj inyectado, `Result<T,E>`, supervisor de procesos hijos (Rust) y maquetación de tablas del PDF (Rust).
+**Qué entra**: todo módulo que puede escribirse sin conocer el dominio de la migración (motores, planes, corridas, tablas). Ejemplos orientativos: codificador y decodificador de tramas del protocolo enmarcado, *pipeline* con *backpressure* y colas acotadas, limitador por *token bucket* (base del Load Governor), utilidades de cancelación (`AbortSignal`, `context.Context`), redacción de secretos en logs (`lib/redaction`), generador de UUID v7 con reloj inyectado (`lib/uuid`), la parte genérica del *pipeline* y del limitador (`lib/pipeline`, `lib/rate-limit`), supervisor de procesos hijos (Rust) y maquetación de tablas del PDF (Rust).
 
 **Reglas de un módulo genérico**
-- No importa ninguna capa de la app (`domain`, `application`, `infrastructure`, `plugins`, `engine-host`, `main`, `shared`, paquetes internos del sidecar, crates de la app ni Tauri) y no nombra motores. Un Adapter de una tecnología concreta (Tauri, driver, almacén de claves) vive en la capa de la app que lo usa (`infrastructure` en TypeScript, el shell en Rust), nunca en `lib`.
+- No importa ninguna capa de la app (`domain`, `application`, `infrastructure`, `plugins`, `engine-host`, `main`, `shared`, paquetes internos del sidecar, crates de la app ni Tauri) y no nombra motores. Un Adapter de una tecnología concreta (Tauri, driver, almacén de claves) vive donde corre esa tecnología, nunca en `lib` (ver adenda 1.10.1).
 - Recibe todo lo variable por parámetros, interfaces o *traits* e inyección (reloj, logger, límites). Sin estado global.
 - API pública chica, estable y documentada.
 - Se extiende por composición (Strategy, opciones) sin modificarse (Open/Closed).
@@ -73,8 +73,15 @@ flowchart LR
 - Riesgo: extraer a `lib` antes de tiempo. La regla manda extraer solo lo que hoy existe y se puede escribir sin el dominio, no lo que quizá haga falta.
 
 ## Aclaraciones
-- **Adapter en `lib`**: un módulo de `lib` nunca importa Tauri ni otra tecnología de la app; un Adapter de una tecnología concreta vive en la capa de la app que lo usa (`infrastructure` en TypeScript, el shell en Rust), no en `lib`.
+- **Adapter en `lib`**: un módulo de `lib` nunca importa Tauri ni otra tecnología de la app; un Adapter de una tecnología concreta vive donde corre esa tecnología, no en `lib` (ver adenda).
 - **`shared` en `lib`**: `lib` no importa `src/backend/shared/` (TypeScript), porque `shared` lleva los contratos de la app.
+
+## Adenda 1.10.1 (reauditoría 2026-12-19, ADR-0025)
+Aclara cuatro puntos sin cambiar la decisión. Decisor: Gerardo («arreglá los 49 con la opción recomendada»).
+- **Quién importa `lib`** (hallazgo 33): la pueden importar `application`, `infrastructure`, `plugins`, `engine-host` y `main`; no `domain`, `renderer` ni `shared`. `lib` no importa nada de la app.
+- **`Result<T,E>` no es de `lib`** (hallazgo 9): queda en `shared` (001 T010), porque el `renderer` también lo ve y `renderer` no importa `lib`. Un módulo de `lib` expone errores con tipos propios y la capa que lo usa los traduce a `Result`. El UUID v7 se genera en `lib/uuid`; el value object del dominio solo valida el formato y la generación entra por el puerto `IdGenerator` (implementado en `infrastructure` con `lib/uuid`). La redacción de secretos es `lib/redaction`, usada por `infrastructure/logging`. El *pipeline* y el limitador se parten: lo genérico en `lib/pipeline` y `lib/rate-limit`; `application/pipeline` (007) los compone.
+- **Dónde vive un Adapter** (hallazgo 30): donde corre la tecnología. La API de Tauri solo en el `renderer` (`tauri-bridge`) y en el shell Rust. `core` habla con el shell por la tubería enmarcada mediante un puerto `ShellChannel` implementado en `infrastructure`; `core` no importa Tauri.
+- **Crates de Rust** (hallazgo 31): los crates propios de la app van en `src/backend/shell/app-crates/<crate>/`; `shell/crates/` queda solo para módulos genéricos y es lo único que controla 015 T033(d).
 
 ## Condición de revisión
 Revisar este ADR si las reglas de dependencia dan falsos positivos sobre módulos legítimos, si `code-reviewer` detecta generalización especulativa recurrente, si aparece un módulo que los cuatro lenguajes necesitan con el mismo contrato (y convenga generarlo desde un esquema común) o si una enmienda posterior cambia el Art. II o el Art. XIII.

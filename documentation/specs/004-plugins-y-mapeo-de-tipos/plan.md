@@ -10,7 +10,7 @@ Definir el contrato `DialectPlugin` (+ manifest/capabilities), el registro de pl
 ## Contexto técnico
 
 **Lenguaje**: TypeScript estricto
-**Dependencias**: drivers por motor según la matriz de `documentation/specs/011-drivers-nativos-go-rust/asignacion-de-lenguajes.md`: TS (`pg`, `mysql2`, `oracledb` Thin, `better-sqlite3`), Go (`go-mssqldb`, `go-hdb`, Firebird) y Java (JDBC de Db2/Informix, SAP ASE, Teradata, `ojdbc8`, UCanAccess, Apache POI); MongoDB en v2. Versiones por fijar en la Etapa 0 de `documentation/ROADMAP.md`
+**Dependencias**: drivers por motor según la matriz de `documentation/specs/011-drivers-nativos-go-rust/asignacion-de-lenguajes.md`: TS (`pg`, `mysql2`, `oracledb` Thin, `better-sqlite3`), Go (`go-mssqldb`, `go-hdb`, Firebird) y Java (JDBC de Db2/Informix, SAP ASE, Teradata, `ojdbc8`, UCanAccess, Apache POI); MongoDB en la Etapa 10 (Go, ADR-0012). Versiones por fijar en la Etapa 0 de `documentation/ROADMAP.md`
 **Pruebas**: contract tests (PG y SQLite en PR; resto en integración/nightly), property-based sobre mapeo y codificación
 **Restricciones**: ningún driver ni nombre de motor fuera de `src/backend/plugins`
 
@@ -18,7 +18,8 @@ Definir el contrato `DialectPlugin` (+ manifest/capabilities), el registro de pl
 
 | Principio | Estado |
 |---|---|
-| II. Plugins/Open-Closed | ✅ (NC-004.1 amplía el contrato) |
+| Constitución 1.10.1 | ✅ Se verifica contra la versión 1.10.1 (reauditoría 2026-12-19, hallazgo 36) |
+| II. Plugins/Open-Closed y módulos genéricos (`lib`) | ✅ (NC-004.1 y NC-004.11 amplían el contrato). Un plugin puede importar `lib` (por ejemplo, para el quoting genérico o el *token bucket*), pero `lib` no conoce motores ni `DialectPlugin` |
 | III. Integridad numérica/temporal | ✅ NC-004.4 resuelta: nanosegundos y sin `nchar`/`nvarchar` canónicos (ver `spec.md` y `supersede.md`) |
 | VIII. Pruebas primero | ✅ |
 | XVIII. Patrones de diseño (1.8.1) | ✅ Strategy en el corazón de la feature: un plugin de dialecto y un mapeo de tipos por motor, elegidos por registro o *capabilities*, con la misma suite de *contract tests*. Prohibida la Factory con `switch` por motor |

@@ -11,10 +11,11 @@ Primero se **verifica** (spikes de TLS y de empaquetado), luego se define el pro
 **Lenguajes**: TypeScript estricto (host, plugins, conformidad); Go 1.27.x (la versión exacta se fija en `src/backend/drivers/go/go.mod` y su directiva `toolchain` durante la Etapa 0, tarea T003); Java 25 para el sidecar de la feature 014. Rust solo en el shell y el PDF (Art. XII, NC-014.5), nunca en drivers.
 **Protocolo**: Protobuf sobre `stdio` con prefijo de longitud (NC-011.4, resuelta; se confirma con el spike T006).
 **Pruebas**: conformidad caja negra, unitarias por lenguaje, doctests, integración Docker contra versiones legacy (VM para SQL Server 2008).
-**Plataformas**: Windows 10 1809+/11/Server y Linux glibc ≥ 2.28, x64 y ARM64.
+**Plataformas**: Windows 10 1809+/11/Server y Linux con WebKitGTK 4.1 (Ubuntu 22.04/24.04, Debian 12/13, Fedora vigente; NC-012.1), x64 y ARM64.
 **Restricciones**: Art. III (fidelidad), IV (memoria O(1)), V (secretos), IX (clean code + documentación), X (alcance exacto).
 
-## Verificación de la constitución (v1.10.0)
+## Verificación de la constitución (v1.10.1)
+Se verifica contra la versión 1.10.1 (reauditoría 2026-12-19, hallazgo 36); verifican Art. II (`lib`) y Art. XVIII abajo. El protocolo suma el lote, el ledger y `CommitState` (NC-011.7), sin lógica de negocio en el sidecar.
 - Art. II (1.10.0, módulos genéricos y agnósticos, ADR-0023): lo que el sidecar Go puede escribir sin conocer el dominio (tramas del protocolo, colas con *backpressure*, cancelación con `context.Context`, redacción de secretos) va en `src/backend/drivers/go/internal/lib/<módulo>/`, sin importar otros paquetes internos del sidecar; lo controla `depguard` (015 T033). ✔
 - Art. II: el corte control/data plane conserva la matriz §4.2 con la arista nueva `DriverTransport` (NC-011.3, resuelta). ✔
 - Art. V: secretos solo en `Connect`; limitación de borrado de memoria documentada. ✔

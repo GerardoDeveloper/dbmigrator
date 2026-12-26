@@ -16,7 +16,7 @@ La regla de fondo: la CLI y el programador son **otra puerta** a los mismos caso
 | Pieza | Capa y carpeta | Lenguaje |
 |---|---|---|
 | `dbmigrator-cli` (parseo, terminal sin eco, `--password-fd`, códigos de salida, señales, bloqueo de instancia) | crate nuevo del *workspace* de `src/backend/shell/` | Rust |
-| Almacén de claves, lanzar y supervisar `core`, manifiesto de integridad | *crates* compartidos del shell (se extraen si hoy están dentro del binario de la app; ver spike S1) | Rust |
+| Almacén de claves, lanzar y supervisar `core`, manifiesto de integridad | *crates* propios de la app en `src/backend/shell/app-crates/<crate>/` (se extraen si hoy están dentro del binario de la app; ver spike S1). `shell/crates/` queda para módulos genéricos (Art. II 1.10.1) | Rust |
 | Pedido al SO de no suspender el equipo | `src/backend/shell/` | Rust |
 | Aprobación (crear, firmar, validar, consumir) | `src/backend/application/` + `domain/` | TS |
 | Programación (estado, tolerancia, revalidación) y mapeo de estado a código de salida | `src/backend/application/` + `domain/` | TS |
@@ -27,7 +27,8 @@ La regla de fondo: la CLI y el programador son **otra puerta** a los mismos caso
 
 - **Puertos nuevos** (`application/ports`, propuestos): `Clock` (reloj inyectable, para pruebas), `ApprovalSigner` (firma y verificación HMAC con una clave del vault), `ApprovalStore` (consumo atómico), `ScheduleStore`, `TemplateRepository`, `InstanceLock`, `SleepInhibitor` (implementado por el shell).
 - **Canales IPC nuevos** (propuestos, validados con Zod en cada handler como los de 006/007): `approval:create`, `approval:verify`, `schedule:create`, `schedule:list`, `schedule:cancel`, `schedule:export-os` (devuelve texto, no registra), `template:export`, `template:import`, `template:instantiate`, `template:list`, `template:delete`. La CLI usa el mismo protocolo de `core`: no hay un protocolo paralelo.
-- **Estados nuevos** en 007: `scheduled`, `missed`, más el motivo `SCHEDULE_INVALIDATED`. La cruz con 007 es una nota, no una reescritura.
+- **Estados nuevos** en 007: `scheduled`, `missed` y `SCHEDULE_INVALIDATED` (los tres son estados, FR-017; `cancelled` ya existe). La cruz con 007 es una nota, no una reescritura.
+- **Integraciones movidas a esta feature** (NC-016.15): `compare` y `estimate` de 018 y los pares de 019 en plantillas y CLI (T065 a T069). Orden de la Etapa 12: 018 → 019 → 016 → 017.
 - **Reutiliza**: preflight y `previewHash` (006/007), huella de esquema (007 FR-015), bloqueo del destino (007 FR-014), ventanas (009 FR-008), checklist (009 FR-010), confirmación tipada (NC-003.1), traza con HMAC (002), exportación de perfiles sin secretos (003 FR-012), ledger de lotes (NC-007.12).
 
 ## Arquitectura
@@ -53,14 +54,16 @@ dbmigrator-cli (Rust, sin WebView)        App Tauri (WebView + shell)
                       engine / drivers Go y Java (sin cambios)
 ```
 
-Estados de un Run programado (State; ver Constitution Check):
+Estados de un Run programado (State; ver «Verificación de la constitución»):
 
 ```
 confirmed → scheduled → preflight → …(007)
               │  ├→ cancelled   (la persona lo cancela)
               │  ├→ missed      (pasó la tolerancia)
-              │  └→ SCHEDULE_INVALIDATED (cambió previewHash, esquema o aprobación)
+              │  └→ SCHEDULE_INVALIDATED (estado: cambió previewHash, esquema o aprobación)
 ```
+
+Ninguna de estas reanudaciones ni la programación toca un Run en `commit_uncertain`, `recovery_required` o `manual_intervention_required` (NC-016.14).
 
 Flujo de la aprobación desatendida:
 
@@ -70,9 +73,12 @@ CLI/Programador: run start --approval → core valida (firma, validez, perfil, p
                  → consume (atómico, con runId) → preflight → Run
 ```
 
-## Constitution Check
+## Verificación de la constitución
+Versión de referencia: constitución **1.10.1**. Se verifican el Art. II (módulos genéricos en `lib`) y el Art. XVIII (patrones).
+
 | Artículo | Estado | Nota |
 |---|---|---|
+| II (1.10.x). Módulos genéricos y capas | ✅ | Los *crates* propios de la app van en `shell/app-crates/`, no en `shell/crates/`. Lo genérico que surja (por ejemplo, un parser de recurrencia o un generador de texto de planificador sin dominio) va en la `lib` de su lenguaje, sin importar capas; el reloj se inyecta |
 | I–II. Integridad y origen solo lectura | ✅ | Ninguna parte de esta feature lee ni escribe datos: solo orquesta casos de uso existentes. El origen sigue de solo lectura |
 | IV. Memoria O(1) | ✅ | Plantillas y aprobaciones se leen con tope de tamaño y de profundidad; no se carga ningún dato migrado |
 | V. Seguridad por defecto | ✅ con excepción de forma | Sin secretos en `argv`, entorno, logs, trazas ni reportes; el shell solo pasa bytes opacos de la contraseña (NC-012.9). La aprobación **adelanta** la confirmación tipada: ver «Contradicciones» de la spec |
@@ -89,7 +95,7 @@ CLI/Programador: run start --approval → core valida (firma, validez, perfil, p
 ## Riesgos
 - **R-1**: Que `dbmigrator-cli` arrastre WebKitGTK por una dependencia transitiva de los *crates* del shell. Mitigación: spike S1 en la Etapa 0, con `ldd` en un contenedor limpio; si falla, extraer un *crate* sin la UI.
 - **R-2**: Un servidor sin *secret service* obliga a la contraseña maestra en cada corrida. Mitigación: `--password-fd` y la terminal; no se guarda la contraseña (NC-016.9).
-- **R-3**: Un archivo de aprobación robado antes de usarse. Mitigación: uso único, validez corta, atado a plan, destino y `previewHash`; se firma con una clave del vault que el atacante no tiene. No hay defensa contra quien ya tiene el vault desbloqueado.
+- **R-3**: Un archivo de aprobación robado antes de usarse. Mitigación: uso único, validez corta, atado a plan, destino y `previewHash`; se firma con una clave del vault que el atacante no tiene; crearla exige terminal interactiva, el identificador del destino y la contraseña maestra tipeada (NC-016.13). Riesgo residual: quien tiene la contraseña maestra y simula una terminal puede aprobar (ADR-0020).
 - **R-4**: Relojes y husos: horario de verano, reloj desfasado. Mitigación: instante UTC más zona IANA, reloj inyectable, pruebas con horas inexistentes y repetidas.
 - **R-5**: Que los códigos de salida se vuelvan un contrato que no se puede cambiar. Es intencional: se prueban todos (SC-002) y un cambio sube `cliOutputSchemaVersion`.
 - **R-6**: Una plantilla maliciosa (SQL interpolado, secretos, JSON gigante). Mitigación: importación como entrada no confiable y corpus adversarial (SC-007).

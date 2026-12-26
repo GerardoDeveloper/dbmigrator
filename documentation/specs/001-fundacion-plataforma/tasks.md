@@ -17,22 +17,22 @@ description: "Lista de tareas de la feature 001 — Fundación de la plataforma"
 ## Fase 1: Preparación (infraestructura compartida)
 
 - [ ] T001 Inicializar el proyecto con la estructura de §5 (`src/…`, `src/backend/shell/`, `tests/…`, `documentation/…`, `scripts/…`, `docker/…`) en la raíz del repositorio *(shell y renderer: tareas de la feature 012)*
-- [ ] T002 [P] Crear `.nvmrc`, `.node-version`, `engines`, `.gitattributes` (`* text=auto eol=lf`) y fijar versiones exactas en `package.json` (NC-001.1 y NC-001.4 resueltas: Node 24.21.0, TypeScript 6.0.x)
-- [ ] T003 [P] Configurar `tsconfig.node.json` y `tsconfig.web.json` con las opciones estrictas y alias de §5.2
+- [ ] T002 [P] Crear `.nvmrc`, `.node-version`, `engines`, `.gitattributes` (ya existe: la tarea solo verifica que cubre `* text=auto eol=lf` y no lo reescribe; reauditoría 2026-12-19, hallazgo 45) y fijar versiones exactas en `package.json` (NC-001.1 y NC-001.4 resueltas: Node 24.21.0, TypeScript 6.0.x)
+- [ ] T003 [P] Configurar `tsconfig.node.json` y `tsconfig.web.json` con las opciones estrictas y alias de §5.2, que incluyen `@lib/*` para `src/backend/lib/*` (1.10.1, hallazgo 33)
 - [ ] T004 [P] Configurar ESLint flat config (`typescript-eslint` strict-type-checked, `sonarjs` (complejidad cognitiva ≤ 15), `complexity 10`, `max-depth 3`, `max-params 3`, `max-lines-per-function 40`, `max-lines 300`), Prettier, Husky y lint-staged (`eslint.config.js`)
 - [ ] T005 [P] Configurar `.dependency-cruiser.cjs` con la matriz de §4.2 y prohibición de ciclos
 - [ ] T006 [P] Configurar `vitest.config.ts` (proyectos `unit`, `native`, `contract`, `integration`, `chaos`, `bench`), `stryker.config.mjs`, `playwright.config.ts`, `knip.json`
-- [ ] T007 [P] Crear `scripts/check-forbidden.ts` (TODO, FIXME, `.only`, `.skip`, `console.log`, `@ts-ignore`, `eslint-disable` sin justificación, nombres de motores fuera de `src/backend/plugins`) y `scripts/test-inventory.ts` (con `ts-morph`; genera `documentation/TEST_MATRIX.md`)
-- [ ] T008 [P] Crear los scripts de `package.json` de §5.1 y `docker/docker-compose.test.yml` con *healthchecks*
-- [ ] T009 [P] Crear `documentation/` (`arquitectura.md` con diagramas C4 —nombre de 015 FR-023—, DECISIONS.md, PROGRESS.md, SECURITY.md, IDEAS.md) y mantener `CLAUDE.md` alineado con la constitución y con `documentation/ESTADO-VIGENTE.md` (ya existe; no se copia de nuevo). **Salida**: `check:docs` pasa (existen los archivos y `CLAUDE.md` enlaza la constitución) y el cotejo de `CLAUDE.md` contra `documentation/ESTADO-VIGENTE.md` queda registrado en `documentation/PROGRESS.md`
+- [ ] T007 [P] Crear `scripts/check-forbidden.ts` (TODO, FIXME, `.only`, `.skip`, `console.log`, `@ts-ignore`, `eslint-disable` sin justificación, nombres de motores fuera de `src/backend/plugins` y `src/backend/drivers`; los nombres de motores se permiten en `src/backend/plugins/**` y `src/backend/drivers/**`) y que un directorio de driver `src/backend/drivers/<lenguaje>/<motor>/` exija `documentation/adr/drivers/<motor>.md` (reauditoría 2026-12-19, hallazgo 34; 015 T033(e) se alinea) y `scripts/test-inventory.ts` (con `ts-morph`; genera `documentation/TEST_MATRIX.md`)
+- [ ] T008 [P] Crear los scripts de `package.json` de §5.1 y `docker/compose.yaml` (reemplaza a `docker/docker-compose.test.yml`; `supersede.md`) con *healthchecks*
+- [ ] T009 [P] Crear `documentation/` (DECISIONS.md, PROGRESS.md, IDEAS.md y los **esqueletos** de `arquitectura.md` —nombre de 015 FR-023—, `SECURITY.md` y `TEST_MATRIX.md`: título y secciones vacías, que otras tareas completan; reauditoría 2026-12-19, hallazgos 43 y 45) y mantener `CLAUDE.md` alineado con la constitución y con `documentation/ESTADO-VIGENTE.md` (ya existe; no se copia de nuevo). **Salida**: `check:docs` pasa (existen los archivos y `CLAUDE.md` enlaza la constitución) y el cotejo de `CLAUDE.md` contra `documentation/ESTADO-VIGENTE.md` queda registrado en `documentation/PROGRESS.md`. **Dueños de los esqueletos**: 015 T017 completa `SECURITY.md`; 015 T020 completa `arquitectura.md`; 001 T052 completa `TEST_MATRIX.md`; la salida de 004 T015 va en una fila de `TEST_MATRIX.md`
 
 ---
 
 ## Fase 2: Fundacional (bloquea todas las historias)
 
-- [ ] T010 [P] Implementar `src/backend/shared/result.ts` (`Result<T,E>`, `ok()`, `err()`) con tests (AC-F0-*)
-- [ ] T011 [P] Definir puertos `Clock`, `IdGenerator`, `Logger` en `src/backend/application/ports/` y adaptadores en `src/backend/infrastructure/` (+ `FakeClock`, `SequentialIdGenerator`)
-- [ ] T012 [P] Implementar identificadores tipados y UUID v7 (`src/backend/domain/value-objects/`, §6.1)
+- [ ] T010 [P] Implementar `src/backend/shared/result.ts` (`Result<T,E>`, `ok()`, `err()`) con tests (AC-F0-*). `Result` vive en `shared` y no en `lib`: el renderer también lo ve (1.10.1, hallazgo 9)
+- [ ] T011 [P] Definir puertos `Clock`, `IdGenerator`, `Logger` en `src/backend/application/ports/` y adaptadores en `src/backend/infrastructure/` (+ `FakeClock`, `SequentialIdGenerator`). El `IdGenerator` de `infrastructure` se implementa con `src/backend/lib/uuid/` (generador de UUID v7 con reloj inyectado)
+- [ ] T012 [P] Implementar identificadores tipados (`src/backend/domain/value-objects/`, §6.1): el value object solo valida el formato UUID v7; la generación entra por el puerto `IdGenerator` de T011 (hallazgo 9)
 - [ ] T013 Definir `RUN_STATUSES`, `TERMINAL_STATUSES` en `src/backend/domain/run/RunStatus.ts` (fuente única, §6.3) *(depende de NC-007.1)*
 - [ ] T014 Crear el tema Angular Material/CDK con tokens de §27.2 (`src/frontend/app/theme.ts` es **propiedad de 010 T004**: acá solo se consume, no se crea dos veces), recursos i18n en `src/frontend/i18n/` (mecanismo: NC-010.4), layout base de §27.3 y manejador de errores global del renderer en `src/frontend/app/`
 - [ ] T015 Crear `src/backend/main/composition-root.ts` y `src/backend/engine-host/composition-root.ts` (DI manual)
@@ -68,7 +68,7 @@ description: "Lista de tareas de la feature 001 — Fundación de la plataforma"
 - [ ] T024 [P] [US2] Test de contrato de protocolo: mensajes inválidos/versión desconocida rechazados, `tests/unit/engine-host/protocol.test.ts`
 
 ### Implementación
-- [ ] T025 [US2] Implementar `src/backend/engine-host/protocol.ts` (mensajes Zod versionados, §12.2) y `src/backend/main/supervisor/EngineSupervisor.ts` (lanzar, heartbeat a 2 s, 30 s sin latido = colgado, máx. 3 reinicios en 30 min; §15.4)
+- [ ] T025 [US2] Implementar `src/backend/engine-host/protocol.ts` (mensajes Zod versionados, §12.2) y `src/backend/main/supervisor/EngineSupervisor.ts` (lanzar, heartbeat a 2 s, 30 s sin latido = colgado, máx. 3 reinicios en 30 min; §15.4). Si al reiniciar hay lotes en `sent_unacked` o sin `CommitState` final, el Run pasa a `commit_uncertain` y no se reanuda automáticamente (NC-001.14, NC-007.14, NC-011.7); test primero con el `COMMIT` en vuelo
 - [ ] T026 [US2] Resincronizar la UI cuando el WebView se cierra o se cuelga: el shell (`src/backend/shell/`, supervisión de 012 FR-001/T005) recrea la ventana y `core` reenvía el último *snapshot* del Run por el relay (`src/backend/main/ipc/`). Prueba: E2E que mata el WebView y verifica que el Run en curso no se interrumpe (SC-006)
 - [ ] T027 [US2] Implementar escritor único y `Ack` crítico (stub de `TraceWriter` hasta la feature 002) en `src/backend/main/` *(depende de 002)*
 
@@ -117,7 +117,7 @@ description: "Lista de tareas de la feature 001 — Fundación de la plataforma"
 ## Fase 9: Historia 7 — Logging (P3)
 
 - [ ] T045 [P] [US7] Test: redacción de `password|secret|token|connectionString|*.password` en `tests/unit/infrastructure/logging/redact.test.ts`
-- [ ] T046 [US7] Implementar `src/backend/infrastructure/logging/` (pino, rotación 10 MB/diaria, un archivo por proceso y por Run, canal de logs del renderer con límite de tasa)
+- [ ] T046 [US7] Implementar `src/backend/infrastructure/logging/`, que usa `src/backend/lib/redaction/` para la redacción de secretos (hallazgo 9) (pino, rotación 10 MB/diaria, un archivo por proceso y por Run, canal de logs del renderer con límite de tasa)
 
 ---
 
@@ -130,7 +130,7 @@ Las tareas T047–T052 son la campaña final de la Etapa 11 de `documentation/RO
 - [ ] T049 *(Etapa 11)* Ejecutar Stryker sobre todo `src/` y matar mutantes sobrevivientes hasta cumplir §16.8 (AC-F15-2)
 - [ ] T050 *(Etapa 11)* Ejecutar integración (matriz de pares), contract, caos y E2E (§16.6) en Linux y Windows; ejecutar bench de volumen y comparar con línea base
 - [ ] T051 *(Etapa 11)* Corregir defectos **en el código** (nunca ajustando tests) con un test de regresión por defecto. **Salida**: cada defecto de T047–T050 tiene su test de regresión nombrado en `documentation/PROGRESS.md`; el diff de la etapa no modifica, saltea ni borra ningún test existente (`check:forbidden` y revisión de `code-reviewer`); `make verify` en verde
-- [ ] T052 *(Etapa 11)* Validar `quickstart.md` de las 15 features y completar `documentation/TEST_MATRIX.md` sin huecos (AC-F15-3: 0 tests saltados)
+- [ ] T052 *(Etapa 11)* Validar `quickstart.md` de las 19 features y completar `documentation/TEST_MATRIX.md` sin huecos (AC-F15-3: 0 tests saltados)
 - [ ] T055 *(Etapa 11)* Matriz completa origen × destino de **todos** los motores (núcleo, nube, Java, Go, formatos de escritorio y MongoDB) en el perfil `test-hardened`, con integridad L1/L2 en cada par. **Salida**: `documentation/TEST_MATRIX.md` lista cada par con resultado; 0 pares sin ejecutar o saltados; los pares que no corren en Docker salen del workflow `nightly` en runners propios (`documentation/docker-excepciones.md`) y su salida real queda en `documentation/PROGRESS.md`
 - [ ] T056 *(Etapa 11)* Pruebas de carga contra los objetivos de NC-007.9 en el **hardware de referencia**, incluyendo preparar y documentar el *runner* de referencia (especificación, aprovisionamiento y versión fijada; lo adquiere una persona, ver ROADMAP Etapa 0). Reutiliza los *benchmarks* de 007 T027. **Salida**: informe en `documentation/PERFORMANCE.md` con filas/s, CPU y memoria pico por escenario contra cada objetivo de NC-007.9 y contra la línea base; ningún objetivo incumplido sin ADR
 - [ ] T057 *(Etapa 11)* Revisión final de OWASP ASVS 5.0 nivel 2 según `documentation/SECURITY.md`, con evidencia por requisito aplicable. El pentest externo lo contrata **una persona**; el agente solo prepara el alcance y corrige hallazgos. **Salida**: tabla ASVS completa en `documentation/SECURITY.md` (requisito, control, prueba); cero hallazgos críticos o altos abiertos; los del pentest quedan registrados al recibirse
@@ -147,7 +147,7 @@ Las tareas T047–T052 son la campaña final de la Etapa 11 de `documentation/RO
 
 - Preparación (Fase 1) → Fundacional (Fase 2) → historias en orden de prioridad (US1, US2, US3 → US4, US5 → US6, US7) → Cierre.
 - US2 depende parcialmente de la feature 002 (TraceStore) para el `Ack` real; usar un doble hasta entonces.
-- La campaña final (T047–T052 y T055–T058, Etapa 11) solo se ejecuta cuando todas las features 001–015 estén completas (ROADMAP: las Etapas 6, 7 y 10 la preceden).
+- La campaña final (T047–T052 y T055–T058, Etapa 11) solo se ejecuta cuando todas las features 001–019 estén completas (ROADMAP: las Etapas 6, 7 y 10 la preceden).
 
 ## Estrategia de implementación
 

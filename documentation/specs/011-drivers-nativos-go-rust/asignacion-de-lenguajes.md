@@ -1,6 +1,6 @@
 # Asignación de lenguajes por fortaleza
 
-> **Estado**: decisión de diseño (2026-12-12), derivada de ADR-0002 (feature 012) y de la feature 011. Rige junto con el Art. XII de la constitución (v1.6.2). No sustituye a los ADR por motor: los complementa.
+> **Estado**: decisión de diseño (2026-12-12), derivada de ADR-0002 (feature 012) y de la feature 011. Rige junto con el Art. XII de la constitución (v1.10.1). No sustituye a los ADR por motor: los complementa.
 
 ## Principios
 
@@ -19,10 +19,12 @@
 | Drivers de motores con driver Node maduro (PostgreSQL, MySQL/MariaDB, SQLite, Oracle 12.1+ en modo Thin) | **Node/TS** (`engine`, `worker_threads` para conversión y *digest*) | Pasan los gates G1–G5; un solo proceso | Se migran a Go solo con ADR (fallo de gate o ganancia de bombeo medida) |
 | DDL, mapeo de tipos, *capabilities*, **plan de conversión declarativo**, especificación de la codificación canónica | **TS** (`src/backend/plugins/`, `src/backend/domain/`) | Lógica por motor, probada con la suite de contrato | — |
 | SQL Server en todas sus versiones (2008 a 2025, NC-011.1), SAP HANA (`go-hdb`) y Firebird (feature 013, FR-002 y Etapa 9 del ROADMAP), incluida la autenticación integrada de Windows | **Go** (`dbm-driver-go`) | Drivers del fabricante o de referencia, TLS configurable, binario estático; `go-mssqldb` trae SSPI en Windows y Kerberos/NTLM en Linux | No decide estrategia ni reintenta |
+| MongoDB | **Go** (`dbm-driver-go`) | ADR-0012: `mongo-driver/v2` v2.3.1 fijado (L-005); Etapa 10 | No decide estrategia ni reintenta |
+| dBase/FoxPro | **Por decidir** con `decision-framework.md` y su ADR en `documentation/adr/drivers/`; Etapa 10 | Sin driver de referencia evaluado todavía | — |
 | **Bombeo directo** de un chunk (lectura → conversión declarativa → escritura) cuando origen y destino están en el sidecar Go | **Go** | Las filas no cruzan a Node; *goroutines* y contrapresión naturales | Solo operaciones del conjunto cerrado del plan; lo demás cae a la ruta normal |
 | *Digest* L1 del chunk dentro del bombeo | **Go** y **Java** (misma codificación canónica que TS) | Se calcula donde están los datos | Tres implementaciones (TS de referencia, Go y Java), atadas por vectores dorados comunes (`tests/golden/`) |
-| Sondeo de conexión paso a paso (DNS, TCP, TLS, autenticación) para motores en Go | **Go** | Prueba la **misma** pila TLS que usará la migración | — |
-| Túnel SSH de las conexiones que abre el sidecar | **Go** (`x/crypto/ssh`) | Evita un puerto local abierto y un salto extra por Node | La política de *host keys* y `known_hosts` se decide y guarda en `core` (TS) y viaja en `Connect` |
+| Sondeo de conexión paso a paso (DNS, TCP, TLS, autenticación) para motores en Go o Java | **Go** o **Java**, el del motor | Prueba la **misma** pila TLS que usará la migración; la CA del almacén del SO entra a la JVM en el sidecar Java (014 T023) | — |
+| Túnel SSH de las conexiones que abre el sidecar | **Go** (`x/crypto/ssh`) o **Java** | Evita un puerto local abierto y un salto extra por Node | La política de *host keys* y `known_hosts` se decide y guarda en `core` (TS) y viaja en `Connect` |
 | Ventana, WebView, comandos y eventos generados, instancia única, diálogos de archivos | **Rust** (shell) | Lo exige Tauri | Sin lógica de negocio |
 | Supervisión de `core`, *job objects*, `PR_SET_PDEATHSIG`, verificación del manifiesto de *hashes* | **Rust** (shell) | API del SO, sin *runtime* | — |
 | Almacén de claves del SO, updater firmado | **Rust** (shell) | Crates nativas (Credential Manager, Secret Service), `zeroize` | No descifra perfiles: entrega la clave a `core` |

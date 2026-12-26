@@ -41,12 +41,13 @@ Qué hace cada lenguaje y por qué: `documentation/specs/011-drivers-nativos-go-
 
 | Capa | Cambio |
 |---|---|
-| `domain`, `application`, `infrastructure`, `plugins`, `engine-host`, `shared` | **Sin cambios** |
+| `domain`, `application`, `infrastructure`, `plugins`, `engine-host`, `shared` | **Sin cambios** respecto de la matriz de §4.2, salvo la fila `lib` agregada en 1.10.0: `application`, `infrastructure`, `plugins`, `engine-host` y `main` pueden importar `lib`; `domain`, `renderer` y `shared` no; `lib` no importa nada de la app (aclarado en 1.10.1) |
 | `main` | Pasa a ser el entrypoint de `core` (`src/backend/main/`); sigue siendo el único que compone todo salvo `renderer` |
 | `preload` | **Desaparece** |
 | `renderer` | Importa solo `shared` **y** el adaptador `tauri-bridge.ts` (única importación permitida de `@tauri-apps/api`) |
 | `src/backend/shell/` (nuevo) | Rust; no importa nada del código TypeScript de `src/backend/` ni de `src/frontend/`; comparte solo el esquema de mensajes generado desde `src/backend/shared/contracts/` (NC-012.5) |
-| `src/backend/shell/crates/` (1.10.0, ADR-0023) | Crates genéricos y agnósticos del *workspace* (supervisor de procesos hijos, maquetación de tablas del PDF, tramas del protocolo): no dependen de `tauri` ni de crates de la app; lo controla 015 T033 |
+| `src/backend/shell/crates/` (1.10.0, ADR-0023) | Crates genéricos y agnósticos del *workspace* (supervisor de procesos hijos, maquetación de tablas del PDF, tramas del protocolo): no dependen de `tauri` ni de crates de la app; lo controla 015 T033(d) |
+| `src/backend/shell/app-crates/<crate>/` (1.10.1, hallazgo 31) | Crates propios de la app (almacén de claves, lanzar `core`, manifiesto): pueden depender de `tauri` y de `crates/`; la CLI de 016 los reutiliza. `crates/` nunca depende de ellos |
 
 ## Contexto técnico
 **Lenguajes**: TypeScript estricto (core, engine, renderer), Rust (shell y PDF, mínimo), Go (drivers, feature 011), Java 25 (drivers JDBC, feature 014).
@@ -55,11 +56,11 @@ Qué hace cada lenguaje y por qué: `documentation/specs/011-drivers-nativos-go-
 **Plataforma**: Windows 10 1809+/11 y Server 2016+ (x64), Windows 10+/11 ARM64 (Node: ARM64 es *Tier 2*) y Linux según NC-012.1 (x64, ARM64). Pruebas en Windows 10 22H2 y 11.
 **Restricciones**: Art. II (matriz), III–VI, IX (documentación en Rust también).
 
-## Verificación de la constitución (v1.10.0)
+## Verificación de la constitución (v1.10.1)
 | Principio | Estado | Nota |
 |---|---|---|
 | II. Arquitectura limpia | ✅ con ajuste | Matriz ajustada arriba; NC-012.5 resuelta (comandos tipados generados) |
-| II. Módulos genéricos y agnósticos (1.10.0, ADR-0023) | ✅ | Lo que el shell puede hacer sin conocer el dominio (supervisor de procesos hijos, maquetación de tablas del PDF) va en un crate de `src/backend/shell/crates/<módulo>/`; en TypeScript, el protocolo enmarcado y las utilidades genéricas de `core` y `engine` van en `src/backend/lib/` |
+| II. Módulos genéricos y agnósticos (1.10.0, ADR-0023) | ✅ | Lo que el shell puede hacer sin conocer el dominio (supervisor de procesos hijos, maquetación de tablas del PDF) va en un crate de `src/backend/shell/crates/<módulo>/` (y lo propio de la app en `shell/app-crates/`); la API de Tauri solo la toca el shell y `tauri-bridge`, y `core` habla con el shell por el puerto `ShellChannel` (1.10.1); en TypeScript, el protocolo enmarcado y las utilidades genéricas de `core` y `engine` van en `src/backend/lib/` |
 | V. Seguridad por defecto | ✅ con verificación en Etapa 0 | FR-004 y FR-006 quedan demostrados por los spikes S3–S4 (ROADMAP, Etapa 0); hasta entonces cada fila de FR-004 figura «a verificar» |
 | IX. Clean Code + documentación | ✅ | Aplica a Rust |
 | X. Alcance exacto | ✅ | Solo se reemplaza lo listado en `.specify/memory/supersede.md` |

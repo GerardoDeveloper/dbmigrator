@@ -25,13 +25,13 @@ description: "Lista de tareas de la feature 009 — Migraciones sobre bases prod
 ## Fase 3: Historia 2 — Ventanas de mantenimiento (P1)
 - [ ] T007 [P] [US2] Test de caos: fin de ventana a mitad de chunk → pausa con checkpoint y reanudación sin pérdida ni duplicados
 - [ ] T008 [P] [US2] Tests de `end < start`, zona IANA inválida y cambios de horario
-- [ ] T009 [US2] `MaintenanceWindowPolicy` (propuesto) y reanudación automática al abrir la siguiente ventana
+- [ ] T009 [US2] `MaintenanceWindowPolicy` (propuesto) y reanudación automática al abrir la siguiente ventana, **solo para Runs en `paused`**: nunca para `commit_uncertain`, `recovery_required` ni `manual_intervention_required` (NC-009.7; test negativo por cada estado)
 
 **Salida**: SC-002 demostrado y FR-008 cubierto.
 
 ## Fase 4: Historia 3 — Parada de emergencia (P1)
 - [ ] T010 [P] [US3] Test de caos: parada < 10 s, también con un lote en `commit_uncertain` (NC-009.1; presupuesto de tiempo en NC-009.6, tareas T021–T022)
-- [ ] T011 [US3] Botón siempre visible con un solo clic de confirmación; atajo en ventana y `globalShortcut` donde el SO lo permita (§22.6)
+- [ ] T011 [US3] Botón siempre visible con un solo clic de confirmación; atajo en ventana y atajo global donde el SO lo permita (§22.6), que registra el shell del lado Rust y no el WebView (012 FR-001, H-28). Tecla por defecto `Ctrl+Shift+F12` (H-25) y registro en el catálogo de atajos de 010 FR-012, que se adelanta con el servicio de 010 T018 (H-29). Depende de 010 T018 (catálogo y servicio)
 - [ ] T012 [US3] Cablear `emergencyStop` (`MigrationEngine`, §9.1) y el comando `EmergencyStop` del protocolo (§12.2); auditar en `security_event`
 
 **Salida**: SC-001 demostrado (parada < 10 s en el test de caos) y FR-009 cubierto, con NC-009.1 verificada (aborta lo no confirmado; sin reintento automático).
@@ -67,6 +67,17 @@ description: "Lista de tareas de la feature 009 — Migraciones sobre bases prod
 - [ ] T022 [US3] Implementar el presupuesto de NC-009.6: constante `EMERGENCY_COMMIT_WAIT_MS = 5000` en `src/backend/domain/` (propuesto), opción avanzada validada con Zod en 1000–8000 (rechaza lo que supere 8000), cancelación o cierre de conexión por driver al vencer el plazo y reserva del resto del tiempo para abortos, cierre y vaciado de la traza.
 
 **Salida**: SC-001 con NC-009.6 demostrada: parada < 10 s también con un `COMMIT` que no responde.
+
+## Reauditoría 2026-12-19 (NC-009.7)
+
+- [ ] T023 [P] [US3] Tests primero: (a) la parada con un lote en `sent_unacked` (`CommitState`, NC-011.7) termina `commit_uncertain` por la transición `cancelling → commit_uncertain`; (b) en un motor `transactionalWrites: none` la parada espera la escritura del lote hasta `EMERGENCY_COMMIT_WAIT_MS` y, si no termina, deja el lote `partial` y el Run `commit_uncertain`; (c) la reanudación de `paused` en producción con el hash del plan o la huella del destino cambiados, o con la aprobación vencida, se rechaza.
+- [ ] T024 [US3] Implementar NC-009.7 en `application/use-cases/execution/` y `application/policies/`: lectura de `CommitState`, espera por tipo de motor según `transactionalWrites` y chequeo de aprobación al reanudar. Depende de 007 T034 y de 011 T033 y T034.
+
+**Salida**: NC-009.7 demostrada por T023.
+
+## Verificación formal de la parada de emergencia (FR-013, NC-009.8; pedido de Gerardo, 2026-12-20)
+
+- [ ] T025 [US3] Modelo `src/backend/tla-tsTest/emergency-stop.tla.ts` (015 FR-043): la parada, los lotes en vuelo, los `COMMIT` con y sin respuesta, el vencimiento de `EMERGENCY_COMMIT_WAIT_MS` como evento con `@fair` justificado (NC-009.8) y los motores con `transactionalWrites: none`; invariantes y vivacidad de FR-013, cada una con TSDoc que cita su FR/NC. Corre con `make test-tla`; los agentes evalúan el resultado según 015 FR-043 (un contraejemplo corrige el diseño o el código y después el modelo, nunca la propiedad). **Depende de 015 T034, de T022 y T024** (el diseño que modela) **y de 007 T040** (reutiliza el vocabulario del lote y del estado `commit_uncertain`). Se escribe después de T022 y T024 para que el modelo refleje el diseño implementado; si el modelo halla un defecto, se corrige el código de esas tareas y se repite T021 y T023. **Salida**: `make test-tla` en verde con el modelo y su extracto real en `documentation/PROGRESS.md`.
 
 ## Dependencias
 US1 → US2 → US3 → US4 → US5. El Load Governor (§22.2) lo entrega la feature 007; aquí solo se configuran sus umbrales por entorno.

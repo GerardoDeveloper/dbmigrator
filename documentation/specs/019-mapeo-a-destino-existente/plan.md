@@ -55,9 +55,12 @@ flowchart TD
   I --> Z
 ```
 
-## Constitution Check
+## Verificación de la constitución
+Versión de referencia: constitución **1.10.1**. Se verifican el Art. II (módulos genéricos en `lib`) y el Art. XVIII (patrones).
+
 | Artículo / regla | Estado | Nota |
 |---|---|---|
+| Estrategias destructivas | ✅ | `truncate_and_load` y `upsert` sobre tablas emparejadas exigen backup verificado, escrituras congeladas y, en producción, lo de 009 (NC-019.12); `append` no |
 | Origen siempre solo lectura | ✅ | Sin cambios; el destino se lee solo en catálogo hasta el Run |
 | Seguridad: secretos solo en `core` | ✅ | La introspección del destino usa las credenciales de 003 como cualquier otra lectura; ningún secreto va a la UI |
 | SQL: identificadores por `quoteIdent` sobre lista blanca | ✅ | La lista blanca suma el destino introspectado; la persona elige de una lista, no escribe nombres (FR-003) |
@@ -78,7 +81,7 @@ flowchart TD
 - **R-1**: Un emparejamiento por nombre parecido pero de significado distinto (`estado` contra `estado`) carga datos en la columna equivocada. Mitigación: la sugerencia nunca se acepta sola, el plan con pares `suggested` no se confirma y la Revisión muestra cada par (NC-019.2).
 - **R-2**: La compatibilidad de tipos entre motores distintos tiene casos finos (largo en bytes contra caracteres, `timestamp` con y sin zona, `decimal` con distinta precisión máxima). Mitigación: ante la duda se bloquea con el motivo «no verificable» y la matriz de pruebas cruza todos los pares de motores (SC-002).
 - **R-3**: El destino cambia entre la Revisión y la ejecución. Mitigación: huella del destino en el hash y revalidación en el preflight y por tabla (NC-019.7).
-- **R-4**: 008 y 007 NC-007.12 asumen un destino creado por el Run. Mitigación: NC-019.11 y la enmienda de T003; hasta que exista, T020 (integridad por pares) queda bloqueada.
+- **R-4**: 008 y 007 NC-007.12 asumen un destino creado por el Run. Mitigación: NC-019.11, NC-006.8 y NC-007.19 (enmiendas de T003, ya escritas).
 - **R-5**: Cargar en una tabla con *triggers*, FK o datos previos puede fallar o dar resultados inesperados. Mitigación: se respetan las restricciones del destino, la Revisión muestra el conteo previo y los errores de lote se clasifican como siempre (007).
-- **R-6**: La decisión de tipos (NC-019.3) espera a Gerardo. Si elige reconocer `LOSSY`, cambia FR-006, la Historia 3 y SC-002. Mitigación: la regla vive en una sola función de dominio (T009), así el cambio es local.
+- **R-6**: La regla de tipos (NC-019.3) está ratificada por Gerardo (2026-12-19): `LOSSY` y `UNSUPPORTED` bloquean. Si alguna vez se cambia, la regla vive en una sola función de dominio (T009), así el cambio es local.
 - **R-7**: Pedir `ObjectPair` a 018 acopla el orden de entrega. Mitigación: 018 va primero en la Etapa 12 y T005 mueve el tipo sin cambiar su contrato.

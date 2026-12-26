@@ -28,7 +28,7 @@ description: "Lista de tareas de la feature 006 — Plan, mapeo, opciones y revi
 
 ## Fase 4: Historia 2 — Mapeo editable (P1)
 - [ ] T008 [P] [US2] E2E: continuar bloqueado sin reconocer `LOSSY`
-- [ ] T009 [US2] Pantalla de mapeo con validación de colisiones en `src/frontend/features/mapping/` (usa los componentes base de 010 Fases 1–2, Etapa 1)
+- [ ] T009 [US2] Pantalla de mapeo con validación de colisiones en `src/frontend/features/mapping/` (usa los componentes base de 010 Fases 1–2, Etapa 1); la pestaña «DDL» usa `dbm-tabs` (010 FR-013, depende de 010 T019)
 
 **Salida**: FR-003 (mapeo editable, colisiones y reconocimiento de pérdidas).
 
@@ -62,6 +62,11 @@ description: "Lista de tareas de la feature 006 — Plan, mapeo, opciones y revi
 ## Brechas N2 (ANALISIS-DE-BRECHAS)
 
 - [ ] T017 [P] Vista del mapa de dependencias en Revisión (lista y grafo navegable por teclado) y sección en el reporte (FR-010). **Salida**: E2E de teclado sobre el grafo y test de que el aviso de SQL dinámico siempre aparece (FR-010).
+
+## Reauditoría 2026-12-19 (NC-006.7, NC-006.8)
+
+- [ ] T018 [P] Tests primero y luego esquema Zod: `autoResume` y `respectMaintenanceWindows` se ignoran para `commit_uncertain`, `recovery_required` y `manual_intervention_required` (NC-006.7); `TypeMapping` lleva `roundingMode` (por defecto `HALF_AWAY_FROM_ZERO`) y toda baja de escala o precisión se marca `LOSSY` y exige el reconocimiento en la Revisión.
+- [ ] T019 [US4] Mostrar el modo del destino en el paso de mapeo y en la Revisión (NC-006.8): tablas emparejadas «solo datos», lista de fases salteadas, validación aplicable y marca `[DESTRUCTIVA]` según NC-007.13. Depende de 019 (selección de destino existente). **Salida**: E2E de la Revisión con `targetMode: existing`.
 
 ## Dependencias
 US1 → US2 → US3 → US4; US6 después de US2; US5 independiente.

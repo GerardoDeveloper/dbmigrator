@@ -38,7 +38,7 @@ description: "Lista de tareas de la feature 004 — Plugins y mapeo de tipos"
 - [ ] T012 [P] [US3] Plugin MySQL/MariaDB en `src/backend/plugins/mysql/` (ubicación de MariaDB: NC-004.9)
 - [ ] T013 [P] [US3] *(Etapa 4)* Plugin SQL Server en `src/backend/plugins/mssql/` con **solo** dialecto y mapeo de tipos (manifest, `ddl/`, `types/`, `errors/`); el plano de datos (conexión, TLS, lector, escritor) está en `src/backend/drivers/go/mssql` (011 T014–T017; NC-011.1) y la compatibilidad 2008 en la feature 005
 - [ ] T014 [P] [US3] Plugin Oracle 12.1+ (`oracledb` modo Thin; ver licencias/imagen de pruebas); Oracle anterior a 12.1 es del sidecar Java (NC-014.3, Etapa 8)
-- [ ] T015 [US3] Matriz de integración por pares con Docker (NC-004.5 ya está en `spec.md`: se prueban el mínimo y el máximo de cada rango declarado). **Salida**: la matriz de `documentation/TEST_MATRIX.md` lista, por motor, la versión mínima y la máxima probadas
+- [ ] T015 [US3] Matriz de integración por pares con Docker (NC-004.5 ya está en `spec.md`: se prueban el mínimo y el máximo de cada rango declarado). **Salida**: una fila de la matriz de `documentation/TEST_MATRIX.md` (que crea como esqueleto 001 T009 y completa 001 T052; reauditoría 2026-12-19, hallazgo 43) lista, por motor, la versión mínima y la máxima probadas. T015 deja su salida en esa fila y no crea el archivo
 
 **Salida**: SC-001 con todos los plugins de la fase y SC-003 para todos los pares de la matriz; SC-004 (T017).
 
@@ -55,6 +55,10 @@ description: "Lista de tareas de la feature 004 — Plugins y mapeo de tipos"
 
 - [ ] T019 [P] Puerto y *capability* `targetLock` en los plugins de PostgreSQL, SQL Server, MySQL/MariaDB, Oracle y SQLite (tabla de control) con test de contrato.
 - [ ] T020 [P] Puerto `objectDependencies` para PostgreSQL, SQL Server y Oracle; test de contrato con un procedimiento que lee una tabla y escribe otra, y aviso de SQL dinámico no detectable.
+
+## Reauditoría 2026-12-19 (NC-004.11)
+
+- [ ] T021 [P] Capabilities `transactionalWrites` (`per_batch` | `none`, por tabla donde el motor lo decida) y `supportsLedger` en `DialectCapabilities` (`src/backend/application/ports/dialect/`), con la clasificación de NC-007.15 en cada plugin y un caso de contract test por valor declarado (por ejemplo, una tabla InnoDB y una MyISAM en MySQL). Tests primero. **Salida**: el plugin falso declara ambos campos y la suite rechaza un plugin que no los declare.
 
 ## Dependencias
 Fase 1 → 2 → US1 → US2 → US3 → US4. El mapeo de objetos programáticos (§9.13) se coordina con la feature 006.

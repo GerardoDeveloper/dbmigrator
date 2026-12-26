@@ -12,7 +12,7 @@ description: "Lista de tareas de la feature 002 — Trazabilidad y reportes"
 ## Fase 1: Preparación
 
 - [ ] T001 [P] Definir el puerto `TraceStore` con TSDoc en `src/backend/application/ports/TraceStore.ts` y `InMemoryTraceStore` (fake) para tests
-- [ ] T002 [P] Crear las migraciones SQL en `src/backend/infrastructure/trace-store/sqlite/migrations/001_init.sql` a partir de §23.3 con los ajustes de NC-002.1, 002.2, 002.5, 002.6 y 002.7 (ya incorporados en `spec.md`; el trabajo es la migración). **Salida**: `tests/unit/infrastructure/trace-store/schema-order.test.ts` crea el esquema con `PRAGMA foreign_keys = ON` y falla si una referencia apunta a una tabla aún no creada (NC-002.2); el mismo test verifica `created_by → operator(id)`, `fidelity`/`excluded`, `schema_object_status` y `run_table.table_plan_id`
+- [ ] T002 [P] Crear las migraciones SQL en `src/backend/infrastructure/trace-store/sqlite/migrations/001_init.sql` a partir de §23.3 con los ajustes de NC-002.1, 002.2, 002.3, 002.5, 002.6 y 002.7 (ya incorporados en `spec.md`; el trabajo es la migración). **Salida**: `tests/unit/infrastructure/trace-store/schema-order.test.ts` crea el esquema con `PRAGMA foreign_keys = ON` y falla si una referencia apunta a una tabla aún no creada (NC-002.2); el mismo test verifica `created_by → operator(id)`, `fidelity`/`excluded`, `schema_object_status` y `run_table.table_plan_id`, y que `batch` trae las columnas obligatorias de NC-002.3 (test de esquema)
 
 ## Fase 2: Fundacional
 
@@ -73,7 +73,7 @@ description: "Lista de tareas de la feature 002 — Trazabilidad y reportes"
 
 - [ ] T027 [P] [US4] E2E del Historial (filtros, detalle, clonar plan) en `tests/e2e/history.spec.ts`
 - [ ] T028 [P] [US4] E2E de Resultados (semáforo, pestañas, acciones) en `tests/e2e/results.spec.ts`
-- [ ] T029 [US4] Implementar `src/frontend/features/results/` y `src/frontend/features/history/` con estados vacío/carga/error (usa los componentes base de 010 Fases 1–2, Etapa 1)
+- [ ] T029 [US4] Implementar `src/frontend/features/results/` y `src/frontend/features/history/` con estados vacío/carga/error (usa los componentes base de 010 Fases 1–2, Etapa 1); las pestañas usan `dbm-tabs` (010 FR-013, depende de 010 T019)
 - [ ] T030 [US4] Definir canales IPC de las acciones de §11.9 (`results:revalidate`, `results:rerunFailedTables`, `results:dropOldTables`, `results:listRejects` y `trace:rotate`, ya incorporados en `spec.md` por NC-002.9) en `src/backend/shared/contracts/ipc.ts`. **Salida**: el test «no sobra ni falta ningún canal» de 012 T004 pasa con estos cinco y un test unitario comprueba que los que escriben o borran pasan por `OperationAuthorizer`
 - [ ] T031 [US4] Implementar `diagnostics:export` y su test de ausencia de secretos
 
@@ -85,6 +85,10 @@ description: "Lista de tareas de la feature 002 — Trazabilidad y reportes"
 - [ ] T033 [US5] Implementar niveles de detalle y purga con registro en `security_event`
 - [ ] T034 [US5] Implementar «Rotar archivo de trazas» con continuidad de la cadena HMAC
 - [ ] T035 [US5] *(Etapa 10)* Adaptador `src/backend/infrastructure/trace-store/sql-generic/` (TraceStore externo) usando `DdlDialect` de los plugins, con una cadena HMAC por escritor y ancla periódica de Merkle (NC-002.10, ya resuelta en `spec.md`). **Depende de la feature 004** (contrato `DialectPlugin` y `DdlDialect`; Etapa 3). **Salida**: el test de contrato de `TraceStore` (T006) pasa también contra este adaptador sobre PostgreSQL y SQLite
+
+## Reauditoría 2026-12-19 (NC-002.12)
+
+- [ ] T036 [P] Test primero y migración del esquema: `batch.commit_state` admite `partial` (CHECK ampliado), el catálogo y la constante de dominio coinciden y un test lo verifica; `results:dropOldTables` borra las filas del ledger `_dbm_batch_ledger` de los Runs fuera de retención y la tabla cuando queda vacía (NC-007.16). Aplicar **junto con** T002 (no después de que exista el esquema).
 
 ---
 

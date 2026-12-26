@@ -38,7 +38,7 @@
 
 *PUERTA: debe pasar antes de la investigación de la Fase 0. Re-verificar después del diseño de la Fase 1.*
 
-[Puertas determinadas según `.specify/memory/constitution.md`. Verificá la feature contra **todos los artículos I a XIX** de la versión vigente, con una fila por artículo que aplique y una nota honesta. En particular: Art. XVIII (patrones de diseño: nombrá el problema y el patrón elegido, por ejemplo Strategy cuando hay dos o más variantes intercambiables, o «ninguno» si el código simple alcanza) y Art. XIX (metodología: esta feature es SDD; un defecto contra la spec va por ODD, y si cambia un contrato corta a SDD). Anotá la versión de la constitución contra la que se verificó.]
+[Puertas determinadas según `.specify/memory/constitution.md`. Verificá la feature contra **todos los artículos I a XIX** de la versión vigente (citá la versión, hoy 1.10.1), con una fila por artículo que aplique y una nota honesta. En particular: Art. II (módulos genéricos de `lib`: qué va a la librería de su lenguaje y qué se queda en su capa), Art. XVIII (patrones de diseño: nombrá el problema y el patrón elegido, por ejemplo Strategy cuando hay dos o más variantes intercambiables, o «ninguno» si el código simple alcanza) y Art. XIX (metodología: esta feature es SDD; un defecto contra la spec va por ODD, y si cambia un contrato corta a SDD). Anotá la versión de la constitución contra la que se verificó.]
 
 ## Estructura del proyecto
 

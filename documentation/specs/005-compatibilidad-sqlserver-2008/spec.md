@@ -18,9 +18,9 @@ Como operador quiero conectarme a instancias antiguas con el menor relajamiento 
 **Escenarios de aceptación**:
 1. **Dado** un servidor 2008–2014 sin la actualización de TLS 1.2, **cuando** el handshake falla, **entonces** el diagnóstico dice «El servidor no acepta TLS 1.2. Instalá la actualización de TLS 1.2 para SQL Server <versión> o usá un túnel SSH/VPN» (§29.3).
 2. **Dado** un certificado autofirmado, **cuando** el operador elige entre instalar uno válido, cargar la CA/certificado como `caPath` (`verify-ca`) o `trustServerCertificate: true`, **entonces** esta última exige confirmación explícita, insignia roja y registro en `security_event`.
-3. **Dado** que se activa `tls.allowLegacyProtocols`, **cuando** se evalúa el perfil, **entonces** se exige entorno distinto de producción **o** túnel SSH/VPN activo, confirmación en «Zona de riesgo» e insignia roja «Cifrado obsoleto» en todas las pantallas y en el reporte; solo afecta a esa conexión (`secureContext` con `minVersion: 'TLSv1'` y `ciphers: 'DEFAULT@SECLEVEL=0'`).
-4. **Dado** otra conexión con el modo heredado activo en un perfil, **cuando** se abre, **entonces** no se relaja TLS en ella (test).
-5. **Dado** un servidor, **cuando** conecto con SQL o NTLM (dominio, usuario, contraseña), **entonces** funciona; la autenticación integrada no se soporta en v1.
+3. **Dado** que se activa `tls.allowLegacyProtocols`, **cuando** se evalúa el perfil, **entonces** se exige entorno distinto de producción **o** túnel SSH/VPN activo, confirmación en «Zona de riesgo» e insignia roja «Cifrado obsoleto» en todas las pantallas y en el reporte; solo afecta a esa conexión: el perfil heredado corre en una instancia dedicada de `dbm-driver-go` que `engine` lanza con el `GODEBUG` (`tlsrsakex=1` y, si hace falta, `x509negativeserial=1`) solo en el entorno de ese proceso y con `tlsmin=1.0` en el DSN; ninguna otra conexión usa esa instancia (NC-005.5).
+4. **Dado** otra conexión del mismo Run con el modo heredado activo en un perfil, **cuando** se abre, **entonces** no se relaja TLS en ella: la prueba verifica que rechaza el intercambio de clave RSA (test).
+5. **Dado** un servidor, **cuando** conecto con SQL, NTLM, Kerberos o autenticación integrada de Windows, **entonces** funciona (NC-003.2; 011 T030).
 6. **Dado** una instancia con nombre (`SERVIDOR\SQLEXPRESS`), **cuando** pruebo la conexión, **entonces** se prueban SQL Browser (UDP 1434) y puerto fijo, informando cuál funcionó.
 
 ---
@@ -30,7 +30,7 @@ Como operador quiero conectarme a instancias antiguas con el menor relajamiento 
 Como operador quiero que el plugin detecte la versión y use solo la sintaxis disponible en ella.
 
 **Escenarios de aceptación**:
-1. **Dado** la conexión, **cuando** se detecta la versión, **entonces** se intenta `tdsVersion: '7_4'` y, si falla por protocolo, `7_3_B` y luego `7_3_A`, registrando el intento; la versión negociada se guarda como sugerencia en `extraOptions.tdsVersion`.
+1. **Dado** la conexión, **cuando** se detecta la versión, **entonces** el driver negocia la versión TDS más alta que el servidor acepta (de 7.4 hacia 7.3B y 7.3A), registrando el intento; se registra la versión TDS negociada.
 2. **Dado** una versión detectada, **cuando** se construyen consultas, **entonces** se consulta un único objeto `MssqlFeatures` inmutable (`resolveFeatures(major, compatibilityLevel, edition)`) y nunca se comparan números de versión en otro lugar.
 3. **Dado** una base con nivel de compatibilidad 90 sobre 2008, **cuando** se genera DDL o consultas, **entonces** se usa la sintaxis del mínimo entre servidor y nivel de compatibilidad.
 4. **Dado** la lectura *keyset*, **cuando** se genera, **entonces** usa `SELECT TOP (@n) … WHERE <expansión de PK> ORDER BY <pk>` (no `OFFSET/FETCH` ni `ROW_NUMBER`); `FOR XML PATH` solo aparece en introspección donde la tabla de §29.2 lo indica.
@@ -72,7 +72,7 @@ Como operador quiero que los textos y fechas antiguos lleguen íntegros.
 
 **Escenarios de aceptación**:
 1. **Dado** un destino 2008–2012, **cuando** se genera el DDL, **entonces** no usa `DROP IF EXISTS`, `CREATE OR ALTER` ni `SEQUENCE` (< 2012), y JSON se crea como `nvarchar(max)` sin `CHECK ISJSON` (< 2016).
-2. **Dado** `staging_swap`, **cuando** se hace el cut-over, **entonces** usa `sp_rename` dentro de una transacción; el upsert usa `MERGE … WITH (HOLDLOCK)`; la carga usa `request.bulk` o `INSERT` multi-fila de hasta 1.000 filas por `VALUES` y 2.100 parámetros.
+2. **Dado** `staging_swap`, **cuando** se hace el cut-over, **entonces** usa `sp_rename` dentro de una transacción; el upsert usa `MERGE … WITH (HOLDLOCK)`; la carga usa la copia masiva de `go-mssqldb` o `INSERT` multi-fila de hasta 1.000 filas por `VALUES` y 2.100 parámetros.
 
 ---
 
@@ -102,7 +102,7 @@ Como operador quiero que los textos y fechas antiguos lleguen íntegros.
 ### Requisitos funcionales
 
 - **FR-001**: El plugin `mssql` DEBE soportar como origen y destino desde 2008 (`supportedVersions = { min: '10.0' }`) con detección de versión y `MssqlFeatures`. [§29.1, §29.2]
-- **FR-002**: La conexión DEBE respetar §29.3 (TLS 1.2 por defecto, opciones de certificado, modo heredado acotado, SQL/NTLM, instancias con nombre). [§29.3]
+- **FR-002**: La conexión DEBE respetar §29.3 (TLS 1.2 por defecto, opciones de certificado, modo heredado acotado, SQL/NTLM/Kerberos/autenticación integrada según NC-003.2, instancias con nombre). [§29.3]
 - **FR-003**: La lectura DEBE cumplir §29.4 (`TEXTSIZE`, code pages por columna, opciones de sesión, conteos, keyset con `TOP (@n)`, columnas especiales). [§29.4]
 - **FR-004**: El SQL generado NO DEBE usar funciones posteriores a la versión del servidor o del nivel de compatibilidad (tabla de §29.2). [§29.2]
 - **FR-005**: La consistencia de lectura DEBE seguir §29.5 y nunca modificar la configuración de la base de producción. [§29.5]
@@ -132,4 +132,5 @@ Como operador quiero que los textos y fechas antiguos lleguen íntegros.
 - [RESUELTO 2026-12-12 (opción recomendada): NC-005.1 — Se agrega SQL Server 2016 a la insignia «fuera de soporte» (su soporte extendido terminó el 14 de julio de 2026). La tabla de §29.1 pasa a ser **dato**, con fecha de fin de soporte por versión en el modelo de §29.2, y la insignia se calcula comparando con la fecha actual; actualizar la tabla es un cambio de datos, no de código.]
 - [RESUELTO 2026-12-12 (opción recomendada): NC-005.2 — Verificado: Go rechaza certificados firmados con SHA-1 desde 1.18 y retiró la opción `x509sha1` en 1.24. Salida: **fijar la huella SHA-256 del certificado del servidor** por perfil. El usuario la ve y la confirma la primera vez (como TOFU); a partir de ahí la conexión acepta ese certificado exacto y ningún otro, sin activar TLS 1.0/1.1. Se muestra con insignia ámbar «certificado heredado fijado» y queda en la traza.]
 - [RESUELTO 2026-12-12 (opción recomendada): NC-005.3 — Infraestructura de pruebas: un *runner* Windows propio con Hyper-V; las VM se construyen desde el repositorio con scripts (Packer) para que un agente pueda recrearlas. Licencias: SQL Server Express 2008 R2 y Developer (gratuita) donde exista; Windows Server de evaluación, recreado al vencer. Un dominio de pruebas (NC-003.2) en otra VM. **Una persona** provee y mantiene el equipo físico; los agentes mantienen los scripts (NC-011.6).]
-- [RESUELTO 2026-12-12 (duplicada; se decide en NC-003.2): NC-005.4 — misma pregunta que NC-003.2.]` (§29.3) aunque la autenticación integrada no se soporta; ver NC-003.2.]
+- [RESUELTO 2026-12-12 (duplicada; se decide en NC-003.2): NC-005.4 — misma pregunta que NC-003.2.]
+- [RESUELTO 2026-12-21 (opción recomendada, tercera auditoría, hallazgo H-01; pendiente de ratificar por Gerardo): NC-005.5 — `GODEBUG=tlsrsakex=1` (y quizá `x509negativeserial=1`) es de todo el proceso Go: con una sola instancia relajaría TLS para todas las conexiones del sidecar. Salida: el binario `dbm-driver-go` es uno, pero puede tener **una o más instancias** (011 FR-004); el perfil con `tls.allowLegacyProtocols` corre en una instancia dedicada que `engine` lanza con el `GODEBUG` solo en el entorno de ese proceso y con `tlsmin=1.0` en el DSN. Ninguna otra conexión usa esa instancia. La prueba de US1 AC4 verifica que otra conexión del mismo Run rechaza el intercambio de clave RSA. Tarea: 011 T036.]

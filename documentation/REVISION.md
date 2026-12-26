@@ -295,3 +295,29 @@ La lista consolidada está en `README.md`.
 
 - Pedido de Gerardo: SDD para el desarrollo desde cero y ODD para correcciones y bugs. Como ODD no es un estándar reconocido, el proyecto lo define: prueba que reproduce el fallo, fix mínimo, mismas puertas de calidad y registro breve; la spec sigue siendo la fuente de verdad; si el fix toca más de un módulo o cambia un contrato, pasa a SDD.
 - Constitución 1.8.0 (menor): Art. XIX nuevo y pasos 4 y 6 del flujo de desarrollo. 015 FR-038 y verificación del plan; punto de metodología en `code-review-checklist.md` y en `code-reviewer`; `CLAUDE.md`, `documentation/ESTADO-VIGENTE.md`, `documentation/ROADMAP.md`, `documentation/handoff.md` y `documentation/DECISIONS.md` actualizados. ADR-0018 por `doc-writer-arquitectura` (Sonnet).
+
+## 2026-12-19 — Enmienda 1.10.1 y correcciones de la reauditoría
+- Pedido de Gerardo: corregir con la opción recomendada los 49 hallazgos de la reauditoría (2 N0, 17 N1, 18 N2, 12 N3).
+- Constitución 1.10.1 (parche, aclaraciones): matriz con la fila `lib` en el texto, `Result<T,E>` en `shared`, Adapter donde corre su tecnología (`ShellChannel`), crates de la app en `shell/app-crates/`. ADR-0025.
+- NC nuevas en 002, 004, 006, 007, 008, 009, 011, 013, 016, 017, 018 y 019 (lista en `documentation/DECISIONS.md`); protocolo de drivers con ledger y `CommitState`; `CANONICAL_ENCODING.md` con reglas para conversiones con pérdida; ROADMAP con 015 T033 por lenguaje, 010 T016 en la Etapa 1, 007 T030 a T032 reubicadas y la Etapa 12 con las integraciones de CLI en 016; skills de Spec-kit con `supersede.md` y plantillas en es-AR; control `check-frozen` en `make verify`.
+
+## 2026-12-19 — Feature 010: atajos de teclado y pestañas numeradas
+
+- Pedido de Gerardo: agregar al uso de la interfaz los atajos de teclado y las pestañas numeradas. Es SDD (funcionalidad nueva sobre la 010); no cambia la constitución.
+- `documentation/specs/010-experiencia-de-usuario/spec.md`: historia 6, FR-012 (catálogo único de atajos), FR-013 (organismo `dbm-tabs`), SC-004, SC-005, casos límite y NC-010.5 a NC-010.7 (opción recomendada, pendientes de ratificación de Gerardo). `plan.md` suma `src/frontend/app/keyboard/` y `shared-ui/organisms/tabs/` (propuestos); `tasks.md` suma la fase de la historia 6 (T017 a T019, Etapa 6). Los atajos de §27.8 (texto congelado) no se tocaron: ahora tienen requisito en `spec.md`.
+
+## 2026-12-20 — Verificación formal con `tla-ts`
+
+- Pedido de Gerardo: usar `tla-ts` en las specs solo cuando sea necesario y útil, con todas las pruebas en una carpeta `tla-tsTest`, y que los agentes evalúen los resultados y corrijan con las buenas prácticas de la herramienta. Es SDD (suma una dependencia y cambia contratos de prueba); no cambia la constitución (la regla vive en 015 FR-043 y el Art. XIV la admite como técnica de prueba).
+- 015: FR-043 (criterio de cuándo sí y cuándo no, herramienta fijada en 0.0.22, carpeta `src/backend/tla-tsTest/`, tabla de códigos de salida, ciclo de evaluación y prohibiciones), SC-013, NC-015.1, T034, plan y punto en `code-review-checklist.md`. Modelos: 007 (FR-018, NC-007.18, T040), 009 (FR-013, NC-009.8, T025), 012 (FR-018, NC-012.10, T018), 016 (FR-046, NC-016.17, T074) y 017 (FR-025, NC-017.11, T042). ADR-0026 (Propuesto) por `doc-writer-arquitectura`. `CLAUDE.md`, `/autocorregir`, `verify-runner`, `documentation/ESTADO-VIGENTE.md`, `documentation/ROADMAP.md` y `documentation/DECISIONS.md` actualizados. Pendiente: `research.md` de la 015 no se tocó (es histórico; las versiones salen de `docker/dev/tools.lock`).
+
+## 2026-12-21 — Tercera auditoría de la spec
+
+- Pedido de Gerardo: revisar la spec, clasificar los errores por nivel y aplicar los fix con la opción recomendada. Resultado: 64 hallazgos (0 N0, 11 N1, 33 N2, 20 N3). Es SDD sobre varias features; no cambia la constitución (queda en 1.10.1).
+- NC nuevas: NC-001.14 (cuelgue con un lote en vuelo), NC-005.5 (instancia Go dedicada para el TLS heredado) y NC-007.19 (huella del destino por tabla emparejada). Ajustadas: NC-003.5, NC-004.6, NC-006.8, NC-007.12, NC-008.1, NC-008.8, NC-012.9, NC-012.10, NC-015.1, NC-017.7, NC-017.11 y NC-019.13. Tareas nuevas: 011 T036, 014 T023, 003 T023 y 007 T041. ADR-0027 por `doc-writer-arquitectura`.
+- Archivos compartidos: `documentation/ROADMAP.md` (010 T019 a la Etapa 1; 012 T017 y la parte (b) de T018 a la Etapa 2; tareas nuevas ubicadas), `.specify/memory/supersede.md` (`PhaseCode` de 12 valores; filas de plataformas Linux y de `batch` obligatorio), `documentation/DECISIONS.md` (ADR-0023 y ADR-0027 en el índice, tres filas movidas a la tabla, fila de esta auditoría y recuento de ratificaciones: 181 NC, 112 pendientes) y `documentation/ESTADO-VIGENTE.md` (clave maestra una vez por proceso `core`). Ningún archivo congelado se tocó.
+
+## 2026-12-26 — Enmienda 1.11.0: equipo de agentes (orquestador y expertos)
+
+- Pedido de Gerardo: un orquestador Fable 5.1 que reparta las tareas, pruebe y revise el código, devuelva los resultados a los agentes para que ajusten y junte lo que hacen; cada agente, experto en algo, con Opus 5.5.
+- Constitución 1.11.0 (menor): Art. XX. 015 FR-044, SC-014, NC-015.2 a 015.5, T035, plan, quickstart y lista de revisión; ADR-0028; `CLAUDE.md`, `supersede.md`, ROADMAP, ESTADO-VIGENTE y plantilla de PR, por `doc-writer-arquitectura` (Sonnet). Agentes nuevos en `.claude/agents/`: `orchestrator` y ocho `expert-*`; `test-breaker` y `code-reviewer` cambian de modelo.

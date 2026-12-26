@@ -11,6 +11,7 @@
 - Etapa: <n>
 - Agente: <desarrollador> · Revisó: code-reviewer · Rompió: test-breaker (<n> rondas)
 - Documentó: <doc-writer (Haiku) | doc-writer-arquitectura (Sonnet) | no aplica>
+- Equipo (FR-044, si aplica): <encargos (experto · rama · archivos)> · modelo con el que corrió cada agente: <orchestrator, expertos, test-breaker, code-reviewer> · rondas de devolución: <n>
 - Qué se hizo: <una o dos líneas>
 - Decisiones: <ADR o NC, si hubo>
 - Comando: <el comando exacto, p. ej. `make verify`>
@@ -172,3 +173,39 @@
 - Qué se hizo: 019 (24 FR, 7 SC, 11 NC, 33 tareas). Check opcional en el paso de mapeo para emparejar tablas y columnas de origen con las de un destino que ya existe; Etapa 12 en orden 018 → 019 → 016 → 017.
 - Comandos (salida real, fuera del contenedor `dev`): `bash scripts/dev/check-speckit.sh` → «Spec-kit 1.5.1 instalado y adaptado a documentation/specs/», salida 0; `python3 scripts/dev/check-lessons.py` → «8 lección(es) en CLAUDE.md, formato y límites correctos», salida 0.
 - Pendiente: `make verify` en Docker (solo cambió documentación, L-001); respuesta de Gerardo a la regla de tipos (NC-019.3); ratificar ADR-0024 y las 11 NC; enmiendas a 006, 007 y 008 que pide la tarea T003 de 019 (ver «Contradicciones encontradas» de su `spec.md`).
+
+### 2026-12-19 · Reauditoría de la spec: 49 hallazgos corregidos (ADR-0025, constitución 1.10.1)
+- Etapa: 0 (especificación)
+- Pedido: Gerardo aprobó arreglar los 49 hallazgos de la reauditoría (Claude Doc «Reauditoría de la spec de DBMigrator por niveles») con la opción recomendada de cada uno.
+- Agente: principal (Opus) para el reparto, `scripts/dev/verify.sh`, `scripts/dev/check-frozen.sh`, `documentation/frozen-files.sha256` y registros · Documentó: `doc-writer-arquitectura` (tres grupos: integridad 002/004/006–009/011/013/014 y `supersede.md`; features 016–019, ADR-0020 a 0024, ROADMAP y ESTADO-VIGENTE; constitución 1.10.1, ADR-0023 y 0025, 001/003/005/010/012/015, `CLAUDE.md`, skills y plantillas) y `doc-writer` (cabos sueltos).
+- Código: `verify.sh` corre Gradle solo en la raíz de cada build (hallazgo 32) y suma el control de archivos congelados (hallazgo 12).
+- Tareas: 015 T009 y T019 marcadas hechas (los agentes `test-breaker`, `doc-writer` y `doc-writer-arquitectura` existen con su modelo); T007 queda parcial; 019 T003 hecha (NC-006.7, NC-007.17, NC-008.8).
+- Comandos (salida real, fuera del contenedor `dev`):
+  - `bash scripts/dev/check-frozen.sh` · salida 0 · `Archivos congelados intactos: 51`
+  - `bash scripts/dev/check-speckit.sh` · salida 0
+  - `python3 scripts/dev/check-lessons.py CLAUDE.md` · salida 0 · `check-lessons: 8 lección(es) en CLAUDE.md, formato y límites correctos`
+  - `bash -n scripts/dev/verify.sh` · salida 0; `run_gradle_roots` probado con un build de raíz y un subproyecto: corre solo `./a/jvm`, y sin builds avisa «omitido».
+- `make verify`: no corre en este entorno (sin Docker). shellcheck no está instalado acá: pendiente en la PC de Gerardo o en CI.
+- Pendiente: ratificar las 29 NC nuevas; confirmar el código 130 de la CLI (NC-016.10); medir 011 T035 (GODEBUG con Go 1.27.5).
+
+### 2026-12-21 · Tercera auditoría de la spec: 64 hallazgos corregidos (ADR-0027)
+- Etapa: 0 (especificación)
+- Pedido: Gerardo pidió revisar las specs, clasificar errores e inconsistencias por nivel y aplicar los fix con la opción recomendada.
+- Agente: principal (Opus) para la auditoría (tres revisores en paralelo, solo lectura), el reparto, el `Makefile` y los registros · Documentó: `doc-writer-arquitectura` (cuatro grupos: 001–005/011/014; 006–010/012 y `CANONICAL_ENCODING.md`; 013/015–019 y ADR-0024/0026; ROADMAP, `supersede.md`, ADR-0027, DECISIONS, REVISION, ESTADO-VIGENTE).
+- Hallazgos: 0 N0, 11 N1, 33 N2, 20 N3 (lista en ADR-0027). NC nuevas: NC-001.14, NC-005.5, NC-007.19; 12 NC ajustadas. Tareas nuevas: 003 T023, 007 T041, 011 T036, 014 T023.
+- Código: `Makefile` suma `test-tla` como target pendiente (`pending.sh`, 015 T034).
+- Comandos (salida real, fuera del contenedor `dev`):
+  - `bash scripts/dev/check-frozen.sh` · salida 0 · `Archivos congelados intactos: 51`
+  - `bash scripts/dev/check-speckit.sh` · salida 0 · `check-speckit: Spec-kit 1.5.1 instalado y adaptado a documentation/specs/`
+  - `python3 scripts/dev/check-lessons.py` · salida 0 · `check-lessons: 8 lección(es) en CLAUDE.md, formato y límites correctos`
+  - `DBM_IN_CONTAINER=1 make test-tla` · salida 2 · `make test-tla todavía no está habilitado: lo habilita 015 T034 (...)` (fallo intencional del stub)
+- `make verify`: no corre en este entorno (sin Docker: `failed to connect to the docker API`). Pendiente en la PC de Gerardo o en CI.
+- Pendiente: ratificar NC-001.14, NC-005.5, NC-007.19 y los ajustes; confirmar `Ctrl+Shift+F12` (parada) y `Shift+F1` (lista de atajos).
+
+### 2026-12-26 · 015 FR-044/T035 · Equipo de agentes: orquestador Fable 5.1 y expertos Opus 5.5 (parcial)
+- Etapa: 0 (especificación y configuración de agentes; sin código de producto)
+- Pedido: Gerardo pidió que un orquestador Fable 5.1 reparta las tareas, pruebe, revise, devuelva los hallazgos y junte el código, y que cada agente sea experto en algo con Opus 5.5.
+- Agente: principal (Opus) para `.claude/agents/` (`orchestrator`, ocho `expert-*`, modelos de `test-breaker` y `code-reviewer`), `.gitignore`, `scripts/dev/verify.sh` y registros · Documentó: `doc-writer-arquitectura` (Sonnet): constitución 1.11.0 (Art. XX), 015 FR-044, SC-014, NC-015.2 a 015.5, T035, plan, quickstart, lista de revisión, ADR-0028, `CLAUDE.md`, `supersede.md`, ROADMAP, ESTADO-VIGENTE y plantilla de PR · Rompió: no aplica (sin código)
+- Verificado contra la documentación oficial de subagentes de Claude Code (code.claude.com/docs/en/sub-agents): `model:` acepta IDs completos; `Agent(tipo, ...)` solo restringe en la sesión principal (`claude --agent`); si el modelo fijado no está disponible, Claude Code usa otro.
+- Comandos: ver la sección de salida real abajo.
+- Pendiente: T035 (prueba real del ciclo con la primera tarea de producto de la Etapa 1, sección en `onboarding.md`); ratificar NC-015.2 a 015.5; `.claude/settings.json` no permite todavía `Task(expert-*)` ni `Task(orchestrator)` (lo decide Gerardo); `make verify` en Docker.

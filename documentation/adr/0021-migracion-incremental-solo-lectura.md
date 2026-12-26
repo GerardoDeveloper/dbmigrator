@@ -16,6 +16,9 @@ Gerardo pidió migrar con poca caída: carga completa y después solo los cambio
 
 ## Decisión
 - Dos modos detrás del puerto `ChangeSource` (Strategy): `watermark` (lecturas con margen de solapamiento) y `log` (solo desde lo que el DBA ya preparó: CT/CDC de SQL Server, binlog `ROW` de MySQL/MariaDB, LogMiner de Oracle).
+- La columna de marca de `watermark` solo puede ser una que cambia en cada UPDATE (`rowversion`, `timestamp` mantenido por el motor o por trigger); cada delta fija un límite superior `hi`, relee una ventana de solapamiento y deduplica por upsert (NC-017.9).
+- Los deltas no se permiten sobre tablas destino con `transactionalWrites: none`; los digests esperados de `TARGET_DRIFT` se guardan por chunk en la App DB (NC-017.10).
+- En producción, la cadena se programa con una aprobación de alcance `chain` con vencimiento y tope de 30 días (`MAX_CHAIN_APPROVAL_DAYS`; NC-016.16, ADR-0020).
 - Los borrados de `watermark` se detectan comparando digests por chunk y Merkle de 008, con el comparador de 018.
 - PostgreSQL usa solo `watermark`; el modo `log` queda como idea en `documentation/IDEAS.md`.
 - Tablas sin clave: solo recarga completa en cada delta.
@@ -27,7 +30,7 @@ Gerardo pidió migrar con poca caída: carga completa y después solo los cambio
 - El origen no cambia: se prueba con un usuario de solo lectura.
 - Hay motores sin modo `log` (PostgreSQL) y orígenes sin columna monótona que solo admiten recarga completa.
 - La cadena puede romperse (binlog purgado, retención de CT vencida) y exige nueva carga base; es el costo de no retener nada en el origen.
-- Hay una dependencia de orden: 018 (comparador) antes de 017.
+- Hay una dependencia de orden: 018 (comparador) y 016 (CLI y programación) antes de 017 (orden de la Etapa 12: 018 → 019 → 016 → 017).
 - Leer el binlog registra una conexión de réplica en el origen y LogMiner ejecuta procedimientos de sesión; no cambian datos ni configuración, pero hay que ratificarlo con Gerardo.
 
 ## Condición de revisión

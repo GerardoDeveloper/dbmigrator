@@ -19,3 +19,9 @@
 ## Validación local sin costo (FR-036)
 
 13. En el PC propio, sin cuentas ni pagos y sin GitHub Actions: `make verify`, `make test-integration`, `make test-aws`, `make test-e2e` y `make dev` corren en local. `make build-linux` (o `make build-windows`) deja un instalador sin firmar. En Windows con Hyper-V, `make test-legacy-sqlserver` crea las VM de SQL Server 2008–2016. Las excepciones están en `documentation/docker-excepciones.md`.
+
+## Validación del equipo de agentes (FR-044)
+
+14. **Modelos fijados**: `grep '^model:' .claude/agents/*.md` muestra `claude-fable-5-1` en `orchestrator` y `code-reviewer`, y `claude-opus-5-5` en los 8 `expert-*` y en `test-breaker`.
+15. **Un ciclo completo**: arrancar `claude --agent orchestrator` y pedirle una tarea chica con un fallo sembrado. Mientras corre, `git worktree list` muestra un árbol en `.claude/worktrees/` con su rama `agent/<tarea>-<experto>`. Tiene que haber al menos una devolución con hallazgos numerados, la fusión `--no-ff` y `make verify` en verde.
+16. **Registro**: la entrada de `documentation/PROGRESS.md` lista el commit base, los encargos, el modelo con el que corrió cada agente y las rondas de devolución. `git diff --stat <base> <commit del experto>` muestra solo archivos de su encargo.

@@ -23,12 +23,12 @@ Montar el esqueleto de la aplicación de escritorio DBMigrator: monolito modular
 
 ## Verificación de la constitución
 
-*PUERTA: verificada contra la constitución 1.10.0 (Arts. I–XIX). Re-verificar tras el diseño.*
+*PUERTA: verificada contra la constitución 1.10.1 (Arts. I–XIX). Re-verificar tras el diseño.*
 
 | Principio | Estado | Nota |
 |---|---|---|
 | II. Arquitectura limpia/plugins | ✅ | Matriz de imports de §4.2 + dependency-cruiser |
-| II. Módulos genéricos y agnósticos (1.10.0, ADR-0023) | ✅ | `src/backend/lib/` (TS) no importa ninguna capa; lo importan `application`, `infrastructure`, `plugins`, `engine-host` y `main`, no `domain` ni `renderer`; regla de `depcruise` en T005 y control de 015 T033 |
+| II. Módulos genéricos y agnósticos (1.10.0, aclarado en 1.10.1, ADR-0023) | ✅ | `src/backend/lib/` (TS) no importa ninguna capa ni `shared`; lo importan `application`, `infrastructure`, `plugins`, `engine-host` y `main`, no `domain`, `renderer` ni `shared`; `Result<T,E>` queda en `shared` (T010) y el UUID v7 se genera en `lib/uuid` detrás del puerto `IdGenerator` (T011); alias `@lib/*` (T003); regla de `depcruise` en T005 y control de 015 T033 |
 | V. Seguridad por defecto | ✅ | Hardening §10.1, IPC validado |
 | VI. Trazabilidad | ✅ | Escritor único en main; `Ack` de persistencia |
 | VIII. Pruebas primero | ✅ | Proyectos de test y umbrales desde la Fase 0 |
@@ -76,7 +76,7 @@ dbmigrator/
 └─ CLAUDE.md · angular.json · src/backend/shell/tauri.conf.json · tsconfig*.json · eslint.config.js · .nvmrc
 ```
 
-**Decisión de estructura**: monolito modular con límites verificados en CI; `tsconfig.node.json` (main, engine-host, domain, application, infrastructure, plugins, shared) y `tsconfig.web.json` (renderer y shared, sin `@types/node`).
+**Decisión de estructura**: monolito modular con límites verificados en CI; `tsconfig.node.json` (main, engine-host, domain, application, infrastructure, plugins, lib, shared) y `tsconfig.web.json` (renderer y shared, sin `@types/node`).
 
 ## Fases de diseño
 

@@ -34,12 +34,13 @@ Gerardo pidió correr migraciones desde scripts o CI con el mismo plan guardado.
 2. **Bloqueo exclusivo del directorio de datos.** **Elegida**, con código 80 y un mensaje que dice quién lo tiene.
 
 ## Decisión
-- Se crea el binario `dbmigrator-cli` (Rust, *workspace* de `src/backend/shell/`, sin WebView ni WebKitGTK). Reutiliza los *crates* del shell para el almacén de claves, lanzar y supervisar `core` y verificar el manifiesto. Se confirma con un spike en la Etapa 0 de la feature; si el spike falla, este ADR se revisa.
+- Se crea el binario `dbmigrator-cli` (Rust, *workspace* de `src/backend/shell/`, sin WebView ni WebKitGTK). Reutiliza los *crates* propios de la app (`src/backend/shell/app-crates/`; `shell/crates/` es solo para módulos genéricos) para el almacén de claves, lanzar y supervisar `core` y verificar el manifiesto. Se confirma con un spike en la Etapa 0 de la feature; si el spike falla, este ADR se revisa.
 - El vault se desbloquea con el almacén del SO o con la contraseña leída de la terminal sin eco o de `--password-fd <n>`. La CLI rechaza `--password` y cualquier variable de entorno con secretos. El shell trata la contraseña como bytes opacos de paso, se la entrega a `core` una vez y la pone en cero (NC-012.9).
-- Para un destino `production` o una estrategia destructiva, la CLI exige una **aprobación de ejecución desatendida** (`*.dbmapproval.json`): creada por una persona tras Revisión, checklist de producción y confirmación tipada; atada al `previewHash` y al `confirmationId` (NC-006.4) y al perfil destino; validez de 72 h por defecto y 30 días como máximo; uso único consumido de forma atómica; firmada por `core` con HMAC-SHA256. Sin aprobación válida, código 70. No existen `--yes` ni `--force`.
+- Para un destino `production` o una estrategia destructiva, la CLI exige una **aprobación de ejecución desatendida** (`*.dbmapproval.json`): creada por una persona tras Revisión, checklist de producción y confirmación tipada; atada al `previewHash` y al `confirmationId` (NC-006.4) y al perfil destino; validez de 72 h por defecto y 30 días como máximo; uso único consumido de forma atómica; firmada por `core` con HMAC-SHA256. Crearla (`approval create`) exige terminal interactiva, escribir el identificador del destino y tipear la contraseña maestra en esa terminal; no alcanza con el almacén del SO desbloqueado (NC-016.13). Sin aprobación válida, código 70. No existen `--yes` ni `--force`. Para una cadena incremental de 017 en producción existe una aprobación de alcance `chain` (hash del plan, huella del destino, id de la cadena, vencimiento con tope `MAX_CHAIN_APPROVAL_DAYS` = 30; NC-016.16). Ninguna reanudación automática toca un Run en `commit_uncertain`, `recovery_required` o `manual_intervention_required` (NC-016.14).
 - Para destinos no productivos y estrategias no destructivas alcanza `--confirm <nombre-exacto-del-destino>`.
 - Un bloqueo exclusivo sobre el directorio de datos impide que app y CLI corran a la vez sobre el mismo perfil de usuario (código 80).
-- Los códigos de salida son fijos (0, 10, 20, 30, 40, 50, 60, 70, 80, 130). Los estados que necesitan a una persona comparten el 30 y no se reintentan.
+- Los códigos de salida son fijos (0, 10, 15, 20, 25, 30, 40, 50, 60, 65, 70, 80, 130; ver NC-016.10). Los estados que necesitan a una persona comparten el 30 y no se reintentan.
+- El comando generado para el planificador del SO lleva `--schedule <id>` y `--not-after <ISO-8601 UTC>`; la unidad de systemd fija `KillMode=mixed` y `TimeoutStopSec` = `SCHEDULED_STOP_TIMEOUT_S`; sin almacén de claves al dispararse, código 65 (`vault_unavailable`) (NC-016.11).
 - La programación en el SO **genera** archivos y no los registra (NC-016.4).
 
 ## Consecuencias
@@ -47,9 +48,9 @@ Gerardo pidió correr migraciones desde scripts o CI con el mismo plan guardado.
 - Hay un binario más para firmar, empaquetar y probar en Windows y Linux, y un `.tar.gz` más.
 - La aprobación **adelanta** la confirmación tipada: la persona confirma hoy y el script corre después. Se cumple el espíritu del Art. VII y de NC-003.1 (nombre exacto, una persona, hash atado), pero es una excepción de forma que hay que ratificar.
 - Una corrida de CI en producción necesita una persona que cree la aprobación antes. Es intencional.
-- Una aprobación de uso único impide la recurrencia en producción: queda limitada a `once` (NC-016.6).
+- Una aprobación de uso único impide la recurrencia en producción: queda limitada a `once` (NC-016.6), salvo la aprobación de alcance `chain` de las cadenas de 017 (NC-016.16).
 - Los servidores sin *secret service* piden la contraseña maestra en cada corrida; no se guarda.
-- La seguridad de la aprobación depende de la clave del vault: quien tiene el vault desbloqueado puede crear aprobaciones. Es el mismo límite de confianza que la app.
+- La seguridad de la aprobación depende de la clave del vault: quien tiene el vault desbloqueado puede crear aprobaciones. Es el mismo límite de confianza que la app. **Riesgo residual** (reauditoría 2026-12-19, hallazgo 18): quien conoce la contraseña maestra y simula una terminal interactiva puede crear una aprobación; la exigencia de terminal, identificador del destino y contraseña tipeada eleva el costo, pero no lo elimina.
 - La rotación de la clave de firma invalida las aprobaciones pendientes (código 70).
 
 ## Condición de revisión

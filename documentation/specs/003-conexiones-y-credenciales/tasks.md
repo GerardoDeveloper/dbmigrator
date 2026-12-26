@@ -8,7 +8,7 @@ description: "Lista de tareas de la feature 003 — Conexiones y credenciales"
 **Rutas**: según §5; lo que no figura en §5 está marcado «(propuesto)».
 
 ## Fase 1: Preparación
-- [ ] T001 [P] NC-003.1 a NC-003.5 (resueltas): ya incorporadas en `spec.md`; sin trabajo propio. Se prueban en T015 (NC-003.1), 011 T030 (NC-003.2, autenticación integrada), T006 (NC-003.3, credenciales solo en memoria) y T010 (NC-003.4, entornos); se conserva el ID para trazabilidad
+- [ ] T001 [P] NC-003.1 a NC-003.5 (resueltas): ya incorporadas en `spec.md`; sin trabajo propio. Se prueban en T015 (NC-003.1), 011 T030 (NC-003.2, autenticación integrada), T006 (NC-003.3, credenciales solo en memoria), T010 (NC-003.4, entornos) y T023 (NC-003.5, rotación); se conserva el ID para trazabilidad
 - [ ] T002 [P] Esquemas Zod `ConnectionProfile`/`ProfileInput` (§6.2) en `src/backend/shared/contracts/`
 - [ ] T003 [P] Puerto `SecretVault` en `src/backend/application/ports/SecretVault.ts`
 
@@ -25,7 +25,7 @@ description: "Lista de tareas de la feature 003 — Conexiones y credenciales"
 - [ ] T007 [P] [US1] Test de `TestConnection` por pasos (DNS, TCP, TLS, autenticación, versión, permisos) con dobles
 - [ ] T008 [US1] Implementar `SaveProfile` y `TestConnection` en `src/backend/application/use-cases/profiles/`
 - [ ] T009 [US1] Controladores IPC `profiles:*` en `src/backend/main/ipc/controllers/`
-- [ ] T010 [US1] Pantalla del Paso 1 en `src/frontend/features/connections/` generada desde `manifest.connectionForm` (usa los componentes base de 010 Fases 1–2, Etapa 1)
+- [ ] T010 [US1] Pantalla del Paso 1 en `src/frontend/features/connections/` generada desde `manifest.connectionForm` (usa los componentes base de 010 Fases 1–2, Etapa 1); las pestañas usan `dbm-tabs` (010 FR-013, depende de 010 T019)
 
 **Salida**: SC-001 (canarios sin fugas) y SC-004 (diagnóstico paso a paso, timeout 15 s); FR-007, FR-008 y FR-011.
 
@@ -64,7 +64,8 @@ description: "Lista de tareas de la feature 003 — Conexiones y credenciales"
 
 ## Brechas N2 (ANALISIS-DE-BRECHAS)
 
-- [ ] T022 [P] Confianza en el almacén del SO (FR-014) en drivers TS y Go; test con una CA privada instalada solo en el SO.
+- [ ] T022 [P] Confianza en el almacén del SO (FR-014) en drivers TS y en los sidecars Go y Java (en Java, la CA entra a la JVM; 014 T023); test con una CA privada instalada solo en el SO.
+- [ ] T023 [P] [US1] NC-003.5, rotación y vault bloqueado (H-17): test primero de que la credencial rotada durante un Run no se usa hasta la próxima reanudación (pausa → `ResumeRun` con la credencial nueva), de que «Restablecer vault» borra los secretos y conserva los perfiles sin contraseña, y de que un vault bloqueado al reanudar pide desbloquear y deja el Run en su estado. Depende de T012 y de 007 (reanudación).
 
 ## Dependencias
 Fase 1 → 2 → US1 → (US2, US3 en paralelo) → US4 → US5 → US6. US4 requiere el plan (feature 006) para el hash real; usar un doble hasta entonces.

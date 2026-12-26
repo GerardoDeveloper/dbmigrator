@@ -15,8 +15,11 @@ Etapa 4 de `documentation/ROADMAP.md`. Extender el plugin de SQL Server (dialect
 
 ## Verificación de la constitución
 
+*Verificada contra la constitución 1.10.1 (Arts. I–XIX).*
+
 | Principio | Estado |
 |---|---|
+| II. Arquitectura limpia y módulos genéricos (`lib`, 1.10.1) | ✅ Lo específico de SQL Server 2008 vive en el driver Go y en el plugin del motor; no hay nada que pueda escribirse sin conocer el motor, así que no se agrega nada a `lib` |
 | V. Seguridad | ✅ TLS legacy acotado por perfil y auditado (el sidecar no relaja TLS por su cuenta, 011 T016) |
 | VII. Producción | ✅ snapshot para lectura consistente |
 | XVIII. Patrones de diseño (1.8.1) | ✅ Strategy para la lectura consistente (snapshot, `READ_COMMITTED_SNAPSHOT`, sin aislamiento) y para el TLS legacy por perfil, elegidas por *capabilities* de la versión detectada, no por `if` sobre el motor |
