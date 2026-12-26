@@ -1,6 +1,6 @@
 # Registro de decisiones
 
-> Índice de ADRs y de decisiones de alcance. Las aclaraciones `NC-x.y` (185, todas resueltas; 102 cerradas por «opción recomendada» o por el agente esperan ratificación, ver el final de este archivo y el método de conteo) viven en el `spec.md` de cada feature, marcadas `[RESUELTO …]`; acá se registran solo las que cambian la arquitectura o el alcance. Se agrega una fila por decisión nueva, nunca se borra: una decisión que cambia se marca «Reemplazada por …».
+> Índice de ADRs y de decisiones de alcance. Las aclaraciones `NC-x.y` (185, todas resueltas; 96 cerradas por «opción recomendada» o por el agente esperan ratificación, ver el final de este archivo y el método de conteo) viven en el `spec.md` de cada feature, marcadas `[RESUELTO …]`; acá se registran solo las que cambian la arquitectura o el alcance. Se agrega una fila por decisión nueva, nunca se borra: una decisión que cambia se marca «Reemplazada por …».
 
 ## ADRs
 
@@ -30,7 +30,7 @@
 | ADR-0023 | Módulos genéricos y agnósticos en el backend (enmienda 1.10.0) | Aceptado | [`documentation/adr/0023-modulos-genericos-backend.md`](adr/0023-modulos-genericos-backend.md) |
 | ADR-0024 | Mapeo a un destino existente: emparejar tablas y columnas de origen y destino (feature 019) | Aceptado | [`documentation/adr/0024-mapeo-a-destino-existente.md`](adr/0024-mapeo-a-destino-existente.md) |
 | ADR-0025 | Correcciones de la reauditoría de la spec (49 hallazgos, constitución 1.10.1) | Aceptado | [`documentation/adr/0025-correcciones-reauditoria.md`](adr/0025-correcciones-reauditoria.md) |
-| ADR-0026 | `tla-ts` como verificador de modelos de los diseños concurrentes (015 FR-043; alternativas: TLC de Java, Apalache, nada) | Propuesto | [`documentation/adr/0026-tla-ts-verificacion-formal.md`](adr/0026-tla-ts-verificacion-formal.md) |
+| ADR-0026 | `tla-ts` como verificador de modelos de los diseños concurrentes (015 FR-043; alternativas: TLC de Java, Apalache, nada) | Aceptado (2026-12-26) | [`documentation/adr/0026-tla-ts-verificacion-formal.md`](adr/0026-tla-ts-verificacion-formal.md) |
 | ADR-0027 | Correcciones de la tercera auditoría de la spec (64 hallazgos) | Aceptado | [`documentation/adr/0027-correcciones-tercera-auditoria.md`](adr/0027-correcciones-tercera-auditoria.md) |
 | ADR-0028 | Equipo de agentes: orquestador Fable 5.1 y expertos Opus 5.5 (enmienda 1.11.0, Art. XX) | Aceptado | [`documentation/adr/0028-equipo-orquestador-y-expertos.md`](adr/0028-equipo-orquestador-y-expertos.md) |
 
@@ -149,14 +149,14 @@ Además, las 27 aclaraciones de las features 016, 017 y 018 (NC-016.1 a 016.9, N
 
 También esperan ratificación las 28 NC de la reauditoría del 2026-12-19 (ADR-0025): NC-002.12, NC-004.11, NC-006.7, NC-006.8, NC-007.13 a NC-007.17, NC-008.6 a NC-008.8, NC-009.7, NC-011.7, NC-013.8, NC-016.10 a NC-016.16, NC-017.9, NC-017.10, NC-018.11 y NC-019.12 a NC-019.14.
 
-También esperan ratificación las 6 NC de la verificación formal con `tla-ts` del 2026-12-20 (ADR-0026): NC-015.1 (ubicación `src/backend/tla-tsTest/`, interpretación de 001 FR-007a; alternativa descartada: la raíz del repositorio) y NC-007.18, NC-009.8, NC-012.10, NC-016.17 y NC-017.11 (alcance de cada modelo). El riesgo de fijar una herramienta 0.0.x de un solo mantenedor está en ADR-0026.
+Las 6 NC de la verificación formal con `tla-ts` del 2026-12-20 (NC-015.1, NC-007.18, NC-009.8, NC-012.10, NC-016.17 y NC-017.11; ADR-0026, ahora Aceptado) las ratificó Gerardo el 2026-12-26 con la opción recomendada: no cuentan como pendientes.
 
 También esperan ratificación las 3 NC de atajos de teclado y pestañas numeradas del 2026-12-19 (010 FR-012 y FR-013): NC-010.5 (`Ctrl+1`…`Ctrl+9`, no `Alt`), NC-010.6 (ámbito con varios grupos de pestañas) y NC-010.7 («tab numeradas» = pestañas con número y atajo, no `tabindex` positivo).
 
 También esperan ratificación las 3 NC nuevas de la tercera auditoría del 2026-12-21 (ADR-0027): NC-001.14 (cuelgue con un lote en vuelo: `commit_uncertain`, sin reanudar), NC-005.5 (instancia Go dedicada con `GODEBUG` para el TLS heredado de SQL Server) y NC-007.19 (huella del destino por tabla emparejada, `TARGET_SCHEMA_CHANGED`, caso 5 de NC-007.12 → `manual_intervention_required`). Esa auditoría también **ajustó** NC-003.5, NC-004.6, NC-006.8, NC-007.12, NC-008.1, NC-008.8, NC-012.9, NC-012.10, NC-015.1, NC-017.7, NC-017.11 y NC-019.13: las que ya estaban en esta lista siguen pendientes con su texto nuevo; NC-007.12, NC-008.1 y NC-012.9 no estaban (las cerró Gerardo o no se cerraron por «opción recomendada»), pero **su ajuste** espera ratificación.
 
-Las 4 NC del equipo de agentes del 2026-12-26 (NC-015.2 a NC-015.5, ADR-0028) las ratificó Gerardo el mismo día: no cuentan como pendientes. El recuento queda en 185 NC y 112 pendientes.
+Las 4 NC del equipo de agentes del 2026-12-26 (NC-015.2 a NC-015.5, ADR-0028) las ratificó Gerardo el mismo día: no cuentan como pendientes. El recuento queda en 185 NC y 106 pendientes.
 
-Las 10 NC de la feature 019 que faltaban (NC-019.1, 019.2 y 019.4 a 019.11) y ADR-0024 las ratificó Gerardo el 2026-12-26 con la opción recomendada (NC-019.3 ya la había elegido el 2026-12-19). El recuento queda en 185 NC y 102 pendientes; NC-019.12 a 019.14 siguen pendientes dentro del grupo de la reauditoría (ADR-0025).
+Las 10 NC de la feature 019 que faltaban (NC-019.1, 019.2 y 019.4 a 019.11) y ADR-0024 las ratificó Gerardo el 2026-12-26 con la opción recomendada (NC-019.3 ya la había elegido el 2026-12-19). El recuento queda en 185 NC y 96 pendientes; NC-019.12 a 019.14 siguen pendientes dentro del grupo de la reauditoría (ADR-0025).
 
-**Método del recuento** (H-62, 2026-12-21): se contaron las líneas `- [RESUELTO …` de los `spec.md` de las 19 features con `grep` (incluye las duplicadas que remiten a otra NC): 181 en total (001: 14, 002: 12, 003: 5, 004: 11, 005: 5, 006: 8, 007: 19, 008: 8, 009: 8, 010: 7, 011: 7, 012: 10, 013: 8, 014: 5, 015: 1, 016: 17, 017: 11, 018: 11, 019: 14). Pendientes de ratificación, por grupo de este archivo: 35 (tabla) + 27 (016 a 018) + 0 (019: ratificadas el 2026-12-26) + 28 (reauditoría; el texto anterior decía 29 y la lista tiene 28) + 6 (`tla-ts`) + 3 (atajos) + 3 (tercera auditoría) = **102**. Estaba desactualizado: decía 99 y 35 porque solo contaba hasta la feature 015.
+**Método del recuento** (H-62, 2026-12-21): se contaron las líneas `- [RESUELTO …` de los `spec.md` de las 19 features con `grep` (incluye las duplicadas que remiten a otra NC): 181 en total (001: 14, 002: 12, 003: 5, 004: 11, 005: 5, 006: 8, 007: 19, 008: 8, 009: 8, 010: 7, 011: 7, 012: 10, 013: 8, 014: 5, 015: 1, 016: 17, 017: 11, 018: 11, 019: 14). Pendientes de ratificación, por grupo de este archivo: 35 (tabla) + 27 (016 a 018) + 10 (019) + 28 (reauditoría; el texto anterior decía 29 y la lista tiene 28) + 6 (`tla-ts`) + 3 (atajos) + 3 (tercera auditoría) = **112**. Estaba desactualizado: decía 99 y 35 porque solo contaba hasta la feature 015.
