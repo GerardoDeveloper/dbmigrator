@@ -2,7 +2,7 @@
 
 > Ubicación única desde 2026-12-13 (antes estaba en la carpeta de la feature 012). Cubre todas las features, no solo la 012.
 
-> **Orden de precedencia entre documentos** (constitución 1.8.1, ADR-0019), de mayor a menor: (1) este índice, en lo que marca como reemplazado o ajustado; (2) la constitución con todas sus enmiendas (Arts. I–XIX): una enmienda siempre prevalece sobre un texto más viejo de un anexo; (3) los anexos A–E; (4) el `spec.md` de la feature; (5) el `plan.md`; (6) el `tasks.md`. `documentation/ESTADO-VIGENTE.md` es un resumen no normativo: si difiere, el resumen está mal y se corrige. Los comandos de Spec-kit aplican este índice antes de usar `research.md` o cualquier texto congelado.
+> **Orden de precedencia entre documentos** (constitución 1.8.1, ADR-0019), de mayor a menor: (1) este índice, en lo que marca como reemplazado o ajustado; (2) la constitución con todas sus enmiendas (Arts. I–XX): una enmienda siempre prevalece sobre un texto más viejo de un anexo; (3) los anexos A–E; (4) el `spec.md` de la feature; (5) el `plan.md`; (6) el `tasks.md`. `documentation/ESTADO-VIGENTE.md` es un resumen no normativo: si difiere, el resumen está mal y se corrige. Los comandos de Spec-kit aplican este índice antes de usar `research.md` o cualquier texto congelado.
 
 > **Regla de precedencia (enmienda de la constitución 1.2.0)**: el texto fuente conservado en los cinco archivos originales de `documentation/` (`00-` a `04-`), `.specify/memory/anexos/` y `documentation/specs/*/{research,implementation-details,contracts,data-model}` **no se modifica**. Donde este índice lo marca «reemplazado» o «ajustado», prevalece lo indicado aquí y en el `spec.md` de la feature que figura en la fila (ADR-0002, ADR-0003). Todo lo que no figura en este índice sigue vigente.
 
@@ -40,6 +40,7 @@
 | §22.6 parada de emergencia «revierte el lote en curso» | **Ajustado** (NC-009.1) | Aborta lo no confirmado; lotes en commit pueden quedar `commit_uncertain` |
 | §22.4 `global_snapshot` recomendado para réplicas | **Reemplazado** (NC-004.7) | En réplica PostgreSQL, `per_chunk` por defecto |
 | §16 estrategia de testing, §25 documentación | **Ampliado** (feature 015) | Pruebas adversariales por agente separado, perfil endurecido, todo en Docker, OWASP, comentarios en español, documentación por Haiku/Sonnet |
+| §16 y §25: quién desarrolla, prueba y revisa (agentes de desarrollo) | **Ampliado** (015 FR-044, ADR-0028, pedido de Gerardo, 2026-12-26) | Orquestador Fable 5.1 y expertos Opus 5.5; `test-breaker` Opus 5.5 y `code-reviewer` Fable 5.1 |
 | §2.2 drivers y lenguajes | **Ajustado** (features 011 y 014) | Sidecars Go y Java; Rust solo en el shell |
 | §1 lista de motores | **Ampliado** (feature 013) | Nube (v1.1); Db2, Informix, SAP ASE, Teradata, HANA, Firebird, Access, dBase/FoxPro, Excel (v2) |
 | §1 MongoDB como motor soportado | **Reemplazado** (NC-004.6; ajustado por decisión del usuario, 2026-12-13) | Obligatorio en la Etapa 10 de `documentation/ROADMAP.md` (tareas MongoDB de 013); las etiquetas v1/v2 quedan como hitos internos |

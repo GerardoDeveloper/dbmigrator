@@ -19,4 +19,5 @@
 - [ ] Sin email ni otro dato personal del usuario en el `User-Agent`, cabeceras, URL o cuerpo de peticiones externas (FR-035).
 - [ ] Reescritura (FR-034): ☐ no ☐ sí (motivo en `documentation/PROGRESS.md`; una sola por tarea).
 - [ ] Documentación escrita por: ☐ Haiku (`doc-writer`) ☐ Sonnet (`doc-writer-arquitectura`) — nunca Opus ni Fable.
+- [ ] Equipo (FR-044): encargos, modelo con el que corrió cada agente y rondas de devolución en `documentation/PROGRESS.md`.
 - [ ] Aprobación de `code-reviewer` (veredicto distinto de «rehacer»).

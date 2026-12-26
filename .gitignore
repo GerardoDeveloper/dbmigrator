@@ -12,3 +12,6 @@ infra/aws/.terraform/
 node_modules/
 dist/
 target/
+
+# Árboles de trabajo de los agentes expertos (015 FR-044): viven lo que dura la tarea
+.claude/worktrees/

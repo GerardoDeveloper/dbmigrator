@@ -13,11 +13,21 @@ Requisitos transversales que se aplican **desde las Fases 1–2** de la feature 
 .claude/commands/
   autocorregir.md               # ciclo de autocorrección, /autocorregir (FR-029)
 .claude/agents/
-  code-reviewer.md              # revisión (Sonnet)
-  test-breaker.md               # pruebas adversariales (Sonnet)
+  orchestrator.md               # sesión principal: reparte, prueba, devuelve y junta (Fable 5.1; FR-044)
+  expert-core-ts.md             # TS de plataforma (Opus 5.5)
+  expert-migration.md           # motor de migración e integridad (Opus 5.5)
+  expert-plugins-ts.md          # plugins y dialectos (Opus 5.5)
+  expert-drivers-go.md          # sidecar Go (Opus 5.5)
+  expert-drivers-java.md        # sidecar Java (Opus 5.5)
+  expert-shell-rust.md          # shell Tauri (Opus 5.5)
+  expert-frontend-angular.md    # UI (Opus 5.5)
+  expert-platform-ops.md        # Docker, CI/CD e infraestructura (Opus 5.5)
+  code-reviewer.md              # revisión (Fable 5.1)
+  test-breaker.md               # pruebas adversariales (Opus 5.5)
   verify-runner.md              # corre pruebas y lee logs, solo informa (Haiku)
   doc-writer.md                 # documentación de rutina (Haiku)
   doc-writer-arquitectura.md    # arquitectura y ADR (Sonnet)
+.claude/worktrees/              # un árbol por encargo; no se versiona (FR-044)
 .github/pull_request_template.md
 docker/
   dev/Dockerfile                # toolchains fijados
@@ -48,12 +58,34 @@ flowchart LR
 
 `make test-tla` entra en `make verify`. Los agentes siguen el ciclo de FR-029 a FR-031 (5 intentos, corte a la tercera repetición) y la regla de rigor de FR-034.
 
-## Flujo por tarea (agentes)
+## Equipo de agentes (FR-044, ADR-0028)
+
+El orquestador es la sesión principal (`claude --agent orchestrator`). Los expertos trabajan cada uno en su árbol y no se hablan entre sí.
 
 ```mermaid
 flowchart TD
-    P["Agente principal (orquestador)"] -->|"delega tareas aisladas (FR-033)"| S["Subagentes: verify-runner, Explore, test-breaker, code-reviewer, doc-writer"]
-    D["Desarrollador: código + pruebas propias"] --> A{"Ciclo de autocorrección /autocorregir (FR-029 a FR-031)"}
+    O["orchestrator (Fable 5.1)<br/>prepara y reparte"] -->|"encargo: commit base y archivos exclusivos"| E["expert-* (Opus 5.5)<br/>árbol y rama agent/tarea-experto"]
+    E -->|"commit con salida real"| P["verify-runner corre las pruebas<br/>test-breaker intenta romperlo"]
+    P -->|"devolución: hallazgos numerados"| E
+    P -->|"ronda sin fallos nuevos"| W["doc-writer documenta en el árbol"]
+    W --> M["orchestrator: git merge --no-ff<br/>de a una rama"]
+    M -->|"conflicto en código"| E
+    M --> V["make verify sobre lo integrado"]
+    V -->|"falla"| E
+    V -->|"verde"| R["code-reviewer (Fable 5.1)"]
+    R --> D{"orchestrator decide"}
+    D -->|"cambios o rehacer"| E
+    D -->|"aprobado"| C["cierra: PROGRESS.md, tasks.md,<br/>handoff.md y push a gerardo"]
+```
+
+## Flujo por tarea (agentes)
+
+El «Desarrollador» de este diagrama es un `expert-*` y el principal es `orchestrator` (FR-044).
+
+```mermaid
+flowchart TD
+    P["orchestrator (agente principal)"] -->|"reparte y delega (FR-033, FR-044)"| S["Subagentes: expert-*, verify-runner, Explore, test-breaker, code-reviewer, doc-writer"]
+    D["Desarrollador (expert-*): código + pruebas propias"] --> A{"Ciclo de autocorrección /autocorregir (FR-029 a FR-031)"}
     A -->|"falla, hasta 5 intentos"| A
     A -->|"mediocre (FR-034)"| R["Rehacer desde la especificación: lección primero, una vez por tarea"]
     R --> A
@@ -97,10 +129,11 @@ Transversal: Semgrep o CodeQL, gitleaks (en `make verify`) y TruffleHog (en CI),
 | XIX. Metodología por tipo de cambio: SDD para construir, ODD para corregir (1.8.0) | Cumple: FR-038 la define y la lista de revisión la verifica; sin desvíos |
 | II. Arquitectura limpia: módulos genéricos y agnósticos en el backend (1.10.0) | Cumple: FR-042 y T033 (a–e, uno por lenguaje, cada uno al aparecer su primer manifiesto) verifican `lib` con `depcruise`, `depguard`, ArchUnit, un control de crates (solo `shell/crates/`) y `check:forbidden`; ADR-0023 es el ADR que exige el Art. XIII para la carpeta nueva |
 | XIV. Pruebas: verificación formal de diseños concurrentes (FR-043, ADR-0026) | Cumple: se suma como técnica **acotada** a diseños con concurrencia, fallas parciales o reanudación; no reemplaza ninguna técnica de FR-011 y FR-012; suma una dependencia fijada (Art. XIII: ADR-0026) |
+| XX. Equipo de agentes: orquestador y expertos (1.11.0) | Cumple: FR-044, SC-014 y T035 lo implementan con `.claude/agents/`; la documentación sigue en el Art. XVII; ADR-0028. Sin control automático del modelo ni del juicio: se registra en `PROGRESS.md` |
 | IX (documentación por función) | Ajustado: comentarios en español de Argentina (reemplaza NC-011.2) |
 | VIII (pruebas primero) | Reforzado por XIV |
 
-Versión de la constitución verificada: **1.10.1** (`documentation/adr/0016-enmiendas-constitucion-1-6.md`, `documentation/adr/0017-patrones-de-diseno.md`, `documentation/adr/0018-metodologia-sdd-y-odd.md` y `documentation/adr/0023-modulos-genericos-backend.md`).
+Versión de la constitución verificada: **1.11.0** (`documentation/adr/0016-enmiendas-constitucion-1-6.md`, `documentation/adr/0017-patrones-de-diseno.md`, `documentation/adr/0018-metodologia-sdd-y-odd.md`, `documentation/adr/0023-modulos-genericos-backend.md` y `documentation/adr/0028-equipo-orquestador-y-expertos.md`).
 
 ## Riesgos
 - **R-1**: Pruebas en el perfil endurecido son más lentas: paralelizar por motor y cachear imágenes.
@@ -108,3 +141,5 @@ Versión de la constitución verificada: **1.10.1** (`documentation/adr/0016-enm
 - **R-3**: La regla de modelo para la documentación no se puede verificar automáticamente: se declara en el PR y la revisa el agente revisor.
 - **R-5**: `tla-ts` es una herramienta 0.0.x, muy nueva y de un solo mantenedor (ADR-0026). Mitigación: versión exacta con integridad, modelos chicos, subir de versión como cambio revisado y respaldo con TLC sobre el `.tla`/`.cfg` equivalente.
 - **R-4**: Motores sin contenedor (SQL Server 2008–2016, Db2 z/OS, IBM i, Teradata): VM por script o entorno del cliente (`documentation/docker-excepciones.md`).
+- **R-6**: Fable 5.1 y Opus 5.5 cuestan más y pueden no estar disponibles, o retirarse cuando haya modelos nuevos (FR-044). Mitigación: equipo fijo, máximo 3 en paralelo, registro honesto en `PROGRESS.md` del modelo que corrió y cambio de modelo solo por ADR.
+- **R-7**: Los árboles de trabajo en paralelo pueden chocar en Docker (puertos, volúmenes, disco, L-008) o no ver los datos de Git dentro del contenedor. Sin probar todavía: lo comprueba la corrida de prueba de T035.

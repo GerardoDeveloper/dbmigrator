@@ -11,6 +11,7 @@
 - Etapa: <n>
 - Agente: <desarrollador> · Revisó: code-reviewer · Rompió: test-breaker (<n> rondas)
 - Documentó: <doc-writer (Haiku) | doc-writer-arquitectura (Sonnet) | no aplica>
+- Equipo (FR-044, si aplica): <encargos (experto · rama · archivos)> · modelo con el que corrió cada agente: <orchestrator, expertos, test-breaker, code-reviewer> · rondas de devolución: <n>
 - Qué se hizo: <una o dos líneas>
 - Decisiones: <ADR o NC, si hubo>
 - Comando: <el comando exacto, p. ej. `make verify`>
@@ -200,3 +201,11 @@
   - `DBM_IN_CONTAINER=1 make test-tla` · salida 2 · `make test-tla todavía no está habilitado: lo habilita 015 T034 (...)` (fallo intencional del stub)
 - `make verify`: no corre en este entorno (sin Docker: `failed to connect to the docker API`). Pendiente en la PC de Gerardo o en CI.
 - Pendiente: ratificar NC-001.14, NC-005.5, NC-007.19 y los ajustes; confirmar `Ctrl+Shift+F12` (parada) y `Shift+F1` (lista de atajos).
+
+### 2026-12-26 · 015 FR-044/T035 · Equipo de agentes: orquestador Fable 5.1 y expertos Opus 5.5 (parcial)
+- Etapa: 0 (especificación y configuración de agentes; sin código de producto)
+- Pedido: Gerardo pidió que un orquestador Fable 5.1 reparta las tareas, pruebe, revise, devuelva los hallazgos y junte el código, y que cada agente sea experto en algo con Opus 5.5.
+- Agente: principal (Opus) para `.claude/agents/` (`orchestrator`, ocho `expert-*`, modelos de `test-breaker` y `code-reviewer`), `.gitignore`, `scripts/dev/verify.sh` y registros · Documentó: `doc-writer-arquitectura` (Sonnet): constitución 1.11.0 (Art. XX), 015 FR-044, SC-014, NC-015.2 a 015.5, T035, plan, quickstart, lista de revisión, ADR-0028, `CLAUDE.md`, `supersede.md`, ROADMAP, ESTADO-VIGENTE y plantilla de PR · Rompió: no aplica (sin código)
+- Verificado contra la documentación oficial de subagentes de Claude Code (code.claude.com/docs/en/sub-agents): `model:` acepta IDs completos; `Agent(tipo, ...)` solo restringe en la sesión principal (`claude --agent`); si el modelo fijado no está disponible, Claude Code usa otro.
+- Comandos: ver la sección de salida real abajo.
+- Pendiente: T035 (prueba real del ciclo con la primera tarea de producto de la Etapa 1, sección en `onboarding.md`); ratificar NC-015.2 a 015.5; `.claude/settings.json` no permite todavía `Task(expert-*)` ni `Task(orchestrator)` (lo decide Gerardo); `make verify` en Docker.

@@ -49,3 +49,9 @@
 
 ## 7. Rendimiento y memoria
 - Memoria acotada respecto del volumen (Art. IV); sin cargar tablas completas en memoria.
+
+## 9. Equipo (Art. XX, FR-044)
+- ¿Cada commit propio de un experto toca solo los archivos de su encargo? (La fusión de la rama de integración no cuenta.)
+- ¿La entrada de `documentation/PROGRESS.md` (y el PR) lista los encargos, el modelo con el que corrió cada agente y las rondas de devolución? Si un modelo fijado no estaba disponible, ¿está dicho?
+- ¿El orquestador aprobó solo código que **no** escribió él?
+- ¿La documentación la escribió `doc-writer` o `doc-writer-arquitectura`, y no el orquestador ni un experto (Art. XVII)?

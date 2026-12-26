@@ -46,6 +46,8 @@ Código en inglés; comentarios y documentación en `es-AR`. SOLID, Clean Code y
 
 **Metodología** (Art. XIX, constitución 1.8.0, ADR-0018): funcionalidad nueva, cambio de comportamiento o de contrato → **SDD** (spec, plan, tareas, implementación). Defecto contra la spec vigente, en un solo módulo y sin tocar contratos → **ODD**: prueba que reproduce el fallo, fix mínimo, mismas puertas de calidad y registro breve en `documentation/PROGRESS.md`. Si cruza el corte o la spec está mal, pasa a SDD. Ante la duda, SDD.
 
+**Equipo de agentes** (Art. XX, constitución 1.11.0, 015 FR-044, ADR-0028): las tareas de implementación se arrancan con `claude --agent orchestrator`. El orquestador (Fable 5.1) reparte, hace probar, devuelve los hallazgos y junta; no escribe código de producto. Ocho expertos `expert-*` (Opus 5.5) escriben el código, cada uno en su árbol y con archivos exclusivos. `test-breaker` usa Opus 5.5 y `code-reviewer` Fable 5.1. La documentación la siguen escribiendo Haiku o Sonnet. El ciclo todavía no se probó de punta a punta (015 T035).
+
 ## Flujo de ramas
 
 Los agentes empujan siempre a la rama `gerardo`. Gerardo fusiona `gerardo` → `develop`; `master` es la rama estable y predeterminada, y los tags de release `v*.*.*` los crea una persona desde `master`. CI corre en los PR y en cada push a `gerardo`, `develop` y `master`. El *rollback* se dispara desde un ref de tag. Las sesiones nuevas de los agentes parten de la rama predeterminada, que puede tener reglas viejas: Gerardo fusiona `gerardo` → `develop` → `master` seguido (o cambia la rama predeterminada) para que arranquen con las reglas vigentes. Mientras tanto, cada sesión hace `git fetch origin gerardo` y trabaja desde `origin/gerardo`.
@@ -67,10 +69,10 @@ GitHub Actions (`.github/workflows/`): CI en cada PR, análisis de seguridad sem
 
 ## Precedencia
 
-Orden lineal, de mayor a menor (constitución 1.10.0, ADR-0019):
+Orden lineal, de mayor a menor (constitución 1.11.0, ADR-0019):
 
 1. `.specify/memory/supersede.md`, en lo que marca como reemplazado o ajustado.
-2. La constitución con todas sus enmiendas (Arts. I–XIX). Una enmienda siempre prevalece sobre un texto más viejo de un anexo.
+2. La constitución con todas sus enmiendas (Arts. I–XX). Una enmienda siempre prevalece sobre un texto más viejo de un anexo.
 3. Los anexos A–E.
 4. El `spec.md` de la feature.
 5. El `plan.md`.

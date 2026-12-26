@@ -30,7 +30,7 @@ step() {
 find_manifests() {
   local args=() p
   for p in "$@"; do args+=(-o -name "$p"); done
-  find . \( -path ./spikes -o -path ./.git -o -name node_modules -o -name target -o -name .terraform \) -prune \
+  find . \( -path ./spikes -o -path ./.git -o -path ./.claude/worktrees -o -name node_modules -o -name target -o -name .terraform \) -prune \
     -o -type f \( -false "${args[@]}" \) -print
 }
 
