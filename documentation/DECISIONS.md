@@ -1,6 +1,6 @@
 # Registro de decisiones
 
-> Índice de ADRs y de decisiones de alcance. Las aclaraciones `NC-x.y` (185, todas resueltas; 112 cerradas por «opción recomendada» o por el agente esperan ratificación, ver el final de este archivo y el método de conteo) viven en el `spec.md` de cada feature, marcadas `[RESUELTO …]`; acá se registran solo las que cambian la arquitectura o el alcance. Se agrega una fila por decisión nueva, nunca se borra: una decisión que cambia se marca «Reemplazada por …».
+> Índice de ADRs y de decisiones de alcance. Las aclaraciones `NC-x.y` (185, todas resueltas; 109 cerradas por «opción recomendada» o por el agente esperan ratificación, ver el final de este archivo y el método de conteo) viven en el `spec.md` de cada feature, marcadas `[RESUELTO …]`; acá se registran solo las que cambian la arquitectura o el alcance. Se agrega una fila por decisión nueva, nunca se borra: una decisión que cambia se marca «Reemplazada por …».
 
 ## ADRs
 
@@ -151,10 +151,10 @@ También esperan ratificación las 28 NC de la reauditoría del 2026-12-19 (ADR-
 
 También esperan ratificación las 6 NC de la verificación formal con `tla-ts` del 2026-12-20 (ADR-0026): NC-015.1 (ubicación `src/backend/tla-tsTest/`, interpretación de 001 FR-007a; alternativa descartada: la raíz del repositorio) y NC-007.18, NC-009.8, NC-012.10, NC-016.17 y NC-017.11 (alcance de cada modelo). El riesgo de fijar una herramienta 0.0.x de un solo mantenedor está en ADR-0026.
 
-También esperan ratificación las 3 NC de atajos de teclado y pestañas numeradas del 2026-12-19 (010 FR-012 y FR-013): NC-010.5 (`Ctrl+1`…`Ctrl+9`, no `Alt`), NC-010.6 (ámbito con varios grupos de pestañas) y NC-010.7 («tab numeradas» = pestañas con número y atajo, no `tabindex` positivo).
+Las 3 NC de atajos de teclado y pestañas numeradas del 2026-12-19 (010 FR-012 y FR-013): NC-010.5 (`Ctrl+1`…`Ctrl+9`, no `Alt`), NC-010.6 (ámbito con varios grupos de pestañas) y NC-010.7 («tab numeradas» = pestañas con número y atajo, no `tabindex` positivo) las ratificó Gerardo el 2026-12-26 (opción recomendada): no cuentan como pendientes.
 
 También esperan ratificación las 3 NC nuevas de la tercera auditoría del 2026-12-21 (ADR-0027): NC-001.14 (cuelgue con un lote en vuelo: `commit_uncertain`, sin reanudar), NC-005.5 (instancia Go dedicada con `GODEBUG` para el TLS heredado de SQL Server) y NC-007.19 (huella del destino por tabla emparejada, `TARGET_SCHEMA_CHANGED`, caso 5 de NC-007.12 → `manual_intervention_required`). Esa auditoría también **ajustó** NC-003.5, NC-004.6, NC-006.8, NC-007.12, NC-008.1, NC-008.8, NC-012.9, NC-012.10, NC-015.1, NC-017.7, NC-017.11 y NC-019.13: las que ya estaban en esta lista siguen pendientes con su texto nuevo; NC-007.12, NC-008.1 y NC-012.9 no estaban (las cerró Gerardo o no se cerraron por «opción recomendada»), pero **su ajuste** espera ratificación.
 
-Las 4 NC del equipo de agentes del 2026-12-26 (NC-015.2 a NC-015.5, ADR-0028) las ratificó Gerardo el mismo día: no cuentan como pendientes. El recuento queda en 185 NC y 112 pendientes.
+Las 4 NC del equipo de agentes del 2026-12-26 (NC-015.2 a NC-015.5, ADR-0028) las ratificó Gerardo el mismo día: no cuentan como pendientes. El recuento queda en 185 NC y 109 pendientes.
 
 **Método del recuento** (H-62, 2026-12-21): se contaron las líneas `- [RESUELTO …` de los `spec.md` de las 19 features con `grep` (incluye las duplicadas que remiten a otra NC): 181 en total (001: 14, 002: 12, 003: 5, 004: 11, 005: 5, 006: 8, 007: 19, 008: 8, 009: 8, 010: 7, 011: 7, 012: 10, 013: 8, 014: 5, 015: 1, 016: 17, 017: 11, 018: 11, 019: 14). Pendientes de ratificación, por grupo de este archivo: 35 (tabla) + 27 (016 a 018) + 10 (019) + 28 (reauditoría; el texto anterior decía 29 y la lista tiene 28) + 6 (`tla-ts`) + 3 (atajos) + 3 (tercera auditoría) = **112**. Estaba desactualizado: decía 99 y 35 porque solo contaba hasta la feature 015.
