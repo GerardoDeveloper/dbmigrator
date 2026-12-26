@@ -78,6 +78,18 @@ flowchart TD
     D -->|"aprobado"| C["cierra: PROGRESS.md, tasks.md,<br/>handoff.md y push a gerardo"]
 ```
 
+## Eficiencia algorítmica (FR-045, ADR-0029)
+
+No agrega capas ni dependencias. Cada función que depende de N declara su complejidad. T036 activa los controles por lenguaje:
+
+| Control | Dónde |
+|---|---|
+| Prueba de escala (N y 10·N, cuenta operaciones) | Junto a las pruebas de cada función |
+| Prueba de heap de `core` y `engine` | Con 007 T007 (Etapa 4) |
+| *Benchmarks* y regresión | 007 FR-008, FR-016 y T027, sin cambios |
+| Lint | ESLint `no-restricted-syntax`, `prealloc`, PMD *performance*, `clippy::perf` |
+| Juicio | `test-breaker` y `code-reviewer` |
+
 ## Flujo por tarea (agentes)
 
 El «Desarrollador» de este diagrama es un `expert-*` y el principal es `orchestrator` (FR-044).
@@ -130,10 +142,11 @@ Transversal: Semgrep o CodeQL, gitleaks (en `make verify`) y TruffleHog (en CI),
 | II. Arquitectura limpia: módulos genéricos y agnósticos en el backend (1.10.0) | Cumple: FR-042 y T033 (a–e, uno por lenguaje, cada uno al aparecer su primer manifiesto) verifican `lib` con `depcruise`, `depguard`, ArchUnit, un control de crates (solo `shell/crates/`) y `check:forbidden`; ADR-0023 es el ADR que exige el Art. XIII para la carpeta nueva |
 | XIV. Pruebas: verificación formal de diseños concurrentes (FR-043, ADR-0026) | Cumple: se suma como técnica **acotada** a diseños con concurrencia, fallas parciales o reanudación; no reemplaza ninguna técnica de FR-011 y FR-012; suma una dependencia fijada (Art. XIII: ADR-0026) |
 | XX. Equipo de agentes: orquestador y expertos (1.11.0) | Cumple: FR-044, SC-014 y T035 lo implementan con `.claude/agents/`; la documentación sigue en el Art. XVII; ADR-0028. Sin control automático del modelo ni del juicio: se registra en `PROGRESS.md` |
+| XIII. Eficiencia algorítmica (aclaración 1.12.0) | Cumple: FR-045, SC-015 y T036 la implementan con pruebas de escala, prueba de heap, lint y revisión; sin capas ni dependencias nuevas; ADR-0029. Ningún control prueba que la complejidad sea la mínima |
 | IX (documentación por función) | Ajustado: comentarios en español de Argentina (reemplaza NC-011.2) |
 | VIII (pruebas primero) | Reforzado por XIV |
 
-Versión de la constitución verificada: **1.11.0** (`documentation/adr/0016-enmiendas-constitucion-1-6.md`, `documentation/adr/0017-patrones-de-diseno.md`, `documentation/adr/0018-metodologia-sdd-y-odd.md`, `documentation/adr/0023-modulos-genericos-backend.md` y `documentation/adr/0028-equipo-orquestador-y-expertos.md`).
+Versión de la constitución verificada: **1.12.0** (`documentation/adr/0016-enmiendas-constitucion-1-6.md`, `documentation/adr/0017-patrones-de-diseno.md`, `documentation/adr/0018-metodologia-sdd-y-odd.md`, `documentation/adr/0023-modulos-genericos-backend.md`, `documentation/adr/0028-equipo-orquestador-y-expertos.md` y `documentation/adr/0029-eficiencia-algoritmica.md`).
 
 ## Riesgos
 - **R-1**: Pruebas en el perfil endurecido son más lentas: paralelizar por motor y cachear imágenes.
@@ -143,3 +156,4 @@ Versión de la constitución verificada: **1.11.0** (`documentation/adr/0016-enm
 - **R-4**: Motores sin contenedor (SQL Server 2008–2016, Db2 z/OS, IBM i, Teradata): VM por script o entorno del cliente (`documentation/docker-excepciones.md`).
 - **R-6**: Fable 5.1 y Opus 5.5 cuestan más y pueden no estar disponibles, o retirarse cuando haya modelos nuevos (FR-044). Mitigación: equipo fijo, máximo 3 en paralelo, registro honesto en `PROGRESS.md` del modelo que corrió y cambio de modelo solo por ADR.
 - **R-7**: Los árboles de trabajo en paralelo pueden chocar en Docker (puertos, volúmenes, disco, L-008) o no ver los datos de Git dentro del contenedor. Sin probar todavía: lo comprueba la corrida de prueba de T035.
+- **R-8**: Una prueba de escala no ve los recorridos que no pasan por un doble, y con N chico el cociente de O(n log n) puede superar 15 sin que haya un defecto. Mitigación: N ≥ 1.000 (con N = 1.000 crece 13,3×), `test-breaker` y la revisión de la complejidad declarada (FR-045).

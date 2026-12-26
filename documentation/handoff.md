@@ -2,7 +2,7 @@
 
 > Ayuda memoria para el próximo agente. Leelo **antes** que cualquier otro archivo y actualizalo **al terminar** cada sesión: reescribí las secciones con el estado nuevo (no agregues historia; la historia va en `documentation/REVISION.md` y `documentation/PROGRESS.md`). Mantenelo en una pantalla.
 
-**Última actualización**: 2026-12-26 (equipo de agentes con orquestador, ADR-0028) · **Fase del proyecto**: Etapa 0 en curso; entorno Docker y spikes hechos en Linux x64, todavía sin código de producto.
+**Última actualización**: 2026-12-26 (eficiencia algorítmica, ADR-0029) · **Fase del proyecto**: Etapa 0 en curso; entorno Docker y spikes hechos en Linux x64, todavía sin código de producto.
 
 ## Objetivo
 
@@ -16,7 +16,7 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 
 ## Dónde me quedé
 
-- Especificación cerrada y reauditada (constitución 1.10.1, ADR-0025). Rama de trabajo: **`gerardo`** (regla en `CLAUDE.md`, «Git y flujo de ramas»).
+- Especificación cerrada y reauditada (constitución 1.12.0, ADR-0029). Rama de trabajo: **`gerardo`** (regla en `CLAUDE.md`, «Git y flujo de ramas»).
 - **Entorno (015 T001, T002, T005)**: contenedor `dev` (Ubuntu 22.04, toolchains con hash en `docker/dev/tools.lock`), `docker/compose.yaml` con sus siete perfiles, `Makefile` con todos los targets de T002 (los que necesitan código todavía fallan a propósito diciendo qué tarea los habilita) y `documentation/docker-excepciones.md` con el sustituto local de cada excepción (FR-036).
 - **`make verify` en Docker**: la última corrida completa terminó con código 2 por entorno (el build de `dev` no llega al proxy del agente, L-001); antes había pasado con un espejo local de terraform. Falta una corrida completa en la PC de Gerardo o en CI. Ahora incluye `check-frozen` (archivos congelados intactos).
 - **Spikes hechos en Linux x64**: 012 S1–S6 (ADR-0005 a 0010; S7 = sección «Validación por spikes» en ADR-0002), 011 T001/T003/T024 (ADR-0011 a 0013), 014 T002/T003 (ADR-0014, 0015). Todos «Propuesto»: falta que Gerardo los acepte y las corridas de Windows, ARM64 y SQL Server 2008 R2 (scripts listos en cada `spikes/*/README.md`).
@@ -28,7 +28,7 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 | Archivo | Para qué |
 |---|---|
 | `documentation/ESTADO-VIGENTE.md` | Lo que rige hoy, en una página. Punto de entrada |
-| `.specify/memory/constitution.md` | Reglas no negociables (Arts. I–XIX), versión 1.10.0 |
+| `.specify/memory/constitution.md` | Reglas no negociables (Arts. I–XX), versión 1.12.0 |
 | `.claude/` | Agentes (`verify-runner`, `test-breaker`, `code-reviewer`, `doc-writer*`), comando `/autocorregir` y permisos |
 | `.specify/memory/supersede.md` | Índice de precedencia: qué texto viejo quedó reemplazado |
 | `documentation/ROADMAP.md` | Etapas, orden y criterios de salida |
@@ -45,6 +45,7 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 
 ## Qué cambió (última sesión)
 
+- **Eficiencia algorítmica (2026-12-26, pedido de Gerardo)**: en todos los lenguajes y SQL, la menor complejidad temporal y espacial que cumpla la spec, declarada en la doc de cada función que depende de N; O(n²) o peor, solo justificado; reglas propias para el heap de Node.js. Se comprueba con prueba de escala (N y 10·N, contando operaciones), prueba de heap, lint y revisión. Constitución 1.12.0 (Art. XIII), 015 FR-045, SC-015, T036 (partida por lenguaje) y ADR-0029; la regla está en `orchestrator`, los `expert-*`, `test-breaker` y `code-reviewer`. NC-015.6 y NC-015.7 esperan ratificación. Solo especificación y agentes: sin `make verify` (sin Docker).
 - **Equipo de agentes (2026-12-26, pedido de Gerardo)**: `orchestrator` (Fable 5.1) se arranca como sesión principal con `claude --agent orchestrator`; reparte cada tarea entre ocho `expert-*` (Opus 5.5: core TS, migración, plugins TS, drivers Go, drivers Java, shell Rust, frontend Angular, plataforma), cada uno en `.claude/worktrees/<tarea>-<experto>` y rama `agent/*`; prueba con `verify-runner` y `test-breaker` (ahora Opus 5.5), devuelve hallazgos numerados al mismo experto, hace documentar con `doc-writer`, fusiona `--no-ff`, corre `make verify`, pide revisión a `code-reviewer` (ahora Fable 5.1) y decide. No escribe código de producto. Constitución 1.11.0 (Art. XX), 015 FR-044/T035, ADR-0028; NC-015.2 a 015.5 ratificadas por Gerardo (2026-12-26) y `.claude/settings.json` permite `Task(expert-*)`. Pendiente: probar el ciclo real con la primera tarea de producto. Solo especificación y agentes: sin `make verify` (sin Docker).
 - **Tercera auditoría de la spec (2026-12-21, pedido de Gerardo)**: 64 hallazgos (0 N0, 11 N1, 33 N2, 20 N3) corregidos con la opción recomendada; resumen en ADR-0027. Lo principal: un cuelgue con lote en vuelo pasa a `commit_uncertain` sin reanudar (NC-001.14); TLS heredado de SQL Server en una instancia Go dedicada (NC-005.5, 011 T036); huella del destino por tabla en modo existente (NC-007.19, 007 T041; 019 T020 ya no está bloqueada); L0 en destino existente usa claves leídas del origen, no del ledger; la parada de emergencia es global (vale con modales e IME), por defecto `Ctrl+Shift+F12`, registrada por el shell; la lista de atajos pasa a `Shift+F1`; la clave maestra se entrega una vez por proceso `core`; `tla-ts`: fixture como prueba negativa y código 124; 010 T019 a la Etapa 1. `Makefile` con `test-tla` pendiente. Solo documentación: sin `make verify` completo (sin Docker).
 - **Verificación formal con `tla-ts` (2026-12-20, pedido de Gerardo)**: SDD sobre la 015: FR-043, SC-013, T034 (fijar `tla-ts` 0.0.22, carpeta única `src/backend/tla-tsTest/`, `make test-tla` dentro de `make verify`, cómo evalúan y corrigen los agentes según el código de salida); ADR-0026 (Aceptado el 2026-12-26). Modelos solo donde hay intercalados reales: 007 FR-018/T040 (ledger y reanudación), 009 FR-013/T025 (parada de emergencia), 012 FR-018/T018 (muerte del shell y clave maestra), 016 FR-046/T074 (instancia única y señales), 017 FR-025/T042 (watermark). NC-015.1, NC-007.18, NC-009.8, NC-012.10, NC-016.17 y NC-017.11 ratificadas por Gerardo el 2026-12-26 y ADR-0026 Aceptado. Spike local: `tla-ts` corre en Node 22 (exit 12 con invariante violada, 13 con vivacidad, 0 en verde); T034 debe confirmar Node 24.21.0 y si la API `compile` exporta `.tla` para el respaldo con TLC. Solo documentación: sin `make verify` completo.
@@ -93,7 +94,7 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 
 ## Siguientes pasos
 
-0. **Gerardo (persona)**: ratificar NC-001.14, NC-005.5, NC-007.19 y los ajustes de ADR-0027 (y confirmar `Ctrl+Shift+F12` y `Shift+F1`); ratificar las 29 NC de la reauditoría (ADR-0025) y el código 130 de la CLI; ratificar ADR-0020 a 0022 y las NC de 016, 017 y 018, y decidir las tensiones de «Contradicciones encontradas» (en especial: aprobación desatendida frente a NC-003.1 y CDC por log en PostgreSQL, I-007 de `IDEAS.md`).
+0. **Gerardo (persona)**: ratificar NC-015.6 y NC-015.7 (ADR-0029); ratificar NC-001.14, NC-005.5, NC-007.19 y los ajustes de ADR-0027 (y confirmar `Ctrl+Shift+F12` y `Shift+F1`); ratificar las 29 NC de la reauditoría (ADR-0025) y el código 130 de la CLI; ratificar ADR-0020 a 0022 y las NC de 016, 017 y 018, y decidir las tensiones de «Contradicciones encontradas» (en especial: aprobación desatendida frente a NC-003.1 y CDC por log en PostgreSQL, I-007 de `IDEAS.md`).
 1. **Gerardo (persona)**: revisar y aceptar o corregir los ADR-0005 a 0015 y las decisiones abiertas de `documentation/DECISIONS.md` (formato Linux del updater, `Channel` core→UI, cargador de `ojdbc`, PAC del updater); fijar el RPM de AWS Emulator; correr los scripts de Windows, ARM64 y SQL Server 2008 R2 de `spikes/*/README.md`; revisión legal de JCC, Teradata y ojdbc; claves GPG y del updater; PC con Hyper-V.
 2. **Agente, resto de la Etapa 0**: 015 T003 (noVNC), T004 (NSIS con `cargo-xwin`), T021 completa (fidelidad de publish/rollback/terraform contra el emulador), T024 (prueba de `verify-runner` con falla sembrada) y T028; `code-reviewer` sobre `docker/`, `Makefile` y `scripts/dev/`; zizmor dentro de `dev`.
 3. Cerrar los ADR con los resultados que devuelva Gerardo y pasar la Etapa 0 a «cerrada» en `documentation/PROGRESS.md`.

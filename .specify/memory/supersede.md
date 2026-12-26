@@ -41,6 +41,7 @@
 | §22.4 `global_snapshot` recomendado para réplicas | **Reemplazado** (NC-004.7) | En réplica PostgreSQL, `per_chunk` por defecto |
 | §16 estrategia de testing, §25 documentación | **Ampliado** (feature 015) | Pruebas adversariales por agente separado, perfil endurecido, todo en Docker, OWASP, comentarios en español, documentación por Haiku/Sonnet |
 | §16 y §25: quién desarrolla, prueba y revisa (agentes de desarrollo) | **Ampliado** (015 FR-044, ADR-0028, pedido de Gerardo, 2026-12-26) | Orquestador Fable 5.1 y expertos Opus 5.5; `test-breaker` Opus 5.5 y `code-reviewer` Fable 5.1 |
+| §9.5 camino caliente (007 `implementation-details/fases-pipeline-y-rendimiento.md`, congelado) y §25 Clean Code (Anexo D) | **Ampliado** (015 FR-045, ADR-0029, pedido de Gerardo, 2026-12-26) | §9.5 sigue vigente. Se suma la menor complejidad algorítmica en todos los lenguajes y SQL, su declaración en la documentación y sus controles (T036) |
 | §2.2 drivers y lenguajes | **Ajustado** (features 011 y 014) | Sidecars Go y Java; Rust solo en el shell |
 | §1 lista de motores | **Ampliado** (feature 013) | Nube (v1.1); Db2, Informix, SAP ASE, Teradata, HANA, Firebird, Access, dBase/FoxPro, Excel (v2) |
 | §1 MongoDB como motor soportado | **Reemplazado** (NC-004.6; ajustado por decisión del usuario, 2026-12-13) | Obligatorio en la Etapa 10 de `documentation/ROADMAP.md` (tareas MongoDB de 013); las etiquetas v1/v2 quedan como hitos internos |

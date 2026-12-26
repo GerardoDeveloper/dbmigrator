@@ -9,6 +9,7 @@
 - [ ] Código en inglés; comentarios y documentación en español de Argentina (`es-AR`).
 - [ ] SOLID, Clean Code y límites de lint (funciones ≤ 40 líneas, ≤ 3 parámetros, complejidad ≤ 10, archivos ≤ 300 líneas).
 - [ ] Sin capas ni abstracciones nuevas sin ADR.
+- [ ] Eficiencia (015 FR-045): menor complejidad posible, declarada en las funciones que dependen de N, con prueba de escala donde corresponde; todo O(n²) o peor, justificado.
 - [ ] Pruebas unitarias, de integración y E2E según corresponda; informe de `test-breaker` sin fallos abiertos.
 - [ ] Ninguna prueba debilitada, salteada ni borrada (o justificación aceptada por el revisor).
 - [ ] Pruebas de migración corridas en el perfil `test-hardened`.

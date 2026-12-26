@@ -321,3 +321,8 @@ La lista consolidada está en `README.md`.
 
 - Pedido de Gerardo: un orquestador Fable 5.1 que reparta las tareas, pruebe y revise el código, devuelva los resultados a los agentes para que ajusten y junte lo que hacen; cada agente, experto en algo, con Opus 5.5.
 - Constitución 1.11.0 (menor): Art. XX. 015 FR-044, SC-014, NC-015.2 a 015.5, T035, plan, quickstart y lista de revisión; ADR-0028; `CLAUDE.md`, `supersede.md`, ROADMAP, ESTADO-VIGENTE y plantilla de PR, por `doc-writer-arquitectura` (Sonnet). Agentes nuevos en `.claude/agents/`: `orchestrator` y ocho `expert-*`; `test-breaker` y `code-reviewer` cambian de modelo.
+
+## 2026-12-26 — Enmienda 1.12.0: eficiencia algorítmica
+
+- Pedido de Gerardo: que los agentes desarrollen código eficiente, con la menor complejidad algorítmica posible, sobre todo en Node.js (heap) y también en los otros lenguajes.
+- Constitución 1.12.0 (menor): aclaración del Art. XIII, sin artículo nuevo. 015 FR-045, SC-015, NC-015.6 y 015.7 (pendientes de ratificación), T036, plan y lista de revisión; `documentation-standard.md` (punto «Efectos»); ADR-0029; `CLAUDE.md`, `supersede.md` (§9.5 y §25 ampliados), ROADMAP, ESTADO-VIGENTE, DECISIONS y plantilla de PR, por `doc-writer-arquitectura`. Ningún archivo congelado se tocó.

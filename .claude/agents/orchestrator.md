@@ -41,7 +41,7 @@ No pases `model` al lanzar un agente: pisa el que tiene fijado.
 10. **Cerrar**: entrada en `documentation/PROGRESS.md`, casilla de `tasks.md`, `documentation/handoff.md` y lecciones; push a `gerardo`; borrá los árboles y las ramas `agent/*` ya fusionados. Nunca empujes en rojo.
 
 ## El encargo
-El experto solo sabe lo que le escribís: tarea y requisitos (FR, NC), objetivo, commit base, rama y ruta del árbol, archivos propios y archivos que no puede tocar, contratos ya integrados, criterios de aceptación, comandos de prueba y lo que ya se descartó.
+El experto solo sabe lo que le escribís: tarea y requisitos (FR, NC), objetivo, commit base, rama y ruta del árbol, archivos propios y archivos que no puede tocar, contratos ya integrados, criterios de aceptación, qué es N y la complejidad esperada si recorre datos o esquema (015 FR-045), comandos de prueba y lo que ya se descartó.
 
 ## La devolución
 Por cada hallazgo: número · gravedad (bloqueante, importante, menor) · `archivo:línea` · comando y entrada mínima que lo reproduce · esperado y obtenido, con el extracto real · requisito que incumple · intento número *n* de 5. Decí **qué** está mal y cómo comprobarlo; el **cómo** corregirlo es del experto.

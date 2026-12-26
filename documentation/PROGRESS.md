@@ -209,3 +209,14 @@
 - Verificado contra la documentación oficial de subagentes de Claude Code (code.claude.com/docs/en/sub-agents): `model:` acepta IDs completos; `Agent(tipo, ...)` solo restringe en la sesión principal (`claude --agent`); si el modelo fijado no está disponible, Claude Code usa otro.
 - Comandos: ver la sección de salida real abajo.
 - Pendiente: T035 (prueba real del ciclo con la primera tarea de producto de la Etapa 1, sección en `onboarding.md`); `make verify` en Docker. Actualización 2026-12-26: Gerardo ratificó NC-015.2 a 015.5 y permitió lanzar los `expert-*` sin preguntar (`Task(expert-*)` en `.claude/settings.json`).
+
+### 2026-12-26 · 015 FR-045/T036 · Eficiencia algorítmica en todos los lenguajes (parcial)
+- Etapa: 0 (especificación y reglas de agentes; sin código de producto)
+- Pedido: Gerardo pidió que los agentes escriban código con la menor complejidad algorítmica posible, sobre todo en Node.js por el heap, y también en los otros lenguajes.
+- Agente: principal (Opus) para `.claude/agents/` y registros · Documentó: `doc-writer-arquitectura` (Sonnet): constitución 1.12.0 (Art. XIII), 015 FR-045, SC-015, NC-015.6 y 015.7, T036, plan, lista de revisión, ADR-0029, `documentation-standard.md`, `CLAUDE.md`, `supersede.md`, ROADMAP, ESTADO-VIGENTE, DECISIONS, REVISION y plantilla de PR · Rompió: no aplica (sin código)
+- Comandos (fuera del contenedor):
+  - `bash scripts/dev/check-frozen.sh` · salida 0 · Archivos congelados intactos: 51
+  - `python3 scripts/dev/check-lessons.py` · salida 0 · check-lessons: 8 lección(es) en CLAUDE.md, formato y límites correctos
+  - `bash scripts/dev/check-speckit.sh` · salida 0 · check-speckit: Spec-kit 1.5.1 instalado y adaptado a documentation/specs/
+- `make verify`: no corre en este entorno (sin Docker: `failed to connect to the docker API`). Pendiente en la PC de Gerardo o en CI.
+- Pendiente: ratificar NC-015.6 y NC-015.7; T036 a a d (lint, pruebas de escala y prueba de heap) cuando exista código.

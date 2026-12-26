@@ -49,6 +49,13 @@
 
 ## 7. Rendimiento y memoria
 - Memoria acotada respecto del volumen (Art. IV); sin cargar tablas completas en memoria.
+- **Eficiencia algorítmica** (Art. XIII, FR-045, ADR-0029). Una complejidad peor que la posible sin justificación es **bloqueante**.
+  - ¿Cada función que depende de N declara su complejidad temporal y espacial y qué es N? ¿Coincide con el código?
+  - ¿Hay un algoritmo o una estructura de menor complejidad que cumpla la spec? Buscá recorridos anidados, `includes`/`find`/`indexOf` en bucle, *spread* o `concat` acumulativo, `shift()` como cola, N+1 y `OFFSET`.
+  - Un O(n²) o peor: ¿ningún algoritmo mejor sirve, o el tope de N es una constante con nombre? ¿Está justificado en una oración? Lo aceptás o lo rechazás (NC-015.6).
+  - En el camino caliente: ¿sin objetos, *closures* ni arrays intermedios por fila o por valor? ¿Las cachés y los `Map` de larga vida tienen tope?
+  - ¿Las funciones que lo exigen tienen su prueba de escala (N y 10·N, sin reloj)?
+  - ¿Una microoptimización que complica el código trae su medición?
 
 ## 9. Equipo (Art. XX, FR-044)
 - ¿Cada commit propio de un experto toca solo los archivos de su encargo? (La fusión de la rama de integración no cuenta.)
