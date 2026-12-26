@@ -210,6 +210,10 @@
 - Comandos: ver la sección de salida real abajo.
 - Pendiente: T035 (prueba real del ciclo con la primera tarea de producto de la Etapa 1, sección en `onboarding.md`); `make verify` en Docker. Actualización 2026-12-26: Gerardo ratificó NC-015.2 a 015.5 y permitió lanzar los `expert-*` sin preguntar (`Task(expert-*)` en `.claude/settings.json`).
 
+### 2026-12-26 · 019 · Ratificación de NC-019.1 a 019.11 y ADR-0024 (pedido de Gerardo)
+- Etapa: 0 (solo registros; no hay código). Gerardo pidió aplicar la opción recomendada en los pendientes del mapeo a un destino existente: NC-019.1, 019.2 y 019.4 a 019.11 quedan ratificadas y ADR-0024 pasa a «Aceptado» (NC-019.3 ya estaba elegida). NC-019.12 a 019.14 siguen en el grupo de la reauditoría (ADR-0025). Recuento: 185 NC, 93 pendientes (sumando las ratificaciones del mismo día en otros hilos).
+- `make verify`: no corrido (solo cambiaron registros); queda para la PC de Gerardo.
+
 ### 2026-12-26 · 015 FR-045/T036 · Eficiencia algorítmica en todos los lenguajes (parcial)
 - Etapa: 0 (especificación y reglas de agentes; sin código de producto)
 - Pedido: Gerardo pidió que los agentes escriban código con la menor complejidad algorítmica posible, sobre todo en Node.js por el heap, y también en los otros lenguajes.

@@ -2,7 +2,7 @@
 
 > Para quién: quien implemente o revise la feature 019. Hace falta haber leído `documentation/specs/019-mapeo-a-destino-existente/spec.md` y la feature 006 (plan y mapeo).
 
-**Estado**: Propuesto (2026-12-19) · **Decisor**: pendiente de ratificar por Gerardo; la regla de tipos (NC-019.3) ya la eligió él el 2026-12-19 («Compatible y sin pérdida»). Redactado por el agente de documentación a partir del diseño del agente principal, por pedido de Gerardo (2026-12-19).
+**Estado**: Aceptado (2026-12-26) · **Decisor**: Gerardo. Eligió la regla de tipos (NC-019.3, «Compatible y sin pérdida») el 2026-12-19 y ratificó este ADR y NC-019.1, 019.2 y 019.4 a 019.11 con la opción recomendada el 2026-12-26. Redactado por el agente de documentación a partir del diseño del agente principal, por pedido de Gerardo (2026-12-19).
 
 ## Contexto
 Gerardo pidió poder elegir tablas y columnas **tanto en el origen como en el destino**, porque a veces el destino no tiene los mismos nombres (el sistema se migró a otra tecnología o se renombraron campos), con un check en la interfaz y un aviso de que las columnas emparejadas deben ser del mismo tipo. Hoy 006 calcula el destino a partir del origen y solo permite renombrar con texto libre. Cuatro tensiones marcan el diseño.

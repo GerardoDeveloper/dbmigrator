@@ -1,6 +1,6 @@
 # Registro de decisiones
 
-> Índice de ADRs y de decisiones de alcance. Las aclaraciones `NC-x.y` (187, todas resueltas; 105 cerradas por «opción recomendada» o por el agente esperan ratificación, ver el final de este archivo y el método de conteo) viven en el `spec.md` de cada feature, marcadas `[RESUELTO …]`; acá se registran solo las que cambian la arquitectura o el alcance. Se agrega una fila por decisión nueva, nunca se borra: una decisión que cambia se marca «Reemplazada por …».
+> Índice de ADRs y de decisiones de alcance. Las aclaraciones `NC-x.y` (187, todas resueltas; 95 cerradas por «opción recomendada» o por el agente esperan ratificación, ver el final de este archivo y el método de conteo) viven en el `spec.md` de cada feature, marcadas `[RESUELTO …]`; acá se registran solo las que cambian la arquitectura o el alcance. Se agrega una fila por decisión nueva, nunca se borra: una decisión que cambia se marca «Reemplazada por …».
 
 ## ADRs
 
@@ -28,7 +28,7 @@
 | ADR-0021 | Migración incremental solo lectura: modos `watermark` y `log`, sin modo `log` en PostgreSQL (feature 017) | Propuesto | [`documentation/adr/0021-migracion-incremental-solo-lectura.md`](adr/0021-migracion-incremental-solo-lectura.md) |
 | ADR-0022 | Comparador sin migrar y estimador de tiempo y volumen (feature 018) | Propuesto | [`documentation/adr/0022-comparador-y-estimador.md`](adr/0022-comparador-y-estimador.md) |
 | ADR-0023 | Módulos genéricos y agnósticos en el backend (enmienda 1.10.0) | Aceptado | [`documentation/adr/0023-modulos-genericos-backend.md`](adr/0023-modulos-genericos-backend.md) |
-| ADR-0024 | Mapeo a un destino existente: emparejar tablas y columnas de origen y destino (feature 019) | Propuesto | [`documentation/adr/0024-mapeo-a-destino-existente.md`](adr/0024-mapeo-a-destino-existente.md) |
+| ADR-0024 | Mapeo a un destino existente: emparejar tablas y columnas de origen y destino (feature 019) | Aceptado | [`documentation/adr/0024-mapeo-a-destino-existente.md`](adr/0024-mapeo-a-destino-existente.md) |
 | ADR-0025 | Correcciones de la reauditoría de la spec (49 hallazgos, constitución 1.10.1) | Aceptado | [`documentation/adr/0025-correcciones-reauditoria.md`](adr/0025-correcciones-reauditoria.md) |
 | ADR-0026 | `tla-ts` como verificador de modelos de los diseños concurrentes (015 FR-043; alternativas: TLC de Java, Apalache, nada) | Aceptado (2026-12-26) | [`documentation/adr/0026-tla-ts-verificacion-formal.md`](adr/0026-tla-ts-verificacion-formal.md) |
 | ADR-0027 | Correcciones de la tercera auditoría de la spec (64 hallazgos) | Aceptado | [`documentation/adr/0027-correcciones-tercera-auditoria.md`](adr/0027-correcciones-tercera-auditoria.md) |
@@ -147,7 +147,7 @@ Estas 35 aclaraciones se cerraron con «opción recomendada» sin que Gerardo la
 | NC-014.4 | Excel con Apache POI en el sidecar Java |
 | NC-014.5 | Se retira el binario Go nativo; sidecars solo Go y Java |
 
-Además, las 27 aclaraciones de las features 016, 017 y 018 (NC-016.1 a 016.9, NC-017.1 a 017.8 y NC-018.1 a 018.10) esperan ratificación de Gerardo, igual que 10 de las 11 de la feature 019 (NC-019.1 a 019.11; NC-019.3 ya la eligió Gerardo); cada `spec.md` las lista en «Aclaraciones» y sus puntos dudosos en «Contradicciones encontradas».
+Además, las 27 aclaraciones de las features 016, 017 y 018 (NC-016.1 a 016.9, NC-017.1 a 017.8 y NC-018.1 a 018.10) esperan ratificación de Gerardo (las 11 primeras de la feature 019, NC-019.1 a 019.11, las ratificó Gerardo: NC-019.3 el 2026-12-19 y las otras 10, con ADR-0024, el 2026-12-26); cada `spec.md` las lista en «Aclaraciones» y sus puntos dudosos en «Contradicciones encontradas».
 
 También esperan ratificación las 28 NC de la reauditoría del 2026-12-19 (ADR-0025): NC-002.12, NC-004.11, NC-006.7, NC-006.8, NC-007.13 a NC-007.17, NC-008.6 a NC-008.8, NC-009.7, NC-011.7, NC-013.8, NC-016.10 a NC-016.16, NC-017.9, NC-017.10, NC-018.11 y NC-019.12 a NC-019.14.
 
@@ -159,6 +159,8 @@ También esperan ratificación las 3 NC nuevas de la tercera auditoría del 2026
 
 Las 4 NC del equipo de agentes del 2026-12-26 (NC-015.2 a NC-015.5, ADR-0028) las ratificó Gerardo el mismo día: no cuentan como pendientes. El recuento queda en 185 NC y 103 pendientes.
 
-Esperan ratificación las 2 NC de eficiencia algorítmica del 2026-12-26 (ADR-0029): NC-015.6 (cuándo se acepta O(n²) o peor) y NC-015.7 (cómo se comprueba la eficiencia). El recuento queda en 187 NC y 105 pendientes.
+Las 10 NC de la feature 019 que faltaban (NC-019.1, 019.2 y 019.4 a 019.11) y ADR-0024 las ratificó Gerardo el 2026-12-26 con la opción recomendada (NC-019.3 ya la había elegido el 2026-12-19). El recuento queda en 185 NC y 93 pendientes; NC-019.12 a 019.14 siguen pendientes dentro del grupo de la reauditoría (ADR-0025).
+
+Esperan ratificación las 2 NC de eficiencia algorítmica del 2026-12-26 (ADR-0029): NC-015.6 (cuándo se acepta O(n²) o peor) y NC-015.7 (cómo se comprueba la eficiencia). El recuento queda en 187 NC y 95 pendientes.
 
 **Método del recuento** (H-62, 2026-12-21): se contaron las líneas `- [RESUELTO …` de los `spec.md` de las 19 features con `grep` (incluye las duplicadas que remiten a otra NC): 181 en total (001: 14, 002: 12, 003: 5, 004: 11, 005: 5, 006: 8, 007: 19, 008: 8, 009: 8, 010: 7, 011: 7, 012: 10, 013: 8, 014: 5, 015: 1, 016: 17, 017: 11, 018: 11, 019: 14). Pendientes de ratificación, por grupo de este archivo: 35 (tabla) + 27 (016 a 018) + 10 (019) + 28 (reauditoría; el texto anterior decía 29 y la lista tiene 28) + 6 (`tla-ts`) + 3 (atajos) + 3 (tercera auditoría) = **112**. Estaba desactualizado: decía 99 y 35 porque solo contaba hasta la feature 015.
