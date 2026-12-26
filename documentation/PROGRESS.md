@@ -209,3 +209,7 @@
 - Verificado contra la documentación oficial de subagentes de Claude Code (code.claude.com/docs/en/sub-agents): `model:` acepta IDs completos; `Agent(tipo, ...)` solo restringe en la sesión principal (`claude --agent`); si el modelo fijado no está disponible, Claude Code usa otro.
 - Comandos: ver la sección de salida real abajo.
 - Pendiente: T035 (prueba real del ciclo con la primera tarea de producto de la Etapa 1, sección en `onboarding.md`); `make verify` en Docker. Actualización 2026-12-26: Gerardo ratificó NC-015.2 a 015.5 y permitió lanzar los `expert-*` sin preguntar (`Task(expert-*)` en `.claude/settings.json`).
+
+### 2026-12-26 · 019 · Ratificación de NC-019.1 a 019.11 y ADR-0024 (pedido de Gerardo)
+- Etapa: 0 (solo registros; no hay código). Gerardo pidió aplicar la opción recomendada en los pendientes del mapeo a un destino existente: NC-019.1, 019.2 y 019.4 a 019.11 quedan ratificadas y ADR-0024 pasa a «Aceptado» (NC-019.3 ya estaba elegida). NC-019.12 a 019.14 siguen en el grupo de la reauditoría (ADR-0025). Recuento: 185 NC, 102 pendientes.
+- `make verify`: no corrido (solo cambiaron registros); queda para la PC de Gerardo.
