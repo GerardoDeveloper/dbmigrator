@@ -49,6 +49,11 @@ Gerardo pidió poder elegir tablas y columnas **tanto en el origen como en el de
 7. La integridad de 008 compara por los pares y solo sobre lo que cargó el Run, con reglas por estrategia (NC-019.11): L0 usa el conjunto de claves leídas del origen con el filtro y el snapshot del Run, consultado en el destino por lista de claves en trozos y sin acumular en memoria (NC-019.13, NC-008.8; Ajuste 2026-12-21, H-08: el ledger no guarda claves por fila); con `truncate_and_load`, las escrituras congeladas hacen válido el conteo total.
 8. Arquitectura: compatibilidad como Strategy por familia canónica en `domain`, sin `if/switch` por motor; sugerencia por nombre como módulo genérico `lib/name-pairing/`; UI con Atomic Design; sin dependencias nuevas.
 
+### Addendum 2026-12-28: congelar y snapshot (NC-019.15, ADR-0030)
+Reemplaza dos puntos de la decisión de arriba, que queda como registro.
+- Punto 5: no hay «bloqueo de tabla». `TargetLock` es cooperativo y no frena a otro sistema. Se exige siempre la confirmación tipada de que el otro sistema está detenido. Si `rowsBefore` cambió antes de escribir, la tabla falla con `TARGET_ROWS_CHANGED` (NC-019.15).
+- Punto 7: no hay «snapshot del Run» ni «escrituras congeladas» garantizadas. L0 usa las claves tal como se leyeron en cada chunk (NC-019.13, NC-008.8). El conteo total con `truncate_and_load` vale por la confirmación de la persona.
+
 ## Consecuencias
 **Positivas**
 - Migrar a un sistema ya armado deja de exigir que los nombres coincidan.

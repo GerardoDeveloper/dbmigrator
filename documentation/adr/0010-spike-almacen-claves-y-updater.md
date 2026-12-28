@@ -32,6 +32,9 @@ Adoptar `keyring` 4 (solo las tiendas del SO) + respaldo Argon2id/XChaCha20-Poly
 ### Alcance de lo que el shell toca (2026-12-19, NC-012.9)
 Se **mantiene** esta decisión. El único secreto que el shell lee y escribe en el almacén del SO es la **clave maestra** del vault (la clave que cifra las claves). Se la pasa a `core` una sola vez por la tubería enmarcada, no la guarda en ningún otro lado, nunca la registra y pone en cero el búfer (`zeroize`). Las credenciales de conexión no pasan por el shell, salvo como bytes opacos cuando el usuario las tipea (UI → shell → `core`, una vez por IPC, sin persistencia ni registro). Lo mismo vale para la contraseña maestra de respaldo. **Ningún secreto vuelve hacia el WebView.** Esto precisa, sin cambiarla, la regla de `CLAUDE.md` «secretos solo en `core`». Condición de revisión: si algún día `core` pudiera hablar con el almacén del SO sin el shell, la clave maestra dejaría de pasar por Rust.
 
+### Addendum 2026-12-28: la derivación del producto (NC-003.6, ADR-0030)
+El respaldo **Argon2id + XChaCha20-Poly1305** fue del *spike* y **no va al producto**. Rige una sola derivación: **scrypt** (N=2^17, r=8, p=1, `maxmem` 256 MB) con **AES-256-GCM**, y deriva `core`. El shell solo pasa los bytes que tipeó la persona. Lo medido arriba sigue valiendo como registro. La regla «cualquier error del almacén del SO → contraseña maestra» no cambia.
+
 ## Parte 2: updater de Tauri (NC-012.7, FR-016)
 
 ### Qué se hizo

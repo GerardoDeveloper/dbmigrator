@@ -21,7 +21,8 @@
 - Cada función documentada (contrato, errores, efectos, invariantes).
 - Escrita solo por los agentes `doc-writer` (Haiku) o `doc-writer-arquitectura` (Sonnet), nunca Opus ni Fable (declarado en el PR). Los registros de trabajo (`documentation/handoff.md`, lecciones, `PROGRESS.md`) están fuera de esta regla (Art. XVII, 1.6.1).
 
-- Si el cambio altera el estado, los requisitos, los comandos, la estructura o los enlaces que describe el `README.md` de la raíz (o el de un módulo), el README se actualiza en el mismo commit y sigue FR-039; si no, se rechaza.
+- Si el cambio altera el estado, los requisitos, los comandos, la estructura o los enlaces que describe el `README.md` de la raíz (o el de un módulo), el README se actualiza en la misma fusión y sigue FR-039; si no, se rechaza.
+- **Momento y alcance** (Arts. IX y XVII, 1.12.1, NC-015.9): los comentarios de documentación y los `.md` llegan en la misma fusión que el código. Los comentarios de línea y los de las pruebas los escribe quien escribe el código. `SKIP_DOCS=1` nunca aparece en la evidencia del árbol integrado ni en CI.
 
 ## 4. Errores
 - Errores esperados como `Result`/valores; nada de `catch` vacío; mensajes útiles sin secretos.

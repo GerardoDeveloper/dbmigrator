@@ -8,11 +8,11 @@ Sumar cadenas de sincronización (carga base + deltas + corte) sin tocar el orig
 ## Contexto técnico
 - **Puerto nuevo** `ChangeSource` (`application/ports`) con dos implementaciones por **Strategy**, elegidas por *capabilities* en el *composition root*: `WatermarkChangeSource` y `LogChangeSource`. Patrón: Strategy, porque hay dos algoritmos intercambiables de captura con la misma suite de *contract tests*.
 - **Capability nueva** `incrementalCapture`: lista de modos y lo que ofrece cada uno (tipo de marca, margen mínimo). PostgreSQL solo declara `watermark`.
-- **Estrategia nueva** `delta_apply` (upsert + borrado por clave) sobre el mecanismo de lotes de 007. Usa el ledger `_dbm_batch_ledger` de NC-007.12 y NC-007.16 (007 FR-017) y las mismas reglas de `commit_uncertain`. No se permite sobre tablas con `transactionalWrites: none` (NC-017.10).
+- **Estrategia nueva** `delta_apply` (upsert + borrado por clave) sobre el mecanismo de lotes de 007. Usa el ledger `_dbm_batch_ledger` de NC-007.12 y NC-007.16 (007 FR-017) y las mismas reglas de `commit_uncertain`. No se permite sobre tablas con `transactionalWrites: none` (NC-017.10). Es destructiva: en producción exige backup verificado, y las tablas sin clave se recargan con `staging_swap` (NC-017.14).
 - **Borrados**: dependen del comparador de la feature 018 (digests por chunk y Merkle de 008). Por eso 018 se cierra antes.
 - **Lectores de log por motor**, según `documentation/specs/011-drivers-nativos-go-rust/asignacion-de-lenguajes.md`, con ADR en `documentation/adr/drivers/<motor>.md` **antes** de codificar. Hipótesis (no decisión): binlog de MySQL/MariaDB en Go (E/S de protocolo y bombeo); CT/CDC de SQL Server en el driver Go del motor; LogMiner de Oracle según el driver del motor (Node en modo Thin o Java para Oracle < 12.1). Los gates de 011 mandan.
 - **Dominio**: `SyncChain`, `DeltaRun`, `ChangePosition` en `src/backend/domain/`, sin E/S; las transiciones de la cadena se validan igual que las de 007. Los estados de cada delta son los de 007.
-- **TraceStore**: la posición y la cadena se guardan con HMAC. Solo `core` escribe en `trace.db`. Los digests esperados por chunk (`TARGET_DRIFT`) se guardan en la App DB por un Repository (NC-017.10).
+- **TraceStore**: la posición y la cadena se guardan con HMAC. Solo `core` escribe en `trace.db`. Los digests esperados por chunk (`TARGET_DRIFT`), con una clave HMAC por cadena, se guardan en la App DB por un Repository y se verifican antes de aplicar (NC-017.10, NC-017.13).
 - **UI**: asistente de cadena (Revisión, estado, corte). Tokens e i18n, estados vacío/carga/error, confirmación tipada para el corte.
 
 ## Arquitectura
@@ -34,7 +34,7 @@ destino: bloqueo por delta (007 FR-014) + Load Governor (009)
 Flujo de la cadena: base (con posición inicial) → delta 1 → … → delta N → corte (congelar, último delta, L1/L2 completo) → `completed`.
 
 ## Verificación de la constitución
-Versión de referencia: constitución **1.10.1**. Se verifican el Art. II (módulos genéricos en `lib`) y el Art. XVIII (patrones).
+Versión de referencia: constitución **1.12.1** (Arts. I a XX). Se detallan los Arts. II (módulos genéricos en `lib`), XIII (eficiencia), XVIII (patrones) y XX (equipo).
 
 | Artículo | Estado | Nota |
 |---|---|---|
@@ -45,6 +45,8 @@ Versión de referencia: constitución **1.10.1**. Se verifican el Art. II (módu
 | XII. Lenguajes por fortaleza | ✅ | Decisiones en TS; lectores de log por la matriz de 011; Rust no se usa para drivers |
 | XVIII. Patrones de diseño | ✅ | Strategy para `ChangeSource`; sin `switch` por motor |
 | XIX. SDD/ODD | ✅ | Funcionalidad nueva y contrato nuevo (puerto): SDD |
+| XIII. Eficiencia algorítmica | ✅ | Dependen de N: lectura del delta, O(filas cambiadas); detección de borrados y deriva en `watermark`, O(filas) por delta con memoria de un chunk; digests esperados, O(chunks), leídos por páginas; transiciones de la cadena, O(1) |
+| XX. Equipo (015 FR-044) | ✅ | `expert-migration` (cadena, `delta_apply`, corte, `tla-ts`); `expert-drivers-go`, `expert-drivers-java` y `expert-plugins-ts` (lectores de log según su ADR); `expert-frontend-angular` (asistente) |
 | Secretos solo en `core` | ✅ | FR-021 |
 | Integridad (008) | ✅ | Corte con L1/L2 completos (NC-017.4) |
 

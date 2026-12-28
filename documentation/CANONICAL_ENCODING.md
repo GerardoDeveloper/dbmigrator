@@ -1,7 +1,7 @@
 # Codificación canónica para checksums
 
 **Estado**: documento vivo. **Creado**: 2026-12-19 (primer borrador de reglas; la tarea T002 de la feature 008 sigue abierta hasta fijar los tags). **Feature**: `documentation/specs/008-integridad-de-datos/`.
-**Fuentes**: §9.6 del spec original (`008/implementation-details/validacion-de-integridad.md`, texto congelado), FR-003 y NC-008.1 a NC-008.5 de `008/spec.md`. Si algo de acá contradice al texto congelado, manda este documento y el cambio está en `.specify/memory/supersede.md`.
+**Fuentes**: §9.6 del spec original (`008/implementation-details/validacion-de-integridad.md`, texto congelado), FR-003 y NC-008.1 a NC-008.10 de `008/spec.md`. Si algo de acá contradice al texto congelado, manda este documento y el cambio está en `.specify/memory/supersede.md`.
 
 ## Para qué sirve
 
@@ -14,8 +14,24 @@ Cuando origen y destino son del mismo motor y de la misma versión mayor, con ma
 - Cada valor se codifica como `tag (1 byte) + longitud (varint) + bytes`.
 - `NULL` tiene su propio tag: distingue `NULL` de la cadena vacía.
 - Las filas se codifican en el orden de columnas del plan.
+- El tag de cada columna sale del **tipo canónico que fija el plan** (`column_mapping.canonical_type`), igual en los dos lados. Nunca del tipo introspeccionado en cada motor. Ver «El tag sale del plan».
 - El hash de fila es HMAC-SHA256 con la clave secreta del Run (32 bytes, generada en `core`; viaja a `engine` y a los sidecars Go y Java como las credenciales, NC-008.1). Los vectores dorados usan una clave de prueba fija.
 - Los valores de los tags **no están definidos en el texto fuente**. Los fija la tarea T002 de 008 y los congelan los vectores dorados (ver «Vectores»).
+
+## El tag sale del plan (NC-008.10, 2026-12-28)
+
+Dos motores pueden guardar el mismo valor lógico con tipos nativos distintos. Si cada lado eligiera el tag por su tipo, datos iguales darían digests distintos.
+
+1. Los dos lados usan el tipo canónico que el plan fija para la columna.
+2. El valor leído se convierte a ese tipo **antes** de codificar.
+3. Si no se puede convertir sin pérdida, es una diferencia real.
+4. Las reglas de ancho de NC-008.7 siguen.
+
+Ejemplo: el plan fija `decimal` y el destino guardó un entero `42`. Los dos lados codifican `42` como decimal.
+
+**Sin plan.** El comparador de 018 puede emparejar por nombre o desde una plantilla. Ahí el tipo canónico es el tipo común que contiene a los dos sin pérdida (contención de 019 NC-019.3). Si no hay, se informa diferencia de tipo y esa columna no se compara por digest. La comparación termina a lo sumo `completed_with_warnings`, nunca `completed`.
+
+Vectores dorados nuevos (tarea T030 de 008): entero y decimal, boolean y numérico, uuid y texto.
 
 ## Reglas por tipo
 
@@ -90,17 +106,25 @@ El hash de fila usa la **clave HMAC del Run** (32 bytes, generada en `core`, gua
 
 - *Ordenado*: HMAC sobre el flujo de filas en orden de PK.
 - *Multiset*: suma módulo 2^256 de los HMAC de cada fila.
-- *Cubos hash*: `HMAC(PK canónica) mod B`, multiset por cubo y Merkle sobre los cubos.
+- *Cubos hash*: `HMAC(PK canónica) mod B`, multiset por cubo y Merkle sobre los cubos. B sale de «Cubos con tope».
 - El tipo usado (`ordered`, `multiset`, `bucket`, `native`) queda registrado por chunk.
+
+## Cubos con tope (NC-008.9, 2026-12-28)
+
+- B = min(65.536, techo(filas estimadas / `BUCKET_MAX_ROWS`)), con `BUCKET_MAX_ROWS` = 10.000, y al menos 1. **Nunca** es la cantidad de chunks (reemplaza §9.6 en ese punto).
+- B se fija una vez por tabla y vale para los dos lados.
+- Si un cubo que difiere supera el tope, se vuelve a partir por otro nivel del hash, releyendo solo ese cubo, hasta que entre. Recién ahí se comparan los hashes como multiconjunto.
+- Un mismo valor de fila repetido que supera el tope se cuenta (hash y contador); no se acumula.
+- Memoria: a lo sumo 65.536 digests más un cubo.
 
 ## Tablas sin clave primaria (NC-008.4)
 
 1. Si hay un índice único sin nulos, Revisión ofrece usarlo como clave.
-2. Si no, la tabla se copia como un solo flujo (o por ubicación física: `ctid`, `%%physloc%%`, `ROWID`) y al reanudar se trunca y recarga.
+2. Si no, la tabla se copia como un solo flujo (o por ubicación física: `ctid`, `%%physloc%%`, `ROWID`). Al reanudar se trunca y recarga solo si la tabla o el *staging* los creó el Run, o la estrategia es `truncate_and_load` (007 NC-007.20).
 3. Digest por cubos: `HMAC(fila canónica completa) mod B`, multiset por cubo en ambos lados y Merkle sobre los cubos.
-4. En cada cubo distinto se comparan los hashes de fila de ambos lados como multiconjuntos con conteo (duplicados incluidos); se informan filas sobrantes y faltantes.
-5. `upsert` y `append` idempotente quedan bloqueados.
-6. Revisión avisa «sin clave: reanudar recarga toda la tabla».
+4. En cada cubo distinto se comparan los hashes de fila de ambos lados como multiconjuntos con conteo (duplicados incluidos), después de repartirlo si supera el tope; se informan filas sobrantes y faltantes.
+5. `upsert` y `append` idempotente quedan bloqueados. Un `append` simple sobre una tabla preexistente se permite (007 NC-007.20).
+6. Revisión avisa «sin clave: reanudar recarga toda la tabla» y, con ese `append`, «no se puede reanudar».
 
 ## Vectores
 
@@ -115,3 +139,4 @@ El hash de fila usa la **clave HMAC del Run** (32 bytes, generada en `core`, gua
 
 - 2026-12-19: primer borrador. Consolida FR-003 y NC-008.1 a NC-008.4; agrega NC-008.5 (decimal, fecha/hora, flotante, tipo desconocido, XML).
 - 2026-12-19: reauditoría. Agrega NC-008.6 (dos claves) y NC-008.7 (redondeo, `timestamptz`, Oracle `''`, fechas cero de MySQL, `inf`/`nan` y `CHAR`).
+- 2026-12-28: Analyze de Spec-kit. Agrega NC-008.9 (cubos con tope) y NC-008.10 (el tag sale del plan).

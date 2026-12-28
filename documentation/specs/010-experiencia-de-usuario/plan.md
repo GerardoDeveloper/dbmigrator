@@ -9,17 +9,19 @@ Consolidar el sistema de diseño, la accesibilidad, la i18n y las pantallas tran
 
 ## Contexto técnico
 
-**Dependencias**: Angular Material/CDK, `@angular/localize`, `axe-core`, Playwright
+**Dependencias**: Angular Material/CDK, Transloco con su complemento de MessageFormat (catálogo único en `src/backend/shared/i18n/es-AR.json`, NC-010.4), `axe-core`, Playwright
 **Pruebas**: E2E de accesibilidad con axe, paridad de claves i18n, regresión visual (opcional)
 
 ## Verificación de la constitución
 
-*Verificada contra la constitución 1.10.1 (Arts. I–XIX).*
+*Verificada contra la constitución 1.12.1 (Arts. I a XX).*
 
 | Principio | Estado |
 |---|---|
 | II. Arquitectura limpia y módulos genéricos (`lib`, 1.10.1) | ✅ El `renderer` solo importa `shared` y `tauri-bridge`; no importa `lib` (que es del backend). Los componentes agnósticos van en `shared-ui/`, no en `lib` |
 | XI. UX segura/accesible/i18n | ✅ NC-010.1 (resuelta) |
+| XIII. Eficiencia algorítmica | ✅ Las listas se virtualizan (se renderiza O(v), v = filas visibles); buscar un atajo es O(1) con `Map`; la prueba de cobertura de ayuda es O(n), n = códigos de error |
+| XX. Equipo (015 FR-044) | ✅ `expert-frontend-angular` (UI, tema, `shared-ui`, i18n, atajos) |
 | XVIII. Patrones de diseño (1.9.0) | ✅ Facade en `tauri-bridge.ts` (única entrada a `@tauri-apps/api`), Atomic Design en la UI (`shared-ui/` por niveles, agnóstico y `OnPush`; páginas en `features/<feature>/pages/` que conectan los stores; FR-011 y 015 FR-041) y estado reactivo propio de Angular; el catálogo de atajos (FR-012) es una tabla de datos con un servicio que la consulta, no un Strategy (no hay variantes de un algoritmo); `dbm-tabs` (FR-013) es agnóstico (solo inputs y outputs; recibe el número por posición y no conoce el dominio); sin Strategy ni otro patrón agregado: la UI no tiene variantes de un algoritmo; Repository y Adapter no aplican a esta feature (no persiste ni integra tecnología externa fuera de `tauri-bridge.ts`) |
 | XIX. SDD/ODD (1.8.1) | ✅ Se construye por SDD; un defecto visual o de accesibilidad contra la spec va por ODD con una prueba que lo reproduce, y cambiar un canal IPC corta a SDD |
 
@@ -40,7 +42,8 @@ documentation/specs/010-experiencia-de-usuario/
 src/frontend/app/theme.ts        # tokens y tema (§27.2, §5)
 src/frontend/app/                # layout y shell (§5)
 src/frontend/app/keyboard/       # (propuesto) catálogo único de atajos (shortcuts.ts) y servicio que los maneja; FR-012
-src/frontend/i18n/               # es / en (§5)
+src/backend/shared/i18n/         # es-AR.json: único catálogo de textos (NC-010.4)
+src/frontend/assets/help/        # ayuda larga de errores en Markdown (única excepción; FR-010)
 src/frontend/shared-ui/          # componentes reutilizables y agnósticos, Atomic Design (§5; FR-011)
   atoms/                         # botón, ícono, campo
   molecules/                     # campo con etiqueta y error

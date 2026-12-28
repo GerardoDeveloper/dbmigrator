@@ -74,7 +74,7 @@ CLI/Programador: run start --approval → core valida (firma, validez, perfil, p
 ```
 
 ## Verificación de la constitución
-Versión de referencia: constitución **1.10.1**. Se verifican el Art. II (módulos genéricos en `lib`) y el Art. XVIII (patrones).
+Versión de referencia: constitución **1.12.1**, Arts. I a XX (ajustado 2026-12-28, Analyze, AN-41).
 
 | Artículo | Estado | Nota |
 |---|---|---|
@@ -86,6 +86,8 @@ Versión de referencia: constitución **1.10.1**. Se verifican el Art. II (módu
 | VII. Producción segura / fallas ambiguas | ✅ | Código 30 para `commit_uncertain`, `recovery_required` y `manual_intervention_required`; nunca reintento; `missed` en vez de correr tarde; aprobación de uso único |
 | XII. Lenguajes por fortaleza | ✅ | CLI y SO en Rust (permitido: shell, SO, PDF); decisiones en TS; ningún driver nuevo, así que no hay ADR de driver |
 | XIII–XVI. Docker, pruebas y revisión | ✅ | Pruebas en Docker; `test-hardened` para las corridas de punta a punta; `test-breaker` y `code-reviewer` por tarea |
+| XIII. Eficiencia algorítmica (015 FR-045) | ✅ | Dependen de N: listar programaciones y plantillas (paginado, O(n) en registros), validar plantilla y pares (O(n) u O(n log n) en tablas y columnas, con `Map`/`Set`) y `report export` (lectura paginada, memoria O(1) respecto de los eventos). `run status` lee el estado del Run, no filas |
+| XX. Equipo de agentes (015 FR-044) | ✅ | Implementan `expert-shell-rust` la CLI; `expert-core-ts`, aprobación, programación y plantillas; `expert-frontend-angular`, las pantallas; `expert-migration`, los estados de 007 y el modelo `tla-ts` |
 | XVII. Documentación | ✅ | Documentación por función y ADR-0020 escrito por `doc-writer-arquitectura` |
 | XVIII. Patrones de diseño | ✅ | **Command**: cada subcomando de la CLI es un comando con `parse → execute → ExitCode` (alta cohesión, sin `switch` gigante). **State**: el Run programado y sus transiciones. **Strategy**: los generadores de archivos del SO (`WindowsTaskXml`, `SystemdUnit`) con la misma suite de contrato; y las variantes de migración de versión de plantilla. **Adapter**: `SleepInhibitor` por SO. Sin Singleton: el reloj y el bloqueo se inyectan desde el *composition root* |
 | XIX. SDD/ODD | ✅ | Funcionalidad nueva: va por SDD; un defecto posterior de la CLI va por ODD salvo que cambie un contrato (códigos de salida, esquema JSON) |

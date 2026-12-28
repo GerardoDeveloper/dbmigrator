@@ -65,6 +65,9 @@ Se aplican los 49 hallazgos con la opción recomendada de cada uno. Se agrupan a
 - **Sidecar Java** (hallazgo 49): corre en el module path con una imagen `jlink` modular; los módulos de `lib` van como módulos con nombre; solo los JAR de drivers JDBC van en cargadores propios, así `module-info.java` se aplica en ejecución.
 - Hallazgos 44 y 48: los hace el agente principal.
 
+### Addendum 2026-12-28: bloqueo de tabla (NC-019.15, ADR-0030)
+En NC-019.12, «escrituras congeladas» ya no admite el bloqueo de tabla. Solo vale la confirmación tipada de que el otro sistema está detenido, y la app avisa que no puede impedir escrituras ajenas. Ver NC-019.15. El texto de arriba queda como registro.
+
 ## Consecuencias
 - La constitución queda en **1.10.1** (parche: aclaraciones, sin principios nuevos).
 - Un lote deja de ser una caja negra para la parada de emergencia, y ninguna reanudación automática puede pasar por encima de una incertidumbre sin una persona.

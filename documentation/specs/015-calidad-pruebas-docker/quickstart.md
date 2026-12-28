@@ -23,5 +23,5 @@
 ## Validación del equipo de agentes (FR-044)
 
 14. **Modelos fijados**: `grep '^model:' .claude/agents/*.md` muestra `claude-fable-5-1` en `orchestrator` y `code-reviewer`, y `claude-opus-5-5` en los 8 `expert-*` y en `test-breaker`.
-15. **Un ciclo completo**: arrancar `claude --agent orchestrator` y pedirle una tarea chica con un fallo sembrado. Mientras corre, `git worktree list` muestra un árbol en `.claude/worktrees/` con su rama `agent/<tarea>-<experto>`. Tiene que haber al menos una devolución con hallazgos numerados, la fusión `--no-ff` y `make verify` en verde.
+15. **Un ciclo completo**: arrancar `claude --agent orchestrator` y pedirle una tarea chica con un fallo sembrado. Mientras corre, `git worktree list` muestra un árbol en `.claude/worktrees/` con su rama `agent/<tarea>-<experto>`. Tiene que haber al menos una devolución con hallazgos numerados, la fusión `--no-ff` y `make verify` en verde. El experto puede usar `make verify SKIP_DOCS=1` en su árbol; sobre lo integrado se corre sin eso y la documentación entra en la misma fusión (NC-015.9).
 16. **Registro**: la entrada de `documentation/PROGRESS.md` lista el commit base, los encargos, el modelo con el que corrió cada agente y las rondas de devolución. `git diff --stat <base> <commit del experto>` muestra solo archivos de su encargo.

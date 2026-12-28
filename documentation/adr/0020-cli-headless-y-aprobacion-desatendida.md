@@ -43,6 +43,13 @@ Gerardo pidió correr migraciones desde scripts o CI con el mismo plan guardado.
 - El comando generado para el planificador del SO lleva `--schedule <id>` y `--not-after <ISO-8601 UTC>`; la unidad de systemd fija `KillMode=mixed` y `TimeoutStopSec` = `SCHEDULED_STOP_TIMEOUT_S`; sin almacén de claves al dispararse, código 65 (`vault_unavailable`) (NC-016.11).
 - La programación en el SO **genera** archivos y no los registra (NC-016.4).
 
+### Addendum 2026-12-28: comandos sobre un Run vivo y planificador (NC-016.18, NC-016.19, ADR-0030)
+Ajusta lo de arriba:
+- `run status` y `schedule list` leen `trace.db` y la App DB en modo solo lectura y **no** toman el bloqueo: funcionan con otra instancia viva.
+- `run pause` se elimina. Un Run vivo se pausa o cancela con las señales de 016 FR-007 al proceso dueño, o desde la app.
+- `run resume`, `run cancel` y `schedule cancel` toman el bloqueo. Con una instancia viva salen con 80 y explican cómo mandar la señal. No se agrega canal ni *socket* (012 FR-005).
+- El comando generado lleva `--schedule <id>` y la CLI calcula el límite de cada ocurrencia desde el ScheduleStore. `--not-after` queda solo para `once`. `SCHEDULED_STOP_TIMEOUT_S` = 60.
+
 ## Consecuencias
 - La CLI corre en un servidor Linux sin entorno gráfico y comparte con la app la verificación de integridad, el vault y la traza (`initiator = cli`).
 - Hay un binario más para firmar, empaquetar y probar en Windows y Linux, y un `.tar.gz` más.

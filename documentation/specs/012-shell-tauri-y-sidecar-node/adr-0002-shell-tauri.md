@@ -49,5 +49,8 @@ Todas son propuestas de los ADR de spikes; se confirman cuando se cierren los pe
 - **`node --permission` no se adopta** como control de seguridad de `engine`: no frena la red, los procesos que no son Node ni el código nativo (ADR-0007).
 - ***Watchdog* de `process.ppid` en `engine`** (en un `worker_thread`) y **lanzar `core` desde el hilo principal** del shell, porque `PR_SET_PDEATHSIG` se dispara con la muerte del hilo que hizo el `fork` (ADR-0008).
 - **`krilla` para el PDF**, con `--render-pdf` en el binario del shell, tipografías incrustadas y límites de memoria y tiempo (ADR-0009).
-- **`keyring` con respaldo de contraseña maestra Argon2id**: cualquier error del almacén del SO lleva a pedir la contraseña maestra (ADR-0010).
+- **`keyring` con respaldo de contraseña maestra Argon2id**: cualquier error del almacén del SO lleva a pedir la contraseña maestra (ADR-0010). *(Ver el addendum de 2026-12-28: Argon2id no va al producto.)*
+
+## Addendum 2026-12-28: derivación de la contraseña maestra (NC-003.6, ADR-0030)
+En el producto rige **scrypt** (N=2^17, r=8, p=1, `maxmem` 256 MB) con **AES-256-GCM**, y deriva `core`. El shell no deriva ni cifra: solo pasa los bytes tipeados. El Argon2id/XChaCha20-Poly1305 del ADR-0010 fue del *spike*.
 - **Brecha abierta en el updater**: no hay soporte de PAC en ninguna plataforma (en Linux solo `HTTPS_PROXY`/`NO_PROXY`) ni se probaron proxies con autenticación NTLM/Kerberos, así que esa parte de FR-017 no se cumple con el plugin tal cual (ADR-0010).

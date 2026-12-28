@@ -5,7 +5,7 @@
 **Estado**: Borrador
 **Entrada**: *DBMigrator — Especificación de Ejecución v5.1.0* (§29.1–§29.10; Fase 4 de §18)
 
-> **Fuente normativa**: `implementation-details/sqlserver-2008-en-adelante.md` (§29, texto sin modificar). El plugin se llama `mssql` (`src/backend/plugins/mssql`) y **solo** contiene el dialecto y el mapeo (versión, consultas de introspección, tipos, DDL). El plano de datos (conexión, TLS, TDS, NTLM/SSPI/Kerberos, lectura y carga masiva) corre en el sidecar Go `dbm-driver-go` con `go-mssqldb`, en `src/backend/drivers/go/mssql/` (NC-011.1; el texto original con `tedious` está reemplazado, ver `.specify/memory/supersede.md`). Todo lo de esta feature vive exclusivamente en esos dos lugares, salvo el campo genérico `tls.allowLegacyProtocols` y la capability `database_snapshot` (documentados en `DECISIONS.md`, §29.10).
+> **Fuente normativa**: `implementation-details/sqlserver-2008-en-adelante.md` (§29, texto sin modificar). El plugin se llama `mssql` (`src/backend/plugins/mssql`) y **solo** contiene el dialecto y el mapeo (versión, consultas de introspección, tipos, DDL). El plano de datos (conexión, TLS, TDS, NTLM/SSPI/Kerberos, lectura y carga masiva) corre en el sidecar Go `dbm-driver-go` con `go-mssqldb`, en `src/backend/drivers/go/mssql/` (NC-011.1; el texto original con `tedious` está reemplazado, ver `.specify/memory/supersede.md`). Toda la lógica por motor de esta feature vive en esos dos lugares. Fuera de ellos solo se agregan los campos y capabilities genéricos de NC-005.6 (documentados en `DECISIONS.md`, §29.10).
 
 ## Escenarios de usuario y pruebas *(obligatorio)*
 
@@ -110,7 +110,7 @@ Como operador quiero que los textos y fechas antiguos lleguen íntegros.
 - **FR-007**: SQL Server como destino DEBE cumplir §29.7. [§29.7]
 - **FR-008**: RDS PostgreSQL como destino DEBE cumplir §29.8. [§29.8]
 - **FR-009**: La UI DEBE mostrar versión, edición, service pack e insignia de soporte. [§29.1]
-- **FR-010**: La matriz de pruebas DEBE ser la de §29.9; una versión solo se declara soportada cuando pasa toda su fila, mientras tanto «Compatibilidad experimental». [§29.9, §28.3 #35]
+- **FR-010**: La matriz de pruebas DEBE ser la de §29.9 más SQL Server 2025 y la autenticación integrada/Kerberos. Una versión solo se declara soportada cuando su fila está aprobada: pasan todos los casos que la edición probada admite (los que Express no soporta se marcan «no aplica en esta edición», con motivo, y no bloquean). Mientras tanto, «Compatibilidad experimental». [§29.9, §28.3 #35] (ajustado 2026-12-28, Analyze, AN-44)
 
 ### Entidades clave
 
@@ -119,13 +119,13 @@ Como operador quiero que los textos y fechas antiguos lleguen íntegros.
 ## Criterios de éxito *(obligatorio)*
 
 - **SC-001**: Se cumplen los criterios `AC-F4-SQL2008-*` de §29.10: migración 2008 (sin parche TLS, por túnel SSH) → RDS PostgreSQL 16 con L0–L7 en verde o advertencias LOSSY explicadas; igual desde 2008 R2–2016 con TLS 1.2 `verify-full`; ningún texto truncado ni mal decodificado; el DDL y las consultas de introspección se ejecutan sin error de sintaxis en cada versión.
-- **SC-002**: Ningún archivo fuera de `src/backend/plugins/mssql` y `src/backend/drivers/go/mssql` se modificó para soportar estas versiones, salvo `tls.allowLegacyProtocols` y la capability `database_snapshot`.
+- **SC-002**: Para soportar estas versiones no hay ninguna lógica por motor fuera de `src/backend/plugins/mssql` y `src/backend/drivers/go/mssql`; fuera de ellos solo se agregan los campos y capabilities genéricos de NC-005.6. (ajustado 2026-12-28, Analyze, AN-44)
 - **SC-003**: Toda conexión con TLS heredado o `trustServerCertificate` deja `security_event` e insignia roja.
 
 ## Supuestos
 
 - Las imágenes/instaladores de VM para 2008–2016 se arman en la PC del usuario con Hyper-V a partir de scripts, con ediciones gratuitas e ISOs de evaluación (§29.9; ver el supuesto siguiente y 015 FR-036); las imágenes Docker oficiales existen solo desde 2017 y corren en cada PR; 2008–2016 corren nightly y antes de cada release.
-- Las VM de 2008–2016 usan ediciones gratuitas: **SQL Server Developer** para 2014 y 2016 (donde exista, NC-005.3) y **Express** para 2008, 2008 R2 y 2012; además, las ISOs de evaluación de Windows Server (180 días; se recrean desde los scripts). No hay suscripción de Visual Studio. Los límites de Express (no incluye algunas funciones, por ejemplo SQL Server Agent, y tiene un tope de tamaño de 10 GB) aplican solo a esas tres versiones. Las pruebas que necesitan una función que Express no tiene se marcan y se documentan como excepción.
+- Las VM de 2008–2016 usan ediciones gratuitas: **SQL Server Developer** para 2014 y 2016 (donde exista, NC-005.3) y **Express** para 2008, 2008 R2 y 2012; además, las ISOs de evaluación de Windows Server (180 días; se recrean desde los scripts). No hay suscripción de Visual Studio. Los límites de Express (no incluye algunas funciones, por ejemplo SQL Server Agent, y tiene un tope de tamaño de 10 GB) aplican solo a esas tres versiones. Las pruebas que necesitan una función que Express no tiene se marcan «no aplica en esta edición», con motivo, y no bloquean la fila (NC-005.6).
 
 ## Aclaraciones (todas resueltas)
 
@@ -134,3 +134,4 @@ Como operador quiero que los textos y fechas antiguos lleguen íntegros.
 - [RESUELTO 2026-12-12 (opción recomendada): NC-005.3 — Infraestructura de pruebas: un *runner* Windows propio con Hyper-V; las VM se construyen desde el repositorio con scripts (Packer) para que un agente pueda recrearlas. Licencias: SQL Server Express 2008 R2 y Developer (gratuita) donde exista; Windows Server de evaluación, recreado al vencer. Un dominio de pruebas (NC-003.2) en otra VM. **Una persona** provee y mantiene el equipo físico; los agentes mantienen los scripts (NC-011.6).]
 - [RESUELTO 2026-12-12 (duplicada; se decide en NC-003.2): NC-005.4 — misma pregunta que NC-003.2.]
 - [RESUELTO 2026-12-21 (opción recomendada, tercera auditoría, hallazgo H-01; pendiente de ratificar por Gerardo): NC-005.5 — `GODEBUG=tlsrsakex=1` (y quizá `x509negativeserial=1`) es de todo el proceso Go: con una sola instancia relajaría TLS para todas las conexiones del sidecar. Salida: el binario `dbm-driver-go` es uno, pero puede tener **una o más instancias** (011 FR-004); el perfil con `tls.allowLegacyProtocols` corre en una instancia dedicada que `engine` lanza con el `GODEBUG` solo en el entorno de ese proceso y con `tlsmin=1.0` en el DSN. Ninguna otra conexión usa esa instancia. La prueba de US1 AC4 verifica que otra conexión del mismo Run rechaza el intercambio de clave RSA. Tarea: 011 T036.]
+- [RESUELTO 2026-12-28 (opción recomendada, Analyze de Spec-kit, AN-44; pendiente de ratificar por Gerardo): NC-005.6 — **Alcance fuera del plugin y fila aprobada.** (1) Para soportar estas versiones no hay lógica por motor fuera de `src/backend/plugins/mssql` y `src/backend/drivers/go/mssql`. Fuera de ellos sí se agregan, como genéricos: `tls.allowLegacyProtocols`, el campo de la huella SHA-256 del certificado en `ConnectionProfile` (NC-005.2), los valores de `authMethod` (NC-003.2) y la capability `database_snapshot`. (2) Una fila de la matriz está aprobada cuando pasan todos los casos que la edición probada admite; los que Express no soporta se marcan «no aplica en esta edición», con motivo, y no bloquean. (3) La matriz suma SQL Server 2025 y la autenticación integrada/Kerberos.]

@@ -14,14 +14,16 @@ Primero se **verifica** (spikes de TLS y de empaquetado), luego se define el pro
 **Plataformas**: Windows 10 1809+/11/Server y Linux con WebKitGTK 4.1 (Ubuntu 22.04/24.04, Debian 12/13, Fedora vigente; NC-012.1), x64 y ARM64.
 **Restricciones**: Art. III (fidelidad), IV (memoria O(1)), V (secretos), IX (clean code + documentación), X (alcance exacto).
 
-## Verificación de la constitución (v1.10.1)
-Se verifica contra la versión 1.10.1 (reauditoría 2026-12-19, hallazgo 36); verifican Art. II (`lib`) y Art. XVIII abajo. El protocolo suma el lote, el ledger y `CommitState` (NC-011.7), sin lógica de negocio en el sidecar.
+## Verificación de la constitución (v1.12.1)
+Se verifica contra la versión 1.12.1, Arts. I a XX (ajustado 2026-12-28, Analyze, AN-41). El protocolo suma el lote, el ledger y `CommitState` (NC-011.7), sin lógica de negocio en el sidecar.
 - Art. II (1.10.0, módulos genéricos y agnósticos, ADR-0023): lo que el sidecar Go puede escribir sin conocer el dominio (tramas del protocolo, colas con *backpressure*, cancelación con `context.Context`, redacción de secretos) va en `src/backend/drivers/go/internal/lib/<módulo>/`, sin importar otros paquetes internos del sidecar; lo controla `depguard` (015 T033). ✔
 - Art. II: el corte control/data plane conserva la matriz §4.2 con la arista nueva `DriverTransport` (NC-011.3, resuelta). ✔
 - Art. V: secretos solo en `Connect`; limitación de borrado de memoria documentada. ✔
 - Art. IX: documentación obligatoria por función. ✔ (esta feature la introduce).
 - Art. X: no se migra un motor que no falla un gate. ✔
 - Art. XII: drivers políglotas con ADR; máximo dos lenguajes de sidecar (Go y Java); Rust no es lenguaje de drivers. ✔
+- Art. XIII (eficiencia, 015 FR-045): dependen de N la lectura, la escritura, `CopyChunk` y el *digest* (O(n) tiempo, memoria O(1) respecto de las filas, acotada por lote y créditos) y la introspección del catálogo (O(n) u O(n log n) en tablas y columnas, sin N+1). El cliente `driver-ipc` no guarda filas entre lotes. ✔
+- Art. XX (equipo, 015 FR-044): implementa `expert-drivers-go` el sidecar Go; `expert-core-ts`, `DriverTransport` y `driver-ipc`; `expert-platform-ops`, los gates de CI; `expert-shell-rust`, los lints de Rust. ✔
 - Art. XVIII: Strategy por composición para las variantes de un driver (carga masiva, conversión de tipos, TLS por perfil), elegidas por *capabilities* y verificadas con la misma suite de conformidad en Go y Java; Adapter entre el protocolo del sidecar y el puerto `DriverTransport`. Sin Singleton global (`gochecknoglobals`). ✔
 - Art. XIX: se construye por SDD; el protocolo del sidecar, los vectores dorados y el esquema del plan de conversión son contratos: cambiarlos corta a SDD. Un defecto local de un driver va por ODD. ✔
 

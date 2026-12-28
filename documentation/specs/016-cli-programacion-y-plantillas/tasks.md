@@ -3,7 +3,7 @@
 **Entrada**: `spec.md`, `plan.md`, ADR-0020 · **Prerrequisitos** (según `documentation/ROADMAP.md`, Etapa 12): cerradas las Etapas 5 y 6 (necesita 006, 007, 008, 009 y la UI) y el shell de 012 con el sidecar `core`. Orden interno de la etapa: 018 (comparador) → 019 (mapeo a destino existente) → **016** → 017 (NC-016.15). `compare` y `estimate` de la CLI, el origen «desde plantilla» del comparador y los pares de 019 en plantillas y CLI son tareas de esta feature (T065 a T069), porque 016 crea la CLI y las plantillas; 018 y 019 ya están entregadas cuando esta arranca. Cada tarea sigue el flujo de `CLAUDE.md`: código con pruebas → autocorrección → `test-breaker` → `doc-writer` → `make verify` → `code-reviewer`.
 
 ## Fase 0: Spike y decisiones — Etapa 0 de la feature
-- [ ] T001 Registrar NC-016.1 a NC-016.17 (resueltas, pendientes de ratificar por Gerardo; NC-016.10 a NC-016.16 vienen de la reauditoría del 2026-12-19 y NC-016.17, del modelo `tla-ts` del 2026-12-20) y el ADR-0020 en `documentation/DECISIONS.md`, y listarlas en «Aclaraciones pendientes de ratificación por Gerardo».
+- [ ] T001 Registrar NC-016.1 a NC-016.17 (resueltas, pendientes de ratificar por Gerardo; NC-016.10 a NC-016.16 vienen de la reauditoría del 2026-12-19 y NC-016.17, del modelo `tla-ts` del 2026-12-20; NC-016.18 y NC-016.19, del Analyze del 2026-12-28) y el ADR-0020 en `documentation/DECISIONS.md`, y listarlas en «Aclaraciones pendientes de ratificación por Gerardo».
 - [ ] T002 **Spike S1**: un `dbmigrator-cli` mínimo que (a) compile en el *workspace* de `src/backend/shell/` reutilizando los *crates* propios de la app de `src/backend/shell/app-crates/` (almacén de claves, lanzar `core`, manifiesto de integridad; `shell/crates/` es solo para módulos genéricos), (b) arranque en un contenedor Linux **sin** WebKitGTK ni entorno gráfico (`ldd` sin `libwebkit*`), (c) lance `core` y haga un ida y vuelta por la tubería enmarcada. Si hace falta, extraer un *crate* común sin dependencias de UI. Registrar el resultado real en `documentation/PROGRESS.md`.
 - [ ] T003 Spike S2: bloqueo exclusivo del directorio de datos en Windows y Linux (qué primitiva, qué pasa si el proceso muere, qué pasa en un sistema de archivos de red) y cómo obtener quién lo tiene sin guardar datos personales.
 - [ ] T004 Spike S3: manejo de SIGINT/SIGTERM en Linux y de Ctrl+C/Ctrl+Break en Windows, y paso de «pausa» a «cancelar» a `core` sin matar el proceso a mitad de un COMMIT.
@@ -18,7 +18,7 @@
 - [ ] T009 Verificar el manifiesto de integridad (012 FR-014) antes de lanzar `core`; si falla, no arranca (código 20 con mensaje claro, sin abrir ninguna conexión).
 - [ ] T010 Puerto `InstanceLock` y su adaptador: bloqueo exclusivo del directorio de datos entre app y CLI; código 80 con proceso y hora (FR-010, NC-016.8).
 - [ ] T011 Comandos `plan validate` y `plan preview` (muestra `previewHash`) sobre los casos de uso de 006.
-- [ ] T012 Comandos `run start`, `run status|pause|resume|cancel`, con `initiator = cli` y el usuario del SO en la traza (FR-011).
+- [ ] T012 Comandos `run start` (con `--schedule` y `--not-after`, NC-016.19) y `run status|resume|cancel`, con `initiator = cli` y el usuario del SO en la traza (FR-011). No hay `run pause`. `run status` lee en solo lectura sin tomar el bloqueo; `run resume` y `run cancel` lo toman y, con una instancia viva, salen con 80 y explican cómo mandar la señal; sin canal ni *socket* (NC-016.18). Tests primero: `run status` con otra instancia viva responde; `run resume` y `run cancel` dan 80; `run pause` es argumento desconocido (40) (ajustado 2026-12-28, Analyze, AN-25).
 - [ ] T013 `--confirm <nombre-exacto-del-destino>` para destinos no productivos y estrategias no destructivas; rechazo de `--yes`, `--force` y equivalentes como argumentos desconocidos (código 40) (FR-012).
 - [ ] T014 Comando `report export <runId> --format pdf|html|json --out <ruta>` con el generador de 002; no sobrescribe un archivo existente sin confirmación.
 - [ ] T015 Señales: primera señal → pausa con checkpoint (código 15); segunda → cancelar con la semántica de 007/009 (código 25 si quedó cancelado limpio, 30 si quedó incierto); nunca matar a mitad de un COMMIT; 130 solo para un comando sin Run en curso (FR-007, NC-016.10).
@@ -40,7 +40,7 @@
 - [ ] T023 Puerto `ApprovalSigner` y su adaptador: HMAC-SHA256 con una clave del vault (`keyId` en el archivo, no la clave); verificación en tiempo constante.
 - [ ] T024 `approval:create` y `approval create` interactivo: exige Revisión, checklist de producción (009 FR-010) y confirmación tipada (NC-003.1); nunca sin terminal interactiva; en la CLI exige además escribir el identificador del destino y tipear la contraseña maestra en la terminal (NC-016.13); validez 72 h por defecto y 30 días como máximo.
 - [ ] T025 Validación en `core` en el orden de FR-014 (firma, validez, perfil destino, `previewHash` recalculado, no consumida), sin abrir conexiones.
-- [ ] T026 Puerto `ApprovalStore`: consumo atómico en la App DB con el `runId`, antes de la primera conexión de escritura; una aprobación consumida no se reusa; `run resume` del mismo Run no necesita otra.
+- [ ] T026 Puerto `ApprovalStore`: consumo atómico en la App DB con el `runId`, antes de la primera conexión de escritura; una aprobación consumida no se reusa. `run resume` del mismo Run no necesita otra **solo** si reanuda desde `paused`, el hash del plan y la huella del destino coinciden y la aprobación no venció; repite preflight y bloqueo. Desde `commit_uncertain`, `recovery_required` o `manual_intervention_required` no hay reanudación automática (FR-014, FR-044) (ajustado 2026-12-28, Analyze, AN-37).
 - [ ] T027 Auditoría de creación, consumo y rechazo en `security_event` con cadena HMAC (FR-015).
 - [ ] T028 Regla de ejecución: destino `production` o estrategia destructiva sin aprobación válida → código 70, ninguna conexión al destino.
 - [ ] T029 UI: crear y ver aprobaciones desde la pantalla de Revisión, con tokens, i18n, estados vacío, carga y error, WCAG 2.2 AA y confirmación sin clic único ni Enter (FR-040).
@@ -50,7 +50,7 @@
 
 ## Fase 4: Programación de corridas (US3, P2)
 - [ ] T031 [P] Puerto `Clock` inyectable y su fake de pruebas.
-- [ ] T032 Modelo `ScheduledRun` y máquina de estados (State): `confirmed → scheduled → preflight`, `scheduled → cancelled`, `scheduled → missed`; transiciones inválidas imposibles por tipos; nota de cruce en 007.
+- [ ] T032 Modelo `ScheduledRun` y máquina de estados (State): `confirmed → scheduled → preflight`, `scheduled → cancelled`, `scheduled → missed`, `scheduled → SCHEDULE_INVALIDATED`; transiciones inválidas imposibles por tipos; nota de cruce en 007.
 - [ ] T033 [P] Recurrencia `once`, `daily` y `weekly` con días; resolución de instante UTC desde zona IANA; rechazo de horas locales inexistentes o repetidas al guardar; sin RRULE.
 - [ ] T034 Validación contra ventanas (009 FR-008) cuando `respectMaintenanceWindows = true`: no se puede guardar fuera de una ventana; cada ocurrencia se valida.
 - [ ] T035 `ScheduleStore` en la App DB y canales `schedule:create|list|cancel`.
@@ -59,7 +59,7 @@
 - [ ] T038 Revalidación al arrancar: `previewHash`, huella de esquema (007 FR-015) y aprobación; si algo cambió → `SCHEDULE_INVALIDATED` y aviso (FR-024).
 - [ ] T039 Destino `production`: exigir aprobación con validez que cubra la hora; solo `once` (FR-023, NC-016.6).
 - [ ] T040 Puerto `SleepInhibitor` y su adaptador en el shell (Windows y Linux) mientras corre un Run programado; se suelta al terminar o fallar (FR-025).
-- [ ] T041 [P] Generadores (Strategy) `WindowsTaskXml` y `SystemdUnit` con la misma suite de contrato: comando de la CLI (con `--schedule <id>` y `--not-after <ISO-8601 UTC>`) y archivo listo, con las instrucciones de instalación; la unidad de systemd con `KillMode=mixed` y `TimeoutStopSec` = `SCHEDULED_STOP_TIMEOUT_S`; **no registran nada** (FR-021, SC-009, NC-016.11).
+- [ ] T041 [P] Generadores (Strategy) `WindowsTaskXml` y `SystemdUnit` con la misma suite de contrato: comando de la CLI (con `--schedule <id>`; `--not-after <ISO-8601 UTC>` solo en `once`) y archivo listo, con las instrucciones de instalación; la unidad de systemd con `KillMode=mixed` y `TimeoutStopSec` = `SCHEDULED_STOP_TIMEOUT_S` = 60; **no registran nada** (FR-021, SC-009, NC-016.11, NC-016.19). La CLI calcula el límite de cada ocurrencia desde el ScheduleStore, con test de una segunda ocurrencia semanal (ajustado 2026-12-28, Analyze, AN-26).
 - [ ] T042 UI de programación: hora con zona, recurrencia, tolerancia, vista de estados y exportación para el SO; estados vacío, carga y error; accesible.
 - [ ] T043 `schedule list|cancel` en la CLI y `initiator = scheduler` en la traza (FR-026, FR-027).
 - [ ] T044 Pruebas con reloj simulado: dentro y fuera de tolerancia, cambio de horario de verano, hora inexistente, vault bloqueado, dos Runs en el mismo destino (`TARGET_LOCKED`), app cerrada y reabierta, equipo apagado a mitad de un Run (queda en recuperación, no se relanza).
@@ -77,7 +77,7 @@
 - [ ] T052 Biblioteca en la App DB (alta, baja, listado, búsqueda por motor) y canales `template:*`.
 - [ ] T053 UI de plantillas: biblioteca, importar, exportar, instanciar, SHA-256 visible y marca de SQL libre; accesible.
 - [ ] T054 `template export|import|instantiate` de la CLI sobre los mismos casos de uso (FR-036).
-- [ ] T055 Corpus adversarial de plantillas (secretos, SQL interpolado, JSON gigante o profundo, claves repetidas, versión futura, ranura con motor distinto) y prueba de ida y vuelta con el mismo `previewHash` (SC-007, SC-008).
+- [ ] T055 Corpus adversarial de plantillas (secretos, SQL interpolado, JSON gigante o profundo, claves repetidas, versión futura, ranura con motor distinto) y prueba de ida y vuelta con el mismo `previewHash` en un plan `targetMode: derived` (SC-007, SC-008, NC-006.10).
 
 **Salida**: SC-007 y SC-008; historia 4 demostrada.
 
@@ -85,7 +85,7 @@
 - [ ] T056 Integración de la CLI contra bases de prueba en `test-hardened`: migración completa por la CLI con TLS, usuario de mínimo privilegio y auditoría; verificar traza con `initiator = cli`.
 - [ ] T057 E2E de `tauri-driver` (`make test-e2e`): crear aprobación, programar y exportar archivos del SO desde la UI; y E2E de la CLI en un contenedor sin entorno gráfico.
 - [ ] T058 Prueba de señales: Ctrl+C en 50 puntos aleatorios incluido el COMMIT; el Run queda clasificado en el 100 % (SC-006).
-- [ ] T059 Prueba de exclusión mutua: app y CLI, dos CLI, y proceso muerto que deja el bloqueo (se libera).
+- [ ] T059 Prueba de exclusión mutua: app y CLI, dos CLI, y proceso muerto que deja el bloqueo (se libera); `run status` y `schedule list` funcionan con el bloqueo tomado y no escriben (NC-016.18).
 - [ ] T060 Documentación por función, método y closure con nombre, en TS y en Rust (rustdoc), con el porqué (FR-038); `check:docs` en verde.
 - [ ] T061 Ayuda por código de error nuevo y por código de salida (010 FR-010), con el test de CI que falla si falta una entrada de ayuda en `src/frontend/assets/help/es/errores/` (y viceversa), y `axe` del panel.
 - [ ] T062 Actualizar `README.md` (uso de la CLI y requisitos de servidores) y las notas de cruce de 006, 007 y 009 (`scheduled`, `missed`, aprobación desatendida, `initiator = cli`) sin reescribir sus requisitos.

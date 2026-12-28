@@ -6,6 +6,7 @@ description: "Lista de tareas de la feature 004 — Plugins y mapeo de tipos"
 
 **Prerrequisitos**: 001, 003. **Origen**: Fases 3, 4, 5 y 14 de §18. Pruebas primero.
 **Rutas**: según §5; lo que no figura en §5 está marcado «(propuesto)».
+**Etapas** (`documentation/ROADMAP.md`): Etapa 3, salvo T013 y la parte SQL Server de T022 (Etapa 4) y T016 (Etapa 10). El tipo `ConnectionForm` de T001 se adelanta a la Etapa 2 (lo usa 003 T010).
 
 ## Fase 1: Preparación
 - [ ] T001 [P] Fijar la interfaz `DialectPlugin` y `DialectManifest` en `src/backend/application/ports/dialect/`, con los ajustes de NC-004.1, 004.2 y 004.8 (ya incorporados en `spec.md`). **Salida**: T005 (conformidad de `capabilities` y de `consistency.mode`) pasa con el plugin falso
@@ -15,6 +16,7 @@ description: "Lista de tareas de la feature 004 — Plugins y mapeo de tipos"
 
 ## Fase 2: Fundacional
 - [ ] T003 Modelo de tipos canónicos y `CanonicalValue` en `src/backend/domain/types/` (NC-004.3 resuelta)
+  - Campos con restricciones (`data-model.md`): `CanonicalType` es un enumerado cerrado con la lista de §8.1, sin `nchar` ni `nvarchar` (NC-004.3); `decimal(p,s)` lleva precisión y escala; `char`, `varchar`, `binary` y `varbinary` llevan largo
 - [ ] T004 Suite compartida de contract tests en `tests/contract/`
 
 **Salida**: la suite corre contra el plugin falso (SC-001) y los tipos canónicos tienen sus tests (base de SC-003).
@@ -31,6 +33,7 @@ description: "Lista de tareas de la feature 004 — Plugins y mapeo de tipos"
 - [ ] T009 [P] [US2] Property-based: ida y vuelta canónica sin pérdida en tipos `EXACT`
 - [ ] T010 [P] [US2] Tests de `LOSSY`/`UNSUPPORTED` y reconocimiento explícito
 - [ ] T011 [US2] Implementar mapeo y matriz de §8.2 (nanosegundos, NC-004.4)
+  - Campos con restricciones (`data-model.md`): `TypeMapping.fidelity` ∈ `EXACT|LOSSY|UNSUPPORTED`; `identifierCase` ∈ `preserve|lower|upper|target_convention`; largo de identificadores por motor (Oracle 30 bytes antes de 12.2 y 128 después, PostgreSQL 63, MySQL 64, SQL Server 128), con truncado más *hash* corto y advertencia
 
 **Salida**: SC-003 para los pares de SQLite y PostgreSQL (los demás pares se suman en la Fase 5).
 
@@ -41,6 +44,10 @@ description: "Lista de tareas de la feature 004 — Plugins y mapeo de tipos"
 - [ ] T015 [US3] Matriz de integración por pares con Docker (NC-004.5 ya está en `spec.md`: se prueban el mínimo y el máximo de cada rango declarado). **Salida**: una fila de la matriz de `documentation/TEST_MATRIX.md` (que crea como esqueleto 001 T009 y completa 001 T052; reauditoría 2026-12-19, hallazgo 43) lista, por motor, la versión mínima y la máxima probadas. T015 deja su salida en esa fila y no crea el archivo
 
 **Salida**: SC-001 con todos los plugins de la fase y SC-003 para todos los pares de la matriz; SC-004 (T017).
+
+## Puertos del plano de control (Analyze, AN-35)
+- [ ] T022 [US3] *(Etapa 3; SQL Server en la Etapa 4)* Tests primero e implementación de `PermissionProbe`, `CollationInspector`, `RowCounter`, `QueryPlanInspector` y `LoadProbe` (NC-004.1) en los plugins núcleo (`src/backend/plugins/{postgres,mysql,sqlite,oracle,mssql}/`), y la matriz puerto × motor × etapa en `plan.md`. La parte de plano de datos de SQL Server (`RowCounter`) va por el driver Go (NC-004.1, NC-011.1). Depende de T001, T007, T008, T012, T014 y, para SQL Server, T013. **Salida**: la suite de `tests/contract/` pasa por cada celda, y cada celda de la matriz dice «implementado» o «Null Object» con la *capability* que lo explica.
+- [ ] T023 [US3] *(Etapa 3)* Tests primero e implementación del preflight de réplica PostgreSQL (NC-004.7) en `src/backend/plugins/postgres/preflight/`. Depende de T008. **Salida**: test contra una réplica *hot standby* en Docker: `per_chunk` por defecto y `global_snapshot` bloqueado cuando los *delay* no alcanzan.
 
 ## Fase 6: Historia 4 — MongoDB (Etapa 10; NC-004.6)
 - [ ] T016 [US4] *(Etapa 10)* Implementar `src/backend/plugins/mongodb/` con tipo canónico `document`, inferencia de esquema y mapeo documental. Es la misma entrega que las tareas MongoDB de 013 (driver y conformidad); acá solo el dialecto y el mapeo. **Salida**: MongoDB pasa la suite de `tests/contract/` y migra de ida y vuelta la base de prueba con todos los tipos canónicos, sin cambios fuera de `src/backend/plugins/mongodb/`
@@ -61,4 +68,4 @@ description: "Lista de tareas de la feature 004 — Plugins y mapeo de tipos"
 - [ ] T021 [P] Capabilities `transactionalWrites` (`per_batch` | `none`, por tabla donde el motor lo decida) y `supportsLedger` en `DialectCapabilities` (`src/backend/application/ports/dialect/`), con la clasificación de NC-007.15 en cada plugin y un caso de contract test por valor declarado (por ejemplo, una tabla InnoDB y una MyISAM en MySQL). Tests primero. **Salida**: el plugin falso declara ambos campos y la suite rechaza un plugin que no los declare.
 
 ## Dependencias
-Fase 1 → 2 → US1 → US2 → US3 → US4. El mapeo de objetos programáticos (§9.13) se coordina con la feature 006.
+Fase 1 → 2 → US1 → US2 → US3 → US4. T022 y T023 van dentro de US3. El mapeo de objetos programáticos (§9.13) se coordina con la feature 006.

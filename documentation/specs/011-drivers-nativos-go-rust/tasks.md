@@ -1,6 +1,6 @@
 # Tareas: Drivers en sidecars Go y Java
 
-Formato: `[ID] [P?] [Historia] descripción`. `[P]` = paralelizable. Cada tarea incluye sus tests y documentación en el mismo commit (Art. VIII, IX). Las etapas son las de `documentation/ROADMAP.md`; la feature completa cierra en la Etapa 3, salvo lo marcado «Etapa 4» (SQL Server), «Etapa 8» o «Etapa 10».
+Formato: `[ID] [P?] [Historia] descripción`. `[P]` = paralelizable. Cada tarea incluye sus tests en el mismo commit (Art. VIII) y su documentación en la misma fusión (Art. IX, 1.12.1). Las etapas son las de `documentation/ROADMAP.md`; la feature completa cierra en la Etapa 3, salvo la parte de Rust de T010–T013 y T032 (Etapa 1) y lo marcado «Etapa 4» (SQL Server), «Etapa 8» o «Etapa 10» (ajustado 2026-12-28, Analyze, AN-30).
 
 ## Fase 0: Verificación previa (bloquea todo lo demás) — Etapa 0
 - [ ] T001 [US2] *(parcial: medido en Linux x64 con `go-mssqldb` y `GODEBUG=tlsrsakex=1`, ADR-0011 «Propuesto»; faltan Windows, ARM64 y la VM de SQL Server 2008 R2, de una persona — ver PROGRESS 2026-12-13)* Spike TLS: conectar a SQL Server 2008 R2 (VM, TLS 1.0) desde un binario Go mínimo con `go-mssqldb` (`tlsmin=1.0`, `GODEBUG` de RSA kex). Registrar resultado en Windows y Linux (x64 y ARM64). **Solo valida** que el sidecar Go cubre ese caso (R-1): SQL Server va entero a Go por NC-011.1, así que el resultado no decide si el sidecar hace falta; si falla en alguna plataforma, se registra la limitación con evidencia (SC-002).
@@ -10,11 +10,12 @@ Formato: `[ID] [P?] [Historia] descripción`. `[P]` = paralelizable. Cada tarea 
 
 **Salida**: ADR de cada spike en `documentation/DECISIONS.md`; SC-002 con evidencia (conecta en las 4 plataformas o limitación registrada).
 
-## Fase 1: Documentación por función (antes de escribir sidecars) — Etapa 3
-- [ ] T010 [US3] Reglas ESLint (`jsdoc`/`tsdoc`) y `check:docs` para TS; baja el conteo a 0 en el código existente.
-- [ ] T011 [P] [US3] Lints de Rust para el shell y el PDF (`missing_docs`, `missing_docs_in_private_items`, `missing_errors_doc`, `missing_panics_doc`, `undocumented_unsafe_blocks`) y `cargo test --doc`. **Siempre aplican**: `src/backend/shell/` existe desde la Etapa 1 (012 FR-012); no dependen de ningún ADR de excepción porque Rust no se usa en drivers (NC-014.5).
-- [ ] T012 [US3] Verificador propio `go/ast` para funciones no exportadas + verificador de comentarios en `.proto`; conectar todo a `make verify`. El verificador de Javadoc lo entrega la 014 (FR-009).
-- [ ] T013 [US3] Agregar el punto «¿solo con su doc se puede usar esta función?» al checklist de code review (Anexo D).
+## Fase 1: Documentación por función (antes de escribir sidecars) — Etapa 3 (la parte de Rust, Etapa 1)
+`check:docs` es de 015 T008. Estas tareas solo aportan los verificadores por lenguaje (ajustado 2026-12-28, Analyze, AN-40).
+- [ ] T010 [US3] Verificador de TS para `check:docs`: reglas ESLint (`jsdoc`/`tsdoc`); baja el conteo a 0 en el código existente. Depende de 015 T008.
+- [ ] T011 [P] [US3] *(Etapa 1)* Lints de Rust para el shell y el PDF (`missing_docs`, `missing_docs_in_private_items`, `missing_errors_doc`, `missing_panics_doc`, `undocumented_unsafe_blocks`) y `cargo test --doc`. **Siempre aplican**: `src/backend/shell/` existe desde la Etapa 1 (012 FR-012); no dependen de ningún ADR de excepción porque Rust no se usa en drivers (NC-014.5).
+- [ ] T012 [US3] Verificador propio `go/ast` para funciones no exportadas + verificador de comentarios en `.proto`; conectarlos al `check:docs` de 015 T008. La parte de Rust (conectar los lints de T011) es de la Etapa 1. El verificador de Javadoc lo entrega la 014 (FR-009).
+- [ ] T013 [US3] *(el punto vale desde la Etapa 1, con el primer código Rust)* Agregar el punto «¿solo con su doc se puede usar esta función?» al checklist de code review (Anexo D).
 
 **Salida**: SC-003 demostrado para TS, Go y Rust (0 funciones sin documentación; `make verify` falla al agregar una sin doc).
 
@@ -56,7 +57,7 @@ Formato: `[ID] [P?] [Historia] descripción`. `[P]` = paralelizable. Cada tarea 
 
 ## Mantenimiento por agentes (NC-011.6) — Etapa 3
 - [ ] T031 Crear `src/backend/drivers/go/CLAUDE.md` (comandos, convenciones, cómo correr la suite de conformidad y los vectores dorados) y fijar el toolchain en `go.mod` (Go 1.27.x, T003). La guía de `src/backend/drivers/jvm/` la crea la 014 (FR-010).
-- [ ] T032 Gates obligatorios de fusión en CI: Go (`golangci-lint`, `govulncheck`), Rust del shell (`clippy -D warnings`, `cargo deny`) y Java (compilación con advertencias como error, análisis estático, verificación de vulnerabilidades de dependencias y Javadoc; los activa la 014 FR-010 en la Etapa 8, pero el trabajo de CI se declara aquí para que los tres lenguajes tengan el mismo contrato).
+- [ ] T032 *(la parte de Rust, Etapa 1)* Gates obligatorios de fusión en CI: Go (`golangci-lint`, `govulncheck`), Rust del shell (`clippy -D warnings`, `cargo deny`) y Java (compilación con advertencias como error, análisis estático, verificación de vulnerabilidades de dependencias y Javadoc; los activa la 014 FR-010 en la Etapa 8, pero el trabajo de CI se declara aquí para que los tres lenguajes tengan el mismo contrato).
 
 **Salida**: NC-011.6 demostrada: un PR que rompe un gate de Go o de Rust no se puede fusionar; los gates de Java quedan declarados y se activan con la 014.
 
@@ -68,6 +69,10 @@ Formato: `[ID] [P?] [Historia] descripción`. `[P]` = paralelizable. Cada tarea 
 ## Tercera auditoría 2026-12-21 (H-01)
 - [ ] T036 **Etapa 4**. Instancia dedicada de `dbm-driver-go` para el TLS heredado de SQL Server (NC-005.5; FR-004; depende de T016 y de T035): `engine` lanza el sidecar con `GODEBUG=tlsrsakex=1` (y `x509negativeserial=1` si la medición de T035 lo exige) solo en el entorno de ese proceso, con `tlsmin=1.0` en el DSN, y solo para los perfiles con `tls.allowLegacyProtocols`. Test primero: otra conexión del mismo Run, en la instancia normal, rechaza el intercambio de clave RSA. Cubre 005 US1 AC3 y AC4.
 
+## Analyze de Spec-kit (2026-12-28, ADR-0030)
+- [ ] T037 **Etapa 4**. Certificado fijado en Go (NC-005.2; AN-23): campo de la huella SHA-256 en `Connect` (`driver.proto`) y verificación exacta del certificado del servidor en el sidecar; nunca `trustServerCertificate`. Archivos: `src/backend/drivers/proto/driver.proto`, `src/backend/drivers/go/` (paquete `mssql`). Depende de T005 y T015; el campo del perfil es de 005 T017. **Salida**: contra SQL Server 2008 R2 en `test-hardened`, la huella correcta conecta sin activar TLS 1.0/1.1 y otra huella falla antes de autenticar.
+- [ ] T038 **Etapa 4**. `CopyChunk` en Go (NC-007.24, FR-013; AN-14): leer, convertir, escribir, *digest* L1, ledger y contrapresión en *streaming*, en `src/backend/drivers/go/`. Depende de T025, T026, T033 y T034; la selección de la ruta es de 007 T045. **Salida**: la suite de conformidad compara ruta directa y ruta normal (mismos bytes y *digests*) y la prueba de memoria con 10× filas no supera el tope.
+
 ## Pulido — Etapa 3
 - [ ] T022 `README.md` en cada directorio de motor y de sidecar enlazando su ADR.
 - [ ] T023 Validar `quickstart.md` y registrar la salida de `make verify` en `documentation/PROGRESS.md`.
@@ -75,4 +80,4 @@ Formato: `[ID] [P?] [Historia] descripción`. `[P]` = paralelizable. Cada tarea 
 **Salida**: FR-008 cubierto y `make verify` en verde con su salida real en `documentation/PROGRESS.md`; criterios de salida de la Etapa 3 cumplidos para esta feature.
 
 ## Dependencias
-Fase 0 → 1 → 2 → 3 → 4. T010–T013 pueden empezar en paralelo con la Fase 0 porque no dependen de ningún driver.
+Fase 0 → 1 → 2 → 3 → 4. T010–T013 pueden empezar en paralelo con la Fase 0 porque no dependen de ningún driver; la parte de Rust va en la Etapa 1 (con 012 Fase 1) y T010 espera a 015 T008. T037 y T038 van en la Etapa 4, con 005 T017 y 007 T045.

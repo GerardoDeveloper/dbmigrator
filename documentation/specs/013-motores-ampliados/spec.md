@@ -24,7 +24,7 @@ Como operador quiero migrar desde y hacia Db2 (LUW, z/OS, IBM i) e Informix.
 
 **Escenarios**:
 1. **Dado** Db2 for z/OS, **cuando** creo el perfil, **entonces** la app pide la licencia Db2 Connect del usuario (NC-013.5) y sin ella no conecta, con un mensaje claro.
-2. **Dado** Informix con el listener DRDA activo, **cuando** conecto, **entonces** usa el mismo driver que Db2; si DRDA no está activo, lo explica.
+2. **Dado** un servidor Informix, **cuando** conecto, **entonces** la app usa el plugin `informix` con Informix JDBC en el sidecar Java (014 T009), sin depender del driver de Db2 (ajustado 2026-12-28, Analyze, AN-27).
 
 ### Historia 3 — SAP ASE (Sybase) (P2, v2.0, Etapa 8)
 Como operador quiero migrar sistemas sobre SAP ASE 15.7/16.x.

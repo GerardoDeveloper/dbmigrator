@@ -6,7 +6,7 @@ description: "Lista de tareas de la feature 009 — Migraciones sobre bases prod
 
 **Prerrequisitos**: 003, 006, 007, 008. **Origen**: §22 y reglas cruzadas de §11.6. Pruebas primero (deben fallar).
 **Rutas**: según §5; lo que no figura en §5 está marcado «(propuesto)».
-**Etapa del ROADMAP**: la 5 (integridad y producción segura).
+**Etapa del ROADMAP**: la 5 (integridad y producción segura), entera. Antes de T011 van, en la misma etapa, el catálogo y el servicio de 010 T018, sin la pantalla de ayuda (ajustado 2026-12-28, Analyze, AN-32).
 
 ## Fase 1: Preparación
 - [ ] T001 [P] NC-009.1 y NC-009.2 **ya incorporadas en `spec.md`; sin trabajo propio** (009.3–009.5 son duplicadas de NC-006.3, NC-004.7 y NC-003.1). Su prueba: NC-009.1 en T010 y los marcadores de cambio del origen de NC-009.2 (conteos L0 y marcador por motor al empezar y al terminar el Run) se implementan y prueban en T014
@@ -17,7 +17,7 @@ description: "Lista de tareas de la feature 009 — Migraciones sobre bases prod
 ## Fase 2: Historia 1 — Perfil conservador (P1) — Etapa 5
 - [ ] T003 [P] [US1] Test: con `production` se aplican los perfiles conservadores y se exige checklist y confirmación tipada
 - [ ] T004 [P] [US1] Test: una estrategia destructiva sobre destino `production` sin backup ni `staging_swap` es rechazada
-- [ ] T005 [US1] Reglas de preflight de producción en `src/backend/application/preflight/` (una por archivo)
+- [ ] T005 [US1] Reglas de preflight de producción en `src/backend/application/preflight/` (una por archivo), con un test por regla. Incluyen: recomendar la lectura desde réplica con control de lag (FR-005, usa `LoadProbe`, 004 T022), informar los triggers del destino, informar el crecimiento esperado de log/WAL y sugerir backup de log (FR-007)
 - [ ] T006 [US1] Sesión de solo lectura, `lock_timeout` 2 s, prioridad baja, chunks con `EXPLAIN` en cada `src/backend/plugins/<motor>/` (coordinar con 004)
 
 **Salida**: FR-002, FR-003 y FR-004 demostrados; SC-003 (ninguna sesión de origen `production` escribe ni toma locks explícitos).
@@ -25,20 +25,20 @@ description: "Lista de tareas de la feature 009 — Migraciones sobre bases prod
 ## Fase 3: Historia 2 — Ventanas de mantenimiento (P1)
 - [ ] T007 [P] [US2] Test de caos: fin de ventana a mitad de chunk → pausa con checkpoint y reanudación sin pérdida ni duplicados
 - [ ] T008 [P] [US2] Tests de `end < start`, zona IANA inválida y cambios de horario
-- [ ] T009 [US2] `MaintenanceWindowPolicy` (propuesto) y reanudación automática al abrir la siguiente ventana, **solo para Runs en `paused`**: nunca para `commit_uncertain`, `recovery_required` ni `manual_intervention_required` (NC-009.7; test negativo por cada estado)
+- [ ] T009 [US2] `MaintenanceWindowPolicy` (propuesto) y reanudación automática al abrir la siguiente ventana, **solo para Runs en `paused`**: nunca para `commit_uncertain`, `recovery_required` ni `manual_intervention_required` (NC-009.7; test negativo por cada estado). Un `paused` recuperado al arrancar solo se reanuda dentro de su ventana (007 NC-007.22)
 
 **Salida**: SC-002 demostrado y FR-008 cubierto.
 
 ## Fase 4: Historia 3 — Parada de emergencia (P1)
 - [ ] T010 [P] [US3] Test de caos: parada < 10 s, también con un lote en `commit_uncertain` (NC-009.1; presupuesto de tiempo en NC-009.6, tareas T021–T022)
 - [ ] T011 [US3] Botón siempre visible con un solo clic de confirmación; atajo en ventana y atajo global donde el SO lo permita (§22.6), que registra el shell del lado Rust y no el WebView (012 FR-001, H-28). Tecla por defecto `Ctrl+Shift+F12` (H-25) y registro en el catálogo de atajos de 010 FR-012, que se adelanta con el servicio de 010 T018 (H-29). Depende de 010 T018 (catálogo y servicio)
-- [ ] T012 [US3] Cablear `emergencyStop` (`MigrationEngine`, §9.1) y el comando `EmergencyStop` del protocolo (§12.2); auditar en `security_event`
+- [ ] T012 [US3] Cablear `emergencyStop` (`MigrationEngine`, §9.1) y el comando `EmergencyStop` del protocolo (§12.2); auditar en `security_event`. Pasa por `OperationAuthorizer`; **depende de 001 T059**
 
 **Salida**: SC-001 demostrado (parada < 10 s en el test de caos) y FR-009 cubierto, con NC-009.1 verificada (aborta lo no confirmado; sin reintento automático).
 
 ## Fase 5: Historia 4 — Modos de consistencia (P2)
 - [ ] T013 [P] [US4] Tests de las reglas cruzadas de §11.6 sobre `consistency.mode`
-- [ ] T014 [US4] Implementar `global_snapshot`, `flashback_scn`, `per_chunk`, `database_snapshot` y `frozen_source` en los plugins que los declaren (coordinar con 004/005), más los marcadores de cambio del origen de NC-009.2
+- [ ] T014 [US4] Implementar `global_snapshot`, `flashback_scn`, `per_chunk` y `frozen_source` en los plugins que los declaren (coordinar con 004/005), más los marcadores de cambio del origen de NC-009.2. `database_snapshot` es de **005 T009** (incluida su eliminación al terminar, cancelar o fallar); esta tarea solo lo integra (AN-40)
 - [ ] T015 [US4] Explicación en lenguaje simple del modo elegido en Revisión
 
 **Salida**: FR-006 demostrado: un modo no declarado en las *capabilities* se rechaza; `frozen_source` marca `completed_with_warnings` si un marcador cambió (NC-009.2).

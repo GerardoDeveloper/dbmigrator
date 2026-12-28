@@ -6,7 +6,7 @@ description: "Lista de tareas de la feature 008 — Integridad de datos"
 
 **Prerrequisitos**: 002, 004, 007. **Origen**: §9.6 y `integrity.*` de §11.6. Pruebas primero (deben fallar).
 **Rutas**: según §5; lo que no figura en §5 está marcado «(propuesto)».
-**Etapa del ROADMAP**: la 5 (integridad y producción segura). Las tareas T002, T004 y T006 (codificación canónica y vectores dorados) se **adelantan** a la Etapa 3, porque la salida de esa etapa exige codificación canónica idéntica en TS y Go contra `tests/golden/`.
+**Etapas del ROADMAP** (ajustado 2026-12-28, Analyze, AN-24 y AN-32): la **5** (integridad y producción segura), salvo estas tareas. **Etapa 2**: T026. **Etapa 3**: T002, T004, T006, T023, T025 y T030 (codificación canónica y vectores dorados; la salida de esa etapa exige codificación idéntica en TS y Go contra `tests/golden/`). **Etapa 12**: T027, con la feature 019.
 
 ## Fase 1: Preparación
 - [ ] T001 [P] Aplicar NC-008.1 a NC-008.5 (resueltas; NC-008.5 agrega decimal, fecha/hora, flotante, desconocido y XML): HMAC por Run, digest nativo, tipos nuevos y tablas sin PK en `documentation/CANONICAL_ENCODING.md`
@@ -29,8 +29,8 @@ description: "Lista de tareas de la feature 008 — Integridad de datos"
 **Salida**: SC-002 demostrado (bytes idénticos para todos los motores soportados) y FR de codificación canónica cubiertos por T006–T007.
 
 ## Fase 4: Historia 3 — Digest por chunk y cubos hash (P1)
-- [ ] T009 [P] [US3] Tests de digest *ordenado*, *multiset* y cubos hash (tablas sin PK según NC-008.4)
-- [ ] T010 [US3] Implementar los tres modos de digest y registrar el tipo por chunk en `table_chunk`
+- [ ] T009 [P] [US3] Tests de digest *ordenado*, *multiset* y cubos hash (tablas sin PK según NC-008.4), con B, el tope, la repartición de un cubo grande y el valor repetido de NC-008.9
+- [ ] T010 [US3] Implementar los tres modos de digest (cubos según NC-008.9: B nunca es la cantidad de chunks) y registrar el tipo por chunk en `table_chunk`
 
 **Salida**: SC-004 demostrado (digest de una tabla grande con memoria O(1)) y los tres modos de digest pasan sus tests, también sobre tablas sin PK (NC-008.4).
 
@@ -40,7 +40,7 @@ description: "Lista de tareas de la feature 008 — Integridad de datos"
 - [ ] T013 [US1] Implementar L0, L1 y L7 en `src/backend/application/use-cases/validation/`
 - [ ] T014 [US1] Implementar L2 (relectura + Merkle) y `LocateDivergentRows` (búsqueda binaria por sub-rangos)
 - [ ] T015 [US1] Implementar L3, L4 (muestreo `sampleRowsPerTable`), L5 y L6
-- [ ] T016 [US1] Calcular el resultado por tabla (`verified` | `verified_with_warnings` | `mismatch`) y re-migrar chunks si `autoRemigrateMismatchedChunks`
+- [ ] T016 [US1] Calcular el resultado por tabla (`verified` | `verified_with_warnings` | `mismatch`) y re-migrar chunks si `autoRemigrateMismatchedChunks`: cada chunk una sola vez, con la limpieza por estrategia de 007 NC-007.23; `append` sobre una tabla preexistente no se re-migra. Con `staging_swap`, sobre el *staging* (007 NC-007.21)
 - [ ] T017 [US1] Persistir en `validation_check` / `validation_result` y reflejar en la sección 7 del reporte (feature 002)
 
 **Salida**: SC-001 (alteración de 1 byte detectada y localizada en el 100% de los casos) y SC-003 (SQL Server 2008 → PostgreSQL con L0–L7 en verde o con advertencias LOSSY explicadas) demostrados.
@@ -64,8 +64,14 @@ description: "Lista de tareas de la feature 008 — Integridad de datos"
 
 ## Reauditoría 2026-12-19 (NC-008.6, NC-008.7, NC-008.8)
 - [ ] T025 [P] Reglas de NC-008.7 en `documentation/CANONICAL_ENCODING.md` (sección «Reglas de la reauditoría») y sus vectores dorados en `tests/golden/`, comunes a TS y Go: `roundingMode` `HALF_AWAY_FROM_ZERO` con baja de escala y de precisión, `timestamptz → datetime` en reloj de pared UTC, Oracle `''` = NULL, fecha cero de MySQL (`zero-date` y política a NULL), `numeric` `+inf`/`-inf`/`nan`, y `CHAR` frente a `VARCHAR`. Se hace junto con T023 (Etapa 3). **Salida**: TS y Go producen los mismos bytes para cada regla (SC-002).
-- [ ] T026 [P] Tests primero y luego implementación de las dos claves de NC-008.6: la clave HMAC por Run se genera en `core`, se guarda cifrada en el vault asociada al `runId`, sobrevive a una caída (la reanudación recalcula el mismo digest) y se borra con la retención del Run; la clave por instalación firma reportes y traza y no firma digests (y viceversa). Misma regla para la clave por comparación de la feature 018. **Salida**: test de caída y reanudación con el mismo digest, y test de que cada clave rechaza la firma de la otra.
-- [ ] T027 [US1] Validación sobre destino existente (NC-008.8): L0 y L2 con el conjunto de claves leídas del origen con el filtro y el snapshot del Run, consultado en el destino por lista de claves en trozos y sin acumular en memoria (conteo y digest sobre ese conjunto, no por rango; conteo total con `truncate_and_load`) y L5/L6 acotados a lo que creó o cargó el Run. Depende de 007 T037 (consulta por lista de claves en trozos, NC-007.16) y de 019 T003. **Salida**: test con un destino que ya tiene filas ajenas al Run: la validación da `verified` y no `mismatch`.
+- [ ] T026 [P] **Etapa 2** (adelantada, AN-24; depende de 003 T012). Tests primero y luego implementación de las dos claves de NC-008.6: la clave HMAC por Run se genera en `core`, se guarda cifrada en el vault asociada al `runId`, sobrevive a un reinicio de la app y se borra con la retención del Run; la clave por instalación firma reportes y traza y no firma digests (y viceversa). Misma regla para la clave por comparación de la feature 018 y la clave por cadena de la 017 (NC-017.13). En la Etapa 2 el test recalcula un HMAC sobre bytes de prueba; la reanudación real la cubren 007 T010 y T019 de esta feature. **Salida**: la cadena de la traza usa la clave **por instalación** (NC-008.6); test de reinicio con el mismo HMAC y test de que cada clave rechaza la firma de la otra. 002 T013, T025 y T034 dependen de esta tarea. 003 T012 va antes y audita en `security_event` con un doble del registro hasta que existan esta tarea y 002 T013; la integración real la cierra 002 T013.
+- [ ] T027 [US1] **Etapa 12**, con la feature 019. Validación sobre destino existente (NC-008.8): L0 y L2 con el conjunto de claves tal como se leyeron en cada chunk, consultado en el destino por lista de claves en trozos y sin acumular en memoria (conteo y digest sobre ese conjunto, no por rango; conteo total con `truncate_and_load`) y L5/L6 acotados a lo que creó o cargó el Run. Esta tarea es dueña de la comparación por conjunto de claves en el caso de uso de validación; 019 T020 es dueña de comparar por pares, de `rowsBefore` y de las reglas por estrategia, y la reutiliza. Depende de 007 T037 (consulta por lista de claves en trozos, NC-007.16) y de 019 T003. **Salida**: test con un destino que ya tiene filas ajenas al Run: la validación da `verified` y no `mismatch`.
+
+## Analyze de Spec-kit (2026-12-28)
+
+- [ ] T028 [US1] Caso de uso `revalidate` (AN-33; NC-002.9) en `src/backend/application/use-cases/validation/`: pasa por `OperationAuthorizer` y registra la intención. El canal es de 002 T030. Depende de 001 T059, T014 y 002 T030. **Etapa 5**. **Salida**: test de que revalida un Run terminado sin escribir en las tablas migradas y de que sin autorización no corre.
+- [ ] T029 [P] [US3] Prueba de memoria del digest (NC-008.9, SC-004) en `tests/bench/` (propuesto): N y 10·N filas en una tabla de un solo flujo sin clave, con un cubo que supera el tope y un valor muy repetido. Depende de T010 y T014. **Etapa 5**. **Salida**: la memoria no crece con 10·N (prueba de heap, sin reloj).
+- [ ] T030 [P] [US2] Regla y vectores dorados de NC-008.10 (tipo canónico del plan) en `documentation/CANONICAL_ENCODING.md` y `tests/golden/`: entero y decimal, boolean y numérico, uuid y texto; TS y Go. Depende de T004 y T006. **Etapa 3**. **Salida**: origen y destino con tipos nativos distintos dan los mismos bytes en TS y Go; una conversión con pérdida da diferencia.
 
 ## Dependencias
-Fundacional → US2 → US3 → US1 → US4. L1 (T013) depende del pipeline de la feature 007.
+Fundacional → US2 → US3 → US1 → US4. L1 (T013) depende del pipeline de la feature 007. T026 (Etapa 2) solo depende de 003 T012. T030 va con T004 y T006. T027 va con la 019 (Etapa 12). T028 depende de 001 T059.

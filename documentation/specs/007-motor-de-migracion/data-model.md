@@ -8,6 +8,6 @@
 | `RunPhase` | Fase con peso para el progreso (NC-007.3) | §11.8, §23 |
 | `TableRun` | Estado por tabla (`run_table`) | §23.3 |
 | `Chunk` / `ChunkAttempt` | Rango *keyset*, intentos, estado | §9.3, §23.3 |
-| `Batch` | Lote con `idempotencyKey` y digest (NC-002.3) | §9.10 |
+| `Batch` | Lote con `idempotencyKey`, digest y `generation` (entero, 0 en la primera carga, +1 por re-migración; entra en la `idempotencyKey`) (NC-002.3, NC-007.23) | §9.10 |
 | `GovernorDecision` | Cambios de paralelismo/lote | §9.7, §23.3 |
 | `Checkpoint` | Último lote confirmado | §9.11 |

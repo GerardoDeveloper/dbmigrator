@@ -114,7 +114,7 @@ flowchart TD
     L --> M["Fusión: PR de gerardo a develop"]
 ```
 
-Orden: `doc-writer` documenta **antes** de `make verify`, porque la documentación por función es requisito de `check:docs` y sin ella `verify` no pasa. `make verify` falla si existe `src/` sin sus manifiestos (`package.json`, `go.mod`, `Cargo.toml`, `build.gradle*`) y corre `gitleaks`. Como `reports/verify/*.log` está en `.gitignore`, las entradas de `PROGRESS.md` llevan el extracto real inline (hasta 30 líneas).
+Orden: `doc-writer` documenta **antes** del `make verify` completo, porque la documentación por función es requisito de `check:docs` y sin ella `verify` no pasa. Antes de documentar, el experto verifica su árbol con `make verify SKIP_DOCS=1` (NC-015.9); la documentación va en la misma fusión que el código. `make verify` falla si existe `src/` sin sus manifiestos (`package.json`, `go.mod`, `Cargo.toml`, `build.gradle*`) y corre `gitleaks`. Como `reports/verify/*.log` está en `.gitignore`, las entradas de `PROGRESS.md` llevan el extracto real inline (hasta 30 líneas).
 
 ## Herramientas por lenguaje
 
@@ -131,8 +131,13 @@ Orden: `doc-writer` documenta **antes** de `make verify`, porque la documentaci�
 Transversal: Semgrep o CodeQL, gitleaks (en `make verify`) y TruffleHog (en CI), Trivy, SBOM CycloneDX, Toxiproxy, Samba AD.
 
 ## Verificación de la constitución
+Arts. I a XX (ajustado 2026-12-28, Analyze, AN-41).
+
 | Artículo | Estado |
 |---|---|
+| IX y XVII. Documentación en la misma fusión y su alcance (1.12.1) | Cumple: NC-015.9 y T008 (`SKIP_DOCS`); sin control automático de quién escribió |
+| XIII. Eficiencia en esta feature | Los controles propios (`check:docs`, `check:forbidden`, memoria viva) recorren los archivos una vez: O(n) con n = archivos o bytes del repositorio |
+| XX. Implementación de esta feature | `expert-platform-ops` (Docker, CI, controles y scripts); `expert-core-ts` y `expert-frontend-angular` en las reglas de lint de su código; `expert-shell-rust` y `expert-drivers-*` en las de su lenguaje |
 | XIII a XIX (XIII a XVII nuevos en 1.6.0; XVIII en 1.7.0; XIX en 1.8.0) | Se crean con esta feature |
 | Flujo por tarea y alcance del Art. XVII (1.6.1) | Cumple: FR-029 a FR-034 implementan el flujo enmendado; sin desvíos |
 | Privacidad del usuario, Art. V (1.6.2) | Cumple: FR-035 la implementa con `check:forbidden`, la lista de revisión y los agentes; sin desvíos |
@@ -146,7 +151,7 @@ Transversal: Semgrep o CodeQL, gitleaks (en `make verify`) y TruffleHog (en CI),
 | IX (documentación por función) | Ajustado: comentarios en español de Argentina (reemplaza NC-011.2) |
 | VIII (pruebas primero) | Reforzado por XIV |
 
-Versión de la constitución verificada: **1.12.0** (`documentation/adr/0016-enmiendas-constitucion-1-6.md`, `documentation/adr/0017-patrones-de-diseno.md`, `documentation/adr/0018-metodologia-sdd-y-odd.md`, `documentation/adr/0023-modulos-genericos-backend.md`, `documentation/adr/0028-equipo-orquestador-y-expertos.md` y `documentation/adr/0029-eficiencia-algoritmica.md`).
+Versión de la constitución verificada: **1.12.1** (`documentation/adr/0030-correcciones-analyze-speckit.md`, `documentation/adr/0016-enmiendas-constitucion-1-6.md`, `documentation/adr/0017-patrones-de-diseno.md`, `documentation/adr/0018-metodologia-sdd-y-odd.md`, `documentation/adr/0023-modulos-genericos-backend.md`, `documentation/adr/0028-equipo-orquestador-y-expertos.md` y `documentation/adr/0029-eficiencia-algoritmica.md`).
 
 ## Riesgos
 - **R-1**: Pruebas en el perfil endurecido son más lentas: paralelizar por motor y cachear imágenes.

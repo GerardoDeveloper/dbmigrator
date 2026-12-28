@@ -224,3 +224,15 @@
   - `bash scripts/dev/check-speckit.sh` · salida 0 · check-speckit: Spec-kit 1.5.1 instalado y adaptado a documentation/specs/
 - `make verify`: no corre en este entorno (sin Docker: `failed to connect to the docker API`). Pendiente en la PC de Gerardo o en CI.
 - Pendiente: ratificar NC-015.6 y NC-015.7; T036 a a d (lint, pruebas de escala y prueba de heap) cuando exista código.
+
+### 2026-12-28 · transversal · Correcciones del Analyze de Spec-kit: 50 hallazgos (ADR-0030, constitución 1.12.1)
+- Etapa: 0 (especificación y reglas de agentes; sin código de producto)
+- Pedido: Gerardo pidió correr el Analyze de Spec-kit y después aplicar el fix recomendado de cada hallazgo. Informe: https://claude.ai/artifact/YFcfwKJGbqYBfoqw1VRVmp
+- Agente: principal (Opus) para `.claude/agents/`, `/autocorregir`, los cambios de `CLAUDE.md` con el texto que redactó el agente de documentación, y los registros · Documentó: `doc-writer-arquitectura` (Sonnet, cuatro encargos con archivos exclusivos) y `doc-writer` (Haiku, un ajuste en 007): specs, planes, tareas, constitución, `supersede.md`, ROADMAP, ESTADO-VIGENTE, ADR y REVISION · Rompió: no aplica (sin código)
+- Resultado: 23 NC nuevas, 22 tareas nuevas y 012 T018 partida en dos; 467 requisitos antes y después, ninguno se perdió.
+- Comandos (fuera del contenedor):
+  - `bash scripts/dev/check-frozen.sh` · salida 0 · Archivos congelados intactos: 51
+  - `python3 scripts/dev/check-lessons.py` · salida 0 · check-lessons: 8 lección(es) en CLAUDE.md, formato y límites correctos
+  - `bash scripts/dev/check-speckit.sh` · salida 0 · check-speckit: Spec-kit 1.5.1 instalado y adaptado a documentation/specs/
+- `make verify`: no corre en este entorno (sin Docker: `failed to connect to the docker API`). Pendiente en la PC de Gerardo o en CI.
+- Pendiente: ratificar las 23 NC (lista en `documentation/DECISIONS.md`); `SKIP_DOCS=1` no existe hasta 015 T008.

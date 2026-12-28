@@ -1,6 +1,6 @@
 # Estándar de documentación de funciones (obligatorio)
 
-**Regla**: toda función, método, *closure* con nombre, constructor y *handler* que el agente cree o modifique lleva documentación en el mismo commit, **incluidas las privadas**, en TypeScript, Go, Java y Rust (Java en el sidecar de la feature 014; Rust en el shell y el PDF). Una función sin documentar no pasa `verify`.
+**Regla**: toda función, método, *closure* con nombre, constructor y *handler* que el agente cree o modifique lleva documentación en la misma fusión que el código (Art. IX, 1.12.1), **incluidas las privadas**, en TypeScript, Go, Java y Rust (Java en el sidecar de la feature 014; Rust en el shell y el PDF). Una función sin documentar no pasa el `make verify` completo ni llega a `gerardo`. Los comentarios de línea y los nombres y comentarios de las pruebas no son documentación: los escribe quien escribe el código (Art. XVII).
 
 Objetivo: que un desarrollador entienda **qué garantiza** la función, **qué le exige** al llamador, **cómo falla** y **por qué existe**, sin leer el cuerpo.
 

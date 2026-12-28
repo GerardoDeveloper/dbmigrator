@@ -7,4 +7,5 @@
 5. Ejecutar la suite de vectores conocidos en dos motores → bytes idénticos.
 6. Probar una tabla con orden de PK distinto entre motores (colación) → se usa *multiset*; el tipo de digest queda registrado.
 7. Mismo motor con `useServerSideHashWhenSameEngine = true` → se usa `ServerSideHasher`.
-8. Medir memoria durante L2 en una tabla grande → constante.
+8. Medir memoria durante L2 en una tabla grande → constante. Repetir con una tabla sin clave (cubos, NC-008.9) y 10 veces más filas.
+9. Con `staging_swap` y L2 activo, alterar una fila en `_dbm_stage_<tabla>` antes del intercambio → no hay intercambio y el destino original queda intacto (007 NC-007.21).

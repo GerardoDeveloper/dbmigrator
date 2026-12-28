@@ -15,13 +15,15 @@ Etapa 4 de `documentation/ROADMAP.md`. Extender el plugin de SQL Server (dialect
 
 ## Verificación de la constitución
 
-*Verificada contra la constitución 1.10.1 (Arts. I–XIX).*
+*Verificada contra la constitución 1.12.1 (Arts. I a XX).*
 
 | Principio | Estado |
 |---|---|
 | II. Arquitectura limpia y módulos genéricos (`lib`, 1.10.1) | ✅ Lo específico de SQL Server 2008 vive en el driver Go y en el plugin del motor; no hay nada que pueda escribirse sin conocer el motor, así que no se agrega nada a `lib` |
 | V. Seguridad | ✅ TLS legacy acotado por perfil y auditado (el sidecar no relaja TLS por su cuenta, 011 T016) |
 | VII. Producción | ✅ snapshot para lectura consistente |
+| XIII. Eficiencia algorítmica | ✅ Introspección O(n), n = objetos, sin N+1; lectura *keyset* con `TOP (@n)`, O(n) en filas con memoria O(1) y sin `OFFSET`; `resolveFeatures` es O(1) |
+| XX. Equipo (015 FR-044) | ✅ `expert-drivers-go` (TLS, huella, TDS, lector y carga), `expert-plugins-ts` (versión, dialecto y tipos), `expert-core-ts` (perfil y `security_event`), `expert-frontend-angular` (insignias y confirmación) |
 | XVIII. Patrones de diseño (1.8.1) | ✅ Strategy para la lectura consistente (snapshot, `READ_COMMITTED_SNAPSHOT`, sin aislamiento) y para el TLS legacy por perfil, elegidas por *capabilities* de la versión detectada, no por `if` sobre el motor |
 | XIX. SDD/ODD (1.8.1) | ✅ Se construye por SDD; una falla contra una versión concreta de SQL Server es ODD si es local, y corta a SDD si cambia el contrato con el sidecar Go |
 

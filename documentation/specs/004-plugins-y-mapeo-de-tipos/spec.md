@@ -85,7 +85,7 @@ Como operador quiero migrar colecciones MongoDB hacia o desde motores relacional
 ## Criterios de éxito *(obligatorio)*
 
 - **SC-001**: Un plugin falso y los reales pasan la suite de contract tests. [AC Fases 3–5]
-- **SC-002**: Ningún nombre de motor aparece fuera de `src/backend/plugins` (check automático).
+- **SC-002**: Ningún nombre de motor aparece fuera de `src/backend/plugins` y `src/backend/drivers` (check automático; 001 T007). (ajustado 2026-12-28, Analyze)
 - **SC-003**: La matriz de pares de motores migra la base de prueba de todos los tipos canónicos sin diferencias tras validar. [AC Fases 4–5]
 - **SC-004**: Agregar un motor de ejemplo siguiendo `PLUGIN_GUIDE.md` toca solo su carpeta y el registro. [§7.6]
 

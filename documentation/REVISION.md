@@ -326,3 +326,14 @@ La lista consolidada está en `README.md`.
 
 - Pedido de Gerardo: que los agentes desarrollen código eficiente, con la menor complejidad algorítmica posible, sobre todo en Node.js (heap) y también en los otros lenguajes.
 - Constitución 1.12.0 (menor): aclaración del Art. XIII, sin artículo nuevo. 015 FR-045, SC-015, NC-015.6 y 015.7 (pendientes de ratificación), T036, plan y lista de revisión; `documentation-standard.md` (punto «Efectos»); ADR-0029; `CLAUDE.md`, `supersede.md` (§9.5 y §25 ampliados), ROADMAP, ESTADO-VIGENTE, DECISIONS y plantilla de PR, por `doc-writer-arquitectura`. Ningún archivo congelado se tocó.
+
+## 2026-12-28 — Analyze de Spec-kit: 50 hallazgos (enmienda 1.12.1)
+
+- Pedido de Gerardo: «Aplica los fix recomendados a cada uno». Es SDD sobre varias features.
+- Constitución 1.12.1 (parche): la documentación va en la misma fusión que el código y se fija el alcance del Art. XVII (015 NC-015.9). ADR-0030.
+- Integridad (007, 008): sin truncar ni borrar por rango en tablas que el Run no creó; el rollback de `truncate_and_load` avisa las filas posteriores; *staging* validado antes del intercambio; pausa y reinicio; `generation` del lote; bombeo directo; cubos con tope; tipo canónico del plan.
+- Incremental, comparador y destino existente (017, 018, 019): último delta del corte, deriva, `delta_apply` destructiva, estados de la cadena, criterios del estimador, valores solo en el reporte cifrado y `TARGET_ROWS_CHANGED`.
+- Plataforma, conexiones y plan (001 a 006, 010): `OperationAuthorizer`, una sola derivación de claves, huella de certificado, filtro SQL sin subconsultas, `previewHash`, borradores y dueños únicos.
+- Shell, drivers, CLI y calidad (011 a 016): almacén de claves, PDF y updater; watchdog; Informix por JDBC; comandos sobre un Run vivo; planificador; umbrales de *mutation score*.
+- Etapas: controles de calidad antes del código que controlan y doble del registro de seguridad en la Etapa 2 (003 T012).
+- 23 NC nuevas (opción recomendada, pendientes de ratificación) y 22 tareas nuevas; además, 012 T018 se partió en T018a y T018b. Ningún archivo congelado se tocó.

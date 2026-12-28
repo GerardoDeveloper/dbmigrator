@@ -46,6 +46,13 @@ Gerardo pidió dos mejoras: un **comparador** de esquemas y datos entre origen y
 6. Los puertos `SchemaComparator`, `ChunkDiffService` y `StatisticsProvider` se resuelven por *capabilities* y Strategy, sin `if/switch` por motor. `ChunkDiffService` también lo usa la feature 017 para detectar borrados.
 7. El borrador de plan de sincronización usa `upsert`, solo para tablas con clave, y **no** genera borrados.
 
+### Addendum 2026-12-28: valores, claves y criterios medibles (NC-018.12 a NC-018.14, ADR-0030)
+Ajusta la decisión y la condición de revisión, que quedan como registro.
+- Los valores de datos van solo en el reporte cifrado; nunca en la terminal. Con columnas sensibles o `sensitiveData`, las claves van como HMAC, no cifradas (NC-018.13).
+- SC-006: el tiempo real es menor o igual al p90 en al menos el 90 % de las corridas; la parte bajo el p50 se informa aparte. SC-007: menos de 5 s sin contar `plan:measureSpeed` (NC-018.12).
+- La operación `compare` suma el estado `paused` (NC-018.14).
+- Sin plan, el tipo canónico es el común sin pérdida (008 NC-008.10).
+
 ## Consecuencias
 **Positivas**
 - Una sola codificación canónica: comparar una migración recién validada da cero diferencias (propiedad de prueba).

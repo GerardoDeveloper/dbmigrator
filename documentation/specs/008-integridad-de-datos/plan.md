@@ -17,7 +17,9 @@ Implementar la codificación canónica, el digest por chunk (ordenado, multiset,
 
 | Principio | Estado |
 |---|---|
-| Constitución 1.10.1 | ✅ Se verifica contra la versión 1.10.1 (reauditoría 2026-12-19, hallazgo 36) |
+| Constitución 1.12.1 (Arts. I a XX) | ✅ Se verifica contra la versión 1.12.1 (Analyze de Spec-kit 2026-12-28, AN-41) |
+| XIII. Eficiencia algorítmica | ✅ Dependen de N: codificación y digest ordenado o *multiset*, O(filas) con memoria O(1); cubos, O(filas) con a lo sumo 65.536 digests más un cubo (NC-008.9) y relectura solo del cubo que difiere; Merkle, O(chunks o cubos) y localización por búsqueda binaria; validación sobre destino existente, por trozos de claves |
+| XX. Equipo (015 FR-044) | ✅ `expert-migration` (integridad en TS); `expert-drivers-go` y `expert-drivers-java` (codificación y vectores dorados en sus sidecars); `expert-plugins-ts` (`ServerSideHasher`) |
 | II. Capas y módulos genéricos (`lib`) | ✅ El hashing por streaming y el HMAC genérico (sin conocer motores ni planes) pueden ir en `src/backend/lib/`; `infrastructure/canonical-encoding/` y `infrastructure/crypto/` son los Adapters que los componen. `domain/validation/` no importa `lib` |
 | III. Integridad numérica/temporal | ✅ NC-008.2, NC-008.3 y NC-008.5 (resueltas; reglas en `documentation/CANONICAL_ENCODING.md`); NC-008.7 agrega redondeo, `timestamptz`, Oracle `''`, fechas cero, `inf`/`nan` y `CHAR` |
 | V. Secretos | ✅ NC-008.6: dos claves distintas (instalación y Run), ambas cifradas en el vault; ninguna fuera de `core` salvo la del Run hacia `engine` y el sidecar |

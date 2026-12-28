@@ -40,5 +40,8 @@
 ## Tercera auditoría 2026-12-21 (H-15)
 - [ ] T023 **Etapa 8**. `Probe`, túnel SSH y CA del almacén del SO en el sidecar Java (011 FR-014, 003 FR-005 y FR-013, 003 T022): el túnel SSH aplica la política de *host key* de `core` recibida en `Connect` (test con clave cambiada, como 011 T028); el `Probe` recorre DNS, TCP, TLS y autenticación con la misma pila TLS de la migración; la CA del almacén del SO entra a la JVM como *trust store* adicional sin tocar el de la JVM del sistema. Depende de T005 y T007. **Salida**: casos de `Probe` y de túnel de la suite de conformidad en verde contra Java.
 
+## Analyze de Spec-kit (2026-12-28, ADR-0030)
+- [ ] T024 **Etapa 8**. `CopyChunk` en Java (NC-007.24, FR-001; AN-14): leer, convertir, escribir, *digest* L1, ledger y contrapresión en *streaming*, en `src/backend/drivers/jvm/`. Depende de T005, T006, T022 y 011 T038 (mismo contrato); la selección de la ruta es de 007 T045. **Salida**: la suite de conformidad compara ruta directa y ruta normal contra Java con los mismos casos que Go y la prueba de memoria con 10× filas no supera el tope.
+
 ## Dependencias
-Fase 0 → Fase 1 → Fase 2 (en el orden de entrega de NC-013.7 y de las etapas de arriba) → Fase 3. T006 depende del codificador de 008 (adelantado a la Etapa 3) y T016 del Load Governor de 007 (Etapa 4).
+Requiere la Etapa 4 (013, AN-32). Fase 0 → Fase 1 → Fase 2 (en el orden de entrega de NC-013.7 y de las etapas de arriba) → Fase 3. T006 depende del codificador de 008 (adelantado a la Etapa 3), T016 del Load Governor de 007 (Etapa 4) y T024 de 007 T045 y 011 T038 (Etapa 4).

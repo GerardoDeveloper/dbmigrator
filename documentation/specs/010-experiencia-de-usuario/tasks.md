@@ -6,11 +6,11 @@ description: "Lista de tareas de la feature 010 — Experiencia de usuario"
 
 **Prerrequisitos**: 001. **Origen**: §27 y §11.0–11.1. Pruebas primero.
 **Rutas**: según §5; lo que no figura en §5 está marcado «(propuesto)».
-**Etapa del ROADMAP**: la 6 (experiencia de usuario), salvo T001–T005, T016 y T019, que van en la **Etapa 1** (junto a la fundación; reauditoría 2026-12-19, hallazgo 35; T019 `dbm-tabs` la necesitan 002, 003 y 006 en las Etapas 2 y 4: tercera auditoría, H-05).
+**Etapa del ROADMAP**: la 6 (experiencia de usuario), salvo T001–T005, T016 y T019, que van en la **Etapa 1** (junto a la fundación; reauditoría 2026-12-19, hallazgo 35; T019 `dbm-tabs` la necesitan 002, 003 y 006 en las Etapas 2 y 4: tercera auditoría, H-05), y el catálogo y el servicio de T018 (sin la pantalla de ayuda), que van en la **Etapa 5**, antes de 009 T011. Dentro de la Etapa 1, T002 y T004 van antes del resto de las Fases 1–2 (Analyze, AN-30).
 
 ## Fase 1: Preparación
 - [ ] T001 [P] NC-010.1 (íconos y gráficos), NC-001.6 (lint de literales; 010.3 era duplicada) y NC-010.4 (mecanismo i18n) **ya están incorporadas en `spec.md`; el trabajo es instalarlas**: dependencias y configuración de Material Symbols, ECharts y la regla `dbm/no-literal-text`
-- [ ] T002 [P] Configurar i18n (mecanismo según NC-010.4) con `es-AR` por defecto e inglés preparado en `src/frontend/i18n/`
+- [ ] T002 [P] Configurar i18n según NC-010.4: catálogo único `src/backend/shared/i18n/es-AR.json` (ICU), cargado en Angular con Transloco, con `es-AR` por defecto e inglés preparado; sin `@angular/localize`
 
 **Salida**: la regla `dbm/no-literal-text` corre en `npm run verify` y el catálogo `es-AR` carga en la app (FR-003).
 
@@ -35,8 +35,8 @@ description: "Lista de tareas de la feature 010 — Experiencia de usuario"
 **Salida**: SC-002 demostrado (ninguna cadena fuera de i18n y paridad de claves) y FR-003 cubierto.
 
 ## Fase 5: Historia 4 — Inicio y wizard (P2)
-- [ ] T010 [P] [US4] E2E de Inicio (acciones rápidas, recientes, banner de reanudación)
-- [ ] T011 [US4] Implementar layout general, Inicio y navegación del wizard
+- [ ] T010 [P] [US4] E2E de Inicio (acciones rápidas, recientes, borradores, banner de reanudación)
+- [ ] T011 [US4] Implementar layout general, Inicio y navegación del wizard; Inicio muestra los borradores de 006 T021
 
 **Salida**: FR-005 demostrado por el E2E de Inicio.
 
@@ -46,9 +46,9 @@ description: "Lista de tareas de la feature 010 — Experiencia de usuario"
 **Salida**: FR-007 cubierto: ambos documentos existen y `check:docs` los valida.
 
 ## Fase 6b: Historia 6 — Atajos y pestañas numeradas (P2)
-*(Pedido de Gerardo, 2026-12-19. Etapa 6 del ROADMAP, salvo T019 en la Etapa 1.)*
+*(Pedido de Gerardo, 2026-12-19. Etapa 6 del ROADMAP, salvo T019 en la Etapa 1 y el catálogo y servicio de T018 en la Etapa 5.)*
 - [ ] T017 [P] [US6] Pruebas primero: de unidad del catálogo (sin combinaciones duplicadas en el mismo ámbito, descripción i18n en cada atajo, `AltGr` no dispara `Ctrl+dígito`, ningún atajo actúa con `isComposing`) y E2E de SC-004 y SC-005 en `tests/e2e/keyboard.spec.ts` (propuesto): recorrido del catálogo, `Ctrl+1`…`Ctrl+9` y flechas en los grupos de 002, 003 y 006, `AltGr+2` en un campo, modal abierto y axe; y el caso de la parada de emergencia (H-06): con un modal abierto y con `isComposing` el atajo global sigue disparando y abre su confirmación por encima del diálogo; y que cada atajo capturado hace `preventDefault`
-- [ ] T018 [US6] Catálogo y servicio de atajos en `src/frontend/app/keyboard/` (propuesto), pantalla «Ayuda → Atajos» y `Shift+F1` (FR-012), con `aria-keyshortcuts` y tooltip en cada control. Depende de la T002 (i18n) y de la T014 (panel de ayuda). El catálogo y el servicio (sin la pantalla de ayuda) se adelantan a la tarea que primero los necesite: 009 T011 registra ahí su atajo de parada (H-29)
+- [ ] T018 [US6] Catálogo y servicio de atajos en `src/frontend/app/keyboard/` (propuesto), pantalla «Ayuda → Atajos» y `Shift+F1` (FR-012), con `aria-keyshortcuts` y tooltip en cada control. Depende de la T002 (i18n); solo la pantalla de ayuda depende además de la T014 (panel de ayuda). El catálogo y el servicio (sin la pantalla de ayuda) van en la Etapa 5, antes de 009 T011, que registra ahí su atajo de parada (H-29); la pantalla de ayuda, en la Etapa 6
 - [ ] T019 [US6] Organismo `dbm-tabs` numerado en `src/frontend/shared-ui/organisms/tabs/` (propuesto), con su prueba aislada (teclado, estados, `axe-core`) (FR-013). Depende de la T016. Lo adoptan las pantallas de 002, 003 y 006 en sus propias tareas de UI
 
 **Salida**: SC-004 y SC-005 demostrados, y FR-012 y FR-013 cubiertos: el E2E recorre el 100 % del catálogo y los grupos de pestañas sin violaciones de axe.
