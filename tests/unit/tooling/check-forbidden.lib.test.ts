@@ -57,7 +57,11 @@ describe('check:forbidden accepts a well-placed generic module', () => {
     ['a native test', 'tests/unit/lib/m/m.native.test.ts', GOOD_TEST],
     ['a contract test', 'tests/contract/lib/m/m.test.ts', GOOD_TEST],
     ['test() instead of it()', 'tests/unit/lib/m/m.test.ts', "import { test } from 'vitest';\ntest('a', () => {});\n"],
-    ['a parameterized case', 'tests/unit/lib/m/m.test.ts', "import { it } from 'vitest';\nit.each([1])('a %i', () => {});\n"],
+    [
+      'a parameterized case',
+      'tests/unit/lib/m/m.test.ts',
+      "import { it } from 'vitest';\nit.each([1])('a %i', () => {});\n",
+    ],
     ['an aliased it', 'tests/unit/lib/m/m.test.ts', "import { it as spec } from 'vitest';\nspec('a', () => {});\n"],
   ])('counts %s as a test of the module', (_label, testPath, content) => {
     const result = check(moduleWithTest(testPath, content));
@@ -75,7 +79,11 @@ describe('check:forbidden rejects a lib module without its tests (T033(f))', () 
     ['a benchmark instead of a test', 'tests/bench/lib/m/m.bench.ts', GOOD_TEST],
     ['a test file outside the module folder', 'tests/unit/lib/m.test.ts', GOOD_TEST],
     ['a test of another module', 'tests/unit/lib/other/m.test.ts', GOOD_TEST],
-    ['a test file without cases', 'tests/unit/lib/m/m.test.ts', "import { describe } from 'vitest';\ndescribe('m', () => {});\n"],
+    [
+      'a test file without cases',
+      'tests/unit/lib/m/m.test.ts',
+      "import { describe } from 'vitest';\ndescribe('m', () => {});\n",
+    ],
     ['an empty test file', 'tests/unit/lib/m/m.test.ts', ''],
     ['a case without a body', 'tests/unit/lib/m/m.test.ts', "import { it } from 'vitest';\nit.todo('later');\n"],
   ])('fails with %s', (_label, testPath, content) => {
