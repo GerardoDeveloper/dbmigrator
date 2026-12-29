@@ -1,8 +1,9 @@
-// Ronda 3 de test-breaker sobre el reporter de pruebas salteadas y requireAssertions (001 T006, §28.3 #4): corre
-// Vitest de verdad con la configuración del repositorio copiada a un árbol temporal. Ataca formas de saltear que no
-// cubren las pruebas del experto (describe.skip anidado, each, runIf, opciones de suite), los filtros (-t con
-// describe anidado, archivo sin coincidencias) y falsos positivos en corridas legítimas (it.fails, beforeAll que
-// falla, type tests, chequeos de propiedades sin expect, benchmarks).
+// Ronda 3 de test-breaker sobre el reporter de pruebas salteadas (001 T006, §28.3 #4): corre Vitest de verdad con la
+// configuración del repositorio copiada a un árbol temporal. Ataca formas de saltear que no cubren las pruebas del
+// experto (describe.skip anidado, each, runIf, opciones de suite), los filtros (-t con describe anidado, archivo sin
+// coincidencias) y falsos positivos en corridas legítimas (it.fails, beforeAll que falla, type tests, chequeos de
+// propiedades sin expect, benchmarks). La exigencia de al menos una aserción ya no es de Vitest
+// (expect.requireAssertions) sino de ESLint (vitest/expect-expect): acá se comprueba que Vitest no las rechace.
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, symlinkSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -20,9 +21,12 @@ const CONFIG_FILES = [
   'tsconfig.json',
   'tsconfig.base.json',
   'scripts/quality-thresholds.ts',
+  'scripts/vitest-project.ts',
   'scripts/vitest-projects.ts',
   'scripts/vitest-reporters/skipped-tests.ts',
 ];
+// El CLI de proyectos del repositorio (copiado al árbol): arma él mismo los argumentos de Vitest.
+const PROJECT_SCRIPT = 'scripts/vitest-project.ts';
 
 const HEADER = "import { beforeAll, describe, expect, expectTypeOf, it, test } from 'vitest';\n\n";
 const PASS = '() => {\n  expect(1 + 1).toBe(2);\n}';
@@ -69,6 +73,16 @@ let root = '';
 
 function vitest(args: readonly string[]): { status: number | null; output: string } {
   const result = spawnSync(process.execPath, [VITEST, ...args], { cwd: root, encoding: 'utf8', timeout: RUN_TIMEOUT_MS });
+  return { status: result.status, output: `${result.stdout}\n${result.stderr}` };
+}
+
+// Corre scripts/vitest-project.ts como lo corre `make`, para probar los argumentos que arma y no una copia a mano.
+function projectScript(args: readonly string[]): { status: number | null; output: string } {
+  const result = spawnSync(process.execPath, [PROJECT_SCRIPT, ...args], {
+    cwd: root,
+    encoding: 'utf8',
+    timeout: RUN_TIMEOUT_MS,
+  });
   return { status: result.status, output: `${result.stdout}\n${result.stderr}` };
 }
 
@@ -168,7 +182,7 @@ describe('the skipped-tests reporter on legitimate runs', () => {
   );
 });
 
-describe('requireAssertions on legitimate tests', () => {
+describe('Vitest on legitimate tests without expect (ESLint vitest/expect-expect requires assertions, not Vitest)', () => {
   it(
     'passes a type test written only with expectTypeOf',
     () => {
@@ -188,9 +202,10 @@ describe('requireAssertions on legitimate tests', () => {
   it(
     'passes a benchmark with the arguments that scripts/vitest-project.ts builds for the bench project',
     () => {
-      const run = vitest(['bench', '--run', '--project', 'bench']);
+      const run = projectScript(['bench']);
 
       expect(run.output).not.toContain('No projects matched');
+      expect(run.output).not.toContain('no tiene pruebas');
       expect(run.status).toBe(0);
     },
     RUN_TIMEOUT_MS,
