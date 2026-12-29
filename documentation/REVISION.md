@@ -368,3 +368,10 @@ La lista consolidada está en `README.md`.
 - Tocados: ADR-0002 y 0005 a 0015, ROADMAP, ESTADO-VIGENTE, ANALISIS-DE-BRECHAS, 011 `tasks.md` y 012 `plan.md`, `tasks.md` y `quickstart.md`. Sin IDs nuevos, casillas ni congelados.
 - Gerardo aprobó las 7 NC que esperaban su decisión (007.12, 007.20, 007.25, 007.26, 017.13, 017.14 y 017.15). ADR-0031 queda Aceptado entero.
 - 015: T001, T002 y T005 van antes que cualquier código; T003 y T004, en la Etapa 1 después de 012 T001.
+
+## 2026-12-29 — Probar la app en Docker, en la PC y en un servidor (NC-015.10)
+
+- Pedido de Gerardo, solo para desarrollo. Eligió «PC y servidor, por túnel SSH»; descartó el acceso web directo y «solo en la PC». Los usuarios finales siguen con la instalación nativa.
+- 015 FR-016: `make dev` con noVNC, puerto 6080 solo en `127.0.0.1`, contraseña por arranque, volumen de datos, solo bases de prueba y Docker Engine 28 o posterior, en la PC y en el servidor. FR-036: el servidor es opcional.
+- Tareas T003 (salida verificable) y T028 (camino del servidor; su corrida real no bloquea el cierre). Pasos nuevos al final del `quickstart.md`.
+- Sin medir: que WebKitGTK abra con `cap_drop: [ALL]` y `no-new-privileges`. Sin ADR, sin feature ni cambio de constitución; ningún congelado.

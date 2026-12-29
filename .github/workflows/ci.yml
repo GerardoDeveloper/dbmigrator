@@ -271,7 +271,7 @@ jobs:
           scanners: vuln,misconfig,secret
           severity: HIGH,CRITICAL
           exit-code: "1"
-          # Excepciones con motivo y vencimiento, solo de spikes/ (aprobadas el 2026-12-18).
+          # Excepciones aprobadas, con motivo y vencimiento: spikes/ y la tar que npm trae en la imagen dev.
           trivyignores: .trivyignore.yaml
       # 2) Imagen real: se construye la imagen `dev` (la misma que usa make verify) y se escanean sus paquetes del sistema
       #    y los toolchains instalados. Sin caché de otra rama: el build sale de docker/dev con hashes fijados (tools.lock).
