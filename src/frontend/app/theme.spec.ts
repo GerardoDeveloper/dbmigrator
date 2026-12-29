@@ -1,4 +1,4 @@
-import { ApplicationInitStatus } from '@angular/core';
+import { ApplicationInitStatus, ChangeDetectionStrategy, Component, ViewEncapsulation } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 
@@ -15,88 +15,37 @@ const ACCENTS = ['primary', 'success', 'warning', 'danger', 'info'];
 // 1 rem = 16 px en la escala de §27.2.
 const PX_PER_REM = 16;
 
-// Propiedades `--mat-sys-*` que emite `mat.theme()` de Angular Material 22.3.5 (sin el prefijo y sin las 92 de
-// tipografía, que se comprueban aparte): el tema propio tiene que cubrir el sistema completo para que ningún componente
-// de Material lea una propiedad sin definir.
-const MATERIAL_SYSTEM = [
-  'background',
-  'corner-extra-large',
-  'corner-extra-large-top',
-  'corner-extra-small',
-  'corner-extra-small-top',
-  'corner-full',
-  'corner-large',
-  'corner-large-end',
-  'corner-large-start',
-  'corner-large-top',
-  'corner-medium',
-  'corner-none',
-  'corner-small',
-  'dragged-state-layer-opacity',
-  'error',
-  'error-container',
-  'focus-state-layer-opacity',
-  'hover-state-layer-opacity',
-  'inverse-on-surface',
-  'inverse-primary',
-  'inverse-surface',
-  'level0',
-  'level1',
-  'level2',
-  'level3',
-  'level4',
-  'level5',
-  'neutral-variant20',
-  'neutral10',
-  'on-background',
-  'on-error',
-  'on-error-container',
-  'on-primary',
-  'on-primary-container',
-  'on-primary-fixed',
-  'on-primary-fixed-variant',
-  'on-secondary',
-  'on-secondary-container',
-  'on-secondary-fixed',
-  'on-secondary-fixed-variant',
-  'on-surface',
-  'on-surface-variant',
-  'on-tertiary',
-  'on-tertiary-container',
-  'on-tertiary-fixed',
-  'on-tertiary-fixed-variant',
-  'outline',
-  'outline-variant',
-  'pressed-state-layer-opacity',
-  'primary',
-  'primary-container',
-  'primary-fixed',
-  'primary-fixed-dim',
-  'scrim',
-  'secondary',
-  'secondary-container',
-  'secondary-fixed',
-  'secondary-fixed-dim',
-  'shadow',
-  'surface',
-  'surface-bright',
-  'surface-container',
-  'surface-container-high',
-  'surface-container-highest',
-  'surface-container-low',
-  'surface-container-lowest',
-  'surface-dim',
-  'surface-tint',
-  'surface-variant',
-  'tertiary',
-  'tertiary-container',
-  'tertiary-fixed',
-  'tertiary-fixed-dim',
-];
-const MATERIAL_TYPE_STYLES = ['display', 'headline', 'title', 'body', 'label'].flatMap((role) =>
-  ['large', 'medium', 'small'].map((size) => `${role}-${size}`),
-);
-const TYPE_PARTS = ['', '-font', '-line-height', '-size', '-tracking', '-weight'];
+// Una propiedad `--mat-sys-*` declarada en el CSS compilado: el nombre seguido de los dos puntos de la declaración.
+const MATERIAL_PROPERTY = /--mat-sys-[a-z0-9-]+(?=\s*:)/g;
+
+/**
+ * Sonda del tema de Material: un componente sin encapsulación cuyo estilo es `mat.theme()` de la versión instalada,
+ * compilado por el sass de Angular CLI (theme/material-system.spec.scss). Al crearlo, Angular agrega ese CSS a <head>.
+ */
+@Component({
+  selector: 'dbm-material-system-probe',
+  template: '',
+  styleUrl: './theme/material-system.spec.scss',
+  encapsulation: ViewEncapsulation.None,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class MaterialSystemProbe {}
+
+/**
+ * Nombres de las propiedades `--mat-sys-*` que emite `mat.theme()` de la versión instalada de Angular Material.
+ *
+ * Por qué de la compilación y no de una lista escrita a mano: una actualización de Material que suma un token tiene que
+ * poner en rojo la prueba de cobertura del sistema, sin que nadie se acuerde de copiarlo.
+ * Efectos: crea la sonda en TestBed, que agrega su <style> a <head>; TestBed lo saca al terminar la prueba.
+ *
+ * @returns Los nombres, con el prefijo.
+ * Complejidad: O(c); c = largo del CSS de los estilos de <head>.
+ */
+function materialSystemNames(): Set<string> {
+  TestBed.createComponent(MaterialSystemProbe);
+  const css = [...document.head.querySelectorAll('style')].map((style) => style.textContent).join('\n');
+  return new Set(css.match(MATERIAL_PROPERTY));
+}
 
 /**
  * Luminancia relativa de WCAG de un color `#rrggbb`.
@@ -218,8 +167,9 @@ describe('theme: tokens de §27.2', () => {
   it('toda la tipografía de Material cae en la escala, con Inter', () => {
     const allowed = new Set(Object.values(FONT_SIZES));
     const sizes = materialTypography().filter(([name]) => name.endsWith('-size'));
+    const emittedSizes = [...materialSystemNames()].filter((name) => name.endsWith('-size'));
 
-    expect(sizes).toHaveLength(MATERIAL_TYPE_STYLES.length);
+    expect(new Set(sizes.map(([name]) => name))).toEqual(new Set(emittedSizes));
     for (const [, size] of sizes) {
       expect(allowed.has(size)).toBe(true);
     }
@@ -235,13 +185,17 @@ describe('theme: tokens de §27.2', () => {
     expect(corners.get('--mat-sys-corner-none')).toBe('0');
   });
 
-  it('cubre el sistema completo de Material: colores, forma, elevación, estados y tipografía', () => {
+  it('cubre el sistema completo que emite mat.theme() de la versión instalada de Material', () => {
     const names = themeProperties();
-    const typography = MATERIAL_TYPE_STYLES.flatMap((style) => TYPE_PARTS.map((part) => `${style}${part}`));
-    const missing = [...MATERIAL_SYSTEM, ...typography].filter((name) => !names.has(`--mat-sys-${name}`));
+    const emitted = materialSystemNames();
+    const missing = [...emitted].filter((name) => !names.has(name));
 
+    // Control positivo: la sonda compiló el tema entero (colores, forma, elevación, estados y tipografía); un CSS vacío
+    // dejaría `missing` vacío sin probar nada.
+    for (const sample of ['--mat-sys-primary', '--mat-sys-corner-small', '--mat-sys-level1', '--mat-sys-body-medium']) {
+      expect(emitted).toContain(sample);
+    }
     expect(missing).toEqual([]);
-    expect(names.has('--mat-sys-label-large-weight-prominent')).toBe(true);
   });
 
   it('cada color cambia entre claro y oscuro con light-dark(), salvo los fijos de los dos esquemas', () => {

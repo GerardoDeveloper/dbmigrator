@@ -7,14 +7,18 @@ import type { Translation, TranslocoLoader } from '@jsverse/transloco';
 /** Idioma por defecto de la interfaz (NC-010.2). */
 export const DEFAULT_LANG = 'es-AR';
 
-/** Idiomas con catálogo. El inglés está preparado: su catálogo existe, sin traducciones todavía (FR-003). */
-export const AVAILABLE_LANGS: readonly string[] = [DEFAULT_LANG, 'en'];
-
-// Idioma → importación de su catálogo. Cada `import()` es un trozo aparte que se pide solo si se usa ese idioma.
+// Idioma → importación de su catálogo, la única fuente de qué idiomas hay. Cada `import()` es un trozo aparte que se
+// pide solo si se usa ese idioma.
 const CATALOGS: ReadonlyMap<string, () => Promise<Translation>> = new Map([
   [DEFAULT_LANG, async (): Promise<Translation> => (await import('@shared/i18n/es-AR.json')).default],
   ['en', async (): Promise<Translation> => (await import('@shared/i18n/en.json')).default],
 ]);
+
+/**
+ * Idiomas con catálogo, en el orden de `CATALOGS`, de donde salen: agregar un catálogo lo agrega acá. El inglés está
+ * preparado: su catálogo existe, sin traducciones todavía (FR-003).
+ */
+export const AVAILABLE_LANGS: readonly string[] = [...CATALOGS.keys()];
 
 /**
  * Cargador de Transloco que lee los catálogos empaquetados.

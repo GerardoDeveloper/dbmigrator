@@ -18,9 +18,14 @@ seed() {
   printf '<!doctype html><html lang="es-AR"><head><meta charset="utf-8"><title>DBMigrator</title><link rel="icon" href="data:,"></head><body><main><h1>DBMigrator</h1></main><script>%s</script></body></html>\n' "$2" > "$tmp/$1/index.html"
 }
 
-# must_fail <caso> <texto>...: corre solo la prueba del renderer contra la página sembrada. Pasa solo si Playwright arrancó
-# y corrió esa prueba, la prueba falló (código 1, «1 failed») y el log trae cada <texto>: el mensaje de la aserción que
-# tenía que romperse y lo sembrado. Así un Playwright que no arranca, una página que no se sirve o una falla por otra
+# Variantes de la prueba del renderer en tests/e2e/web-shell.spec.ts: una por esquema de color (COLOR_SCHEMES). Todas
+# corren contra cada página sembrada y todas tienen que fallar: si una pasa, esa variante no detecta la falla.
+SCHEMES=(light dark)
+
+# must_fail <caso> <texto>...: corre las variantes de la prueba del renderer contra la página sembrada. Pasa solo si
+# Playwright arrancó y corrió exactamente esas variantes, fallaron todas (código 1, «N failed» con N = variantes, ninguna
+# «passed»), cada una figura como fallida y el log trae cada <texto>: el mensaje de la aserción que tenía que romperse y
+# lo sembrado. Así un Playwright que no arranca, una página que no se sirve, una variante que pasa o una falla por otra
 # causa no cuentan como detección.
 must_fail() {
   local name=$1 rc=0 missing="" text served=""
@@ -36,9 +41,17 @@ must_fail() {
   fi
   kill "$srv" 2>/dev/null; wait "$srv" 2>/dev/null; srv=""
   [ -n "$served" ] || { echo "FALLA: $name: la página sembrada no se sirvió"; fails=$((fails + 1)); return; }
-  # Prueba de que Playwright arrancó y corrió exactamente la prueba del renderer, y que esa prueba fue la que falló.
-  for text in "Running 1 test" "renderer abre en Chromium" "1 failed" "$@"; do
+  # Prueba de que Playwright arrancó y corrió exactamente las variantes del renderer, y que fallaron todas.
+  local count=${#SCHEMES[@]} scheme
+  for text in "Running $count tests" "$@"; do
     grep -qF -- "$text" "$tmp/$name.log" || missing+=" «$text»"
+  done
+  grep -qE "^ *$count failed\b" "$tmp/$name.log" || missing+=" «$count failed»"
+  ! grep -qE '^ *[0-9]+ (passed|flaky)\b' "$tmp/$name.log" || missing+=" «ninguna passed ni flaky»"
+  # El resumen de Playwright lista cada fallida como «[chromium] › archivo:línea › título»; la sin proyecto no lleva
+  # el corchete. Se busca la línea numerada del resumen de cada variante.
+  for scheme in "${SCHEMES[@]}"; do
+    grep -qE "^ *[0-9]+\) .*renderer abre en Chromium.*\($scheme\)" "$tmp/$name.log" || missing+=" «fallida ($scheme)»"
   done
   if [ "$rc" -ne 1 ] || [ -n "$missing" ]; then
     echo "FALLA: $name: código $rc (esperado 1); falta en el log de Playwright:${missing:- nada}"

@@ -15,18 +15,18 @@ Símbolos: 12 · con prueba: 12 · excepciones: 0 · sin prueba: 0
 
 | Símbolo | Declaración | Pruebas que lo referencian |
 |---|---|---|
-| `CatalogLoader.getTranslation` | `src/frontend/app/i18n/catalog-loader.ts:33` | `src/frontend/app/i18n/catalog-loader.spec.ts` |
-| `IcuTranspiler.onLangChanged` | `src/frontend/app/i18n/icu-transpiler.ts:78` | `src/frontend/app/i18n/icu-transpiler.spec.ts` |
-| `IcuTranspiler.transpile` | `src/frontend/app/i18n/icu-transpiler.ts:64` | `src/frontend/app/i18n/icu-transpiler.adversarial.spec.ts`<br>`src/frontend/app/i18n/icu-transpiler.spec.ts` |
+| `CatalogLoader.getTranslation` | `src/frontend/app/i18n/catalog-loader.ts:43` | `src/frontend/app/i18n/catalog-loader.spec.ts` |
+| `IcuTranspiler.onLangChanged` | `src/frontend/app/i18n/icu-transpiler.ts:89` | `src/frontend/app/i18n/icu-transpiler.spec.ts` |
+| `IcuTranspiler.transpile` | `src/frontend/app/i18n/icu-transpiler.ts:71` | `src/frontend/app/i18n/icu-transpiler.adversarial.spec.ts`<br>`src/frontend/app/i18n/icu-transpiler.spec.ts` |
 | `toMessageValues` | `src/frontend/app/i18n/icu-transpiler.ts:19` | `src/frontend/app/i18n/icu-transpiler.spec.ts` |
-| `provideI18n` | `src/frontend/app/i18n/provide-i18n.ts:44` | `src/frontend/app/i18n/icu-transpiler.adversarial.spec.ts`<br>`src/frontend/app/i18n/provide-i18n.spec.ts` |
+| `provideI18n` | `src/frontend/app/i18n/provide-i18n.ts:52` | `src/frontend/app/i18n/icu-transpiler.adversarial.spec.ts`<br>`src/frontend/app/i18n/provide-i18n.spec.ts` |
 | `applyTheme` | `src/frontend/app/theme.ts:140` | `src/frontend/app/theme.spec.ts` |
 | `provideTheme` | `src/frontend/app/theme.ts:156` | `src/frontend/app/theme.spec.ts` |
 | `resolveColor` | `src/frontend/app/theme.ts:61` | `src/frontend/app/theme.adversarial.spec.ts`<br>`src/frontend/app/theme.spec.ts` |
 | `themeProperties` | `src/frontend/app/theme.ts:113` | `src/frontend/app/theme.adversarial.spec.ts`<br>`src/frontend/app/theme.spec.ts` |
-| `toneOf` | `src/frontend/app/theme/palettes.ts:125` | `src/frontend/app/theme.spec.ts` |
-| `materialShape` | `src/frontend/app/theme/scales.ts:116` | `src/frontend/app/theme.spec.ts` |
-| `materialTypography` | `src/frontend/app/theme/scales.ts:91` | `src/frontend/app/theme.spec.ts` |
+| `toneOf` | `src/frontend/app/theme/palettes.ts:128` | `src/frontend/app/theme.spec.ts` |
+| `materialShape` | `src/frontend/app/theme/scales.ts:124` | `src/frontend/app/theme.spec.ts` |
+| `materialTypography` | `src/frontend/app/theme/scales.ts:95` | `src/frontend/app/theme.spec.ts` |
 <!-- inventario:fin -->
 
 ## Matriz por motor

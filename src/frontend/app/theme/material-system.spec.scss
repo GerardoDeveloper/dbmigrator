@@ -1,0 +1,14 @@
+// Sonda de theme.spec.ts (010 T004): el tema de Angular Material de la versión instalada, compilado por el sass que trae
+// Angular CLI al armar las pruebas. La prueba lee las propiedades --mat-sys-* que emite y exige que el tema propio las
+// defina todas: un token nuevo de Material pone la prueba en rojo. Solo lo usa la prueba; la app no lo carga.
+@use '@angular/material' as mat;
+
+:root {
+  @include mat.theme(
+    (
+      color: mat.$azure-palette,
+      typography: Inter,
+      density: 0,
+    )
+  );
+}

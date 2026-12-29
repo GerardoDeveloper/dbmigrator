@@ -101,7 +101,9 @@ class FailingEnLoader implements TranslocoLoader {
 describe('provideI18n (adversarial)', () => {
   it('si falla el catálogo en, <html lang> coincide con el idioma que realmente se muestra', async () => {
     // WCAG 3.1.1: si se muestra es-AR por fallback, el lector de pantalla no puede leerlo como inglés.
-    TestBed.configureTestingModule({ providers: [provideI18n(), { provide: TRANSLOCO_LOADER, useClass: FailingEnLoader }] });
+    TestBed.configureTestingModule({
+      providers: [provideI18n(), { provide: TRANSLOCO_LOADER, useClass: FailingEnLoader }],
+    });
     await TestBed.inject(ApplicationInitStatus).donePromise;
     const transloco = TestBed.inject(TranslocoService);
 

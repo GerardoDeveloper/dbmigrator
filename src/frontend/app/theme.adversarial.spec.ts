@@ -49,7 +49,10 @@ describe('theme (adversarial): texto propio sobre superficies de Material', () =
   for (const scheme of SCHEMES) {
     for (const front of TEXT_ROLES) {
       it.each(SURFACES)(`en ${scheme}, --dbm-color-${front} sobre --mat-sys-%s llega a 4,5:1`, (surface) => {
-        const ratio = contrast(resolveColor(SEMANTIC_ROLES, front, scheme), resolveColor(MATERIAL_ROLES, surface, scheme));
+        const ratio = contrast(
+          resolveColor(SEMANTIC_ROLES, front, scheme),
+          resolveColor(MATERIAL_ROLES, surface, scheme),
+        );
         expect(ratio).toBeGreaterThanOrEqual(TEXT_CONTRAST);
       });
     }
