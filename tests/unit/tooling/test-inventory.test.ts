@@ -156,3 +156,53 @@ describe('test:inventory CLI', () => {
     expect(readFileSync(join(root, MATRIX), 'utf8')).toBe(matrix);
   });
 });
+
+describe('runInventory on members and default exports', () => {
+  const ids = (source: string): string[] =>
+    runInventory(makeTree({ 'src/backend/lib/m/m.ts': source }), []).rows.map((row) => row.id.split('#')[1] ?? '');
+
+  it('inventories setters, static getters and object members behind as const or satisfies', () => {
+    const source = [
+      'export class Box {',
+      '  static get empty(): number { return 0; }',
+      '  set size(v: number) { void v; }',
+      '  get size(): number { return 1; }',
+      '  private readonly hidden = (): number => 1;',
+      '  #secret = (): number => 2;',
+      '  readonly label = 1;',
+      '}',
+      'export const api = { run: (): number => 1, label: 1 } as const;',
+      'export const ops = { stop(): number { return 1; } } satisfies Record<string, () => number>;',
+      'export default { start(): number { return 1; } };',
+      '',
+    ].join('\n');
+
+    expect(ids(source)).toEqual(['api.run', 'Box.empty', 'Box.size', 'default.start', 'ops.stop']);
+  });
+
+  it('counts a renamed destructuring and a namespace taken from a dynamic import', () => {
+    const root = makeTree({
+      'src/backend/lib/m/m.ts':
+        'export function area(): number { return 1; }\nexport function side(): number { return 2; }\n',
+      'tests/unit/m.test.ts': [
+        "const { area: computeArea } = await import('../../src/backend/lib/m/m.ts');",
+        "const mod = await import('../../src/backend/lib/m/m.ts');",
+        'computeArea(); mod.side();',
+        'export {};',
+        '',
+      ].join('\n'),
+    });
+
+    expect(runInventory(root, []).missing).toEqual([]);
+  });
+
+  it('counts a member of an exported object and a default arrow function', () => {
+    const root = makeTree({
+      'src/backend/lib/m/m.ts':
+        'export const api = { run(): number { return 1; } };\nexport default (): number => 2;\n',
+      'tests/unit/m.test.ts': "import area, { api } from '../../src/backend/lib/m/m.ts';\napi.run(); area();\n",
+    });
+
+    expect(runInventory(root, []).missing).toEqual([]);
+  });
+});

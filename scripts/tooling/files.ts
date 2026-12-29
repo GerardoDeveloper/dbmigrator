@@ -2,7 +2,14 @@ import { readdirSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
 // Carpetas que nunca se recorren: dependencias, salidas de build y reportes locales.
-const SKIPPED_DIRS: ReadonlySet<string> = new Set(['node_modules', 'dist', 'coverage', 'reports', 'target', '.git']);
+export const SKIPPED_DIRS: ReadonlySet<string> = new Set([
+  'node_modules',
+  'dist',
+  'coverage',
+  'reports',
+  'target',
+  '.git',
+]);
 
 export function toPosixPath(root: string, absolutePath: string): string {
   return relative(root, absolutePath).split(sep).join('/');
@@ -24,13 +31,6 @@ export function* walkFiles(dir: string): Generator<string> {
       yield full;
     }
   }
-}
-
-export function listRootFiles(root: string): string[] {
-  return readdirSync(root, { withFileTypes: true })
-    .filter((entry) => entry.isFile())
-    .map((entry) => join(root, entry.name))
-    .sort((a, b) => a.localeCompare(b));
 }
 
 export function extensionOf(filePath: string): string {

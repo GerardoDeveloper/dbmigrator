@@ -9,11 +9,16 @@ const anyOf = (names) => `${B}(${names.join('|')})/`;
 const FRONTEND = '^src/frontend/';
 // NC-001.8: infraestructura que engine-host puede importar (crypto: solo hash/HMAC, lo revisa code-reviewer).
 const ENGINE_HOST_INFRA = ['canonical-encoding', 'crypto', 'logging', 'system', 'driver-ipc', 'temp-files'];
-// Drivers de motores (npm): solo en plugins; better-sqlite3 también en infrastructure (App DB y TraceStore).
-const DRIVERS =
-  '(^|/node_modules/)(pg|pg-[^/]+|postgres|mysql2?|mariadb|mssql|tedious|oracledb|mongodb|sqlite3|ibm_db|odbc)(/|$)';
-const NATIVE_SQLITE = '(^|/node_modules/)better-sqlite3(/|$)';
-const TAURI = '(^|/node_modules/)@tauri-apps/';
+// Paquete npm por nombre, instalado o no: dependency-cruiser resuelve un paquete instalado a su ruta dentro de
+// node_modules («node_modules/pg/index.js», sin barra inicial; o anidado en otro node_modules) y deja el nombre tal
+// cual («pg/lib/client.js») si no lo encuentra. La expresión acepta las tres formas.
+// (Sin cuantificadores anidados: dependency-cruiser rechaza las expresiones con riesgo de backtracking.)
+const npm = (names) => `(?:^|/)node_modules/(?:${names})(?:/|$)|^(?:${names})(?:/|$)`;
+// Drivers de motores (npm): solo en plugins; SQLite también en infrastructure (App DB y TraceStore).
+const DRIVERS = npm('pg|pg-[^/]+|postgres|mysql2?|mariadb|mssql|tedious|oracledb|mongodb|sqlite3|ibm_db|odbc');
+// SQLite nativo: better-sqlite3 y el módulo node:sqlite de Node 24 (un driver de SQLite igual que el otro).
+const NATIVE_SQLITE = [npm('better-sqlite3'), '^(?:node:)?sqlite$'];
+const TAURI = npm('@tauri-apps/[^/]+');
 
 // [nombre, comentario, from, to] → regla de dependency-cruiser con severidad error.
 const forbid = ([name, comment, from, to]) => ({ name, comment, severity: 'error', from, to });
@@ -56,7 +61,7 @@ module.exports = {
       'lib-no-tauri-or-drivers',
       'lib es agnóstica: ni Tauri ni drivers (ADR-0023).',
       { path: layer('lib') },
-      { path: [TAURI, DRIVERS, NATIVE_SQLITE] },
+      { path: [TAURI, DRIVERS, ...NATIVE_SQLITE] },
     ]),
     forbid([
       'infrastructure-not-plugins-or-outer',
@@ -121,7 +126,7 @@ module.exports = {
     ]),
     forbid([
       'native-sqlite-only-infrastructure-plugins',
-      'better-sqlite3 solo en infrastructure y plugins.',
+      'SQLite (better-sqlite3 y node:sqlite) solo en infrastructure y plugins.',
       { path: '^src/', pathNot: anyOf(['infrastructure', 'plugins']) },
       { path: NATIVE_SQLITE },
     ]),

@@ -5,7 +5,7 @@ const config = {
   testRunner: 'vitest',
   vitest: { configFile: 'vitest.config.ts', related: false },
   plugins: ['@stryker-mutator/vitest-runner'],
-  mutate: ['src/**/*.ts', '!src/**/*.d.ts', '!src/**/*.spec.ts', '!src/frontend/**'],
+  mutate: ['src/**/*.{ts,mts,cts}', '!src/**/*.d.{ts,mts,cts}', '!src/**/*.spec.ts', '!src/frontend/**'],
   coverageAnalysis: 'perTest',
   // Vitest no verifica tipos, así que Stryker no necesita anteponer su directiva que apaga el compilador; además,
   // check:forbidden la rechaza y la prueba que revisa el repositorio fallaría dentro del sandbox.

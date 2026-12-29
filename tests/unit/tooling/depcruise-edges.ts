@@ -51,6 +51,7 @@ export const EDGES: readonly Edge[] = [
   allowed(`${B}/infrastructure`, T(`${B}/lib`)),
   allowed(`${B}/infrastructure`, 'node:fs'),
   allowed(`${B}/infrastructure`, 'better-sqlite3'),
+  allowed(`${B}/infrastructure`, 'node:sqlite'),
   denied(`${B}/infrastructure`, T(`${B}/plugins/alpha`), 'infrastructure-not-plugins-or-outer'),
   denied(`${B}/infrastructure`, T(`${B}/main`), 'infrastructure-not-plugins-or-outer'),
   denied(`${B}/infrastructure`, T('src/frontend/app'), 'infrastructure-not-plugins-or-outer'),
@@ -61,6 +62,7 @@ export const EDGES: readonly Edge[] = [
   allowed(`${B}/plugins/alpha`, T(`${B}/lib`)),
   allowed(`${B}/plugins/alpha`, 'pg'),
   allowed(`${B}/plugins/alpha`, 'better-sqlite3'),
+  allowed(`${B}/plugins/alpha`, 'node:sqlite'),
   denied(`${B}/plugins/alpha`, T(`${B}/plugins/beta`), 'plugins-not-each-other'),
   denied(`${B}/plugins/alpha`, T(`${B}/plugins/registry`), 'plugins-not-each-other'),
   denied(`${B}/plugins/alpha`, T(`${B}/infrastructure`), 'plugins-not-infrastructure-or-outer'),
@@ -81,6 +83,7 @@ export const EDGES: readonly Edge[] = [
   allowed(`${B}/main`, T(`${B}/plugins/alpha`)),
   denied(`${B}/main`, T('src/frontend/app'), 'main-not-renderer'),
   denied(`${B}/main`, 'better-sqlite3', 'native-sqlite-only-infrastructure-plugins'),
+  denied(`${B}/main`, 'node:sqlite', 'native-sqlite-only-infrastructure-plugins'),
 
   allowed('src/frontend/app', T(`${B}/shared`)),
   allowed('src/frontend/app', '@shared/target.ts'),
