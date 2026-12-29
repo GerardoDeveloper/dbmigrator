@@ -39,6 +39,7 @@ export interface ScriptSource {
 /** Estado compartido por las funciones de un mismo recorrido de archivo. */
 interface ScanState {
   readonly file: ts.SourceFile;
+  /** APIs de prueba de Vitest del archivo, calculadas una vez con `codeContextOf` antes del recorrido. */
   readonly code: CodeContext;
   readonly engines: ReadonlySet<string> | undefined;
   readonly hit: Hit;
@@ -180,12 +181,16 @@ function scanLeaf(state: ScanState, node: ts.Node): void {
 }
 
 /**
- * Aplica las reglas de código a un nodo que no es hoja (accesos, desestructuraciones).
+ * Aplica las reglas de código a un nodo del árbol, sea intermedio o una hoja.
  *
- * @param state - Estado del recorrido.
- * @param node - Nodo intermedio del árbol.
+ * @param state - Estado del recorrido, con el contexto de las APIs de prueba del archivo.
+ * @param node - Nodo a revisar, cualquiera: también un identificador suelto.
  *
  * Efectos: informa con `state.hit` si el nodo rompe una regla de código.
+ *
+ * Por qué: un `console` suelto («const out = console») es una hoja, y solo se ve si la regla corre sobre todos
+ * los nodos. `scanScript` la llama para cada nodo, no solo para los intermedios.
+ * Complejidad: O(1) por nodo, salvo lo que suma `codeRule` con la cadena de accesos; n = largo de esa cadena.
  */
 function scanNode(state: ScanState, node: ts.Node): void {
   const rule = codeRule(node, state.code);
@@ -195,17 +200,21 @@ function scanNode(state: ScanState, node: ts.Node): void {
 }
 
 /**
- * Parsea un archivo TS o JS y aplica todas sus reglas con el árbol sintáctico.
+ * Parsea un archivo TS o JS y aplica sus reglas de código, de comentario y de motores sobre el árbol sintáctico.
  *
- * @param source - Archivo a revisar, con su ruta, extensión, contenido y motores tolerados.
+ * @param source - Archivo a revisar, con su ruta, su extensión, su contenido y los motores tolerados. Una extensión
+ * que no está en la tabla se parsea como TS.
  * @param hit - Destino de las reglas rotas, con su línea.
+ *
+ * Efectos: solo informa con `hit`. No lee ni escribe disco.
  *
  * Por qué: el árbol distingue comentario, string, identificador y código. Así una directiva solo cuenta en un
  * comentario, y un string con «console.log» no es una llamada. Los comentarios salen de la trivia de cada token
- * hoja, que cubre el archivo entero sin solaparse. La pila es explícita: un árbol muy profundo no agota la
- * pila de llamadas.
+ * hoja, que cubre el archivo entero sin solaparse. JSDoc no se parsea (`jsDocParsingMode` en `ParseNone`): el texto
+ * de un comentario de documentación llega como trivia, igual que cualquier otro comentario. La pila es explícita: un
+ * árbol muy profundo no agota la pila de llamadas.
  *
- * Complejidad: O(c), c = caracteres del archivo (cada nodo y cada carácter de trivia se visita una vez).
+ * Complejidad: O(c); n = c, caracteres del archivo (cada nodo y cada carácter de trivia se visita una vez).
  */
 export function scanScript(source: ScriptSource, hit: Hit): void {
   const kind = SCRIPT_KINDS.get(source.extension) ?? ts.ScriptKind.TS;

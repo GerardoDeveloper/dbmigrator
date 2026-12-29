@@ -18,6 +18,8 @@ Corren con Node 24.21.0 directamente, sin paso de compilación: `node scripts/<a
 | `vitest-project.ts` | Corre un proyecto de Vitest. Un proyecto sin pruebas avisa y sale con 0. | `npm run test`, `test:native`, `test:integration`, `test:contract`, `test:chaos`, `test:bench`, `test:coverage` |
 | `quality-thresholds.ts` | Umbrales de cobertura y de mutación por capa (§16.8). No es un comando: lo importan `mutation-score.ts` y la configuración de cobertura. | — |
 | `vitest-projects.ts` | Lista de proyectos de Vitest, fuente única. No es un comando. | — |
+| `mutation-score/` | Piezas de `mutation-score.ts`: `score.ts` calcula el score por capa, `runtime.ts` decide si un archivo tiene código de ejecución y `scope.ts` lee qué archivos tuvo Stryker en su entrada. Un archivo con código que el reporte no trae y Stryker no tuvo en su entrada hace fallar la corrida. No es un comando. | — |
+| `vitest-reporters/skipped-tests.ts` | Reporter de Vitest. Una prueba salteada o pendiente por su propio código hace fallar la corrida (código 1) y se lista en stderr. Lo carga `vitest.config.ts`. | Cada corrida de Vitest |
 | `tooling/files.ts` | Recorrido de archivos, rutas con `/` y extensiones, compartidos por los controles. No es un comando. | — |
 
 `npm run verify` encadena lint, typecheck, `depcruise`, `knip`, `check:forbidden`, las pruebas unitarias, las nativas y `test:inventory`. `depcruise` usa `.dependency-cruiser.cjs` y el lint usa `eslint.config.js`.
@@ -75,6 +77,17 @@ Una excepción que ya no corresponde a ningún símbolo hace fallar el control: 
 ## Sumar un paquete a la lista de scripts de instalación
 
 Un paquete npm corre sus scripts de instalación solo si está en `dev/npm-install-scripts.allow`. Agregalo solo si no funciona sin su script (por ejemplo, un módulo nativo sin binario precompilado). Hacelo en el mismo commit que lo agrega a `package.json`, y dejá el porqué en un comentario del archivo. Un paquete con scripts que no está en la lista genera un aviso de `npm-run.sh` y no se ejecuta.
+
+## Reglas de las pruebas
+
+- Cada prueba tiene que tener al menos una aserción: `vitest.config.ts` fija `expect.requireAssertions`, así que una prueba sin aserciones falla.
+- El reporter de `vitest-reporters/` hace fallar la corrida si una prueba queda salteada o pendiente por su propio código. Las pruebas que deja afuera un filtro de la corrida (`-t`, o el que arma Stryker) no cuentan.
+
+## Reglas de consola y de globales de Node
+
+- **Consola**: `no-console` de ESLint (`eslint.config.js`) prohíbe toda llamada a `console`, también a stderr. `check:forbidden` (regla `console-log`) revisa `src/`, `tests/` y `scripts/`: ninguna mención de `console` puede escribir en stdout. Solo deja pasar `console.error`, `console.warn`, `console.trace` y `console.assert`, que van a stderr. Para escribir en stdout o stderr, las herramientas usan `process.stdout` o `process.stderr`.
+- **Globales de Node por capa**: `domain`, `application`, `shared` y `src/frontend/` (la capa renderer) no usan APIs de Node. Ahí ESLint prohíbe los globales de Node (`process`, `Buffer`, `require`, `module`, `exports`, `__dirname`, `__filename`, `global`, `setImmediate`, `clearImmediate`) y esos mismos nombres sobre `globalThis`, `window`, `self` o `global`. Falta un puerto para resolverlo.
+- **`process.getBuiltinModule`**: prohibido en todo `src/`. Un módulo de Node tomado así no pasa por ningún `import`, y escapa de las reglas de capas. En las capas que pueden usar Node, el módulo se importa.
 
 ## Enlaces
 

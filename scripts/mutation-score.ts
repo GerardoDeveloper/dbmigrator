@@ -21,13 +21,28 @@ interface Run {
   readonly root: string;
   /** Archivos del reporte, relativos a la raíz y con «/». */
   readonly reported: ReadonlySet<string>;
-  /** Archivos que Stryker tuvo en su entrada según el reporte (para los que no generaron mutantes). */
+  /**
+   * Alcance de la corrida de Stryker según el reporte: sus globs `mutate` y el momento en que se escribió. Sirve
+   * para los archivos que no generaron mutantes, porque el reporte no los lista (ver mutation-score/scope.ts).
+   */
   readonly scope: ReportScope;
 }
 
-// Indica si un archivo de la capa falta del reporte sin explicación: no está, tiene código de ejecución (un puerto de
-// solo tipos no genera mutantes) y Stryker no lo tuvo en su entrada (si lo tuvo y no está, no tenía nada que mutar).
-// Efectos: lee el archivo solo si falta del reporte. Complejidad: O(c + g), c = caracteres del archivo, g = globs.
+/**
+ * Indica si un archivo de una capa falta en el reporte sin explicación.
+ *
+ * @param run - Raíz de la corrida, archivos del reporte y alcance de Stryker.
+ * @param file - Ruta absoluta del archivo, como la da `walkFiles`.
+ * @returns `true` si el archivo es fuente mutable, no figura en el reporte, tiene código de ejecución y Stryker no
+ * lo tuvo en su entrada. `false` en cualquier otro caso.
+ *
+ * Efectos: lee el archivo solo si no figura en el reporte y, si tiene código de ejecución, consulta su fecha de
+ * modificación.
+ *
+ * Por qué: un puerto de solo tipos no genera mutantes y no tiene por qué figurar. Si Stryker sí lo tuvo en su
+ * entrada y no lo reporta, no había nada que mutar, y no es un faltante.
+ * Complejidad: O(c + g); n = c + g, con c caracteres del archivo y g globs de `mutate`.
+ */
 function isUnexplained(run: Run, file: string): boolean {
   const path = toPosixPath(run.root, file);
   if (!isMutatedSource(path) || run.reported.has(path) || !hasRuntimeCode(path, readFileSync(file, 'utf8'))) {
@@ -37,15 +52,16 @@ function isUnexplained(run: Run, file: string): boolean {
 }
 
 /**
- * Cuenta los archivos de una capa que Stryker debió mutar y no figuran en el reporte.
+ * Cuenta los archivos de una capa que la corrida de Stryker dejó sin explicación.
  *
- * @param run - Raíz y archivos del reporte.
+ * @param run - Raíz de la corrida, archivos del reporte y alcance de Stryker.
  * @param score - Capa a revisar.
- * @returns Cantidad de archivos `.ts` de la capa que faltan en el reporte. `0` si la capa no tiene umbral.
+ * @returns Cantidad de archivos `.ts` de la carpeta de la capa que cumplen `isUnexplained`. `0` si la capa no tiene
+ * umbral.
  *
- * Por qué: una capa sin mutantes puede ser vacía o estar rota. Si tiene archivos y el reporte no los trae,
- * la corrida está rota y no se puede aprobar.
- * Complejidad: O(f), f = archivos de la carpeta de la capa (búsqueda en un Set).
+ * Por qué: una capa sin mutantes puede ser vacía o estar rota. Si tiene archivos con código que Stryker no tuvo en su
+ * entrada, la configuración no alcanza el código y la corrida está rota: no se puede aprobar.
+ * Complejidad: O(c + f·g); n = c + f·g, con c caracteres de los archivos sin reporte, f archivos de la capa y g globs.
  */
 function unreportedSources(run: Run, score: LayerScore): number {
   const threshold = LAYER_THRESHOLDS.find((candidate) => candidate.layer === score.layer);
@@ -60,14 +76,17 @@ function unreportedSources(run: Run, score: LayerScore): number {
 }
 
 /**
- * Informa una capa sin score (sin mutantes válidos) y dice si su estado es aceptable.
+ * Decide el estado de una capa sin score (sin mutantes válidos) y lo informa.
  *
- * @param run - Corrida con la raíz y los archivos del reporte.
+ * @param run - Corrida con la raíz, los archivos del reporte y el alcance de Stryker.
  * @param score - Capa sin score (`score.score` es `undefined`).
- * @returns `false` si hay mutantes con error y ningún válido, o si faltan archivos en el reporte. `true` si
- * la capa de verdad no tiene código (solo aviso).
+ * @returns `false` si hay mutantes con error y ningún válido, o si la capa tiene archivos con código que Stryker no
+ * tuvo en su entrada (ver `unreportedSources`). `true` si la capa de verdad no tiene código que mutar: solo avisa.
  *
  * Efectos: escribe en stdout una línea «FALLA» o «AVISO».
+ *
+ * Por qué: una capa sin score puede estar bien (no hay nada que mutar) o rota (todos sus mutantes dieron error, o la
+ * configuración no alcanza sus archivos). Las dos rotas no se aprueban: una corrida rota no dice nada del código.
  */
 function reportUnscored(run: Run, score: LayerScore): boolean {
   if (score.errors > 0) {

@@ -24,7 +24,8 @@ make_dep() {
   (cd "$tmp" && npm pack --silent "./src-$1" >/dev/null)
 }
 
-# make_failing_dep <nombre>: empaqueta en $tmp/<nombre>-1.0.0.tgz un paquete cuyo script `install` falla con 7.
+# make_failing_dep <nombre>: empaqueta en $tmp/<nombre>-1.0.0.tgz un paquete cuyo script `install` sale con código 7.
+# Por qué: es el caso de un rebuild que falla. Así se comprueba que npm-run.sh no lo traga ni sigue con `verify`.
 make_failing_dep() {
   mkdir -p "$tmp/src-$1"
   printf '{"name":"%s","version":"1.0.0","scripts":{"install":"exit 7"}}\n' "$1" > "$tmp/src-$1/package.json"

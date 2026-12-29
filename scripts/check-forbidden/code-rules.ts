@@ -20,9 +20,17 @@ const VITEST_MODULE = 'vitest';
 
 type MemberAccess = ts.PropertyAccessExpression | ts.ElementAccessExpression;
 
-/** Lo que las reglas de código necesitan saber del archivo entero. */
+/**
+ * Lo que las reglas de código necesitan saber del archivo entero. Lo arma `codeContextOf` una vez por archivo.
+ *
+ * Por qué: un `describe.skip` sobre un objeto propio no es una prueba salteada. Para distinguirlo hay que saber
+ * qué nombres locales vienen de Vitest, y eso solo se sabe al leer los imports del archivo.
+ */
 export interface CodeContext {
-  /** Nombres locales que apuntan a una API de prueba de Vitest (los de siempre más los alias importados). */
+  /**
+   * Nombres locales que apuntan a una API de prueba de Vitest: los de siempre (`it`, `test`, `describe`, `suite`,
+   * `bench`) más los que el archivo importa de 'vitest', con sus alias.
+   */
   readonly testApis: ReadonlySet<string>;
 }
 
@@ -50,8 +58,11 @@ const GLOBAL_OBJECTS: ReadonlySet<string> = new Set(['globalThis', 'window', 'se
  * Devuelve el nombre del miembro que lee un acceso con punto o con corchetes.
  *
  * @param access - Acceso a propiedad («a.b») o a índice («a['b']»).
- * @returns El nombre, o `undefined` si el índice es una expresión que no es un literal de texto. Sin
- * ejecutar el código no se conoce ese valor, por eso accessRule lo trata de forma conservadora.
+ * @returns El nombre, o `undefined` si el índice no es un literal de texto («a[x]»). Sin ejecutar el código no
+ * se sabe qué vale ese índice.
+ *
+ * Por qué: sin el nombre no se puede decidir si el acceso lee un método de stderr o uno de stdout. Por eso
+ * readsStderrMethod no lo toma como stderr, y `console[x]` queda marcado como salida a stdout.
  */
 function memberName(access: MemberAccess): string | undefined {
   if (ts.isPropertyAccessExpression(access)) {
@@ -70,7 +81,16 @@ const TRANSPARENT: ReadonlySet<ts.SyntaxKind> = new Set([
   ts.SyntaxKind.TypeAssertionExpression,
 ]);
 
-// Indica si el identificador es la clave de un objeto o el nombre de un miembro («a.console», «{ console: 1 }»).
+/**
+ * Indica si un identificador nombra un miembro o una clave, y no una referencia a una variable.
+ *
+ * @param node - Identificador a evaluar. Debe tener `parent` armado.
+ * @returns `true` si es el nombre de una propiedad, de un método, de un miembro de clase, de tipo o de enum, o la
+ * parte derecha de un nombre calificado. `false` si es una referencia.
+ *
+ * Por qué: «a.console» y «{ console: 1 }» son datos, no la consola global. Si se contaran, la regla de consola
+ * marcaría objetos que no escriben nada.
+ */
 function isMemberName(node: ts.Identifier): boolean {
   const parent = node.parent;
   if (ts.isQualifiedName(parent)) {
@@ -86,10 +106,16 @@ function isMemberName(node: ts.Identifier): boolean {
 }
 
 /**
- * Indica si una expresión apunta a `console`, directo o como propiedad de otro objeto («globalThis.console»).
+ * Indica si un nodo es una mención de la consola global: el identificador `console` o su acceso desde el objeto
+ * global («globalThis.console», «window['console']»).
  *
- * @param node - Expresión a evaluar.
- * @returns `true` si la expresión es `console`.
+ * @param node - Nodo a evaluar. Puede ser cualquiera: los identificadores sueltos (las hojas) también cuentan.
+ * @returns `true` si el nodo es una referencia a `console`. `false` para un nombre de miembro («a.console»), para
+ * una propiedad de un objeto que no es global («opts.console») y para un acceso desde un alias del objeto global
+ * («const g = globalThis», después «g.console»), que no se sigue.
+ *
+ * Por qué: el identificador cuenta aunque una variable local lo tape. La regla prefiere un falso positivo a dejar
+ * pasar una salida real. Las propiedades solo cuentan sobre el objeto global, para no marcar datos del usuario.
  */
 function isConsole(node: ts.Node): boolean {
   if (ts.isIdentifier(node)) {
@@ -105,7 +131,19 @@ function isConsole(node: ts.Node): boolean {
   return memberName(node) === CONSOLE && ts.isIdentifier(base) && GLOBAL_OBJECTS.has(base.text);
 }
 
-// Indica si una mención de console es el objeto directo de un método de stderr («console.error», «(console).warn»).
+/**
+ * Indica si una mención de `console` es el objeto directo de un método que escribe en stderr.
+ *
+ * @param reference - Mención de `console`. Se suben los envoltorios que no cambian el objeto: paréntesis, `as`,
+ * `satisfies`, `!` y las aserciones de tipo.
+ * @returns `true` solo para `error`, `warn`, `trace` y `assert`. `console.log` da `false`, y también un índice que
+ * no se puede leer.
+ *
+ * Efectos: ninguno. Complejidad: O(d); n = d, envoltorios sobre la mención.
+ *
+ * Por qué: en Node 24 esos cuatro métodos escriben en stderr, y el stdout es del protocolo (012 FR-005). Nombrar
+ * uno de esos métodos no rompe la regla; cualquier otro uso sí.
+ */
 function readsStderrMethod(reference: ts.Node): boolean {
   let outer = reference;
   while (TRANSPARENT.has(outer.parent.kind)) {
@@ -139,14 +177,16 @@ function rootIdentifier(node: ts.Expression): string | undefined {
 }
 
 /**
- * Decide si un acceso a propiedad o a índice rompe una regla de check:forbidden.
+ * Decide si un acceso a propiedad o a índice usa un modificador de Vitest que enfoca, saltea o deja pendiente.
  *
- * @param access - Acceso a revisar.
- * @returns La regla rota (`console-log` o `focused-or-skipped-test`), o `undefined` si el acceso es válido.
+ * @param access - Acceso a revisar («it.skip», «describe["only"]»…).
+ * @param context - Nombres de las APIs de prueba del archivo (ver `codeContextOf`).
+ * @returns `focused-or-skipped-test` si el modificador es `only`, `skip`, `skipIf`, `runIf` o `todo` y la cadena
+ * empieza en una API de prueba; `undefined` en cualquier otro caso.
  *
- * Por qué: sobre `console` se marca todo método de stdout y también un índice ilegible, para que
- * `console[x]` no pase. Sobre el resto, solo los modificadores de Vitest, y solo si se usan o si su base
- * es una API de prueba.
+ * Por qué: `plan.skip.has(t)` es dominio y no una prueba salteada. La regla solo mira la API de Vitest, para no
+ * marcar objetos propios que se llamen igual. La salida a consola no entra acá: la marca `codeRule`.
+ * Complejidad: O(k); n = k, largo de la cadena de accesos (rootIdentifier).
  */
 function accessRule(access: MemberAccess, context: CodeContext): RuleId | undefined {
   const name = memberName(access);
@@ -157,8 +197,19 @@ function accessRule(access: MemberAccess, context: CodeContext): RuleId | undefi
   return root !== undefined && context.testApis.has(root) ? 'focused-or-skipped-test' : undefined;
 }
 
-// Agrega a `apis` los nombres locales que una importación de 'vitest' le da a sus APIs de prueba
-// («import { it as spec }» → spec; «import * as v» → v, porque v.it.skip empieza en v).
+/**
+ * Agrega a `apis` los nombres locales con los que el archivo usa las APIs de prueba de Vitest.
+ *
+ * @param statement - Declaración de importación desde 'vitest'.
+ * @param apis - Conjunto a completar. Se modifica en el lugar: es el mismo que arma `codeContextOf`.
+ *
+ * Efectos: agrega nombres a `apis`. Con un namespace agrega el nombre del namespace, porque «v.it.skip» empieza en
+ * «v». Con imports nombrados agrega el nombre local solo si el nombre original es una API de prueba: «it as spec»
+ * agrega «spec», y «expect» no agrega nada.
+ *
+ * Por qué: sin los alias, un `spec.skip(...)` no se reconocería como prueba salteada.
+ * Complejidad: O(i); n = i, nombres importados de 'vitest'.
+ */
 function addVitestAliases(statement: ts.ImportDeclaration, apis: Set<string>): void {
   const bindings = statement.importClause?.namedBindings;
   if (bindings === undefined) {
@@ -175,9 +226,16 @@ function addVitestAliases(statement: ts.ImportDeclaration, apis: Set<string>): v
   }
 }
 
-// Contexto de las reglas de código de un archivo: los nombres locales de las APIs de prueba de Vitest (los de siempre
-// más los alias que importa de 'vitest').
-// Complejidad: O(s + i); s = sentencias de primer nivel, i = nombres importados de 'vitest'.
+/**
+ * Arma el contexto de las reglas de código de un archivo: los nombres locales de las APIs de prueba de Vitest.
+ *
+ * @param file - Árbol del archivo, ya parseado.
+ * @returns Los nombres de siempre más los alias que el archivo importa de 'vitest'. Un conjunto nuevo en cada llamada.
+ *
+ * Por qué: se calcula una vez por archivo, antes del recorrido, para que `accessRule` no tenga que buscar los imports
+ * en cada nodo.
+ * Complejidad: O(s + i); n = s + i, con s sentencias de primer nivel e i nombres importados de 'vitest'.
+ */
 export function codeContextOf(file: ts.SourceFile): CodeContext {
   const apis = new Set(TEST_APIS);
   for (const statement of file.statements) {
@@ -193,14 +251,18 @@ export function codeContextOf(file: ts.SourceFile): CodeContext {
 }
 
 /**
- * Devuelve la regla que rompe un nodo del árbol de TS o JS.
+ * Devuelve la regla que rompe un nodo del árbol de TS o JS: salida a consola o modificador de prueba.
  *
- * @param node - Nodo del árbol. Debe venir de un `SourceFile` con `parent` armado (`setParentNodes`), porque
- * las reglas suben por el árbol.
- * @returns La regla rota, o `undefined` si el nodo está bien. Comentarios y strings no entran acá: los revisa
- * script-scan.ts.
+ * @param node - Nodo del árbol, hoja o no. Debe venir de un `SourceFile` con `parent` armado (`setParentNodes`),
+ * porque las reglas suben por el árbol.
+ * @param context - Nombres de las APIs de prueba del archivo (ver `codeContextOf`).
+ * @returns `console-log` si el nodo menciona `console` y no es el objeto directo de un método de stderr;
+ * `focused-or-skipped-test` si es un acceso con un modificador de Vitest; `undefined` si el nodo está bien.
+ * Comentarios y strings no entran acá: los revisa script-scan.ts.
  *
- * Complejidad: O(1) por nodo, salvo la cadena de accesos de rootIdentifier (O(k), k = su largo).
+ * Por qué: se mira toda mención de `console`, también una hoja suelta, para que un alias («const out = console»),
+ * una desestructuración o un acceso desde el objeto global no pasen. Solo se permite nombrar stderr.
+ * Complejidad: O(1) por nodo, salvo la cadena de accesos de rootIdentifier; n = largo de esa cadena.
  */
 export function codeRule(node: ts.Node, context: CodeContext): RuleId | undefined {
   if (isConsole(node)) {

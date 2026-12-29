@@ -9,19 +9,46 @@ import type { Reporter, TestCase, TestModule, TestRunEndReason, TestSpecificatio
 
 /** Filtros de una corrida sobre un archivo de prueba de un proyecto. */
 interface ModuleFilter {
+  /** Patrón de nombres que la corrida le aplica al archivo, o `undefined` si no tiene ninguno. */
   readonly pattern: RegExp | undefined;
+  /**
+   * `true` si la corrida filtra por línea, id, nombre exacto o etiqueta. Con ese filtro, una prueba salteada puede
+   * ser una que la corrida dejó afuera, y no se distingue.
+   */
   readonly narrowed: boolean;
 }
 
+/** Filtros de un archivo sin filtro: la corrida lo corre entero. */
 const NO_FILTER: ModuleFilter = { pattern: undefined, narrowed: false };
 
-// Clave de un archivo de prueba dentro de un proyecto (el mismo archivo puede correr en dos proyectos).
+/**
+ * Arma la clave de un archivo de prueba dentro de un proyecto.
+ *
+ * @param project - Nombre del proyecto de Vitest.
+ * @param moduleId - Identificador del archivo de prueba.
+ * @returns Texto único para el par. Usa un carácter nulo como separador, que no puede aparecer en una ruta.
+ *
+ * Por qué: el mismo archivo puede correr en dos proyectos con filtros distintos, así que la clave no alcanza con el
+ * archivo.
+ */
 const moduleKey = (project: string, moduleId: string): string => `${project}\u0000${moduleId}`;
 
-// Indica si una lista opcional de filtros tiene algún elemento.
+/**
+ * Indica si una lista opcional de filtros trae algún elemento.
+ *
+ * @param values - Lista de filtros de la especificación, o `undefined` si la corrida no la trae.
+ * @returns `true` si hay al menos un elemento.
+ */
 const isSet = (values: readonly unknown[] | undefined): boolean => values !== undefined && values.length > 0;
 
-// Filtros que la corrida le aplica a un archivo, como los recibe el runner de Vitest.
+/**
+ * Lee los filtros que la corrida le aplica a un archivo de prueba, tal como los recibe el runner de Vitest.
+ *
+ * @param specification - Especificación del archivo dentro de un proyecto.
+ * @returns El patrón de nombres y si la corrida está acotada por línea, id, nombre exacto o etiqueta.
+ *
+ * Por qué: el reporter necesita saber de dónde viene cada salteo. Con un filtro acotado, no se puede saber.
+ */
 function filterOf(specification: TestSpecification): ModuleFilter {
   const narrowed =
     isSet(specification.testLines) ||
@@ -31,17 +58,41 @@ function filterOf(specification: TestSpecification): ModuleFilter {
   return { pattern: specification.testNamePattern, narrowed };
 }
 
-// Reporter de Vitest que hace fallar la corrida si alguna prueba quedó salteada o pendiente. Memoria: O(m + o),
-// m = archivos de la corrida (sus filtros), o = pruebas salteadas o pendientes que se listan.
+/**
+ * Reporter de Vitest que hace fallar la corrida si alguna prueba quedó salteada o pendiente por su propio código.
+ *
+ * Por qué: §28.3 #4 pide que no haya pruebas salteadas ni pendientes. Las reglas por nombre de check:forbidden no
+ * ven opciones como «{ skip: true }» ni el skip del contexto. Este reporter sí, porque mira el resultado de cada
+ * prueba. Las pruebas que quedan afuera por un filtro de la corrida no cuentan.
+ *
+ * Memoria: O(m + o); n = m + o, archivos de la corrida más pruebas salteadas o pendientes que se listan.
+ */
 export class SkippedTestsReporter implements Reporter {
   readonly #filters = new Map<string, ModuleFilter>();
   #globalPattern: () => RegExp | undefined = () => undefined;
 
+  /**
+   * Guarda la forma de leer el patrón de `-t`, que vive en la instancia de Vitest.
+   *
+   * @param vitest - Instancia de Vitest de la corrida.
+   *
+   * Efectos: cambia `#globalPattern` para leer el patrón en cada decisión.
+   */
   onInit(vitest: Vitest): void {
     // El patrón de «-t» vive en la instancia de Vitest y se lee en cada corrida (puede cambiar entre corridas).
     this.#globalPattern = () => vitest.getGlobalTestNamePattern();
   }
 
+  /**
+   * Arma los filtros de cada archivo de la corrida, al empezar.
+   *
+   * @param specifications - Archivos de prueba que la corrida va a correr, con su proyecto y sus filtros.
+   *
+   * Efectos: vacía `#filters` y lo vuelve a llenar.
+   *
+   * Por qué: el mapa se reinicia en cada corrida para que un filtro viejo no se aplique a un archivo nuevo.
+   * Complejidad: O(m); n = m, archivos de la corrida.
+   */
   onTestRunStart(specifications: readonly TestSpecification[]): void {
     this.#filters.clear();
     for (const specification of specifications) {
@@ -49,9 +100,19 @@ export class SkippedTestsReporter implements Reporter {
     }
   }
 
-  // Al terminar una corrida que pasó, lista las pruebas salteadas o pendientes y fija el código de salida en 1. Si la
-  // corrida ya falló no agrega nada: Vitest sale con error igual y las pruebas canceladas por `bail` no se confunden.
-  // Complejidad: O(t), t = pruebas de la corrida.
+  /**
+   * Al terminar la corrida, lista las pruebas salteadas o pendientes por su código y fija el código de salida en 1.
+   *
+   * @param testModules - Archivos de prueba de la corrida, con sus pruebas.
+   * @param _errors - No se usa: este reporter solo mira las pruebas.
+   * @param reason - Motivo con el que terminó la corrida. Solo se listan pruebas si fue `passed`.
+   *
+   * Efectos: escribe en stderr la lista de pruebas y fija `process.exitCode` en 1 si hay alguna.
+   *
+   * Por qué: si la corrida ya falló, no agrega nada. Vitest sale con error igual, y las pruebas canceladas por `bail`
+   * no se deben confundir con las salteadas.
+   * Complejidad: O(t); n = t, pruebas de la corrida.
+   */
   onTestRunEnd(testModules: readonly TestModule[], _errors: readonly unknown[], reason: TestRunEndReason): void {
     if (reason !== 'passed') {
       return;
@@ -73,7 +134,18 @@ export class SkippedTestsReporter implements Reporter {
     process.exitCode = 1;
   }
 
-  // Indica si la prueba quedó salteada o pendiente por su propio código y no por un filtro de la corrida.
+  /**
+   * Indica si una prueba quedó salteada o pendiente por su propio código y no por un filtro de la corrida.
+   *
+   * @param testCase - Prueba ya terminada.
+   * @returns `true` si el resultado es salteado y: el modo no es «skip» (pendiente, o el skip del contexto con el
+   * modo «run»), o el modo es «skip» y ningún filtro de la corrida la dejó afuera. `false` en cualquier otro caso.
+   *
+   * Por qué: con el modo «skip», el mismo modo lo puede poner un filtro de la corrida. Por eso se compara el nombre
+   * completo con el patrón del archivo, el de `-t` o el del proyecto, en ese orden (el mismo que usa el runner). Con
+   * un filtro acotado por línea, id, nombre o etiqueta no se puede distinguir, y la prueba se da por no salteada.
+   * Complejidad: O(l); n = l, largo del nombre completo. La búsqueda de un patrón regex no garantiza tiempo lineal.
+   */
   #isSkippedOnPurpose(testCase: TestCase): boolean {
     if (testCase.result().state !== 'skipped') {
       return false;

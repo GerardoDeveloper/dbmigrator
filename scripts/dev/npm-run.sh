@@ -66,7 +66,9 @@ print("\n".join(sorted(names)))'
 }
 
 # run_allowed_scripts: corre los scripts de instalación de los paquetes permitidos que estén instalados y avisa de los que
-# tienen scripts pero no están permitidos (quedan instalados sin correrlos). Errores: termina con 1 si falla un rebuild.
+# tienen scripts pero no están permitidos (quedan instalados sin correrlos). Errores: termina con 1 si no puede leer
+# package-lock.json (falta, es ilegible o tiene JSON inválido) o si falla un rebuild. Por qué: sin el lock no se sabe
+# qué paquetes traen scripts; callar el aviso sería peor que fallar.
 run_allowed_scripts() {
   local allowed with_scripts name
   allowed=$(allowed_packages)
