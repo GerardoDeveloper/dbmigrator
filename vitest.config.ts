@@ -19,9 +19,6 @@ export default defineConfig({
     // §28.3 #4: una prueba salteada o pendiente (por su API, sus opciones o el skip del contexto) también hace fallar la
     // corrida, en todos los proyectos. Las que quedan afuera por un filtro (-t, Stryker) no cuentan.
     reporters: ['default', new SkippedTestsReporter()],
-    // Una prueba sin ninguna aserción falla al correr: la cobertura sola no distingue una prueba que verifica de una que
-    // solo ejecuta el código (ESLint lo avisa en el editor con vitest/expect-expect; esto lo cierra en la corrida).
-    expect: { requireAssertions: true },
     restoreMocks: true,
     unstubEnvs: true,
     unstubGlobals: true,
@@ -29,8 +26,17 @@ export default defineConfig({
       extends: true,
       test:
         project.mode === 'bench'
-          ? { name: project.name, benchmark: { include: [...project.include], exclude: [...project.exclude] } }
-          : { name: project.name, include: [...project.include], exclude: [...project.exclude] },
+          ? {
+              name: project.name,
+              include: [],
+              benchmark: { include: [...project.include], exclude: [...project.exclude] },
+            }
+          : {
+              name: project.name,
+              include: [...project.include],
+              exclude: [...project.exclude],
+              benchmark: { include: [] },
+            },
     })),
     coverage: {
       provider: 'v8',

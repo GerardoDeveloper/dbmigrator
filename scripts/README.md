@@ -80,7 +80,6 @@ Un paquete npm corre sus scripts de instalación solo si está en `dev/npm-insta
 
 ## Reglas de las pruebas
 
-- Cada prueba tiene que tener al menos una aserción: `vitest.config.ts` fija `expect.requireAssertions`, así que una prueba sin aserciones falla.
 - El reporter de `vitest-reporters/` hace fallar la corrida si una prueba queda salteada o pendiente por su propio código. Las pruebas que deja afuera un filtro de la corrida (`-t`, o el que arma Stryker) no cuentan.
 
 ## Reglas de consola y de globales de Node

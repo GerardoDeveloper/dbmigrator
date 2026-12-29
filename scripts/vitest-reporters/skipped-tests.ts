@@ -111,7 +111,7 @@ export class SkippedTestsReporter implements Reporter {
    *
    * Por qué: si la corrida ya falló, no agrega nada. Vitest sale con error igual, y las pruebas canceladas por `bail`
    * no se deben confundir con las salteadas.
-   * Complejidad: O(t); n = t, pruebas de la corrida.
+   * Complejidad: O(t + s); n = t + s, pruebas y suites de la corrida.
    */
   onTestRunEnd(testModules: readonly TestModule[], _errors: readonly unknown[], reason: TestRunEndReason): void {
     if (reason !== 'passed') {
@@ -119,11 +119,7 @@ export class SkippedTestsReporter implements Reporter {
     }
     const offenders: string[] = [];
     for (const testModule of testModules) {
-      for (const testCase of testModule.children.allTests()) {
-        if (this.#isSkippedOnPurpose(testCase)) {
-          offenders.push(`  ${testModule.relativeModuleId} > ${testCase.fullName}`);
-        }
-      }
+      this.#collectOffenders(testModule, offenders);
     }
     if (offenders.length === 0) {
       return;
@@ -132,6 +128,21 @@ export class SkippedTestsReporter implements Reporter {
       `prueba salteada o pendiente (§28.3 #4): ninguna prueba se saltea ni se deja pendiente\n${offenders.join('\n')}\n`,
     );
     process.exitCode = 1;
+  }
+
+  #collectOffenders(testModule: TestModule, offenders: string[]): void {
+    // Una suite pendiente («describe('x', { todo: true })») puede no tener pruebas adentro, y entonces ninguna prueba la
+    // delata. Ningún filtro de la corrida deja una suite en «todo».
+    for (const testSuite of testModule.children.allSuites()) {
+      if (testSuite.options.mode === 'todo') {
+        offenders.push(`  ${testModule.relativeModuleId} > ${testSuite.fullName}`);
+      }
+    }
+    for (const testCase of testModule.children.allTests()) {
+      if (this.#isSkippedOnPurpose(testCase)) {
+        offenders.push(`  ${testModule.relativeModuleId} > ${testCase.fullName}`);
+      }
+    }
   }
 
   /**

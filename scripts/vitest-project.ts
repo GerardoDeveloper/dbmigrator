@@ -12,6 +12,9 @@ import { VITEST_PROJECTS, type VitestProject } from './vitest-projects.ts';
 const require = createRequire(import.meta.url);
 // vitest no exporta su binario como subruta: se ubica desde su package.json, que sí exporta.
 const VITEST = join(dirname(require.resolve('vitest/package.json')), 'vitest.mjs');
+// En `vitest bench`, Vitest 5 corre una variante de cada proyecto llamada «<nombre> (bench)» y descarta el original, así
+// que el filtro tiene que nombrar la variante: `--project bench` no elige ninguna.
+const BENCH_VARIANT_SUFFIX = ' (bench)';
 
 /**
  * Lista los archivos de prueba de un proyecto de Vitest.
@@ -34,8 +37,10 @@ function projectFiles(project: VitestProject, cwd: string): string[] {
  * @returns La lista para `spawnSync`, empezando por la ruta de Vitest.
  */
 function vitestArgs(project: VitestProject, extra: readonly string[]): string[] {
-  const command = project.mode === 'bench' ? ['bench', '--run'] : ['run'];
-  return [VITEST, ...command, '--project', project.name, ...extra];
+  if (project.mode === 'bench') {
+    return [VITEST, 'bench', '--run', '--project', `${project.name}${BENCH_VARIANT_SUFFIX}`, ...extra];
+  }
+  return [VITEST, 'run', '--project', project.name, ...extra];
 }
 
 /**

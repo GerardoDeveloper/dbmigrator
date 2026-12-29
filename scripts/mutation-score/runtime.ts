@@ -1,5 +1,6 @@
 // Decide con el compilador de TypeScript si un archivo tiene código de ejecución: se transpila como lo haría el
-// runner y se mira si quedó algo más que el «export {}» que TypeScript deja en un módulo de solo tipos. Así un puerto
+// runner y se mira si quedó algo más que el «export {}» que TypeScript deja en un módulo de solo tipos o el «"use
+// strict";» que deja en un archivo que no es módulo. Así un puerto
 // (interfaces, `export type`, declaraciones `declare`) no cuenta como código que Stryker debió mutar.
 import ts from 'typescript';
 
@@ -28,13 +29,20 @@ function isEmptyModuleMarker(statement: ts.Statement): boolean {
   return clause !== undefined && ts.isNamedExports(clause) && clause.elements.length === 0;
 }
 
+// Un archivo que no es módulo (sin import ni export) sale con la directiva «"use strict";» aunque no tenga código: una
+// sentencia que es solo un string no hace nada al ejecutarse.
+const isDirective = (statement: ts.Statement): boolean =>
+  ts.isExpressionStatement(statement) && ts.isStringLiteral(statement.expression);
+
+const emitsNothing = (statement: ts.Statement): boolean => isEmptyModuleMarker(statement) || isDirective(statement);
+
 /**
  * Indica si un archivo TS tiene código de ejecución: alguna sentencia que sobreviva a la transpilación.
  *
  * @param fileName - Nombre del archivo, con su extensión. La transpilación lo usa para elegir cómo leer el texto.
  * @param text - Contenido completo del archivo.
- * @returns `true` si queda al menos una sentencia además del «export {}» de módulo. `false` para un archivo de solo
- * tipos, como un puerto.
+ * @returns `true` si queda al menos una sentencia además del «export {}» de módulo y de las directivas. `false`
+ * para un archivo de solo tipos, como un puerto.
  *
  * Efectos: ninguno; la transpilación corre en memoria. No lanza por errores de tipos, así que un archivo con
  * errores de tipos se evalúa igual.
@@ -46,5 +54,5 @@ function isEmptyModuleMarker(statement: ts.Statement): boolean {
 export function hasRuntimeCode(fileName: string, text: string): boolean {
   const output = ts.transpileModule(text, { fileName, compilerOptions: TRANSPILE_OPTIONS }).outputText;
   const emitted = ts.createSourceFile(`${fileName}.js`, output, ts.ScriptTarget.ESNext);
-  return !emitted.statements.every(isEmptyModuleMarker);
+  return !emitted.statements.every(emitsNothing);
 }

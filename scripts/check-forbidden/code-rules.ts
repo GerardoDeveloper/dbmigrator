@@ -1,12 +1,14 @@
 // Reglas sobre el árbol sintáctico de TS o JS: salida por consola a stdout y pruebas enfocadas o salteadas. Se leen
 // los accesos a propiedades como los ve el compilador, así que valen igual con punto, con «?.», con corchetes y un
 // string («console['log']»), con saltos de línea o comentarios en el medio. Toda mención de `console` es violación
-// salvo que sea el objeto directo de un método que no escribe en stdout: así un alias («const out = console»), una
+// salvo que sea el objeto directo de un método que no escribe en stdout, el receptor que se le fija a ese método
+// («console.error.bind(console)») o un «typeof console» en un tipo: así un alias («const out = console»), una
 // desestructuración o un `console` tomado de `globalThis` no pasan. Los modificadores de prueba solo cuentan sobre una
-// API de Vitest (it, test, describe, suite, bench o su alias importado de 'vitest'): `plan.skip.has(t)` es dominio.
+// API de Vitest (ver test-apis.ts): `plan.skip.has(t)` es dominio.
 import ts from 'typescript';
 
 import type { RuleId } from './rules.ts';
+import type { CodeContext } from './test-apis.ts';
 
 // Métodos de console que en Node 24 escriben en stderr: los únicos que se pueden nombrar. Cualquier otra mención de
 // console (otro método, un índice que no se puede leer, el objeto suelto) cuenta como salida a stdout.
@@ -14,25 +16,7 @@ const STDERR_METHODS: ReadonlySet<string> = new Set(['error', 'warn', 'trace', '
 
 // Modificadores de Vitest que enfocan, saltean o dejan pendiente una prueba.
 const FOCUS_MEMBERS: ReadonlySet<string> = new Set(['only', 'skip', 'skipIf', 'runIf', 'todo']);
-// APIs de prueba de Vitest: el modificador solo cuenta si la cadena empieza en una de ellas o en su alias importado.
-const TEST_APIS: ReadonlySet<string> = new Set(['it', 'test', 'describe', 'suite', 'bench']);
-const VITEST_MODULE = 'vitest';
-
 type MemberAccess = ts.PropertyAccessExpression | ts.ElementAccessExpression;
-
-/**
- * Lo que las reglas de código necesitan saber del archivo entero. Lo arma `codeContextOf` una vez por archivo.
- *
- * Por qué: un `describe.skip` sobre un objeto propio no es una prueba salteada. Para distinguirlo hay que saber
- * qué nombres locales vienen de Vitest, y eso solo se sabe al leer los imports del archivo.
- */
-export interface CodeContext {
-  /**
-   * Nombres locales que apuntan a una API de prueba de Vitest: los de siempre (`it`, `test`, `describe`, `suite`,
-   * `bench`) más los que el archivo importa de 'vitest', con sus alias.
-   */
-  readonly testApis: ReadonlySet<string>;
-}
 
 /**
  * Quita los paréntesis que envuelven una expresión, sin tocar lo que hay adentro.
@@ -145,16 +129,54 @@ function isConsole(node: ts.Node): boolean {
  * uno de esos métodos no rompe la regla; cualquier otro uso sí.
  */
 function readsStderrMethod(reference: ts.Node): boolean {
-  let outer = reference;
-  while (TRANSPARENT.has(outer.parent.kind)) {
-    outer = outer.parent;
-  }
+  const outer = outermostWrapper(reference);
   const parent = outer.parent;
   if (!ts.isPropertyAccessExpression(parent) && !ts.isElementAccessExpression(parent)) {
     return false;
   }
   const name = parent.expression === outer ? memberName(parent) : undefined;
   return name !== undefined && STDERR_METHODS.has(name);
+}
+
+function outermostWrapper(node: ts.Node): ts.Node {
+  let outer = node;
+  while (TRANSPARENT.has(outer.parent.kind)) {
+    outer = outer.parent;
+  }
+  return outer;
+}
+
+const isMemberAccess = (node: ts.Node): node is MemberAccess =>
+  ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node);
+
+// Métodos de Function que fijan el receptor: «console.error.bind(console)» solo le pasa a error su propio objeto.
+const RECEIVER_BINDERS: ReadonlySet<string> = new Set(['bind', 'call', 'apply']);
+
+function bindsStderrMethod(reference: ts.Node): boolean {
+  const outer = outermostWrapper(reference);
+  const call = outer.parent;
+  // Solo el primer argumento es el receptor: en «console.error.bind(globalThis, console)», console es un dato.
+  if (!ts.isCallExpression(call) || !ts.isExpression(outer) || call.arguments[0] !== outer) {
+    return false;
+  }
+  const binder = withoutParentheses(call.expression);
+  if (!isMemberAccess(binder) || !RECEIVER_BINDERS.has(memberName(binder) ?? '')) {
+    return false;
+  }
+  const method = withoutParentheses(binder.expression);
+  if (!isMemberAccess(method)) {
+    return false;
+  }
+  const name = memberName(method);
+  return name !== undefined && STDERR_METHODS.has(name) && isConsole(withoutParentheses(method.expression));
+}
+
+function inTypeQuery(reference: ts.Node): boolean {
+  let outer = reference;
+  while (ts.isQualifiedName(outer.parent)) {
+    outer = outer.parent;
+  }
+  return ts.isTypeQueryNode(outer.parent);
 }
 
 /**
@@ -198,59 +220,6 @@ function accessRule(access: MemberAccess, context: CodeContext): RuleId | undefi
 }
 
 /**
- * Agrega a `apis` los nombres locales con los que el archivo usa las APIs de prueba de Vitest.
- *
- * @param statement - Declaración de importación desde 'vitest'.
- * @param apis - Conjunto a completar. Se modifica en el lugar: es el mismo que arma `codeContextOf`.
- *
- * Efectos: agrega nombres a `apis`. Con un namespace agrega el nombre del namespace, porque «v.it.skip» empieza en
- * «v». Con imports nombrados agrega el nombre local solo si el nombre original es una API de prueba: «it as spec»
- * agrega «spec», y «expect» no agrega nada.
- *
- * Por qué: sin los alias, un `spec.skip(...)` no se reconocería como prueba salteada.
- * Complejidad: O(i); n = i, nombres importados de 'vitest'.
- */
-function addVitestAliases(statement: ts.ImportDeclaration, apis: Set<string>): void {
-  const bindings = statement.importClause?.namedBindings;
-  if (bindings === undefined) {
-    return;
-  }
-  if (ts.isNamespaceImport(bindings)) {
-    apis.add(bindings.name.text);
-    return;
-  }
-  for (const element of bindings.elements) {
-    if (TEST_APIS.has((element.propertyName ?? element.name).text)) {
-      apis.add(element.name.text);
-    }
-  }
-}
-
-/**
- * Arma el contexto de las reglas de código de un archivo: los nombres locales de las APIs de prueba de Vitest.
- *
- * @param file - Árbol del archivo, ya parseado.
- * @returns Los nombres de siempre más los alias que el archivo importa de 'vitest'. Un conjunto nuevo en cada llamada.
- *
- * Por qué: se calcula una vez por archivo, antes del recorrido, para que `accessRule` no tenga que buscar los imports
- * en cada nodo.
- * Complejidad: O(s + i); n = s + i, con s sentencias de primer nivel e i nombres importados de 'vitest'.
- */
-export function codeContextOf(file: ts.SourceFile): CodeContext {
-  const apis = new Set(TEST_APIS);
-  for (const statement of file.statements) {
-    const fromVitest =
-      ts.isImportDeclaration(statement) &&
-      ts.isStringLiteral(statement.moduleSpecifier) &&
-      statement.moduleSpecifier.text === VITEST_MODULE;
-    if (fromVitest) {
-      addVitestAliases(statement, apis);
-    }
-  }
-  return { testApis: apis };
-}
-
-/**
  * Devuelve la regla que rompe un nodo del árbol de TS o JS: salida a consola o modificador de prueba.
  *
  * @param node - Nodo del árbol, hoja o no. Debe venir de un `SourceFile` con `parent` armado (`setParentNodes`),
@@ -266,7 +235,10 @@ export function codeContextOf(file: ts.SourceFile): CodeContext {
  */
 export function codeRule(node: ts.Node, context: CodeContext): RuleId | undefined {
   if (isConsole(node)) {
-    return readsStderrMethod(node) ? undefined : 'console-log';
+    // Solo escriben en stderr: el objeto de un método de stderr, el receptor que se le fija con bind, call o apply, y un
+    // «typeof console» en un tipo, que no existe al ejecutar.
+    const allowed = readsStderrMethod(node) || bindsStderrMethod(node) || inTypeQuery(node);
+    return allowed ? undefined : 'console-log';
   }
   if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) {
     return accessRule(node, context);

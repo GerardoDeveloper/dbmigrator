@@ -3,10 +3,11 @@
 // «console.log» no es una llamada; el código que sigue a un comentario no lo justifica).
 import ts from 'typescript';
 
-import { codeRule, codeContextOf, type CodeContext } from './code-rules.ts';
+import { codeRule } from './code-rules.ts';
 import { commentRules } from './comment-rules.ts';
 import { findEngineMatch, namesPg } from './engine-names.ts';
 import type { Hit } from './rules.ts';
+import { codeContextOf, type CodeContext } from './test-apis.ts';
 
 const SCRIPT_KINDS: ReadonlyMap<string, ts.ScriptKind> = new Map([
   ['.ts', ts.ScriptKind.TS],

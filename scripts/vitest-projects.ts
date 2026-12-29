@@ -6,7 +6,7 @@
  * Un proyecto de Vitest: qué archivos incluye y cómo se corre.
  */
 export interface VitestProject {
-  /** Nombre del proyecto, el que se pasa a `--project`. */
+  /** Nombre del proyecto. */
   readonly name: string;
   /** Patrones de archivos que incluye, relativos a la raíz. */
   readonly include: readonly string[];

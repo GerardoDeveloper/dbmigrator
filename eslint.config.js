@@ -15,6 +15,9 @@ const TS_EXT = '{ts,mts,cts}';
 const TS_FILES = [`**/*.${TS_EXT}`];
 const JS_FILES = ['**/*.js', '**/*.mjs', '**/*.cjs'];
 const TEST_FILES = [`tests/**/*.${TS_EXT}`, 'src/**/*.spec.ts'];
+// Llamadas que cuentan como aserción en una prueba: las de Vitest (expect y sus variantes, assert, las de tipos), la de
+// fast-check y el bench del contexto de Vitest 5, que mide y no compara.
+const ASSERT_FUNCTIONS = ['expect', 'assert', 'expectTypeOf', 'assertType', 'fc.assert', 'bench'];
 
 // Paquetes de drivers de motores: solo en src/backend/plugins (Art. II). SQLite (better-sqlite3 y el node:sqlite de
 // Node 24) además en infrastructure (App DB y TraceStore, §14 y feature 002).
@@ -155,6 +158,11 @@ export default defineConfig([
     plugins: { vitest },
     rules: {
       ...vitest.configs.recommended.rules,
+      // Toda prueba necesita al menos una aserción, y esta regla lo exige en `make verify` (lint). No se usa el
+      // `expect.requireAssertions` de Vitest porque cuenta solo `expect`: rompe las pruebas de tipos (expectTypeOf), las
+      // propiedades de fast-check (fc.assert lanza ante un contraejemplo) y los benchmarks de Vitest 5 (bench del
+      // contexto), que son pruebas legítimas sin `expect`.
+      'vitest/expect-expect': ['error', { assertFunctionNames: ASSERT_FUNCTIONS }],
       'vitest/no-focused-tests': 'error',
       'vitest/no-disabled-tests': 'error',
       'max-lines-per-function': 'off',
