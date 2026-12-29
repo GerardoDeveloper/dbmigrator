@@ -19,6 +19,9 @@ export default defineConfig({
     // §28.3 #4: una prueba salteada o pendiente (por su API, sus opciones o el skip del contexto) también hace fallar la
     // corrida, en todos los proyectos. Las que quedan afuera por un filtro (-t, Stryker) no cuentan.
     reporters: ['default', new SkippedTestsReporter()],
+    // Solo corta una prueba colgada; ninguna mide tiempo. Con cobertura, un bucle largo tarda unas 10 veces más y los 5 s
+    // por defecto cortaban en CI pruebas sanas (la de escala O(n²) y las que arman un proyecto de TypeScript).
+    testTimeout: 30_000,
     restoreMocks: true,
     unstubEnvs: true,
     unstubGlobals: true,

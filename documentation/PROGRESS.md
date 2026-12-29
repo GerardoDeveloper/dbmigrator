@@ -399,4 +399,8 @@
        Tests  1007 passed (1007)
   test:inventory: 0 símbolos; matriz en documentation/TEST_MATRIX.md
   ```
-- `make verify` completo: lo corre CI con este commit.
+- `make verify` en CI sobre `dc4e7e0`: código 1. `scale.test.ts` pasó el tope de 5 s por prueba (tardó 5,7 s; 1 falla de 1007).
+  ```
+  Error: Test timed out in 5000ms.  tests/unit/tooling/scale.test.ts > rejects an O(n²) function declared O(n)
+  ```
+  Causa: la cobertura de V8 hace unas 10 veces más lento un bucle largo. Medido en local en `scale.test.ts`: 0,6 s sin cobertura y 2,5 s con cobertura. Corrección: `testTimeout` de 30 s en `vitest.config.ts`; ninguna prueba ni aserción cambió.
