@@ -302,4 +302,5 @@
   exit=0
   ```
 - Sin correr: Windows y ARM64, `ng build`, Playwright y zizmor en la imagen.
+- CI de `1978f97` (run 52473960489): el job con `make verify` pasa; el único paso en rojo es Trivy sobre la imagen `dev`, igual que antes.
 - Pendiente: el alcance de la regla de nombres de motores antes de T010 y T015, y las ratificaciones de `DECISIONS.md`.
