@@ -54,6 +54,7 @@ El contrato:
 - La CSP no cambia. `tests/e2e/csp.spec.ts` prueba el build de producción en Chromium con una CSP sin `unsafe-eval` ni `unsafe-inline`. Chromium no es el WebView real.
 - UI y `core` comparten librería y sintaxis. Para dar el mismo texto, `core` tiene que usar la misma versión, el mismo idioma e `ignoreTag`. El formato de números y fechas sale además del `Intl` de cada entorno (WebView y Node), así que no está garantizado que coincida byte a byte.
 - Los parámetros se escriben con sintaxis ICU (`{nombre}`), no con la interpolación `{{nombre}}` de Transloco.
+- Con `en` activo y su catálogo vacío, el texto cae en es-AR, pero los números se formatean con el `Intl` de `en`, hasta que haya traducción.
 - El proyecto mantiene un Adapter chico con sus pruebas.
 
 ## Condición de revisión

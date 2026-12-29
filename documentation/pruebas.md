@@ -162,6 +162,13 @@ La consola y la red se revisan con `expect.soft`: la prueba llega hasta el final
 
 Una segunda prueba del mismo archivo comprueba que el servidor acepta `127.0.0.1` y `localhost` como cabecera `Host`, y rechaza otro nombre con 403. Esa es la defensa contra DNS rebinding que la prueba verifica.
 
+`web-shell.spec.ts` corre dos veces, con el esquema de color del sistema en claro y en oscuro (`colorScheme`), para que una falla de consola o de axe en uno de los temas no pase inadvertida.
+
+Otras dos pruebas de la misma carpeta cubren el resto de la UI:
+
+- `tests/e2e/theme-i18n.spec.ts` revisa el tema en claro y en oscuro: el fondo tiene que ser claro u oscuro según el esquema, sin violaciones de contraste. También comprueba que la fuente Inter y el catálogo de textos salen de la propia app, sin pedidos a otro origen.
+- `tests/e2e/csp.spec.ts` arma el build de producción y lo sirve con una CSP sin `unsafe-eval` ni `unsafe-inline`. No usa `make dev-web`, porque el cliente de recarga en caliente del servidor de desarrollo abre un WebSocket que no es de la app.
+
 **Cómo se corre.** `make test-e2e-web` hace tres pasos, en este orden:
 
 1. `scripts/dev/e2e-web.sh` comprueba que el puerto de `DBM_WEB_BASE_URL` esté libre. Si otro servidor lo ocupa, falla sin correr nada: la prueba no puede correr contra un renderer ajeno.
