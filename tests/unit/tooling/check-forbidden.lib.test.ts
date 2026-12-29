@@ -84,6 +84,33 @@ describe('check:forbidden accepts a well-placed generic module', () => {
   });
 });
 
+describe('check:forbidden does not hide a lib folder it cannot read', () => {
+  it('fails when src/backend/lib exists but is not a directory', () => {
+    // Solo una carpeta que no existe significa «no hay módulos»: un archivo en su lugar (ENOTDIR) no se puede revisar,
+    // y darlo por cumplido escondería la falla.
+    const result = check({ 'src/backend/lib': 'not a folder\n' });
+
+    expect(result.stderr).toContain('ENOTDIR');
+    expect(result.status).not.toBe(0);
+  });
+
+  it('fails when tests exists but is not a directory', () => {
+    const result = check({
+      'src/backend/lib/m/index.ts': 'export const one = 1;\n',
+      'src/backend/lib/m/README.md': README,
+      tests: 'not a folder\n',
+    });
+
+    expect(result.stderr).toContain('ENOTDIR');
+    expect(result.status).not.toBe(0);
+  });
+
+  it('still treats a missing lib folder as a lib without modules', () => {
+    // Control: sin src/backend/lib el control no tiene nada que revisar y no falla.
+    expect(check({ 'src/backend/application/a.ts': 'export const a = 1;\n' }).status).toBe(0);
+  });
+});
+
 describe('check:forbidden rejects a lib module without its tests (T033(f))', () => {
   it.each([
     ['no test at all', 'tests/unit/other/x.test.ts', M_TEST],

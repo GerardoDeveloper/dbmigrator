@@ -9,7 +9,6 @@
 // función asignadas a una variable, a una propiedad de objeto o de clase, a un `export default` o a una asignación. Un
 // callback pasado como argumento (`items.map((x) => …)`) es anónimo y no cuenta.
 import { defineConfig, globalIgnores } from 'eslint/config';
-import vitest from '@vitest/eslint-plugin';
 import jsdoc from 'eslint-plugin-jsdoc';
 import tsdoc from 'eslint-plugin-tsdoc';
 import tseslint from 'typescript-eslint';
@@ -84,10 +83,12 @@ const PARAMS = { ...CONTRACT, checkDestructured: false, checkSetters: true };
 
 // Una etiqueta suelta (`@override`, `@implements`, `@ignore`) no reemplaza la documentación: el contrato heredado se
 // escribe con `{@inheritDoc}`.
-// `@virtual` es el modificador de TSDoc («se puede sobrescribir»), no el sinónimo de `@abstract` de JSDoc.
+// `@virtual` es el modificador de TSDoc («se puede sobrescribir»), no el sinónimo de `@abstract` de JSDoc, y
+// `@typeParam` es la etiqueta de TSDoc para un parámetro de tipo: el plugin preferiría `@template`, que es de JSDoc y
+// tsdoc/syntax rechaza.
 const JSDOC_SETTINGS = {
   mode: 'typescript',
-  tagNamePreference: { virtual: 'virtual' },
+  tagNamePreference: { virtual: 'virtual', typeParam: 'typeParam' },
   overrideReplacesDocs: false,
   implementsReplacesDocs: false,
   augmentsExtendsReplacesDocs: false,
@@ -111,14 +112,13 @@ const DOC_RULES = {
   'tsdoc/syntax': 'error',
 };
 
-// Se registran los plugins de `lint` sin activar sus reglas, para que ESLint conozca las reglas que nombran los
-// comentarios. Igual, `check:docs` corre con --no-inline-config: ningún comentario del código apaga estas reglas. Una
-// excepción va en este archivo, con su motivo, y pasa por la revisión. En `lint` una directiva que nombra una regla de
-// jsdoc o de tsdoc falla, porque ahí esos plugins no están: tampoco por ese lado se apaga.
+// `check:docs` corre con --no-inline-config: ESLint no lee las directivas del código, así que ningún comentario apaga
+// estas reglas y tampoco hace falta registrar los plugins de `lint` cuyas reglas nombran. Una excepción va en este
+// archivo, con su motivo, y pasa por la revisión. En `lint` una directiva que nombra una regla de jsdoc o de tsdoc
+// falla, porque ahí esos plugins no están: tampoco por ese lado se apaga.
 export default defineConfig([
   globalIgnores([...BASE_IGNORES, ...DOCS_IGNORES]),
   tseslint.configs.base,
-  { plugins: { vitest } },
   {
     files: ALL_FILES,
     plugins: { jsdoc: withAsyncThrows(jsdoc), tsdoc },

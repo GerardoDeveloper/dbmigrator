@@ -17,7 +17,9 @@ const BOUNDARIES: ReadonlySet<string> = new Set([
   'ClassBody',
 ]);
 // Etiquetas que ya documentan el error, o que eximen como en la regla de la librería: un método abstracto o un tipo
-// designado. `@virtual` no exime: en TSDoc significa «se puede sobrescribir», no «abstracto».
+// designado. La regla base también exime `@virtual`, porque para JSDoc es sinónimo de `@abstract`, y eso sigue así en
+// las funciones sincrónicas, que revisa ella. La parte async no lo exime: en TSDoc significa «se puede sobrescribir»,
+// no «abstracto».
 const SKIP_TAGS = ['throws', 'exception', 'abstract', 'type'];
 const RULE_NAME = 'require-throws';
 const MESSAGE = 'Missing JSDoc @throws declaration.';

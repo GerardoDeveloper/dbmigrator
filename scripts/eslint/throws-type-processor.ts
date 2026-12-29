@@ -4,13 +4,21 @@
 // sintaxis TSDoc se sigue revisando.
 import type { Linter } from 'eslint';
 
-// Un @throws seguido de un tipo entre llaves. Se busca en todo el texto: fuera de un comentario de documentación
-// tsdoc/syntax no avisa nada, así que una coincidencia ahí no descarta ningún aviso.
-const THROWS_TYPE = /@throws[ \t]*(\{[^{}]*\})/dgu;
-// Los mismos cortes de línea que usa ESLint para numerar las líneas de los avisos.
-const LINE_BREAK = /\r\n|[\r\n\u2028\u2029]/u;
+// Un @throws seguido de un tipo entre llaves, en una sola línea. Se busca en todo el texto: fuera de un comentario de
+// documentación tsdoc/syntax no avisa nada, así que una coincidencia ahí no descarta ningún aviso.
+const THROWS_TYPE = /@throws[ \t]*(\{[^{}\r\n\u2028\u2029]*\})/dgu;
+// Los mismos cortes de línea que usa ESLint para numerar las líneas de los avisos: \n, \r, \r\n (uno solo), U+2028 y
+// U+2029.
+const LINE_BREAKS: ReadonlySet<string> = new Set(['\n', '\r', '\u2028', '\u2029']);
 const TYPE_MESSAGES: ReadonlySet<string> = new Set(['tsdoc-malformed-inline-tag', 'tsdoc-escape-right-brace']);
 const TSDOC_RULE = 'tsdoc/syntax';
+
+/** Posición de la búsqueda: línea actual (base 1), dónde empieza y hasta dónde ya se contaron los cortes. */
+interface Cursor {
+  line: number;
+  lineStart: number;
+  scanned: number;
+}
 
 /**
  * Busca las llaves de cada `@throws {Tipo}` del texto y devuelve sus posiciones.
@@ -19,21 +27,45 @@ const TSDOC_RULE = 'tsdoc/syntax';
  * @returns Posiciones «línea:columna» (base 1, como en los avisos) de la llave que abre y de la que cierra cada tipo.
  *
  * Por qué: tsdoc/syntax toma esas llaves por una etiqueta en línea mal formada. Solo se descartan los avisos que caen
- * exactamente sobre ellas, así que el resto de la sintaxis TSDoc se sigue revisando.
+ * exactamente sobre ellas, así que el resto de la sintaxis TSDoc se sigue revisando. Las líneas no se materializan:
+ * las coincidencias salen en orden y un cursor cuenta los cortes de línea hasta cada una.
  * Complejidad: O(t) tiempo y O(m) memoria; t = largo del texto, m = `@throws` con tipo entre llaves.
  */
 function throwsTypeBraces(text: string): ReadonlySet<string> {
   const braces = new Set<string>();
-  text.split(LINE_BREAK).forEach((line, index) => {
-    for (const match of line.matchAll(THROWS_TYPE)) {
-      const span = match.indices?.[1];
-      if (span !== undefined) {
-        braces.add(`${String(index + 1)}:${String(span[0] + 1)}`);
-        braces.add(`${String(index + 1)}:${String(span[1])}`);
-      }
+  const cursor: Cursor = { line: 1, lineStart: 0, scanned: 0 };
+  for (const match of text.matchAll(THROWS_TYPE)) {
+    const span = match.indices?.[1];
+    if (span !== undefined) {
+      advanceTo(text, span[0], cursor);
+      braces.add(`${String(cursor.line)}:${String(span[0] - cursor.lineStart + 1)}`);
+      braces.add(`${String(cursor.line)}:${String(span[1] - cursor.lineStart)}`);
     }
-  });
+  }
   return braces;
+}
+
+/**
+ * Avanza el cursor hasta una posición, contando los cortes de línea que hay en el medio.
+ *
+ * @param text - Texto completo del archivo.
+ * @param offset - Posición (índice UTF-16) hasta la que se cuentan cortes. No puede ser menor que la de la llamada
+ * anterior con el mismo cursor ni caer entre un CR y su LF.
+ * @param cursor - Cursor de la búsqueda. Se modifica en el lugar.
+ *
+ * Efectos: modifica `cursor`. Cada carácter se lee una sola vez en toda la búsqueda.
+ * Complejidad: O(offset − cursor.scanned) por llamada; O(t) sumado sobre la búsqueda.
+ */
+function advanceTo(text: string, offset: number, cursor: Cursor): void {
+  for (let index = cursor.scanned; index < offset; index++) {
+    const char = text.charAt(index);
+    // Un \r seguido de \n es un solo corte: se cuenta en el \n.
+    if (LINE_BREAKS.has(char) && !(char === '\r' && text.charAt(index + 1) === '\n')) {
+      cursor.line += 1;
+      cursor.lineStart = index + 1;
+    }
+  }
+  cursor.scanned = offset;
 }
 
 /**
