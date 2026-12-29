@@ -139,6 +139,15 @@ jobs:
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: make verify dentro del contenedor de desarrollo
         run: DBM_UID="$(id -u)" DBM_GID="$(id -g)" docker compose -f docker/compose.yaml run --rm dev make verify
+      # make verify corre `npm run test:inventory`, que reescribe documentation/TEST_MATRIX.md en el checkout (compose monta
+      # el repositorio en /work). Si el archivo cambió, la versión commiteada quedó vieja: se falla con el diff. Solo lee
+      # git; corre después de make verify y no toca nada que usen los demás pasos o jobs.
+      - name: TEST_MATRIX.md al día con test:inventory
+        run: |
+          if ! git diff --exit-code -- documentation/TEST_MATRIX.md; then
+            echo "::error file=documentation/TEST_MATRIX.md::documentation/TEST_MATRIX.md está desactualizado: corré make verify (o npm run test:inventory) en local y commiteá el archivo regenerado."
+            exit 1
+          fi
 
   integration:
     name: Integración contra servidores endurecidos
