@@ -236,3 +236,14 @@
   - `bash scripts/dev/check-speckit.sh` · salida 0 · check-speckit: Spec-kit 1.5.1 instalado y adaptado a documentation/specs/
 - `make verify`: no corre en este entorno (sin Docker: `failed to connect to the docker API`). Pendiente en la PC de Gerardo o en CI.
 - Pendiente: ratificar las 23 NC (lista en `documentation/DECISIONS.md`); `SKIP_DOCS=1` no existe hasta 015 T008.
+
+### 2026-12-29 · transversal · Correcciones del segundo Analyze de Spec-kit: 48 hallazgos (ADR-0031, constitución 1.12.2)
+- Pedido de Gerardo («Si, aplica las correcciones necesarias y recomendadas»). Solo especificación y textos de agentes; sin código de producto. No se marcó ninguna casilla.
+- Cambios: 6 NC nuevas (007.25, 007.26, 007.27, 008.11, 016.20, 017.16) y 40 ajustadas en el lugar; 10 tareas nuevas (001 T060, 002 T037 y T038, 003 T024 y T025, 004 T024, 006 T022, 007 T049, 008 T031, 012 T022) y varias partidas por etapa; `supersede.md`, ROADMAP y ESTADO-VIGENTE al día.
+- Quién escribió: `doc-writer-arquitectura` (Sonnet) y `doc-writer` (Haiku) la documentación; el agente principal (Opus 5.6), las decisiones y los registros. Auditoría independiente del diff, en solo lectura, con dos agentes que no lo escribieron: 42 observaciones, corregidas. Lo corregido en esa última vuelta lo releyó el agente principal en las reglas de 007, 008, 017 y 019; no tuvo una segunda auditoría independiente.
+- Controles corridos:
+  - `bash scripts/dev/check-frozen.sh` · salida 0 · Archivos congelados intactos: 51
+  - `python3 scripts/dev/check-lessons.py` · salida 0 · check-lessons: 9 lección(es) en CLAUDE.md, formato y límites correctos
+  - `bash scripts/dev/check-speckit.sh` · salida 0 · check-speckit: Spec-kit 1.5.1 instalado y adaptado a documentation/specs/
+- `make verify`: no corre en este entorno (sin Docker). Pendiente en la PC de Gerardo o en CI.
+- Pendiente: ratificar las NC (lista en `documentation/DECISIONS.md`) y aceptar ADR-0031.

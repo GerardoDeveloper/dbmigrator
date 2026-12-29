@@ -337,3 +337,14 @@ La lista consolidada está en `README.md`.
 - Shell, drivers, CLI y calidad (011 a 016): almacén de claves, PDF y updater; watchdog; Informix por JDBC; comandos sobre un Run vivo; planificador; umbrales de *mutation score*.
 - Etapas: controles de calidad antes del código que controlan y doble del registro de seguridad en la Etapa 2 (003 T012).
 - 23 NC nuevas (opción recomendada, pendientes de ratificación) y 22 tareas nuevas; además, 012 T018 se partió en T018a y T018b. Ningún archivo congelado se tocó.
+
+## 2026-12-29 — Segundo Analyze de Spec-kit: 48 hallazgos (enmienda 1.12.2)
+
+- Pedido de Gerardo: «Si, aplica las correcciones necesarias y recomendadas». Es SDD sobre varias features.
+- Constitución 1.12.2 (parche): `check:docs` es parte de `make verify` y las NC-011.x figuran resueltas. ADR-0031 (Propuesto).
+- Integridad (007, 008, 011): recuperación solo con autoría probada; rollback por estrategia con control de conteo; nombres auxiliares por Run; estado por tabla y transiciones nuevas; `generation` por *chunk*; validación por lote; `ledger_write` y `pre_write` en el protocolo, con borrado aparte si no hay ledger.
+- Incremental, comparador y destino existente (017, 018, 019): límite superior por tipo de marca, estados de la cadena, rollback de cadena, delta a medias, `appendOnly` en orden, estimador sin historia «sin medir» y reproceso tras `TARGET_ROWS_CHANGED`.
+- Conexiones, plan, producción y CLI (001 a 006, 009, 016): identidad de origen y destino en la confirmación, ciclo del *database snapshot*, programación separada de la ocurrencia, modo de solo lectura y aprobación que un rechazo no consume.
+- Etapas y dueños (001 a 016): tareas sin dueño creadas y varias partidas por etapa; detalle en `documentation/ROADMAP.md`.
+- 6 NC nuevas (007.25, 007.26, 007.27, 008.11, 016.20 y 017.16; opción recomendada, pendientes de ratificación) y 10 tareas nuevas (001 T060, 002 T037 y T038, 003 T024 y T025, 004 T024, 006 T022, 007 T049, 008 T031 y 012 T022). Ningún archivo congelado se tocó.
+- Una auditoría independiente del diff encontró 42 observaciones, corregidas en la misma entrega.

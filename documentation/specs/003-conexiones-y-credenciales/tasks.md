@@ -6,7 +6,7 @@ description: "Lista de tareas de la feature 003 — Conexiones y credenciales"
 
 **Prerrequisitos**: features 001 y 002. **Origen**: Fase 3 de §18. Pruebas primero (deben fallar).
 **Rutas**: según §5; lo que no figura en §5 está marcado «(propuesto)».
-**Etapas** (`documentation/ROADMAP.md`): Etapa 2 para T001–T012, T014, T017, T018, T020, T021 y T023 (la prueba de reanudación de T023 se cierra en la Etapa 4); Etapa 3 para T013 y T022 (TS y Go; la parte Java de T022, en la Etapa 8); Etapa 4 para T015, T016 y T019.
+**Etapas** (`documentation/ROADMAP.md`): Etapa 2 para T001–T012, T014, T017, T018, T020, T021, T023, T024 y T025 (la prueba de reanudación de T023 se cierra en la Etapa 4); Etapa 3 para T013 y T022 (TS y Go; la parte Java de T022, en la Etapa 8); Etapa 4 para T015, T016 y T019.
 
 ## Fase 1: Preparación
 - [ ] T001 [P] NC-003.1 a NC-003.5 (resueltas): ya incorporadas en `spec.md`; sin trabajo propio. Se prueban en T015 (NC-003.1), 011 T030 (NC-003.2, autenticación integrada), T006 (NC-003.3, credenciales solo en memoria), T010 (NC-003.4, entornos) y T023 (NC-003.5, rotación); se conserva el ID para trazabilidad
@@ -33,13 +33,13 @@ description: "Lista de tareas de la feature 003 — Conexiones y credenciales"
 
 ## Fase 4: Historia 2 — Vault (P1)
 - [ ] T011 [P] [US2] Tests del `ShellKeystoreVault` (con un doble del canal shell⇄core que entrega la clave del almacén del SO, 012 FR-007) y del `MasterPasswordVault` (scrypt N=2^17, `maxmem` 256 MB; deriva `core`, NC-003.6; ver §28.3 #30)
-- [ ] T012 [US2] Implementar vaults, detección de `basic_text`, bloqueo por inactividad (15 min) y auditoría de desbloqueos. La auditoría va a `security_event`, y su cadena HMAC necesita la clave de 008 T026, que va después: hasta que existan 008 T026 y 002 T013, usa un doble del registro. La integración real la cierra 002 T013
+- [ ] T012 [US2] Implementar vaults, detección de `basic_text`, bloqueo por inactividad (15 min) y auditoría de desbloqueos. La auditoría va a `security_event`, y su cadena HMAC necesita la clave de 008 T026, que va después: hasta que existan 008 T026 y 002 T037, usa un doble del registro, que 002 T037 reemplaza. Esta tarea reemplaza el doble de `SecretVault` de 001 T043 (ajustado 2026-12-29, segundo Analyze, ER-47)
 
 **Salida**: SC-003 (Linux sin keyring exige contraseña maestra); FR-001 a FR-003.
 
 ## Fase 5: Historia 3 — TLS (P1)
-- [ ] T013 [P] [US3] Tests de integración con Toxiproxy: certificado no confiable, CA propia, degradación auditada
-- [ ] T014 [US3] Implementar política TLS por perfil, badge «Conexión no segura» y `security_event`
+- [ ] T013 [P] [US3] *(Etapa 3)* Tests de integración con Toxiproxy: certificado no confiable, CA propia, degradación auditada
+- [ ] T014 [US3] *(Etapa 2)* Tests unitarios primero y después la política TLS por perfil (`verify-full` por defecto, degradación con confirmación), badge «Conexión no segura» y `security_event` con el escritor de 002 T037 (ajustado 2026-12-29, segundo Analyze, ER-42)
 
 **Salida**: SC-002 (100 % de las degradaciones TLS en `security_event` y en el reporte); FR-004 y FR-014.
 
@@ -67,7 +67,12 @@ description: "Lista de tareas de la feature 003 — Conexiones y credenciales"
 ## Brechas N2 (ANALISIS-DE-BRECHAS)
 
 - [ ] T022 [P] Confianza en el almacén del SO (FR-014) en drivers TS y en los sidecars Go y Java (en Java, la CA entra a la JVM; 014 T023); test con una CA privada instalada solo en el SO.
-- [ ] T023 [P] [US1] NC-003.5, rotación y vault bloqueado (H-17): test primero de que la credencial rotada durante un Run no se usa hasta la próxima reanudación (pausa → `ResumeRun` con la credencial nueva), de que «Restablecer vault» borra los secretos y conserva los perfiles sin contraseña, y de que un vault bloqueado al reanudar pide desbloquear y deja el Run en su estado. Depende de T012 y de 007 (reanudación).
+- [ ] T023 [P] [US1] NC-003.5, rotación y vault bloqueado (H-17): test primero de que la credencial rotada durante un Run no se usa hasta la próxima reanudación (pausa → `ResumeRun` con la credencial nueva), y de que un vault bloqueado al reanudar pide desbloquear (diálogo de T025) y deja el Run en su estado. «Restablecer vault» se prueba en T025. Depende de T012, T025 y 007 (reanudación).
+
+## Segundo Analyze (2026-12-29)
+
+- [ ] T024 [P] [US1] *(Etapa 2; ER-24)* Tests primero y después el campo `environment` del perfil (`development | testing | staging | production`, NC-003.4; 009 FR-001): selector en el formulario y componente de insignia con color por entorno (producción = rojo) y texto, nunca solo color, como componente agnóstico en `src/frontend/shared-ui/` con los tokens de 010. Depende de T002, T005, T010 y 010 T004 y T016. **Salida**: prueba aislada del componente (los cuatro valores y `axe-core`) y test de que el perfil guarda y relee `environment`.
+- [ ] T025 [US2] *(Etapa 2; ER-41)* Tests primero y después los canales `vault:unlock`, `vault:lock`, `vault:setMasterPassword` (§12.1) y `vault:reset` (NC-003.5) en `src/backend/main/ipc/controllers/`, el diálogo de desbloqueo en `src/frontend/features/connections/` y «Restablecer vault» (NC-003.5) con confirmación de acción destructiva (010 FR-008): borra los secretos y conserva los perfiles sin contraseña. La contraseña no se guarda ni se registra. Depende de T009, T012, 001 T031, 010 T004 y 012 T019. **Salida**: E2E de desbloquear, bloquear y restablecer, y test de canarios sin la contraseña en logs ni respuestas.
 
 ## Dependencias
-Fase 1 → 2 → US1 → (US2, US3 en paralelo) → US4 → US5 → US6. US4 (Etapa 4) requiere el plan y `ConfirmPlan` de la feature 006 (T013).
+Fase 1 → 2 → US1 → (US2, US3 en paralelo) → US4 → US5 → US6. US4 (Etapa 4) requiere el plan y `ConfirmPlan` de la feature 006 (T013). T024 va después de T010; T025 después de T012, y T023 después de T025.

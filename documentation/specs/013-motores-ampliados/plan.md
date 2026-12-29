@@ -21,7 +21,7 @@ engine ─┬─ drivers TS en proceso (motores modernos con driver Node maduro)
 ```
 
 ## Verificación de la constitución
-Se verifica contra la versión 1.12.1, Arts. I a XX (ajustado 2026-12-28, Analyze, AN-41).
+Se verifica contra la versión 1.12.2, Arts. I a XX (ajustado 2026-12-29, segundo Analyze).
 
 | Artículo | Estado | Nota |
 |---|---|---|

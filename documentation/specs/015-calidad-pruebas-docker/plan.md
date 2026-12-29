@@ -151,7 +151,7 @@ Arts. I a XX (ajustado 2026-12-28, Analyze, AN-41).
 | IX (documentación por función) | Ajustado: comentarios en español de Argentina (reemplaza NC-011.2) |
 | VIII (pruebas primero) | Reforzado por XIV |
 
-Versión de la constitución verificada: **1.12.1** (`documentation/adr/0030-correcciones-analyze-speckit.md`, `documentation/adr/0016-enmiendas-constitucion-1-6.md`, `documentation/adr/0017-patrones-de-diseno.md`, `documentation/adr/0018-metodologia-sdd-y-odd.md`, `documentation/adr/0023-modulos-genericos-backend.md`, `documentation/adr/0028-equipo-orquestador-y-expertos.md` y `documentation/adr/0029-eficiencia-algoritmica.md`).
+Versión de la constitución verificada: **1.12.2** (`documentation/adr/0031-correcciones-segundo-analyze.md`, `documentation/adr/0030-correcciones-analyze-speckit.md`, `documentation/adr/0016-enmiendas-constitucion-1-6.md`, `documentation/adr/0017-patrones-de-diseno.md`, `documentation/adr/0018-metodologia-sdd-y-odd.md`, `documentation/adr/0023-modulos-genericos-backend.md`, `documentation/adr/0028-equipo-orquestador-y-expertos.md` y `documentation/adr/0029-eficiencia-algoritmica.md`).
 
 ## Riesgos
 - **R-1**: Pruebas en el perfil endurecido son más lentas: paralelizar por motor y cachear imágenes.

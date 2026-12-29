@@ -37,13 +37,13 @@ Resuelve lo que hoy es incierto antes de escribir código de producto.
 Features **001** (plataforma), **012** (shell Tauri y sidecars Node), **015** (calidad y Docker) y la base de la **010** (sistema de diseño). Orden interno:
 
 1. 001 Fase 1 (T001–T009).
-2. 015 T006, la parte TS de T008, T033a y T036a (a) y (b): los controles van antes de cualquier código TS de producto.
+2. 015 T006, la parte TS de T008, 011 T010 (con 015 T008), T033a y T036a (a) y (b): los controles van antes de cualquier código TS de producto.
 3. 010 T002 y T004, y 001 Fase 2 (T010–T015 y T059, el `OperationAuthorizer`). 015 T035, la corrida de prueba del equipo, va con la primera tarea de código de producto.
-4. 001 T029 y T031 (`ipc.ts`).
-5. 015 T033d y T036d, antes del primer código Rust; después 012 Fase 1 y la parte Rust de 011 T010–T013 y T032. Los E2E de 012 FR-004 se cierran con 001 T028 y T030, no en la salida de la Fase 1.
+4. 001 T029 y T031 (`ipc.ts`), y 001 T024 y T025 (a) (`protocol.ts`, que 012 T003 extiende).
+5. 015 T033d y T036d, antes del primer código Rust; después 012 Fase 1 (que crea los puntos de entrada de `core` y `engine`), 011 T011 y la parte Rust de 011 T012 y T013, y T032. Los E2E de 012 FR-004 se cierran con 001 T028 y T030, no en la salida de la Fase 1.
 6. Resto de la 015, con T034 (`tla-ts` y `src/backend/tla-tsTest/`, FR-043) y 012 T018a (modelo del ciclo de vida de procesos).
 7. Resto de 010 Fases 1–2 (T001, T003, T005), con T016 y T019 (organismo `dbm-tabs`): de ellas dependen las tareas de UI de 002, 003, 006, 007 y 009.
-8. 001 Fases 3 a 9 y T053, 012 Fases 2–3 y 012 T021 (updater con clave de prueba, antes de 001 T044; la clave real la custodia una persona).
+8. 001 Fases 3 a 9, T053, T054 (`tests/golden/`) y T060, 012 Fases 2–3, 012 T021 (updater con clave de prueba, antes de 001 T044; la clave real la custodia una persona) y 012 T022 (aviso por WebView viejo o pantalla en blanco).
 
 De 015 T033 la Etapa 1 exige solo **T033a** y **T033d**; **T033b** (Go) se cumple en la Etapa 3 y **T033c** (Java) con 014 T004 (Etapa 8). De 015 T036 van **T036a**, sin la prueba de heap, y **T036d**. `theme.ts` lo crean 001 T014 y 010 T004: **010 T004 es su dueña**; 001 T014 solo agrega layout base, textos y el manejador de errores, y consume ese tema. Los demás modelos `tla-ts` se entregan en la etapa de su feature: 007 T040 (Etapa 4), 009 T025 (Etapa 5), 016 T074 y 017 T042 (Etapa 12). De la 012, T017, T018b, T019 y T020 van en la Etapa 2.
 
@@ -51,45 +51,47 @@ De 015 T033 la Etapa 1 exige solo **T033a** y **T033d**; **T033b** (Go) se cumpl
 
 ## Etapa 2: trazabilidad y conexiones
 
-- **002** (TraceStore, reportes, PDF en Rust), salvo T036 (Etapa 4) y T035 (Etapa 10). T030 entrega solo los canales.
-- **003** T001–T012, T014, T017, T018, T020, T021 y T023 (bóveda, perfiles, CA corporativas del SO). T023 se escribe acá, pero su prueba de reanudación se cierra en la Etapa 4. T010 usa el tipo `ConnectionForm` (esa parte de 004 T001 se adelanta) y un manifiesto falso de prueba. El proxy corporativo no es parte de la 003: lo cubre 012 FR-017 (updater), en la Etapa 1.
+- **002** (TraceStore, reportes, PDF en Rust), salvo T036 (Etapa 4) y T035 (Etapa 10). T030 entrega solo los canales. Incluye T037 (`security_event` encadenado y acciones auditadas; reemplaza el doble de 001 T059) y T038 («reporte no generado» y regenerar).
+- **003** T001–T012, T014, T017, T018, T020, T021, T023, T024 (entorno del perfil) y T025 (desbloqueo y restablecimiento del vault) (bóveda, perfiles, CA corporativas del SO). T014 trae los tests unitarios de la política TLS; los de Toxiproxy son T013 (Etapa 3). T012 reemplaza el doble de `SecretVault` de 001 T043. T023 se escribe acá, pero su prueba de reanudación se cierra en la Etapa 4. T010 usa el tipo `ConnectionForm` (esa parte de 004 T001 se adelanta) y un manifiesto falso de prueba. El proxy corporativo no es parte de la 003: lo cubre 012 FR-017 (updater), en la Etapa 1.
 - **012** T017 (límites de secretos del shell, NC-012.9), T018b (entrega única de la clave maestra; depende de T017 y T019), T019 (*crate* del almacén de claves) y T020 (*crate* PDF y `--render-pdf`, con 002 T023).
-- **008** T026 (claves HMAC, NC-008.6), adelantada: va después de 003 T012, y de ella dependen 002 T013, T025 y T034.
+- **008** T026 (claves HMAC, NC-008.6), adelantada: va después de 003 T012, y de ella dependen 002 T013, T025, T034 y T037.
 
 **Salida**: un Run vacío deja traza completa con la cadena HMAC firmada con la clave **por instalación** (NC-008.6); el PDF se genera desde el proceso hijo; las credenciales viven en el almacén del SO con contraseña maestra de respaldo; pruebas de canarios sin fugas.
 
 ## Etapa 3: plugins y sidecar Go
 
-- **004** (contrato `DialectPlugin`, mapeo de tipos), con T022 (puertos del plano de control) y T023 (réplica PostgreSQL). El plugin SQL Server (T013) y la parte SQL Server de T022 van en la Etapa 4.
-- **011** (protocolo Protobuf, sidecar `dbm-driver-go`, documentación por función). Las tareas de SQL Server T014–T017 y T030 van en la Etapa 4; la parte Rust de T010–T013 y T032 ya se hizo en la Etapa 1.
-- **003** T013 (TLS) y T022 (confianza en el almacén del SO, TS y Go).
-- **008** T002, T004, T006, T023, T025 y T030 (codificación canónica; el tag sale del plan, NC-008.10), junto con 001 T054 (`tests/golden/`) y 011 T025–T026.
+- **004** (contrato `DialectPlugin`, mapeo de tipos), con T022 (puertos del plano de control), T023 (réplica PostgreSQL) y T024 (a) en PostgreSQL, MySQL/MariaDB, SQLite y Oracle. El plugin SQL Server (T013) y la parte SQL Server de T022 y T024 (a) van en la Etapa 4; T016 (MongoDB), en la 10. T015 entrega acá solo *contract tests* e ida y vuelta de tipos (004 SC-003).
+- **011** (protocolo Protobuf, sidecar `dbm-driver-go`, documentación por función). Las tareas de SQL Server T014–T017 y T030 van en la Etapa 4; T034 y T035, en la 4; T020, en la 10; la parte Java de T018, en la 8. T010, T011 y la parte Rust de T012, T013 y T032 ya se hicieron en la Etapa 1. T033 queda en verde contra un sidecar de prueba (doble); contra TS y Go, en la Etapa 4.
+- **003** T013 (TLS con Toxiproxy) y T022 (confianza en el almacén del SO, TS y Go).
+- **008** T002, T004, T006, T023, T025 y T030 (codificación canónica; el tag sale del plan, NC-008.10), con 011 T025–T026 y los vectores en `tests/golden/` (001 T054, Etapa 1).
 
 **Salida**: PostgreSQL, MySQL/MariaDB, SQLite y Oracle 12.1+ (TS) pasan la suite de conformidad; el sidecar Go levanta, responde al protocolo y muere al cerrarse `stdin`; codificación canónica idéntica en TS y Go contra `tests/golden/`.
 
 ## Etapa 4: SQL Server completo y motor de migración
 
-- **005** completa, con T017 (huella SHA-256 del certificado, NC-005.2), más 004 T013 y la parte SQL Server de 004 T022.
-- **011** T014–T017, T030, T036 (instancia dedicada con `GODEBUG` para TLS heredado, NC-005.5), T037 (huella en Go) y T038 (`CopyChunk` en Go).
-- **006** completa, con T020 (casos de uso de planificación) y T021 (borradores), salvo T019 (Etapa 12).
-- **007**, con T042 (orquestador de fases), T043 (`create`, `drop_and_create`, `truncate_and_load`), T045 (elección del bombeo directo), T046 (`documentation/CONTINGENCY.md`) y T047 (recuperación y rollback en tablas que el Run no creó, NC-007.20). Van en otra etapa T021, T022, T030, T033, T037, T044 y T048 (Etapa 5), T031, T032 y parte de T036 (Etapa 10) y T041 con la parte `existing` de T038 y T039 (Etapa 12). En esta etapa la puerta de `staging_swap` usa el conteo (NC-007.21).
+- **005**, con T017 (huella SHA-256 del certificado, NC-005.2) y T015 (a) (conexión, introspección, DDL, tipos y conteo; T015 (b), en la 5), más 004 T013 y la parte SQL Server de 004 T022 y T024 (a).
+- **011** T014–T017, T030, T034, T035, T036 (instancia dedicada con `GODEBUG` para TLS heredado, NC-005.5), T037 (huella en Go) y T038 (`CopyChunk` en Go).
+- **006** completa, con T020 (casos de uso de planificación), T021 (borradores) y T022 (catálogo de ajustes y `AppSettings`), salvo T019 (Etapa 12).
+- **007**, con T042 (orquestador de fases), T043 (`create`, `drop_and_create`, `truncate_and_load`), T045 (elección del bombeo directo), T046 (`documentation/CONTINGENCY.md`), T047 (recuperación y rollback en tablas que el Run no creó, NC-007.20), T049 (casos de uso y canales `run:*`) y las partes de Etapa 4 de T030 (Strategy `ledger`), T033, T036, T037 y T048 (`generation`). Van en otra etapa T021, T022, T044 y las partes de Etapa 5 de T030, T033, T036, T037 y T048; T031, T032 y parte de T036 (Etapa 10); y T041 con la parte `existing` de T038 y T039 (Etapa 12). En esta etapa la puerta de `staging_swap` usa el conteo (NC-007.21).
 - **003** T015, T016 y T019 (confirmación segura y origen solo lectura).
 - **002** T036 (estado `partial` y limpieza del ledger).
 
-**Salida**: SQL Server 2008 a 2025 con autenticación SQL, Windows (SSPI) y Kerberos/NTLM; migración de punta a punta entre todos los motores de la Etapa 3 más SQL Server, con *staging-swap*, reanudación y la máquina de estados completa.
+**Salida**: SQL Server 2008 a 2025 con autenticación SQL, Windows (SSPI) y Kerberos/NTLM; migración de punta a punta entre todos los motores de la Etapa 3 más SQL Server, con *staging-swap*, reanudación y la máquina de estados completa; los conteos coinciden en todos esos pares (004 SC-003, parte de conteo).
 
 ## Etapa 5: integridad y producción segura
 
-- **008** (integridad de datos, digests L1/L2): lo que no se hizo en las Etapas 2 y 3, salvo T027 (Etapa 12). Incluye T028 (`revalidate`) y T029 (cubos con tope, NC-008.9).
-- **007** T021 y T022 (rollback y backup verificado por digest), T030, T033, T037, T044 (casos de uso de Resultados) y T048 (puerta del `cutover` con L1/L2, NC-007.21, más NC-007.22 y NC-007.23).
-- **010**: el catálogo y el servicio de T018 (sin la pantalla de ayuda), antes de 009 T011.
+- **008** (integridad de datos, digests L1/L2): lo que no se hizo en las Etapas 2 y 3, salvo T027 (Etapa 12). Incluye T028 (`revalidate`), T029 (cubos con tope, NC-008.9) y T031 (validación por lote de tablas preexistentes, NC-008.11).
+- **007** T021 y T022 (rollback por estrategia, NC-007.25, y backup verificado por digest), T044 (casos de uso de Resultados) y las partes de Etapa 5 de T030 (evidencia por conteo y digest, depende de 008 T010), T033, T036, T037 y T048 (puerta del `cutover` con L1/L2, NC-007.21, más NC-007.22 y la re-migración única).
+- **004** T024 (b) (`BackupProvider` en todos los motores núcleo).
+- **005** T015 (b) (L0 a L7 y aprobación de cada fila) y T009 (b) (*snapshot* ante `rolled_back` y `rerunFailedTables`, con 007 T022 y T044).
+- **010**: el catálogo y el servicio de T018 (sin la pantalla de ayuda), con las pruebas de unidad de T017 (a), antes de 009 T011.
 - **009** (producción segura: bloqueo del destino, backup, parada de emergencia, ventanas de mantenimiento, runbook de corte).
 
-**Salida**: verificación de integridad en todos los pares de motores; las pruebas de `test-hardened` cubren cortes, caídas de red y `commit_uncertain`.
+**Salida**: verificación de integridad en todos los pares de motores (L1 y L2 sin diferencias: cierra 004 SC-003); las pruebas de `test-hardened` cubren cortes, caídas de red y `commit_uncertain`.
 
 ## Etapa 6: experiencia de usuario
 
-Feature **010** (UI en `es-AR`, accesibilidad, ECharts, Material Symbols), lo que no se hizo en las Etapas 1 y 5: Fases 3–7, pulido y brechas N2 (T006–T015, T017 y la pantalla de ayuda de T018).
+Feature **010** (UI en `es-AR`, accesibilidad, ECharts, Material Symbols), lo que no se hizo en las Etapas 1 y 5: Fases 3–7, pulido y brechas N2 (T006–T015, los E2E de T017 (b) y la pantalla de ayuda de T018).
 
 **Salida**: flujo completo desde la UI con pruebas E2E en Windows y Linux; auditoría de accesibilidad sin fallos bloqueantes. **Hito v1.0** (motores núcleo: PostgreSQL, MySQL/MariaDB, SQL Server todas las versiones, Oracle 12.1+, SQLite).
 
@@ -105,7 +107,7 @@ Feature **013**, bloque nube (NC-013.7; T003–T005): variantes administradas de
 
 ## Etapa 8: sidecar Java y motores empresariales
 
-Feature **014** salvo Teradata (T011, Etapa 9) y Access y Excel (T013 y T014, Etapa 10): `dbm-driver-jvm`, cargadores aislados, runtime `jlink`, empaquetado y drivers de Db2 (T008), Informix (T009), SAP ASE (T010) y Oracle anterior a 12.1 (T012, `ojdbc8`). Informix usa Informix JDBC con un plugin `informix` propio. De la 013: **Db2/Informix** (JCC e Informix JDBC), **SAP ASE** (jConnect aportado por el usuario), **Oracle anterior a 12.1** y el perfil de servicio `aws-rds-db2` (013 T003). Suma **014 T023** (`Probe`, túnel SSH y CA del almacén del SO en el sidecar Java; tercera auditoría, H-15), **014 T024** (`CopyChunk` en Java) y la parte Java de **003 T022**.
+Feature **014** salvo Teradata (T011, Etapa 9) y Access y Excel (T013 y T014, Etapa 10): `dbm-driver-jvm`, cargadores aislados, runtime `jlink`, empaquetado y drivers de Db2 (T008), Informix (T009), SAP ASE (T010) y Oracle anterior a 12.1 (T012, `ojdbc8`). Informix usa Informix JDBC con un plugin `informix` propio. De la 013: **Db2/Informix** (JCC e Informix JDBC), **SAP ASE** (jConnect aportado por el usuario), **Oracle anterior a 12.1** y el perfil de servicio `aws-rds-db2` (013 T003). Suma **014 T023** (`Probe`, túnel SSH y CA del almacén del SO en el sidecar Java; tercera auditoría, H-15), **014 T024** (`CopyChunk` en Java), la parte Java de **003 T022** y la de **011 T018** (Oracle anterior a 12.1).
 
 **Dependencia**: necesita el Load Governor de la 007 (el tope de heap de la JVM se ata a él, 014 T016), así que arranca cuando cierra la Etapa 4, no antes.
 
@@ -119,7 +121,7 @@ De la 013 (T009–T011): **Firebird** y **SAP HANA** (`go-hdb`) en el sidecar Go
 
 ## Etapa 10: formatos de escritorio y MongoDB
 
-De la 013 (T012–T015): **Access** (UCanAccess/Jackcess, origen y destino; 014 T013), **Excel** (Apache POI; 014 T014), **dBase/FoxPro** (`.dbf` con memo y página de códigos; lenguaje según los gates de 011) y **MongoDB** (NC-004.6), que es **obligatorio**: el usuario decidió el sistema completo, sin MVP; lo cubren las tareas MongoDB de 013. Además, **007 T031 y T032** (MongoDB y dBase), la parte de Excel, MongoDB y dBase de **007 T036** y 002 T035 (TraceStore externo, NC-002.10), que necesita el `DdlDialect` de los plugins.
+De la 013 (T012–T015): **Access** (UCanAccess/Jackcess, origen y destino; 014 T013), **Excel** (Apache POI; 014 T014), **dBase/FoxPro** (`.dbf` con memo y página de códigos; lenguaje según los gates de 011) y **MongoDB** (NC-004.6), que es **obligatorio**: el usuario decidió el sistema completo, sin MVP; lo cubren las tareas MongoDB de 013, con **004 T016** (dialecto y mapeo) y **011 T020** (ADR del driver legacy). Además, **007 T031 y T032** (MongoDB y dBase), la parte de Excel, MongoDB y dBase de **007 T036** y 002 T035 (TraceStore externo, NC-002.10), que necesita el `DdlDialect` de los plugins.
 
 **Salida**: migración de archivos a cualquier base y de vuelta donde el formato lo permita; MongoDB con su mapeo documental; el TraceStore externo pasa su suite. **Hito v2.2: sistema completo.**
 

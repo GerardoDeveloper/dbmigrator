@@ -29,7 +29,7 @@ Como DBA quiero que, al marcar un perfil como `production`, se apliquen valores 
 Como DBA quiero programar ventanas permitidas por día y hora con zona horaria IANA, para que la migración solo corra en horarios acordados.
 
 **Escenarios de aceptación**:
-1. **Dado** una ventana configurada, **cuando** se cierra, **entonces** el Run se pausa con checkpoint y se reanuda automáticamente al abrirse la siguiente (la app debe estar abierta o minimizada; si estaba cerrada, reanuda al abrirla dentro de una ventana). Al arrancar, un `paused` con checkpoint válido y todos los lotes en estado final sigue en `paused`; con algún lote sin estado final pasa a `commit_uncertain` y con checkpoint inválido a `recovery_required` (007 NC-007.22) (ajustado 2026-12-28, Analyze, AN-10). La reanudación automática **solo** aplica a un Run en `paused`; nunca a uno en `commit_uncertain`, `recovery_required` o `manual_intervention_required` (NC-009.7).
+1. **Dado** una ventana configurada, **cuando** se cierra, **entonces** el Run se pausa con checkpoint y se reanuda automáticamente al abrirse la siguiente (si se pausó durante la validación, vuelve por `paused → running` y enseguida a `validating`, 007 NC-007.1; la app debe estar abierta o minimizada; si estaba cerrada, reanuda al abrirla dentro de una ventana). Al arrancar, un `paused` con checkpoint válido y todos los lotes en estado final sigue en `paused`; con algún lote sin estado final pasa a `commit_uncertain` y con checkpoint inválido a `recovery_required` (007 NC-007.22) (ajustado 2026-12-28, Analyze, AN-10). La reanudación automática **solo** aplica a un Run en `paused`; nunca a uno en `commit_uncertain`, `recovery_required` o `manual_intervention_required` (NC-009.7).
 2. **Dado** una ventana con `end < start`, **cuando** se evalúa, **entonces** se interpreta como que cruza la medianoche, y los cambios de horario se resuelven con la zona IANA.
 3. **Dado** `timezone` inválida o `start = end`, **cuando** se valida el plan, **entonces** se rechaza.
 
@@ -58,6 +58,7 @@ Los modos son los de §22.4 / §11.6: `global_snapshot`, `flashback_scn` (Oracle
 2. **Dado** `global_snapshot` con origen `production` que no es réplica, **cuando** reviso, **entonces** se advierte el costo de una transacción larga.
 3. **Dado** `frozen_source` con origen o destino `production`, **cuando** reviso, **entonces** debo confirmar que el origen está congelado.
 4. **Dado** `per_chunk`, **cuando** termina el Run, **entonces** el reporte de deriva (L7) informa los cambios ocurridos.
+5. **Dado** `database_snapshot`, **cuando** el Run está en `paused`, `commit_uncertain`, `recovery_required` o `manual_intervention_required`, **entonces** el *snapshot* se conserva y la reanudación lo reutiliza. Se borra cuando el Run llega a `completed`, `completed_with_warnings`, `failed`, `cancelled` o `rolled_back`, así que reanudar desde `failed` o `cancelled` (o correr `rerunFailedTables`) cae en «ya no existe»; si no hay credencial en ese momento, queda como limpieza pendiente visible y se hace al volver a desbloquear. Tras una caída **no** se borra. Si al reanudar ya no existe, el Run no sigue solo: la persona acepta de forma explícita continuar con consistencia por tabla (queda en la traza y en el reporte) o cancela (005 T009) (ajustado 2026-12-29, segundo Analyze, ER-46).
 
 ---
 
@@ -86,7 +87,7 @@ Como responsable del cambio quiero una checklist de producción registrada y una
 - **FR-004**: El origen productivo DEBE leerse en sesión de solo lectura, sin DDL ni locks explícitos, con `lock_timeout` corto, prioridad baja donde exista, solo parámetros de sesión, chunks indexados verificados con `EXPLAIN`, y cierre ordenado de conexiones con verificación de que no quedan sesiones abiertas. [§22.3]
 - **FR-005**: El sistema DEBE recomendar y destacar la lectura desde réplica cuando esté disponible, con control de lag. [§22.3]
 - **FR-006**: Los modos de consistencia DEBEN ser los de §22.4 y validarse con las reglas cruzadas de §11.6. [§22.4, §11.6]
-- **FR-007**: El destino productivo DEBE informar triggers, crecimiento esperado de logs/WAL y sugerir backups de log; `staging_swap` carga en `_dbm_stage_<tabla>` y conserva la anterior como `_dbm_old_<tabla>`. [§22.5]
+- **FR-007**: El destino productivo DEBE informar triggers, crecimiento esperado de logs/WAL y sugerir backups de log; `staging_swap` carga en `_dbm_stage_<tabla>_<sufijo>` y conserva la anterior como `_dbm_old_<tabla>_<sufijo>` (007 NC-007.26). [§22.5] (ajustado 2026-12-29, segundo Analyze, ER-15)
 - **FR-008**: Las ventanas de mantenimiento DEBEN seguir §22.6 y el esquema `maintenanceWindows` de §11.6. [§22.6, §11.6]
 - **FR-009**: La parada de emergencia DEBE cumplir §22.6 y §27.7 (un clic, sin frase tipada) y el presupuesto de tiempo de NC-009.6 (10 s en total; espera de `COMMIT` ≤ `EMERGENCY_COMMIT_WAIT_MS`). [§22.6, §27.7]
 - **FR-010**: La checklist de producción y el dry-run con `EXPLAIN` DEBEN seguir §22.6 y §9.2. [§22.6, §9.2]

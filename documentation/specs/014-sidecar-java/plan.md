@@ -23,7 +23,7 @@ engine (Node) ─┬─ drivers TS en proceso
 El sidecar Java corre en el **module path** (imagen `jlink` modular, no en el classpath). Los módulos de `lib/<módulo>/` van como **módulos con nombre** (con `module-info.java`), de modo que `module-info.java` se aplica en ejecución y no solo al compilar: un módulo no puede leer paquetes que no exporta el otro. **Solo los JAR de los drivers JDBC** van en cargadores propios, uno por jar, como **módulos sin nombre** (L-006: un cargador por jar con vida de proceso). Así se combinan el aislamiento de versiones de `ojdbc` y el control de módulos de la app.
 
 ## Verificación de la constitución
-Se verifica contra la versión 1.12.1, Arts. I a XX (ajustado 2026-12-28, Analyze, AN-41).
+Se verifica contra la versión 1.12.2, Arts. I a XX (ajustado 2026-12-29, segundo Analyze).
 
 | Artículo | Estado | Nota |
 |---|---|---|

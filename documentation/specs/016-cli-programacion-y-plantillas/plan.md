@@ -16,7 +16,7 @@ La regla de fondo: la CLI y el programador son **otra puerta** a los mismos caso
 | Pieza | Capa y carpeta | Lenguaje |
 |---|---|---|
 | `dbmigrator-cli` (parseo, terminal sin eco, `--password-fd`, códigos de salida, señales, bloqueo de instancia) | crate nuevo del *workspace* de `src/backend/shell/` | Rust |
-| Almacén de claves, lanzar y supervisar `core`, manifiesto de integridad | *crates* propios de la app en `src/backend/shell/app-crates/<crate>/` (se extraen si hoy están dentro del binario de la app; ver spike S1). `shell/crates/` queda para módulos genéricos (Art. II 1.10.1) | Rust |
+| Almacén de claves, lanzar y supervisar `core`, manifiesto de integridad, `--render-pdf` | *crates* propios de la app en `src/backend/shell/app-crates/<crate>/` (se extraen si hoy están dentro del binario de la app; ver spike S1). `shell/crates/` queda para módulos genéricos (Art. II 1.10.1) | Rust |
 | Pedido al SO de no suspender el equipo | `src/backend/shell/` | Rust |
 | Aprobación (crear, firmar, validar, consumir) | `src/backend/application/` + `domain/` | TS |
 | Programación (estado, tolerancia, revalidación) y mapeo de estado a código de salida | `src/backend/application/` + `domain/` | TS |
@@ -27,7 +27,10 @@ La regla de fondo: la CLI y el programador son **otra puerta** a los mismos caso
 
 - **Puertos nuevos** (`application/ports`, propuestos): `Clock` (reloj inyectable, para pruebas), `ApprovalSigner` (firma y verificación HMAC con una clave del vault), `ApprovalStore` (consumo atómico), `ScheduleStore`, `TemplateRepository`, `InstanceLock`, `SleepInhibitor` (implementado por el shell).
 - **Canales IPC nuevos** (propuestos, validados con Zod en cada handler como los de 006/007): `approval:create`, `approval:verify`, `schedule:create`, `schedule:list`, `schedule:cancel`, `schedule:export-os` (devuelve texto, no registra), `template:export`, `template:import`, `template:instantiate`, `template:list`, `template:delete`. La CLI usa el mismo protocolo de `core`: no hay un protocolo paralelo.
-- **Estados nuevos** en 007: `scheduled`, `missed` y `SCHEDULE_INVALIDATED` (los tres son estados, FR-017; `cancelled` ya existe). La cruz con 007 es una nota, no una reescritura.
+- **Estados nuevos** en 007: `scheduled`, `missed` y `SCHEDULE_INVALIDATED` (los tres son estados, FR-017; `cancelled` ya existe). `preflight → SCHEDULE_INVALIDATED` vale solo para Runs programados. La cruz con 007 es una nota, no una reescritura.
+- **Programación y ocurrencia** (NC-016.20): la programación es `active | cancelled | invalidated | finished` y cada ocurrencia es un Run nuevo. `missed` no frena la serie; `SCHEDULE_INVALIDATED` sí. `run cancel` cancela solo esa ocurrencia; una `once` cuya ocurrencia se cancela pasa a `cancelled`.
+- **Modo lectura de `core`** (NC-016.20): `run status` y `schedule list` no migran, no reconcilian, no limpian huérfanos ni toman el bloqueo.
+- **PDF sin la app**: la CLI incluye el modo `--render-pdf` con los *crates* de 012 T020.
 - **Integraciones movidas a esta feature** (NC-016.15): `compare` y `estimate` de 018 y los pares de 019 en plantillas y CLI (T065 a T069). Orden de la Etapa 12: 018 → 019 → 016 → 017.
 - **Reutiliza**: preflight y `previewHash` (006/007), huella de esquema (007 FR-015), bloqueo del destino (007 FR-014), ventanas (009 FR-008), checklist (009 FR-010), confirmación tipada (NC-003.1), traza con HMAC (002), exportación de perfiles sin secretos (003 FR-012), ledger de lotes (NC-007.12).
 
@@ -58,9 +61,10 @@ Estados de un Run programado (State; ver «Verificación de la constitución»):
 
 ```
 confirmed → scheduled → preflight → …(007)
+              │            └→ SCHEDULE_INVALIDATED (solo Runs programados)
               │  ├→ cancelled   (la persona lo cancela)
               │  ├→ missed      (pasó la tolerancia)
-              │  └→ SCHEDULE_INVALIDATED (estado: cambió previewHash, esquema o aprobación)
+              │  └→ SCHEDULE_INVALIDATED (estado: cambió previewHash, esquema, identidad, huella del destino o aprobación)
 ```
 
 Ninguna de estas reanudaciones ni la programación toca un Run en `commit_uncertain`, `recovery_required` o `manual_intervention_required` (NC-016.14).
@@ -69,12 +73,13 @@ Flujo de la aprobación desatendida:
 
 ```
 Revisión → checklist 009 → confirmación tipada → approval create → archivo firmado
-CLI/Programador: run start --approval → core valida (firma, validez, perfil, previewHash)
-                 → consume (atómico, con runId) → preflight → Run
+CLI/Programador: run start --approval → core valida (firma, validez, perfil, identidad, previewHash)
+                 → preflight (solo lee; huella del destino) → bloqueo del destino
+                 → consume (atómico, con runId) → primera escritura de datos o DDL
 ```
 
 ## Verificación de la constitución
-Versión de referencia: constitución **1.12.1**, Arts. I a XX (ajustado 2026-12-28, Analyze, AN-41).
+Versión de referencia: constitución **1.12.2**, Arts. I a XX (ajustado 2026-12-29, segundo Analyze).
 
 | Artículo | Estado | Nota |
 |---|---|---|

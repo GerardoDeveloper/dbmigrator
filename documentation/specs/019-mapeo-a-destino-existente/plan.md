@@ -56,7 +56,7 @@ flowchart TD
 ```
 
 ## Verificación de la constitución
-Versión de referencia: constitución **1.12.1** (Arts. I a XX). Se detallan los Arts. II (módulos genéricos en `lib`), XIII (eficiencia), XVIII (patrones) y XX (equipo).
+Versión de referencia: constitución **1.12.2** (Arts. I a XX). Se detallan los Arts. II (módulos genéricos en `lib`), XIII (eficiencia), XVIII (patrones) y XX (equipo).
 
 | Artículo / regla | Estado | Nota |
 |---|---|---|

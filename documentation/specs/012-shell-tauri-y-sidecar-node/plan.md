@@ -56,8 +56,8 @@ Qué hace cada lenguaje y por qué: `documentation/specs/011-drivers-nativos-go-
 **Plataforma**: Windows 10 1809+/11 y Server 2016+ (x64), Windows 10+/11 ARM64 (Node: ARM64 es *Tier 2*) y Linux según NC-012.1 (x64, ARM64). Pruebas en Windows 10 22H2 y 11.
 **Restricciones**: Art. II (matriz), III–VI, IX (documentación en Rust también).
 
-## Verificación de la constitución (v1.12.1)
-Arts. I a XX (ajustado 2026-12-28, Analyze, AN-41).
+## Verificación de la constitución (v1.12.2)
+Arts. I a XX (ajustado 2026-12-29, segundo Analyze).
 
 | Principio | Estado | Nota |
 |---|---|---|

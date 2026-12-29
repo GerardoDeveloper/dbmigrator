@@ -12,7 +12,7 @@ Sumar cadenas de sincronización (carga base + deltas + corte) sin tocar el orig
 - **Borrados**: dependen del comparador de la feature 018 (digests por chunk y Merkle de 008). Por eso 018 se cierra antes.
 - **Lectores de log por motor**, según `documentation/specs/011-drivers-nativos-go-rust/asignacion-de-lenguajes.md`, con ADR en `documentation/adr/drivers/<motor>.md` **antes** de codificar. Hipótesis (no decisión): binlog de MySQL/MariaDB en Go (E/S de protocolo y bombeo); CT/CDC de SQL Server en el driver Go del motor; LogMiner de Oracle según el driver del motor (Node en modo Thin o Java para Oracle < 12.1). Los gates de 011 mandan.
 - **Dominio**: `SyncChain`, `DeltaRun`, `ChangePosition` en `src/backend/domain/`, sin E/S; las transiciones de la cadena se validan igual que las de 007. Los estados de cada delta son los de 007.
-- **TraceStore**: la posición y la cadena se guardan con HMAC. Solo `core` escribe en `trace.db`. Los digests esperados por chunk (`TARGET_DRIFT`), con una clave HMAC por cadena, se guardan en la App DB por un Repository y se verifican antes de aplicar (NC-017.10, NC-017.13).
+- **TraceStore**: la posición y la cadena se guardan con HMAC. Solo `core` escribe en `trace.db`. Los digests esperados por chunk (`TARGET_DRIFT`), con una clave HMAC por cadena, se guardan en la App DB por un Repository: los calcula el Run base, se actualizan al cerrar cada chunk y se verifican antes del primer efecto, una vez por delta y chunk (NC-017.10, NC-017.13).
 - **UI**: asistente de cadena (Revisión, estado, corte). Tokens e i18n, estados vacío/carga/error, confirmación tipada para el corte.
 
 ## Arquitectura
@@ -31,10 +31,43 @@ origen: SOLO LECTURA (usuario de solo lectura; sin DDL, sin triggers, sin slots)
 destino: bloqueo por delta (007 FR-014) + Load Governor (009)
 ```
 
-Flujo de la cadena: base (con posición inicial) → delta 1 → … → delta N → corte (congelar, último delta, L1/L2 completo) → `completed`.
+Flujo de la cadena: declaración (`base_loading`) → base (con posición inicial) → `active` → delta 1 → … → delta N → corte (congelar, último delta, resincronizar identity y secuencias, L1/L2 completo) → `completed`. Los límites de cada delta dependen del tipo de marca (NC-017.16). El rollback de la cadena vuelve a la carga base (007 NC-007.25).
+
+```mermaid
+stateDiagram-v2
+  [*] --> base_loading
+  base_loading --> active
+  base_loading --> blocked_uncertain
+  blocked_uncertain --> base_loading
+  blocked_uncertain --> active
+  blocked_uncertain --> paused
+  active --> blocked_uncertain
+  active --> paused
+  paused --> active
+  paused --> blocked_uncertain
+  active --> blocked_drift
+  paused --> blocked_drift
+  blocked_position_lost --> blocked_drift
+  blocked_uncertain --> blocked_drift
+  blocked_drift --> blocked_drift
+  active --> base_loading
+  active --> blocked_position_lost
+  blocked_drift --> base_loading
+  blocked_position_lost --> base_loading
+  active --> cutover
+  cutover --> active
+  cutover --> base_loading
+  cutover --> blocked_drift
+  cutover --> blocked_position_lost
+  cutover --> completed
+  cutover --> completed_with_warnings
+  cutover --> failed
+```
+
+Además, todo estado no terminal pasa a `cancelled`. Las condiciones de cada flecha están en NC-017.15. Una cadena `failed` admite rollback sin cambiar de estado (NC-017.14).
 
 ## Verificación de la constitución
-Versión de referencia: constitución **1.12.1** (Arts. I a XX). Se detallan los Arts. II (módulos genéricos en `lib`), XIII (eficiencia), XVIII (patrones) y XX (equipo).
+Versión de referencia: constitución **1.12.2** (Arts. I a XX). Se detallan los Arts. II (módulos genéricos en `lib`), XIII (eficiencia), XVIII (patrones) y XX (equipo).
 
 | Artículo | Estado | Nota |
 |---|---|---|

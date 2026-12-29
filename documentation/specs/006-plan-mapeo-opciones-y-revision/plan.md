@@ -20,7 +20,7 @@ Implementar los casos de uso de planificación de §5 (`IntrospectSchema`, `Sugg
 | VI. Intención previa | ✅ hash del plan |
 | X. Alcance exacto | ✅ NC-006.1 (modelo de filtro) y NC-006.3 (campos de opciones) resueltas en `spec.md` |
 | XI. UX segura | ✅ |
-| Constitución 1.12.1 (Arts. I a XX) | ✅ Se verifica contra la versión 1.12.1 (Analyze, AN-41) |
+| Constitución 1.12.2 (Arts. I a XX) | ✅ Se verifica contra la versión 1.12.2 (Analyze, AN-41) |
 | XIII. Eficiencia algorítmica | ✅ Sugerir el mapeo y detectar colisiones es O(n), n = columnas y nombres (`Map`/`Set`); ordenar tablas por FK es O(t + f); validar el filtro es O(n), n = nodos; `previewHash` es O(n u O(n log n) si ordena claves), n = tablas y columnas |
 | XX. Equipo (015 FR-044) | ✅ `expert-migration` (planes, validación y hash), `expert-core-ts` (IPC, ajustes, presets y borradores), `expert-frontend-angular` (pasos 2–5 y Centro de configuración) |
 | II. Capas y módulos genéricos (`lib`) | ✅ El parser y el validador genérico de expresiones (AST sin conocer motores) pueden ir en `lib/`; el filtro del plan y su vínculo con el dialecto viven en `application/use-cases/planning/` |

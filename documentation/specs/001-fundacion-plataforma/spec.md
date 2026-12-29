@@ -120,7 +120,7 @@ Como operador quiero logs JSON por proceso y por Run con redacción obligatoria 
 **Plataforma y compatibilidad**
 - **FR-001**: El sistema DEBE ser una aplicación de escritorio multiplataforma para Windows 10 (1809+), Windows 11 y Windows Server 2016/2019/2022/2025 (x64 y ARM64) y Linux con WebKitGTK 4.1: Ubuntu 22.04/24.04, Debian 12/13 y Fedora vigente (NC-012.1) (x64 y ARM64), con soporte de Wayland y X11. [§3.1–3.2]
 - **FR-002**: El sistema NO DEBE declarar soporte para Windows 7/8/8.1 ni para distribuciones con musl; solo se declara soportado lo que pasa la matriz de CI. [§3.1–3.2, §28.3 #35]
-- **FR-003**: El código DEBE cumplir las reglas multiplataforma de §3.3 (rutas con `path`, directorios de la app vía la API de rutas de Tauri, `eol=lf`, nombres de archivo sanitizados, sin *shell*, módulos nativos reconstruidos por plataforma). [§3.3]
+- **FR-003**: El código DEBE cumplir las reglas multiplataforma de §3.3 (rutas con `path`, directorios de la app vía la API de rutas de Tauri, `eol=lf`, nombres de archivo sanitizados, sin *shell*, módulos nativos reconstruidos por plataforma). El saneamiento de nombres de archivo lo implementa y prueba 001 T060. [§3.3]
 
 **Stack y versionado**
 - **FR-004**: El proyecto DEBE fijar versiones exactas (sin `^`) de Node.js, Tauri (y su CLI), la toolchain de Rust, TypeScript, Angular y dependencias, con `package-lock.json` versionado, y fijar en la Fase 0 el binario Node oficial que se empaqueta como sidecar. [§2.1, §2.3]

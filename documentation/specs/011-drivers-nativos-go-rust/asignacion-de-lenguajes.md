@@ -1,6 +1,6 @@
 # Asignación de lenguajes por fortaleza
 
-> **Estado**: decisión de diseño (2026-12-12), derivada de ADR-0002 (feature 012) y de la feature 011. Rige junto con el Art. XII de la constitución (v1.12.1). No sustituye a los ADR por motor: los complementa.
+> **Estado**: decisión de diseño (2026-12-12), derivada de ADR-0002 (feature 012) y de la feature 011. Rige junto con el Art. XII de la constitución (v1.12.2). No sustituye a los ADR por motor: los complementa.
 
 ## Principios
 

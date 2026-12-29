@@ -10,12 +10,12 @@ Etapa 4 de `documentation/ROADMAP.md`. Extender el plugin de SQL Server (dialect
 ## Contexto técnico
 
 **Driver**: `go-mssqldb` en el sidecar Go `dbm-driver-go` (NC-011.1, todas las versiones de SQL Server); la versión TDS se negocia por versión del servidor (§29.1). La mención original a `tedious` queda reemplazada (ver `.specify/memory/supersede.md`)
-**Pruebas**: integración contra imágenes/VM 2008 R2–2022; test estático de SQL permitido
+**Pruebas**: integración contra imágenes/VM 2008 a 2025; test estático de SQL permitido
 **Restricciones**: TLS relajado solo por perfil; advertencia siempre visible
 
 ## Verificación de la constitución
 
-*Verificada contra la constitución 1.12.1 (Arts. I a XX).*
+*Verificada contra la constitución 1.12.2 (Arts. I a XX).*
 
 | Principio | Estado |
 |---|---|

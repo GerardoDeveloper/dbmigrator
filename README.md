@@ -1,6 +1,6 @@
 # DBMigrator — Especificación en formato Spec-kit (SDD)
 
-Conversión de *DBMigrator — Especificación de Ejecución v5.1.0* (2.882 líneas) al formato de [github/spec-kit](https://github.com/github/spec-kit). **Todo el texto técnico original se conservó sin modificar** (archivos con encabezado «Fuente: … Texto sin modificar»); lo redactado a mano son `constitution.md`, `CLAUDE.md`, `documentation/handoff.md`, `documentation/ROADMAP.md`, `documentation/ESTADO-VIGENTE.md`, `.claude/` (agentes, comandos y permisos), `.github/` (workflows, plantilla de PR, Dependabot), `infra/` (Terraform de AWS), `scripts/` (scripts de CI) y por feature `spec.md`, `plan.md`, `quickstart.md`, `tasks.md` (y algunos `data-model.md`). Las inconsistencias del original **no se corrigieron** en el texto fuente: se marcaron como `[NEEDS CLARIFICATION: NC-x.y]` y hoy están todas resueltas (`[RESUELTO …]`, 99 en total). Los archivos redactados a mano pasaron por una revisión contra el original (ver [documentation/REVISION.md](documentation/REVISION.md)).
+Conversión de *DBMigrator — Especificación de Ejecución v5.1.0* (2.882 líneas) al formato de [github/spec-kit](https://github.com/github/spec-kit). **Todo el texto técnico original se conservó sin modificar** (archivos con encabezado «Fuente: … Texto sin modificar»); lo redactado a mano son `constitution.md`, `CLAUDE.md`, `documentation/handoff.md`, `documentation/ROADMAP.md`, `documentation/ESTADO-VIGENTE.md`, `.claude/` (agentes, comandos y permisos), `.github/` (workflows, plantilla de PR, Dependabot), `infra/` (Terraform de AWS), `scripts/` (scripts de CI) y por feature `spec.md`, `plan.md`, `quickstart.md`, `tasks.md` (y algunos `data-model.md`). Las inconsistencias del original **no se corrigieron** en el texto fuente: se marcaron como `[NEEDS CLARIFICATION: NC-x.y]` y hoy están todas resueltas (`[RESUELTO …]`); las cerradas por «opción recomendada» esperan ratificación (ver [documentation/DECISIONS.md](documentation/DECISIONS.md)). Los archivos redactados a mano pasaron por una revisión contra el original (ver [documentation/REVISION.md](documentation/REVISION.md)).
 
 ## Spec-kit (comandos /speckit-*)
 
@@ -27,6 +27,10 @@ Para reinstalar o actualizar los comandos, corré `make speckit-init`. Versiones
 | [013](documentation/specs/013-motores-ampliados/spec.md) | Motores ampliados: nube, Db2, SAP ASE, Informix, Teradata, HANA, Firebird, Access, dBase/FoxPro, Excel | **Añadida** (etapas 7 a 10 de `documentation/ROADMAP.md`; amplía §1) |
 | [014](documentation/specs/014-sidecar-java/spec.md) | Sidecar Java para drivers JDBC | **Añadida** (cambia la asignación de lenguajes y drivers de 011/013; ADR-0003) |
 | [015](documentation/specs/015-calidad-pruebas-docker/spec.md) | Calidad de código, pruebas adversariales, Docker, OWASP y documentación | **Añadida** (transversal: rige para todas las features desde la Fase 0) |
+| [016](documentation/specs/016-cli-programacion-y-plantillas/spec.md) | CLI headless, programación de corridas y plantillas de plan | **Añadida** (Etapa 12) |
+| [017](documentation/specs/017-migracion-incremental/spec.md) | Migración incremental: carga inicial, deltas y corte | **Añadida** (Etapa 12) |
+| [018](documentation/specs/018-comparador-y-estimador/spec.md) | Comparador de esquemas y datos, y estimador de tiempo y volumen | **Añadida** (Etapa 12) |
+| [019](documentation/specs/019-mapeo-a-destino-existente/spec.md) | Mapeo a un destino existente | **Añadida** (Etapa 12) |
 
 **Empezá por [`documentation/ESTADO-VIGENTE.md`](documentation/ESTADO-VIGENTE.md)** (lo que rige hoy en una página). El orden de implementación, por etapas y sin recortes de alcance, está en [`documentation/ROADMAP.md`](documentation/ROADMAP.md): todo el sistema se desarrolla completo, con todos sus motores y los cuatro lenguajes (TS, Go, Java y Rust). La 012 (Tauri) y la 015 (calidad, Docker, OWASP) arrancan en la Etapa 0; la 011 (drivers Go: SQL Server en todas sus versiones, HANA y Firebird) y la 014 (sidecar Java) entran en sus etapas; la 013 suma los motores ampliados. **Texto fuente reemplazado: ver [`.specify/memory/supersede.md`](.specify/memory/supersede.md).** CI/CD: [`documentation/ci-cd.md`](documentation/ci-cd.md).
 
@@ -34,10 +38,9 @@ Para reinstalar o actualizar los comandos, corré `make speckit-init`. Versiones
 
 El original no enumera los `AC-F<fase>-<n>`; en `tasks.md` se numeraron por orden de aparición en cada fase. Es una asignación de la conversión.
 
-## Aclaraciones pendientes consolidadas (0)
+## Aclaraciones
 
-Punto de partida de la ronda de análisis y refinamiento.
-
+No quedan marcas `[NEEDS CLARIFICATION]` abiertas. Las pendientes de ratificación están en [documentation/DECISIONS.md](documentation/DECISIONS.md).
 
 ## Mapa «sección original → archivo»
 

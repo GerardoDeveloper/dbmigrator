@@ -3,7 +3,7 @@
 **Feature**: `018-comparador-y-estimador` · **Spec**: `spec.md` · **ADR**: [ADR-0022](../../adr/0022-comparador-y-estimador.md)
 
 ## Resumen
-Dos capacidades de solo lectura que reutilizan lo que ya existe. El **comparador** es el motor de integridad de 008 (digests, Merkle, `LocateDivergentRows`) aplicado a dos bases que no pasaron por un Run. El **estimador** combina las estadísticas del motor, la parte de lectura de `plan:measureSpeed` de 007 (NC-018.12) y las ventanas de 009, y se corrige con corridas anteriores. No se agrega ningún proceso, almacén ni lenguaje nuevo.
+Dos capacidades de solo lectura que reutilizan lo que ya existe. El **comparador** es el motor de integridad de 008 (digests, Merkle, `LocateDivergentRows`) aplicado a dos bases que no pasaron por un Run. El **estimador** combina las estadísticas del motor, la parte de lectura de `plan:measureSpeed` de 007, la velocidad de escritura del historial (sin historia, «sin medir»; NC-018.12) y las ventanas de 009, y se corrige con corridas anteriores. No se agrega ningún proceso, almacén ni lenguaje nuevo.
 
 ## Contexto técnico
 - **Decisiones en TS** (`domain` y `application`): clasificación de diferencias, orquestación por niveles, cálculo del rango, fecha de fin con ventanas, calibración. Es la parte nueva.
@@ -47,7 +47,7 @@ flowchart TD
 ```
 
 ## Verificación de la constitución
-Versión de referencia: constitución **1.12.1** (Arts. I a XX). Se detallan los Arts. II (módulos genéricos en `lib`), XIII (eficiencia), XVIII (patrones) y XX (equipo).
+Versión de referencia: constitución **1.12.2** (Arts. I a XX). Se detallan los Arts. II (módulos genéricos en `lib`), XIII (eficiencia), XVIII (patrones) y XX (equipo).
 
 | Artículo / regla | Estado | Nota |
 |---|---|---|

@@ -15,7 +15,7 @@
 
 ## Fase 2: Db2, Informix y SAP ASE (v2.0, US2–US3) — Etapa 8
 - [ ] T006 ADR de driver de Db2/Informix con los gates de la 011 (hipótesis: Java JCC e Informix JDBC, feature 014).
-- [ ] T007 Plugins `db2` (LUW, z/OS, IBM i; licencia Db2 Connect, NC-013.5) e `informix`, con mapeo de tipos; plano de datos en el sidecar Java (014 T008–T009); perfil de servicio `aws-rds-db2`.
+- [ ] T007 Plugins `db2` (LUW, z/OS, IBM i; licencia Db2 Connect, NC-013.5) e `informix`, con mapeo de tipos; plano de datos en el sidecar Java (014 T008–T009); perfil de servicio `aws-rds-db2`. Depende del modelo `ServiceProfile` de T003 (ajustado 2026-12-29, segundo Analyze).
 - [ ] T008 ADR y plugin `sybase-ase` con jConnect (NC-013.1; 014 T010).
 
 **Salida**: historias 2 y 3 demostradas; SC-003 (la ausencia del *jar* del usuario o una falla de la JVM no impide usar otro motor); Db2 z/OS e IBM i probados en el runner propio (Etapa 8, hito v2.0). Oracle anterior a 12.1 lo cubre 014 T012 en esta misma etapa.

@@ -18,7 +18,7 @@ Definir el contrato `DialectPlugin` (+ manifest/capabilities), el registro de pl
 
 | Principio | Estado |
 |---|---|
-| Constitución 1.12.1 (Arts. I a XX) | ✅ Se verifica contra la versión 1.12.1 (Analyze, AN-41) |
+| Constitución 1.12.2 (Arts. I a XX) | ✅ Se verifica contra la versión 1.12.2 (Analyze, AN-41) |
 | XIII. Eficiencia algorítmica | ✅ Introspección O(n), n = tablas, columnas y claves, con consultas por conjunto y sin N+1; mapeo O(n), n = columnas; dependencias de objetos O(v + e) |
 | XX. Equipo (015 FR-044) | ✅ `expert-plugins-ts` (plugins, dialectos, tipos), `expert-core-ts` (puertos en `application` y tipos en `domain`) |
 | II. Plugins/Open-Closed y módulos genéricos (`lib`) | ✅ (NC-004.1 y NC-004.11 amplían el contrato). Un plugin puede importar `lib` (por ejemplo, para el quoting genérico o el *token bucket*), pero `lib` no conoce motores ni `DialectPlugin` |
@@ -52,9 +52,9 @@ src/backend/domain/types/                                           # tipos can�
 tests/contract/                                             # suite compartida (§5, §16.3)
 ```
 
-## Matriz puerto × motor × etapa (T022)
+## Matriz puerto × motor × etapa (T022 y T024)
 
-El número es la etapa del ROADMAP en la que la celda queda resuelta. T022 completa cada celda con «implementado» o «Null Object» y la *capability* que lo explica.
+El número es la etapa del ROADMAP en la que la celda queda resuelta. Cada celda tiene una sola etapa. T022 y T024 completan cada celda con «implementado» o «Null Object» y la *capability* que lo explica.
 
 | Puerto | PostgreSQL | MySQL/MariaDB | SQLite | Oracle 12.1+ | SQL Server |
 |---|---|---|---|---|---|
@@ -63,8 +63,13 @@ El número es la etapa del ROADMAP en la que la celda queda resuelta. T022 compl
 | `RowCounter` | 3 | 3 | 3 | 3 | 4 (driver Go) |
 | `QueryPlanInspector` | 3 | 3 | 3 | 3 | 4 |
 | `LoadProbe` | 3 | 3 | 3 | 3 | 4 |
+| `AtomicRenamer` (T024 a) | 3 | 3 | 3 | 3 | 4 (SQL de 005 T013) |
+| `StagingMerger` (T024 a) | 3 | 3 | 3 | 3 | 4 (SQL de 005 T013, driver Go) |
+| `ProgrammableObjects` (T024 a) | 3 | 3 | 3 | 3 | 4 |
+| `SnapshotManager` (T024 a) | 3 | 3 | 3 | 3 | 4 (005 T009, driver Go) |
+| `BackupProvider` (T024 b) | 5 | 5 | 5 | 5 | 5 |
 
-El preflight de réplica de PostgreSQL (NC-004.7) es T023, Etapa 3.
+El preflight de réplica de PostgreSQL (NC-004.7) es T023, Etapa 3. El puerto genérico de preflight lo define T001.
 
 ## Seguimiento de complejidad
 

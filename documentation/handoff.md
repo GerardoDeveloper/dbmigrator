@@ -2,7 +2,7 @@
 
 > Ayuda memoria para el próximo agente. Leelo **antes** que cualquier otro archivo y actualizalo **al terminar** cada sesión: reescribí las secciones con el estado nuevo (no agregues historia; la historia va en `documentation/REVISION.md` y `documentation/PROGRESS.md`). Mantenelo en una pantalla.
 
-**Última actualización**: 2026-12-28 (correcciones del Analyze de Spec-kit, ADR-0030) · **Fase del proyecto**: Etapa 0 en curso; entorno Docker y spikes hechos en Linux x64, todavía sin código de producto.
+**Última actualización**: 2026-12-29 (correcciones del segundo Analyze de Spec-kit, ADR-0031) · **Fase del proyecto**: Etapa 0 en curso; entorno Docker y spikes hechos en Linux x64, todavía sin código de producto.
 
 ## Objetivo
 
@@ -16,7 +16,7 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 
 ## Dónde me quedé
 
-- Especificación cerrada y reauditada (constitución 1.12.1, ADR-0030). Rama de trabajo: **`gerardo`** (regla en `CLAUDE.md`, «Git y flujo de ramas»).
+- Especificación cerrada y reauditada (constitución 1.12.2, ADR-0031). Rama de trabajo: **`gerardo`** (regla en `CLAUDE.md`, «Git y flujo de ramas»).
 - **Entorno (015 T001, T002, T005)**: contenedor `dev` (Ubuntu 22.04, toolchains con hash en `docker/dev/tools.lock`), `docker/compose.yaml` con sus siete perfiles, `Makefile` con todos los targets de T002 (los que necesitan código todavía fallan a propósito diciendo qué tarea los habilita) y `documentation/docker-excepciones.md` con el sustituto local de cada excepción (FR-036).
 - **`make verify` en Docker**: la última corrida completa terminó con código 2 por entorno (el build de `dev` no llega al proxy del agente, L-001); antes había pasado con un espejo local de terraform. Falta una corrida completa en la PC de Gerardo o en CI. Ahora incluye `check-frozen` (archivos congelados intactos).
 - **Spikes hechos en Linux x64**: 012 S1–S6 (ADR-0005 a 0010; S7 = sección «Validación por spikes» en ADR-0002), 011 T001/T003/T024 (ADR-0011 a 0013), 014 T002/T003 (ADR-0014, 0015). Todos «Propuesto»: falta que Gerardo los acepte y las corridas de Windows, ARM64 y SQL Server 2008 R2 (scripts listos en cada `spikes/*/README.md`).
@@ -28,7 +28,7 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 | Archivo | Para qué |
 |---|---|
 | `documentation/ESTADO-VIGENTE.md` | Lo que rige hoy, en una página. Punto de entrada |
-| `.specify/memory/constitution.md` | Reglas no negociables (Arts. I–XX), versión 1.12.1 |
+| `.specify/memory/constitution.md` | Reglas no negociables (Arts. I–XX), versión 1.12.2 |
 | `.claude/` | Agentes (`verify-runner`, `test-breaker`, `code-reviewer`, `doc-writer*`), comando `/autocorregir` y permisos |
 | `.specify/memory/supersede.md` | Índice de precedencia: qué texto viejo quedó reemplazado |
 | `documentation/ROADMAP.md` | Etapas, orden y criterios de salida |
@@ -45,13 +45,13 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 
 ## Qué cambió (última sesión)
 
-- **Analyze de Spec-kit y sus correcciones (2026-12-28, pedido de Gerardo)**: 50 hallazgos corregidos con la opción recomendada (informe: https://claude.ai/artifact/YFcfwKJGbqYBfoqw1VRVmp; resumen en ADR-0030). Lo principal:
-  - Datos: en tablas que el Run no creó, la recuperación y el rollback nunca truncan ni borran por rango (NC-007.20); el *staging* se valida antes del intercambio (NC-007.21); `generation` en la identidad del lote (NC-007.23); deriva, corte y estados de la cadena incremental (NC-017.12 a 017.15).
-  - 22 tareas nuevas que cubren lo que faltaba (fases y estrategias del motor, `OperationAuthorizer`, almacén de claves, PDF, updater, borradores, `CopyChunk`) y 012 T018 partida en T018a y T018b.
-  - Constitución 1.12.1: la documentación va en la misma fusión que el código, no en el mismo commit. El experto verifica su árbol con `make verify SKIP_DOCS=1`, que **todavía no existe** (015 T008).
-  - Orden interno de la Etapa 1 fijado en `documentation/ROADMAP.md`.
-  - Solo especificación, `CLAUDE.md` y textos de agentes: sin `make verify` completo (sin Docker).
-- Lo anterior (equipo de agentes, eficiencia algorítmica, `tla-ts`, auditorías, features 016 a 019 y constituciones 1.7 a 1.12) está en `documentation/REVISION.md`, `documentation/PROGRESS.md` y sus ADR.
+- **Segundo Analyze de Spec-kit y sus correcciones (2026-12-29, pedido de Gerardo)**: 48 hallazgos y los menores, corregidos con la opción recomendada (informe: https://claude.ai/artifact/Pj2La3rHFdkypdDvVgKr5U; resumen en ADR-0031). Lo principal:
+  - Datos: rollback con una regla por estrategia y aviso si hay filas posteriores (NC-007.25); autoría probada con intención y resultado (NC-007.20); identidad del servidor comprobada al arrancar y al reanudar (NC-006.4); validación por lote en tablas con datos previos (NC-008.11); estados y límites de la cadena incremental (NC-017.13 a 017.16).
+  - 10 tareas nuevas (entre ellas 007 T049, los casos de uso y canales `run:*`) y varias partidas por etapa para que ninguna dependa de otra posterior: ver `documentation/ROADMAP.md`.
+  - Constitución 1.12.2 (parche, sin cambio de reglas).
+  - Una auditoría independiente del diff encontró 42 observaciones, corregidas en la misma entrega.
+  - Solo especificación, `CLAUDE.md` y textos de agentes: sin `make verify` completo (sin Docker). `make verify SKIP_DOCS=1` **todavía no existe** (015 T008).
+- Lo anterior (primer Analyze y ADR-0030, equipo de agentes, eficiencia algorítmica, `tla-ts`, auditorías, features 016 a 019 y constituciones 1.7 a 1.12.1) está en `documentation/REVISION.md`, `documentation/PROGRESS.md` y sus ADR.
 
 ## Qué falló y por qué
 
@@ -59,6 +59,7 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 
 | Sección del proyecto | Archivo o carpeta | Qué falló | Por qué | Qué hacer |
 |---|---|---|---|---|
+| Especificación (007, 017, 019) | `documentation/specs/` | Las correcciones del primer Analyze metieron cinco errores nuevos | Se escribió la regla del caso normal sin simular corte, reanudación y rollback | Al cambiar una regla de integridad, simular esos tres casos y hacer auditar el diff por un agente que no lo escribió |
 | Entorno (015 T031) | `scripts/dev/speckit-init.sh` | `trap` de EXIT con `saved: unbound variable` | El trap corre después de `main` y la variable era `local` | Variables que usa un trap de EXIT, globales |
 | Verificación (015 T031) | `make verify` (terraform) | `init` no llega a `registry.terraform.io` | El entorno del agente bloquea el registro (L-001) | Correr `make verify` en la PC de Gerardo o mirar el CI |
 | Verificación (enmienda 1.8.0) | `make verify` | Salió con código 2 por entorno | El build de la imagen `dev` no llega al proxy del entorno (curl 7 en `install-tool.sh node`; L-001, Veces: 3) | Correr `make verify` en la PC de Gerardo; decidir la promoción de L-001 (`documentation/DECISIONS.md`) |
@@ -81,7 +82,7 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 
 ## Siguientes pasos
 
-0. **Gerardo (persona)**: ratificar las 23 NC del Analyze (ADR-0030; lista en `documentation/DECISIONS.md`), primero NC-007.20, NC-016.18 y NC-015.9; ratificar NC-015.6 y NC-015.7 (ADR-0029); ratificar NC-001.14, NC-005.5, NC-007.19 y los ajustes de ADR-0027 (y confirmar `Ctrl+Shift+F12` y `Shift+F1`); ratificar las 29 NC de la reauditoría (ADR-0025) y el código 130 de la CLI; ratificar ADR-0020 a 0022 y las NC de 016, 017 y 018, y decidir las tensiones de «Contradicciones encontradas» (en especial: aprobación desatendida frente a NC-003.1 y CDC por log en PostgreSQL, I-007 de `IDEAS.md`).
+0. **Gerardo (persona)**: ratificar las 29 NC de los dos Analyze (ADR-0030 y ADR-0031; lista en `documentation/DECISIONS.md`), primero NC-007.25, NC-007.20, NC-017.14, NC-016.18 y NC-015.9; aceptar ADR-0031; ratificar NC-015.6 y NC-015.7 (ADR-0029); ratificar NC-001.14, NC-005.5, NC-007.19 y los ajustes de ADR-0027 (y confirmar `Ctrl+Shift+F12` y `Shift+F1`); ratificar las 28 NC de la reauditoría (ADR-0025) y el código 130 de la CLI; ratificar ADR-0020 a 0022 y las NC de 016, 017 y 018, y decidir las tensiones de «Contradicciones encontradas» (en especial: aprobación desatendida frente a NC-003.1 y CDC por log en PostgreSQL, I-007 de `IDEAS.md`).
 1. **Gerardo (persona)**: revisar y aceptar o corregir los ADR-0005 a 0015 y las decisiones abiertas de `documentation/DECISIONS.md` (formato Linux del updater, `Channel` core→UI, cargador de `ojdbc`, PAC del updater); fijar el RPM de AWS Emulator; correr los scripts de Windows, ARM64 y SQL Server 2008 R2 de `spikes/*/README.md`; revisión legal de JCC, Teradata y ojdbc; claves GPG y del updater; PC con Hyper-V.
 2. **Agente, resto de la Etapa 0**: 015 T003 (noVNC), T004 (NSIS con `cargo-xwin`), T021 completa (fidelidad de publish/rollback/terraform contra el emulador), T024 (prueba de `verify-runner` con falla sembrada) y T028; `code-reviewer` sobre `docker/`, `Makefile` y `scripts/dev/`; zizmor dentro de `dev`.
 3. Cerrar los ADR con los resultados que devuelva Gerardo y pasar la Etapa 0 a «cerrada» en `documentation/PROGRESS.md`.

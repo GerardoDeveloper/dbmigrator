@@ -23,7 +23,7 @@ Montar el esqueleto de la aplicación de escritorio DBMigrator: monolito modular
 
 ## Verificación de la constitución
 
-*PUERTA: verificada contra la constitución 1.12.1 (Arts. I a XX). Re-verificar tras el diseño.*
+*PUERTA: verificada contra la constitución 1.12.2 (Arts. I a XX). Re-verificar tras el diseño.*
 
 | Principio | Estado | Nota |
 |---|---|---|

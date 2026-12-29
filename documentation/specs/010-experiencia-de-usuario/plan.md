@@ -14,7 +14,7 @@ Consolidar el sistema de diseño, la accesibilidad, la i18n y las pantallas tran
 
 ## Verificación de la constitución
 
-*Verificada contra la constitución 1.12.1 (Arts. I a XX).*
+*Verificada contra la constitución 1.12.2 (Arts. I a XX).*
 
 | Principio | Estado |
 |---|---|
