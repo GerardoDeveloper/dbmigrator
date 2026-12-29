@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Prueba de scripts/dev/check-claude-deny.py (015 T022, FR-031): un settings.json completo pasa y cada falla sembrada
 # (regla de firma o de publicación que falta, regla sin comodín, deny que tapa el ciclo, allow que falta, JSON roto,
-# lista mal formada, lista sin líneas de firma o sin control positivo) hace fallar el control con un mensaje que nombra el comando. Corre en `make verify`.
+# lista mal formada, lista sin líneas de firma o sin control positivo, lista vacía, lista con solo controles positivos)
+# hace fallar el control con un mensaje que nombra el comando. Corre en `make verify`.
 # Salida: 0 si todos los casos se comportan como se espera; 1 si alguno no.
 set -uo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -85,6 +86,17 @@ grep -v '^deny|firma|' "$list" > "$tmp/no-firma.required"
 expect "lista sin líneas de firma falla" 1 "falta al menos una línea deny|firma|" "$tmp/full.json" "$tmp/no-firma.required"
 grep -v '^allow|' "$list" > "$tmp/no-allow.required"
 expect "lista sin control positivo falla" 1 "falta al menos una línea allow|" "$tmp/full.json" "$tmp/no-allow.required"
+
+# Una lista vacía o con solo controles positivos no comprueba ninguna publicación ni firma: no puede aprobar, aunque el
+# settings tampoco tenga reglas que la contradigan.
+: > "$tmp/empty.required"
+settings "$tmp/nothing.json" "" ""
+expect "lista vacía con settings sin reglas falla" 1 "falta al menos una línea deny|publicación|" "$tmp/nothing.json" \
+  "$tmp/empty.required"
+printf 'allow|ciclo|make verify\n' > "$tmp/allow-only.required"
+settings "$tmp/allow-only.json" "" '"Bash(make verify)"'
+expect "lista con solo allow y deny vacío falla" 1 "falta al menos una línea deny|firma|" "$tmp/allow-only.json" \
+  "$tmp/allow-only.required"
 
 printf 'deny|sin-comando|\n' > "$tmp/bad.required"
 expect "lista mal formada falla" 1 "formato inválido" "$tmp/full.json" "$tmp/bad.required"

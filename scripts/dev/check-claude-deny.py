@@ -8,9 +8,11 @@ Comprueba, para cada línea de la lista:
   - `allow` (control positivo): alguna regla de `permissions.allow` lo cubre y ninguna de `deny` lo tapa.
 Además, la lista tiene que tener al menos un `deny` de publicación, uno de firma y un `allow`: una lista vacía o sin una
 de esas clases no comprueba nada y no puede aprobar.
-Las reglas se interpretan como Claude Code: `Bash(x:*)` y `Bash(x *)` al final cubren `x` seguido de argumentos (con
-`:*`, también `x` solo); `*` en otro lugar cubre cualquier texto; sin comodín, solo el comando exacto. La interpretación
-es estricta a propósito: si acá una regla cubre un comando, en Claude Code también.
+Cómo se interpretan las reglas: `Bash(x:*)` y `Bash(x *)` al final cubren `x` seguido de argumentos (con `:*`, también
+`x` solo); `*` en otro lugar cubre cualquier texto; sin comodín, solo el comando exacto. Es nuestra lectura de la
+documentación de permisos de Claude Code, no una equivalencia comprobada contra su implementación: no se probó que
+Claude Code decida igual en cada caso. Por eso la lectura es estricta (una regla cubre solo lo que su texto describe) y
+el control vale como red, no como garantía de que Claude Code bloquee el comando.
 
 Salida: 0 si todo se cumple; 1 con una línea por comando que falla (o si el archivo falta o no es JSON válido).
 Complejidad: O(c·r) tiempo y O(r) memoria; c = comandos de la lista, r = reglas del archivo (los dos son decenas).
