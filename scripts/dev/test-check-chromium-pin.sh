@@ -42,6 +42,9 @@ expect "pin entre comillas dobles pasa" 0 "coincide" "$tmp/lock-doble" "$tmp/sam
 printf 'CHROMIUM_VERSION=161.0.8219.4\nCHROMIUM_VERSION=161.0.8219.4\n' > "$tmp/lock-dup-igual"
 printf 'NODE_VERSION=24.21.0\nCHROMIUM_VERSION=161.0.8219.4\nNODE_VERSION=24.22.0\n' > "$tmp/lock-dup-otro"
 expect "pin repetido con el mismo valor falla" 1 "CHROMIUM_VERSION ya está asignado" "$tmp/lock-dup-igual" "$tmp/same.json"
+# Con valores distintos el shell (`.` en install-tool.sh) instalaría el último y Playwright espera el primero.
+printf 'CHROMIUM_VERSION=161.0.8219.4\nCHROMIUM_VERSION=162.0.1.1\n' > "$tmp/lock-dup-distinto"
+expect "pin repetido con otro valor falla" 1 "CHROMIUM_VERSION ya está asignado" "$tmp/lock-dup-distinto" "$tmp/same.json"
 expect "otro nombre repetido falla" 1 "NODE_VERSION ya está asignado" "$tmp/lock-dup-otro" "$tmp/same.json"
 expect "JSON roto falla" 1 "no se pudo leer" "$tmp/lock" "$tmp/broken.json"
 expect "browsers.json ausente falla" 1 "no se pudo leer" "$tmp/lock" "$tmp/no-existe.json"

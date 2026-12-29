@@ -56,12 +56,12 @@ function watch(page: Page): PageRecord {
     record.console.push({ type: 'pageerror', text: String(error), url: page.url() });
   });
   page.on('response', (response) => {
-    const request = response.request();
-    record.network.push({ method: request.method(), url: request.url(), status: response.status(), failure: null });
+    const sent = response.request();
+    record.network.push({ method: sent.method(), url: sent.url(), status: response.status(), failure: null });
   });
-  page.on('requestfailed', (request) => {
-    const failure = request.failure()?.errorText ?? 'desconocido';
-    record.network.push({ method: request.method(), url: request.url(), status: null, failure });
+  page.on('requestfailed', (failedRequest) => {
+    const failure = failedRequest.failure()?.errorText ?? 'desconocido';
+    record.network.push({ method: failedRequest.method(), url: failedRequest.url(), status: null, failure });
   });
   return record;
 }

@@ -6,11 +6,13 @@
 # Uso: e2e-web.sh   (en el directorio de package.json)
 # Entorno (opcional):
 #   DBM_WEB_BASE_URL     URL que tiene que responder (por defecto http://127.0.0.1:4200/); la misma variable la lee
-#                        playwright.config.ts como baseURL de las pruebas, por eso se exporta.
+#                        playwright.config.ts como baseURL de las pruebas, por eso se exporta. Su puerto (o el de su
+#                        esquema si no lo trae) se le pasa al servidor con `npm run dev:web -- --port N`.
 #   DBM_DEV_WEB_TIMEOUT  segundos máximos de espera al servidor (por defecto 180: la primera compilación de Angular).
 #   DBM_DEV_WEB_GRACE    segundos entre SIGTERM y SIGKILL al bajar el servidor (por defecto 10).
 # Efectos: npm ci (scripts/dev/npm-run.sh); log del servidor en reports/dev-web/server.log.
-# Salida: el código de `npm run test:e2e:web`; 1 si falta Chromium, si el puerto de DBM_WEB_BASE_URL ya está ocupado, si
+# Salida: el código de `npm run test:e2e:web`; 1 si falta Chromium, si DBM_WEB_BASE_URL no es http(s)://host[:puerto]/…,
+# si su host no se resuelve, si el puerto de DBM_WEB_BASE_URL ya está ocupado, si
 # falla npm ci o si el servidor muere o no responde a tiempo (en esos casos las pruebas no corren).
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -20,8 +22,13 @@ grace_s=${DBM_DEV_WEB_GRACE:-10}
 log_dir=reports/dev-web
 poll_s=0.25
 server_pid=""
-# Código de curl para «no se pudo conectar»: el único que prueba que nadie escucha en el puerto.
+# Códigos de curl: «no se pudo conectar» es el único que prueba que nadie escucha en el puerto; «no se pudo resolver el
+# host» dice que la dirección está mal, no que el puerto esté ocupado.
 curl_couldnt_connect=7
+curl_couldnt_resolve=6
+# Puertos por defecto de cada esquema, para una DBM_WEB_BASE_URL sin puerto explícito.
+default_http_port=80
+default_https_port=443
 
 # fail <mensaje>: imprime el mensaje con el prefijo del script y termina con 1 (el trap baja el servidor).
 fail() {
@@ -48,20 +55,44 @@ stop_server() {
   wait "$server_pid" 2>/dev/null || true
 }
 
-# probe_url: pide DBM_WEB_BASE_URL una vez, sin proxy; devuelve el código de curl (0 si respondió 2xx).
+# probe_url: hace un GET a DBM_WEB_BASE_URL con tope de 2 s y sin proxy. Sin parámetros: lee DBM_WEB_BASE_URL.
+# Retorno: el código de salida de curl; 0 si respondió 2xx. Otros valores: 7 si nadie escucha (el único que prueba que el
+# puerto está libre), 22 si respondió 4xx o 5xx (curl -f) y 28 si venció el tope. Efectos: una petición HTTP; no escribe
+# nada ni reintenta. Por qué sin proxy: un proxy podría contestar por el puerto y tapar si el servidor local está arriba.
 probe_url() {
   curl -fsS -o /dev/null --max-time 2 --noproxy 127.0.0.1,localhost,::1 "$DBM_WEB_BASE_URL" 2>/dev/null
 }
 
-# require_free_port: termina con 1 si algo ya acepta conexiones en DBM_WEB_BASE_URL. Por qué: si otro servidor (un
-# `make dev-web` olvidado, otro proyecto) ocupa el puerto, `ng serve` no puede escuchar y wait_ready vería responder al
-# ajeno; las pruebas correrían contra un renderer que no es este. Cualquier resultado de curl que no sea «no se pudo
-# conectar» cuenta como ocupado: ante la duda, no se prueba.
+# require_free_port: sin parámetros. Si algo ya acepta conexiones en DBM_WEB_BASE_URL, termina con 1 (vía fail, que deja
+# que el trap EXIT corra); si el puerto está libre, vuelve con 0. Efectos: una petición con probe_url; no levanta ni
+# baja procesos. Por qué: si otro servidor (un `make dev-web` olvidado, otro proyecto) ocupa el puerto, `ng serve` no puede
+# escuchar y wait_ready vería responder al ajeno; las pruebas correrían contra un renderer que no es este. Cualquier
+# resultado de curl que no sea «no se pudo conectar» cuenta como ocupado: ante la duda, no se prueba. Límite: la revisión
+# no es atómica. Otro proceso puede tomar el puerto entre esta revisión y el arranque; en ese caso el servidor propio
+# muere y wait_ready lo informa.
 require_free_port() {
   local rc=0
   probe_url || rc=$?
-  [ "$rc" -eq "$curl_couldnt_connect" ] \
-    || fail "ya hay algo escuchando en $DBM_WEB_BASE_URL (curl $rc): bajalo o usá otro puerto con DBM_WEB_BASE_URL"
+  case $rc in
+    "$curl_couldnt_connect") ;;
+    "$curl_couldnt_resolve") fail "no se resuelve el host de $DBM_WEB_BASE_URL (curl $rc): revisá DBM_WEB_BASE_URL" ;;
+    *) fail "ya hay algo escuchando en $DBM_WEB_BASE_URL (curl $rc): bajalo o usá otro puerto con DBM_WEB_BASE_URL" ;;
+  esac
+}
+
+# url_port: imprime el puerto de DBM_WEB_BASE_URL (el explícito o el del esquema). Errores: termina con 1 si la dirección
+# no es http(s)://host[:puerto][/…]. Por qué: el servidor tiene que escuchar donde las pruebas lo van a buscar; sin pasarle
+# el puerto, `ng serve` sigue en 4200 aunque la dirección diga otro.
+url_port() {
+  local re='^(https?)://([^/:?#]+|\[[^]/]+\])(:([0-9]+))?([/?#].*)?$'
+  [[ $DBM_WEB_BASE_URL =~ $re ]] || fail "DBM_WEB_BASE_URL no es una dirección http(s)://host[:puerto]/: '$DBM_WEB_BASE_URL'"
+  if [ -n "${BASH_REMATCH[4]}" ]; then
+    echo "${BASH_REMATCH[4]}"
+  elif [ "${BASH_REMATCH[1]}" = https ]; then
+    echo "$default_https_port"
+  else
+    echo "$default_http_port"
+  fi
 }
 
 # wait_ready: espera hasta que DBM_WEB_BASE_URL responda 2xx, con tope de DBM_DEV_WEB_TIMEOUT. Sin espera fija: sondea y
@@ -83,6 +114,7 @@ wait_ready() {
 
 [ -n "${DBM_CHROMIUM:-}" ] && [ -x "$DBM_CHROMIUM" ] \
   || fail "falta Chromium (DBM_CHROMIUM='${DBM_CHROMIUM:-}'): corré esto en el perfil test-e2e con \`make test-e2e-web\`"
+web_port=$(url_port) || exit 1
 require_free_port
 bash "$here/npm-run.sh"
 mkdir -p "$log_dir"
@@ -91,7 +123,7 @@ trap stop_server EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 # setsid: el servidor encabeza su propio grupo de procesos (su PID es el PGID), para bajarlo entero en stop_server.
-setsid npm run dev:web > "$log_dir/server.log" 2>&1 &
+setsid npm run dev:web -- --port "$web_port" > "$log_dir/server.log" 2>&1 &
 server_pid=$!
 wait_ready
 # Último comando: su código es el de salida del script (con set -e, también si falla) y después corre el trap EXIT.

@@ -152,15 +152,23 @@ La prueba mide una entrada y las operaciones que instrumentaste. No demuestra qu
 
 **Qué hace.** `tests/e2e/web-shell.spec.ts` abre en Chromium la página que sirve `make dev-web` y falla si ocurre cualquiera de estas tres cosas (015 FR-030):
 
-- **Consola**: un mensaje de tipo `error` o `warning`, o una excepción sin atrapar.
+- **Consola**: un mensaje de tipo `error` o `warning`, un `console.assert` que falla, o una excepción sin atrapar.
 - **Red**: una petición que no llega a responder, o que responde con un código 400 o más.
 - **Accesibilidad**: axe-core encuentra una violación de gravedad `serious` o `critical` con las reglas WCAG 2.0 A y AA, WCAG 2.1 A y AA, y WCAG 2.2 AA. Las violaciones `moderate` y `minor` quedan en el informe y no bloquean.
+
+La consola se observa durante 2 s después de que el renderer se ve, no solo hasta el evento `load`. Por qué: un error que dispara un temporizador o la primera respuesta del IPC llega después de la carga, y la prueba tiene que verlo.
 
 La consola y la red se revisan con `expect.soft`: la prueba llega hasta el final y reporta todas las fallas juntas, en vez de cortar en la primera. La accesibilidad corta al final, en la aserción.
 
 Una segunda prueba del mismo archivo comprueba que el servidor acepta `127.0.0.1` y `localhost` como cabecera `Host`, y rechaza otro nombre con 403. Esa es la defensa contra DNS rebinding que la prueba verifica.
 
-**Cómo se corre.** `make test-e2e-web`. Levanta `npm run dev:web`, espera a que responda, corre Playwright y baja el servidor, aunque la prueba falle (`scripts/dev/e2e-web.sh`). Corre solo en la imagen `e2e`, porque Chromium sale sin su sandbox ahí (ver `documentation/docker-excepciones.md`).
+**Cómo se corre.** `make test-e2e-web` hace tres pasos, en este orden:
+
+1. `scripts/dev/e2e-web.sh` comprueba que el puerto de `DBM_WEB_BASE_URL` esté libre. Si otro servidor lo ocupa, falla sin correr nada: la prueba no puede correr contra un renderer ajeno.
+2. El mismo script levanta `npm run dev:web`, espera a que responda, corre Playwright y baja el servidor, aunque la prueba falle.
+3. `scripts/dev/test-e2e-web-oracle-adversarial.sh` corre la prueba del renderer contra cuatro páginas con una falla sembrada cada una. Cada una tiene que hacer fallar la prueba. Si una pasa, el oráculo no detecta esa falla y el paso falla.
+
+Corre solo en la imagen `e2e`, porque Chromium sale sin su sandbox ahí (ver `documentation/docker-excepciones.md`).
 
 **Dónde queda la evidencia.** Todo va a `reports/`, que no se versiona:
 

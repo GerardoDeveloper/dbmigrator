@@ -8,9 +8,11 @@ Comprueba, para cada línea de la lista:
   - `allow` (control positivo): alguna regla de `permissions.allow` lo cubre y ninguna de `deny` lo tapa.
 Además, la lista tiene que tener al menos un `deny` de publicación, uno de firma y un `allow`: una lista vacía o sin una
 de esas clases no comprueba nada y no puede aprobar.
-Las reglas se interpretan como Claude Code: `Bash(x:*)` y `Bash(x *)` al final cubren `x` seguido de argumentos (con
-`:*`, también `x` solo); `*` en otro lugar cubre cualquier texto; sin comodín, solo el comando exacto. La interpretación
-es estricta a propósito: si acá una regla cubre un comando, en Claude Code también.
+Cómo se interpretan las reglas: `Bash(x:*)` y `Bash(x *)` al final cubren `x` seguido de argumentos (con `:*`, también
+`x` solo); `*` en otro lugar cubre cualquier texto; sin comodín, solo el comando exacto. Es nuestra lectura de la
+documentación de permisos de Claude Code, no una equivalencia comprobada contra su implementación: no se probó que
+Claude Code decida igual en cada caso. Por eso la lectura es estricta (una regla cubre solo lo que su texto describe) y
+el control vale como red, no como garantía de que Claude Code bloquee el comando.
 
 Salida: 0 si todo se cumple; 1 con una línea por comando que falla (o si el archivo falta o no es JSON válido).
 Complejidad: O(c·r) tiempo y O(r) memoria; c = comandos de la lista, r = reglas del archivo (los dos son decenas).
@@ -66,7 +68,16 @@ def read_required(path):
 
 
 def check(settings_path, required_path):
-    """Devuelve la lista de problemas encontrados (vacía si todo se cumple)."""
+    """Compara la lista de comandos requeridos con los permisos de Claude Code y devuelve los problemas.
+
+    Parámetros: settings_path, ruta del settings.json; required_path, ruta de la lista de comandos.
+    Retorno: list[str] con una línea por falla; vacía si todo se cumple. Efectos: solo lectura.
+    Errores: un settings.json que no se lee o no es JSON válido se informa como falla, no como excepción. La lista de
+    comandos sí lanza OSError o ValueError si no se lee o si una línea tiene formato inválido; `main` los convierte en falla.
+    Por qué devolver las fallas en vez de cortar: así se listan todas juntas. Una lista sin publicación, sin firma o sin
+    control positivo no comprueba nada, y por eso también es falla.
+    Complejidad: O(c·r) tiempo y O(r) memoria; c = comandos de la lista, r = reglas del archivo.
+    """
     try:
         with open(settings_path, encoding="utf-8") as fh:
             perms = json.load(fh).get("permissions", {})
