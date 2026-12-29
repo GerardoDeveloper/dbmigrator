@@ -81,8 +81,17 @@ function runByVitest(relativePath: string): boolean {
   );
 }
 
-// El cuerpo de un caso: una función escrita en la llamada o una pasada por nombre («it('x', addsTheHeader)»), que no
-// sea el nombre del caso (el primer argumento) ni `undefined`.
+/**
+ * Indica si un argumento de una llamada de prueba puede ser el cuerpo del caso.
+ *
+ * Por qué: el cuerpo se escribe en la llamada o se pasa por nombre (`it('x', addsTheHeader)`). El primer
+ * argumento es el nombre del caso, y `undefined` no cuenta como cuerpo.
+ *
+ * @param arg - Argumento de la llamada, ya como expresión del AST de TypeScript.
+ * @param index - Posición del argumento en la llamada; el cero es el nombre del caso.
+ * @returns `true` si `arg` es una función escrita en la llamada, en cualquier posición; o un identificador distinto
+ * de `undefined` fuera de la posición cero.
+ */
 function isCaseBody(arg: ts.Expression, index: number): boolean {
   const byName = index > 0 && ts.isIdentifier(arg) && arg.text !== 'undefined';
   return byName || ts.isArrowFunction(arg) || ts.isFunctionExpression(arg);

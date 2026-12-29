@@ -121,6 +121,28 @@ El mismo archivo trae `uniqueByScan`, la versión mala: busca cada clave recorri
 
 Cuando escribas una prueba de escala, elegí el **peor caso** de entrada. En el ejemplo, con claves repetidas, `uniqueByScan` casi no recorre nada y pasaría.
 
+### Funciones async
+
+Una corrida async (un pipeline o un iterador async) usa el tipo `AsyncScaleRun`: devuelve una `Promise<void>` y la prueba la espera antes de contar. Así se mide la corrida entera. Si se midiera solo hasta el primer `await`, una O(n²) pasaría por O(n).
+
+La forma de la aserción es la de `tests/unit/tooling/scale.async.test.ts`:
+
+```ts
+await expect(assertScale({ size: MIN_SCALE_SIZE, growth: 'linear', run: quadratic })).rejects.toThrow(
+  /Crece más que linear: .*tope ×12/u,
+);
+await expect(measureScale({ size: MIN_SCALE_SIZE, growth: 'linear', run })).resolves.toEqual({
+  small: 1000,
+  large: 10_000,
+  ratio: 10,
+  limit: 12,
+});
+```
+
+- Una corrida sincrónica no puede devolver una promesa. Su tipo `ScaleRun` devuelve `undefined`, así que TypeScript rechaza una función `async` en ese lugar. Para una corrida async, usá `AsyncScaleRun`.
+- Si una corrida sincrónica deja una promesa sin cumplir cuando termina, la medición falla con «dejó trabajo asincrónico sin esperar». Lo que se cuente después de un `await` quedaría fuera de la medición, y la prueba no puede medir en silencio. Devolvé la promesa desde `run` para que la prueba la espere. Una promesa que ya se cumplió al volver la corrida no cuenta como pendiente.
+- Una corrida async que no cuenta ninguna operación falla igual, con «no contó ninguna operación».
+
 ### Límite
 
 La prueba mide una entrada y las operaciones que instrumentaste. No demuestra que la complejidad sea la mínima: eso lo juzga `code-reviewer`.

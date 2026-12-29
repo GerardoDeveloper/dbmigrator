@@ -26,6 +26,17 @@ const REPEATED = `:matches(${LOOPS}, ${ITERATING_CALLBACK}, ${EVENT_HANDLER})`;
 // repetido. De un callback se mira el cuerpo de una flecha concisa o lo que sigue a un return.
 const REDUCER = String.raw`CallExpression[callee.property.name=/^reduce(Right)?$/] > :function:first-child`;
 const UPDATER = `${REPEATED} CallExpression[callee.property.name='update'] > :function:first-child`;
+/**
+ * Arma los selectores que alcanzan el valor que devuelve un callback: el cuerpo de una flecha concisa y lo que
+ * entrega cada `return`.
+ *
+ * Por qué: en `reduce` y en el `update` de una señal, el valor de retorno reemplaza al acumulado. Sin estos
+ * selectores, la copia que se devuelve no se marcaría.
+ *
+ * @param callback - Selector del callback que se revisa, por ejemplo el de `reduce`.
+ * @returns Dos selectores: uno para el cuerpo de una flecha concisa y otro para el argumento de cada `return` del
+ * callback. Un `return` de una función anidada también lo alcanza: el selector no mira el alcance.
+ */
 const returnedBy = (callback: string): string[] => [`${callback} >`, `${callback} ReturnStatement >`];
 // Lugares donde el valor nuevo reemplaza al acumulado: una asignación o el `set` de una señal (un solo argumento, no
 // el de un Map) en código repetido, y lo que devuelven esos callbacks.
