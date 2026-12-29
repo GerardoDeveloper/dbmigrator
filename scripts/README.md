@@ -19,7 +19,7 @@ Corren con Node 24.21.0 directamente, sin paso de compilación: `node scripts/<a
 | `mutation-score.ts` | Lee el reporte JSON de Stryker y compara el score de cada capa con su umbral. | `npm run test:mutation` (corre Stryker y después este control) |
 | `typecheck.ts` | Corre `tsc --noEmit` por cada configuración. Una configuración sin archivos todavía se avisa y se omite. | `npm run typecheck` |
 | `vitest-project.ts` | Corre un proyecto de Vitest. Un proyecto sin pruebas avisa y sale con 0. | `npm run test`, `test:native`, `test:integration`, `test:contract`, `test:chaos`, `test:bench`, `test:coverage` |
-| `component-tests.ts` | Corre `ng test` con cobertura (umbrales en `angular.json`) para las pruebas de componentes de `src/frontend/`. Mientras no haya ningún `.spec.ts` ahí, avisa y sale con 0; con el primero se activa sola (lo trae 015 T022). | `npm run test:components` |
+| `component-tests.ts` | Corre `ng test` con cobertura (umbrales en `angular.json`) para las pruebas de componentes de `src/frontend/`. Hoy corre las de la primera pantalla (`app.spec.ts` y `main.spec.ts`). Sin ningún `.spec.ts` ahí, avisa y sale con 0. | `npm run test:components` |
 | `quality-thresholds.ts` | Umbrales de cobertura y de mutación por capa (§16.8). No es un comando: lo importan `mutation-score.ts` y la configuración de cobertura. | — |
 | `vitest-projects.ts` | Lista de proyectos de Vitest, fuente única. No es un comando. | — |
 | `mutation-score/` | Piezas de `mutation-score.ts`: `score.ts` calcula el score por capa, `runtime.ts` decide si un archivo tiene código de ejecución y `scope.ts` lee qué archivos tuvo Stryker en su entrada. Un archivo con código que el reporte no trae y Stryker no tuvo en su entrada hace fallar la corrida. No es un comando. | — |
@@ -58,6 +58,13 @@ Corren con Node 24.21.0 directamente, sin paso de compilación: `node scripts/<a
 | `dev/check-speckit.sh` | Revisa la instalación versionada de Spec-kit. | Lo corre `make verify` |
 | `dev/check-frozen.sh` | Verifica los hashes de los archivos congelados de la especificación. | Lo corre `make verify` |
 | `dev/check-docs.sh` | Control de documentación de `make verify`: corre `npm run check:docs`, rechaza `SKIP_DOCS` en CI y, con `SKIP_DOCS=1` fuera de CI, se omite con un aviso. Su guarda lee todo `.github/` salvo los `.md`. | Lo corre `make verify`; `make verify SKIP_DOCS=1` lo omite |
+| `dev/e2e-web.sh` | Prueba web en Chromium (015 T022, FR-030). Levanta `npm run dev:web` en su propio grupo de procesos, espera a que responda, corre `npm run test:e2e:web` y siempre baja el servidor (SIGTERM y, si hace falta, SIGKILL). El log del servidor queda en `reports/dev-web/server.log`. Exige `DBM_CHROMIUM`, así que solo corre en la imagen `e2e`. | `make test-e2e-web`. `npm run test:e2e:web` solo corre Playwright: no levanta el servidor. |
+| `dev/test-e2e-web.sh` | Prueba de `e2e-web.sh` con proyectos npm falsos: servidor que responde, falta de Chromium y log del servidor. | Lo corre `make verify` |
+| `dev/check-claude-deny.py` | Control de permisos de Claude Code (015 FR-031, T022). Verifica que `.claude/settings.json` bloquee los comandos de publicación y firma de `claude-deny.required`, y que los del ciclo de autocorrección sigan permitidos. Imprime una línea por falla. | `python3 scripts/dev/check-claude-deny.py .claude/settings.json scripts/dev/claude-deny.required` (lo corre `make verify`) |
+| `dev/claude-deny.required` | Lista de comandos que compara el control de arriba. Cada línea tiene el tipo (`deny` o `allow`), la categoría y el comando de ejemplo, separados por barras verticales. Para sumar un comando de publicación o firma, agregalo acá y su regla en `.claude/settings.json` en la misma fusión. | No se corre: lo lee `check-claude-deny.py` |
+| `dev/test-check-claude-deny.sh` | Prueba de `check-claude-deny.py`: un `settings.json` completo pasa y cada falla sembrada tiene que fallar. | Lo corre `make verify` |
+| `dev/check-chromium-pin.py` | Compara `CHROMIUM_VERSION` de `docker/dev/tools.lock` con la versión de Chromium que espera `@playwright/test` (`browserVersion` en `node_modules/playwright-core/browsers.json`). Falla si difieren, porque Playwright solo garantiza el protocolo con la versión que trae. | Lo corre `make verify` si existe `node_modules/playwright-core/browsers.json`; si no, avisa que lo omite |
+| `dev/test-check-chromium-pin.sh` | Prueba de `check-chromium-pin.py`: la versión igual pasa, y la distinta o la ausente fallan. | Lo corre `make verify` |
 | `dev/speckit-init.sh` | Instala o actualiza Spec-kit. | `make speckit-init` |
 | `dev/aws-emulator.sh` | `up` levanta AWS Emulator; `test` corre la prueba de humo y lo baja. Corre en el anfitrión. | `make aws-emulator-up`, `make test-aws` |
 | `dev/aws-smoke.sh` | Prueba de humo contra el emulador. Corre dentro del contenedor `aws-cli`. | Lo llama `aws-emulator.sh test` |
@@ -68,10 +75,22 @@ Corren con Node 24.21.0 directamente, sin paso de compilación: `node scripts/<a
 | `ci/publish-aws.sh` | Publica un release en S3 y CloudFront sin pisar objetos. Con `--rollback` reapunta el updater a una versión anterior. | `release.yml` y `rollback.yml` |
 | `ci/smoke-release.sh` | Prueba de humo después de publicar: manifiesto, versión y checksums. | `release.yml` |
 
+## Variables de la prueba web
+
+`e2e-web.sh` y la prueba de `tests/e2e/` leen estas variables. `DBM_CHROMIUM` la fija la imagen `e2e`; `DBM_WEB_BASE_URL` la pone `e2e-web.sh` por defecto, pero se puede definir a mano para apuntar a otro servidor.
+
+- `DBM_WEB_BASE_URL`: dirección del servidor que responde `make dev-web`. `e2e-web.sh` la pone por defecto en `http://127.0.0.1:4200/`. La prueba no la adivina: sin ella, falla con un mensaje que pide definirla.
+- `DBM_CHROMIUM`: ruta del Chromium fijado en `docker/dev/tools.lock`. Playwright lo usa como `executablePath`. Sin ella, Playwright usa el navegador que instaló él. La imagen `e2e` la define como `/opt/chromium/chrome`.
+- `DBM_DEV_WEB_TIMEOUT` (180 s por defecto) y `DBM_DEV_WEB_GRACE` (10 s): espera máxima a que responda el servidor (la primera compilación de Angular tarda) y tiempo entre SIGTERM y SIGKILL al bajarlo.
+
+`npm run dev:web` es `ng serve` y escucha en localhost, fuera de Docker. `make dev-web` lo corre con `--host 0.0.0.0` dentro del contenedor, para que el puerto publicado llegue desde el anfitrión.
+
 ## Códigos de salida
 
 - Regla general: `0` cumple; `1` falla, con el detalle en stderr.
 - `check-lessons.py`: `1` si hay incumplimientos y `2` si falta el archivo o su sección.
+- `check-claude-deny.py` y `check-chromium-pin.py`: `2` si los argumentos están mal; `1` si hay una falla o no se puede leer un archivo.
+- `e2e-web.sh`: el código de `npm run test:e2e:web`. Sale con `1` si falta `DBM_CHROMIUM`, si falla `npm ci` o si el servidor muere o no responde a tiempo; en esos casos las pruebas no corren.
 - `aws-guard.sh`: `3` si rechaza el destino.
 - `pending.sh`: siempre `1`, a propósito.
 - `vitest-project.ts`: `1` si el proyecto no existe; si existe, el código que devuelve Vitest.

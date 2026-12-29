@@ -4,7 +4,7 @@
 
 **Qué supone**: que sabés TypeScript, que conocés Vitest (`describe`, `it`, `expect`) y la notación O(n). Todo corre dentro de Docker.
 
-> Esqueleto (015 T036a). Hoy está completa la sección «Pruebas de escala». Las demás las completa la tarea que figura en el índice.
+> Esqueleto (015 T036a). Hoy están completas las secciones «Pruebas de escala» y «Prueba web en Chromium». Las demás las completa la tarea que figura en el índice.
 
 ## Índice
 
@@ -15,6 +15,7 @@
 | Pruebas adversariales, propiedades, *fuzzing* y mutación (FR-009 a FR-012) | pendiente: 015 T010 y T020 |
 | Entorno que emula producción (FR-019 a FR-022) | pendiente: 015 T012 a T016 y T020 |
 | [Pruebas de escala](#pruebas-de-escala) | completa |
+| [Prueba web en Chromium](#prueba-web-en-chromium) | completa (015 T022) |
 | Prueba de heap de `core` y `engine` | pendiente: 015 T036a (d), Etapa 4 |
 | Verificación formal con `tla-ts` | pendiente: 015 T034 (f) |
 
@@ -146,3 +147,25 @@ await expect(measureScale({ size: MIN_SCALE_SIZE, growth: 'linear', run })).reso
 ### Límite
 
 La prueba mide una entrada y las operaciones que instrumentaste. No demuestra que la complejidad sea la mínima: eso lo juzga `code-reviewer`.
+
+## Prueba web en Chromium
+
+**Qué hace.** `tests/e2e/web-shell.spec.ts` abre en Chromium la página que sirve `make dev-web` y falla si ocurre cualquiera de estas tres cosas (015 FR-030):
+
+- **Consola**: un mensaje de tipo `error` o `warning`, o una excepción sin atrapar.
+- **Red**: una petición que no llega a responder, o que responde con un código 400 o más.
+- **Accesibilidad**: axe-core encuentra una violación de gravedad `serious` o `critical` con las reglas WCAG 2.0 A y AA, WCAG 2.1 A y AA, y WCAG 2.2 AA. Las violaciones `moderate` y `minor` quedan en el informe y no bloquean.
+
+La consola y la red se revisan con `expect.soft`: la prueba llega hasta el final y reporta todas las fallas juntas, en vez de cortar en la primera. La accesibilidad corta al final, en la aserción.
+
+Una segunda prueba del mismo archivo comprueba que el servidor acepta `127.0.0.1` y `localhost` como cabecera `Host`, y rechaza otro nombre con 403. Esa es la defensa contra DNS rebinding que la prueba verifica.
+
+**Cómo se corre.** `make test-e2e-web`. Levanta `npm run dev:web`, espera a que responda, corre Playwright y baja el servidor, aunque la prueba falle (`scripts/dev/e2e-web.sh`). Corre solo en la imagen `e2e`, porque Chromium sale sin su sandbox ahí (ver `documentation/docker-excepciones.md`).
+
+**Dónde queda la evidencia.** Todo va a `reports/`, que no se versiona:
+
+- `reports/playwright/results/`: una carpeta por prueba, con `console.json`, `network.json`, `axe.json` y `screenshot.png`. Si una prueba falla, también la traza.
+- `reports/playwright/html/`: el informe HTML de Playwright.
+- `reports/dev-web/server.log`: la salida del servidor de Angular.
+
+**Qué no hace.** No reemplaza el E2E de la app real con tauri-driver (`make test-e2e`, 015 T011, pendiente). Chromium no es el WebView de la app: en Linux es WebKitGTK y en Windows WebView2. Esta prueba cubre el renderer en un navegador, no el shell.
