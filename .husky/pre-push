@@ -1,0 +1,2 @@
+# Pre-push (§28.5): la verificación completa de la parte TS (npm run verify).
+npm run verify

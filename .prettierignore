@@ -1,0 +1,20 @@
+# Prettier solo formatea el código y la configuración TS/JS/JSON de esta parte del repo (001 T004).
+# Documentación, especificaciones, archivos congelados y lo que es de otras áreas no se toca.
+documentation/
+.specify/
+.claude/
+spikes/
+infra/
+docker/
+.github/
+scripts/dev/
+scripts/ci/
+*.md
+node_modules/
+package-lock.json
+reports/
+coverage/
+dist/
+.devcontainer/
+*.yaml
+*.yml
