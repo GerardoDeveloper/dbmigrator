@@ -9,7 +9,7 @@ Consolidar el sistema de diseño, la accesibilidad, la i18n y las pantallas tran
 
 ## Contexto técnico
 
-**Dependencias**: Angular Material/CDK, Transloco con su complemento de MessageFormat (catálogo único en `src/backend/shared/i18n/es-AR.json`, NC-010.4), `axe-core`, Playwright
+**Dependencias**: Angular Material/CDK, Transloco con `intl-messageformat` 13.1.0 a través del Adapter `IcuTranspiler` (catálogo único en `src/backend/shared/i18n/es-AR.json`, NC-010.4, ADR-0033), `axe-core`, Playwright
 **Pruebas**: E2E de accesibilidad con axe, paridad de claves i18n, regresión visual (opcional)
 
 ## Verificación de la constitución

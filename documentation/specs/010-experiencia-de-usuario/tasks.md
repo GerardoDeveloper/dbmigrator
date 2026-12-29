@@ -10,7 +10,7 @@ description: "Lista de tareas de la feature 010 — Experiencia de usuario"
 
 ## Fase 1: Preparación
 - [ ] T001 [P] NC-010.1 (íconos y gráficos), NC-001.6 (lint de literales; 010.3 era duplicada) y NC-010.4 (mecanismo i18n) **ya están incorporadas en `spec.md`; el trabajo es instalarlas**: dependencias y configuración de Material Symbols, ECharts y la regla `dbm/no-literal-text`
-- [ ] T002 [P] Configurar i18n según NC-010.4: catálogo único `src/backend/shared/i18n/es-AR.json` (ICU), cargado en Angular con Transloco, con `es-AR` por defecto e inglés preparado; sin `@angular/localize`
+- [ ] T002 [P] Configurar i18n según NC-010.4: catálogo único `src/backend/shared/i18n/es-AR.json` (ICU), cargado en Angular con Transloco, con `es-AR` por defecto e inglés preparado; sin `@angular/localize`. Los mensajes ICU se formatean con `IcuTranspiler` sobre `intl-messageformat`, sin el complemento de MessageFormat de Transloco, que exige `unsafe-eval` (ADR-0033)
 
 **Salida**: la regla `dbm/no-literal-text` corre en `npm run verify` y el catálogo `es-AR` carga en la app (FR-003).
 
