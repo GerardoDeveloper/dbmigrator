@@ -12,8 +12,13 @@ import { makeTree, removeTrees, runNode } from './fixture-tree.ts';
 const CLI = 'scripts/check-forbidden.ts';
 const README = '# frame\n\nCodificador de tramas genérico.\n';
 const GOOD_TEST =
-  "import { describe, expect, it } from 'vitest';\n\n" +
-  "describe('frame', () => {\n  it('encodes', () => {\n    expect(1).toBe(1);\n  });\n});\n";
+  "import { describe, expect, it } from 'vitest';\n\nimport { frameSize } from '@lib/frame';\n\n" +
+  "describe('frame', () => {\n  it('encodes', () => {\n    expect(frameSize(new Uint8Array(1))).toBe(5);\n  });\n});\n";
+// Import del módulo «m» por su alias, para anteponer a cada variante: sin él, ninguna prueba cuenta (hallazgo 9).
+const M_IMPORT = "import { one } from '@lib/m';\n\nvoid one;\n";
+// La prueba buena del módulo «m»: importa el módulo y tiene un caso.
+const M_TEST =
+  "import { expect, it } from 'vitest';\n\nimport { one } from '@lib/m';\n\nit('is one', () => {\n  expect(one).toBe(1);\n});\n";
 
 // Un módulo bien ubicado, agnóstico y con pruebas: el control positivo de todas las pruebas de este archivo.
 const GOOD_MODULE: Readonly<Record<string, string>> = {
@@ -53,16 +58,24 @@ describe('check:forbidden accepts a well-placed generic module', () => {
   });
 
   it.each([
-    ['a nested test folder', 'tests/unit/lib/m/codec/m.test.ts', GOOD_TEST],
-    ['a native test', 'tests/unit/lib/m/m.native.test.ts', GOOD_TEST],
-    ['a contract test', 'tests/contract/lib/m/m.test.ts', GOOD_TEST],
-    ['test() instead of it()', 'tests/unit/lib/m/m.test.ts', "import { test } from 'vitest';\ntest('a', () => {});\n"],
+    ['a nested test folder', 'tests/unit/lib/m/codec/m.test.ts', M_TEST],
+    ['a native test', 'tests/unit/lib/m/m.native.test.ts', M_TEST],
+    ['a contract test', 'tests/contract/lib/m/m.test.ts', M_TEST],
+    [
+      'test() instead of it()',
+      'tests/unit/lib/m/m.test.ts',
+      `${M_IMPORT}import { test } from 'vitest';\ntest('a', () => {});\n`,
+    ],
     [
       'a parameterized case',
       'tests/unit/lib/m/m.test.ts',
-      "import { it } from 'vitest';\nit.each([1])('a %i', () => {});\n",
+      `${M_IMPORT}import { it } from 'vitest';\nit.each([1])('a %i', () => {});\n`,
     ],
-    ['an aliased it', 'tests/unit/lib/m/m.test.ts', "import { it as spec } from 'vitest';\nspec('a', () => {});\n"],
+    [
+      'an aliased it',
+      'tests/unit/lib/m/m.test.ts',
+      `${M_IMPORT}import { it as spec } from 'vitest';\nspec('a', () => {});\n`,
+    ],
   ])('counts %s as a test of the module', (_label, testPath, content) => {
     const result = check(moduleWithTest(testPath, content));
 
@@ -73,19 +86,23 @@ describe('check:forbidden accepts a well-placed generic module', () => {
 
 describe('check:forbidden rejects a lib module without its tests (T033(f))', () => {
   it.each([
-    ['no test at all', 'tests/unit/other/x.test.ts', GOOD_TEST],
-    ['a test that Vitest does not run, next to the module', 'src/backend/lib/m/m.test.ts', GOOD_TEST],
-    ['a test outside any Vitest project', 'tests/fixtures/lib/m/m.test.ts', GOOD_TEST],
-    ['a benchmark instead of a test', 'tests/bench/lib/m/m.bench.ts', GOOD_TEST],
-    ['a test file outside the module folder', 'tests/unit/lib/m.test.ts', GOOD_TEST],
-    ['a test of another module', 'tests/unit/lib/other/m.test.ts', GOOD_TEST],
+    ['no test at all', 'tests/unit/other/x.test.ts', M_TEST],
+    ['a test that Vitest does not run, next to the module', 'src/backend/lib/m/m.test.ts', M_TEST],
+    ['a test outside any Vitest project', 'tests/fixtures/lib/m/m.test.ts', M_TEST],
+    ['a benchmark instead of a test', 'tests/bench/lib/m/m.bench.ts', M_TEST],
+    ['a test file outside the module folder', 'tests/unit/lib/m.test.ts', M_TEST],
+    ['a test of another module', 'tests/unit/lib/other/m.test.ts', M_TEST],
     [
       'a test file without cases',
       'tests/unit/lib/m/m.test.ts',
-      "import { describe } from 'vitest';\ndescribe('m', () => {});\n",
+      `${M_IMPORT}import { describe } from 'vitest';\ndescribe('m', () => {});\n`,
     ],
     ['an empty test file', 'tests/unit/lib/m/m.test.ts', ''],
-    ['a case without a body', 'tests/unit/lib/m/m.test.ts', "import { it } from 'vitest';\nit.todo('later');\n"],
+    [
+      'a case without a body',
+      'tests/unit/lib/m/m.test.ts',
+      `${M_IMPORT}import { it } from 'vitest';\nit.todo('later');\n`,
+    ],
   ])('fails with %s', (_label, testPath, content) => {
     const result = check(moduleWithTest(testPath, content));
 

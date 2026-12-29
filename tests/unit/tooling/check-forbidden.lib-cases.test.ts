@@ -9,7 +9,10 @@ const MODULE = {
   'src/backend/lib/m/index.ts': 'export const one = 1;\n',
   'src/backend/lib/m/README.md': '# m\n\nMódulo genérico.\n',
 };
-const BODY = "import { expect, it, test } from 'vitest';\n\nfunction checks(): void {\n  expect(1).toBe(1);\n}\n\n";
+// Encabezado de cada variante: importa el módulo, sin lo cual ninguna prueba cuenta (hallazgo 9), y declara el cuerpo.
+const BODY =
+  "import { expect, it, test } from 'vitest';\n\nimport { one } from '@lib/m';\n\n" +
+  'function checks(): void {\n  expect(one).toBe(1);\n}\n\n';
 
 function check(testFile: string): { status: number | null; stderr: string } {
   const { status, stderr } = runNode('scripts/check-forbidden.ts', [
