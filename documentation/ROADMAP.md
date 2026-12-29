@@ -67,7 +67,7 @@ De 015 T033 la Etapa 1 exige solo **T033a** y **T033d**; **T033b** (Go) se cumpl
 
 ## Etapa 3: plugins y sidecar Go
 
-- **004** (contrato `DialectPlugin`, mapeo de tipos), con T022 (puertos del plano de control), T023 (réplica PostgreSQL) y T024 (a) en PostgreSQL, MySQL/MariaDB, SQLite y Oracle. El plugin SQL Server (T013) y la parte SQL Server de T022 y T024 (a) van en la Etapa 4; T016 (MongoDB), en la 10. T015 entrega acá solo *contract tests* e ida y vuelta de tipos (004 SC-003).
+- **004** (contrato `DialectPlugin`, mapeo de tipos), con T022 (puertos del plano de control), T023 (réplica PostgreSQL) y T024 (a) en PostgreSQL, MySQL/MariaDB, SQLite y Oracle. De T019 a T021 van acá las partes de PostgreSQL, MySQL/MariaDB, Oracle y SQLite. El plugin SQL Server (T013) y la parte SQL Server de T019 a T022 y T024 (a) van en la Etapa 4 (ajustado 2026-12-29, tercer Analyze, TA-12); T016 (MongoDB), en la 10. T015 entrega acá solo *contract tests* e ida y vuelta de tipos (004 SC-003).
 - **011** (protocolo Protobuf, sidecar `dbm-driver-go`, documentación por función). Las tareas de SQL Server T014–T017 y T030 van en la Etapa 4; T034 y T035, en la 4; T020, en la 10; la parte Java de T018, en la 8. T010, T011 y la parte Rust de T012, T013 y T032 ya se hicieron en la Etapa 1. T033 queda en verde contra un sidecar de prueba (doble); contra TS y Go, en la Etapa 4.
 - **003** T013 (TLS con Toxiproxy) y T022 (confianza en el almacén del SO, TS y Go).
 - **008** T002, T004, T006, T023, T025 y T030 (codificación canónica; el tag sale del plan, NC-008.10), con 011 T025–T026 y los vectores en `tests/golden/` (001 T054, Etapa 1).
@@ -77,10 +77,10 @@ De 015 T033 la Etapa 1 exige solo **T033a** y **T033d**; **T033b** (Go) se cumpl
 
 ## Etapa 4: SQL Server completo y motor de migración
 
-- **005**, con T017 (huella SHA-256 del certificado, NC-005.2) y T015 (a) (conexión, introspección, DDL, tipos y conteo; T015 (b), en la 5), más 004 T013 y la parte SQL Server de 004 T022 y T024 (a).
+- **005**, con T017 (huella SHA-256 del certificado, NC-005.2) y T015 (a) (conexión, introspección, DDL, tipos y conteo; T015 (b), en la 5), más 004 T013 y la parte SQL Server de 004 T019 a T022 y T024 (a).
 - **011** T014–T017, T030, T034, T035, T036 (instancia dedicada con `GODEBUG` para TLS heredado, NC-005.5), T037 (huella en Go) y T038 (`CopyChunk` en Go).
 - **006** completa, con T020 (casos de uso de planificación), T021 (borradores) y T022 (catálogo de ajustes y `AppSettings`), salvo T019 (Etapa 12).
-- **007**, con T042 (orquestador de fases), T043 (`create`, `drop_and_create`, `truncate_and_load`), T045 (elección del bombeo directo), T046 (`documentation/CONTINGENCY.md`), T047 (recuperación y rollback en tablas que el Run no creó, NC-007.20), T049 (casos de uso y canales `run:*`) y las partes de Etapa 4 de T030 (Strategy `ledger`), T033, T036, T037 y T048 (`generation`). Van en otra etapa T021, T022, T044 y las partes de Etapa 5 de T030, T033, T036, T037 y T048; T031, T032 y parte de T036 (Etapa 10); y T041 con la parte `existing` de T038 y T039 (Etapa 12). En esta etapa la puerta de `staging_swap` usa el conteo (NC-007.21).
+- **007**, con T042 (orquestador de fases), T043 (`create`, `drop_and_create`, `truncate_and_load`), T045 (elección del bombeo directo), T046 (`documentation/CONTINGENCY.md`), T047 (recuperación y rollback en tablas que el Run no creó, NC-007.20), T049 (casos de uso y canales `run:*`) y las partes de Etapa 4 de T030 (Strategy `ledger`), T033, T036, T037 y T048 (`generation`). Van en otra etapa T021, T022, T044 y las partes de Etapa 5 de T030, T033, T036, T037 y T048; T031, T032 y parte de T036 (Etapa 10); y T041 con la parte `existing` de T038 y T039 (Etapa 12). En esta etapa la puerta de `staging_swap` usa el conteo (NC-007.21). Los casos con cadena (`cancelled`, `delta_apply`) de 007 T016, T030 y T048 no se prueban en las Etapas 4 ni 5: el código deja el punto de extensión y la prueba es de 017 T010 (Etapa 12) (ajustado 2026-12-29, tercer Analyze, TA-06).
 - **003** T015, T016 y T019 (confirmación segura y origen solo lectura).
 - **002** T036 (estado `partial` y limpieza del ledger).
 
@@ -101,25 +101,25 @@ De 015 T033 la Etapa 1 exige solo **T033a** y **T033d**; **T033b** (Go) se cumpl
 
 Feature **010** (UI en `es-AR`, accesibilidad, ECharts, Material Symbols), lo que no se hizo en las Etapas 1 y 5: Fases 3–7, pulido y brechas N2 (T006–T015, los E2E de T017 (b) y la pantalla de ayuda de T018).
 
-**Salida**: flujo completo desde la UI con pruebas E2E en Windows y Linux; auditoría de accesibilidad sin fallos bloqueantes. **Hito v1.0** (motores núcleo: PostgreSQL, MySQL/MariaDB, SQL Server todas las versiones, Oracle 12.1+, SQLite).
+**Salida**: flujo completo desde la UI con pruebas E2E en Windows y Linux; auditoría de accesibilidad sin fallos bloqueantes. Si la Etapa 8 ya cerró sin la ayuda de 013 T018, esa ayuda se suma a esta salida y ahí se marca la casilla (ajustado 2026-12-29, tercer Analyze, TA-30). **Hito v1.0** (motores núcleo: PostgreSQL, MySQL/MariaDB, SQL Server todas las versiones, Oracle 12.1+, SQLite).
 
 ## Etapa 7: motores en la nube
 
-Feature **013**, bloque nube (NC-013.7; T003–T005): variantes administradas de los motores núcleo con sus restricciones (sin superusuario, TLS forzado, límites de conexiones). El perfil `aws-rds-db2` de T003 es de Db2 y va en la Etapa 8.
+Feature **013**, bloque nube (NC-013.7; T003–T005): variantes administradas de los motores núcleo con sus restricciones (sin superusuario, TLS forzado, límites de conexiones). El perfil `aws-rds-db2` de T003 es de Db2 y va en la Etapa 8, salvo que la 8 haya cerrado antes (ver su dependencia).
 
 **Cuentas con créditos gratuitos** para la corrida mensual real (NC-013.6): AWS (USD 200 por 6 meses), Azure (USD 200 por 30 días, más la oferta gratuita de Azure SQL Database) y GCP (USD 300 por 90 días). Se abren solo cuando hacen falta y el script destruye todo al terminar cada corrida.
 
 **Db2 en RDS queda fuera del plan sin costo**: tiene costo de licencia de IBM. Db2 se prueba en Docker o en el runner propio; la decisión se toma antes de la Etapa 8.
 
-**Salida**: tests de contrato con las restricciones emuladas en cada PR y la primera corrida real mensual aprobada (NC-013.6). **Hito v1.1**.
+**Salida**: tests de contrato con las restricciones emuladas en cada PR y la primera corrida real mensual aprobada (NC-013.6). Si la Etapa 8 ya cerró sin el perfil `aws-rds-db2` (013 T007), el perfil se suma a esta salida y ahí se marca la casilla (ajustado 2026-12-29, tercer Analyze, TA-30). **Hito v1.1**.
 
 ## Etapa 8: sidecar Java y motores empresariales
 
 Feature **014** salvo Teradata (T011, Etapa 9) y Access y Excel (T013 y T014, Etapa 10): `dbm-driver-jvm`, cargadores aislados, runtime `jlink`, empaquetado y drivers de Db2 (T008), Informix (T009), SAP ASE (T010) y Oracle anterior a 12.1 (T012, `ojdbc8`). Informix usa Informix JDBC con un plugin `informix` propio. De la 013: **Db2/Informix** (JCC e Informix JDBC), **SAP ASE** (jConnect aportado por el usuario), **Oracle anterior a 12.1** y el perfil de servicio `aws-rds-db2` (013 T003). Suma **014 T023** (`Probe`, túnel SSH y CA del almacén del SO en el sidecar Java; tercera auditoría, H-15), **014 T024** (`CopyChunk` en Java), la parte Java de **003 T022** y la de **011 T018** (Oracle anterior a 12.1).
 
-**Dependencia**: necesita el Load Governor de la 007 (el tope de heap de la JVM se ata a él, 014 T016), así que arranca cuando cierra la Etapa 4, no antes.
+**Dependencia**: necesita el Load Governor de la 007 (el tope de heap de la JVM se ata a él, 014 T016), así que arranca cuando cierra la Etapa 4, no antes. Puede adelantarse a la 6 y la 7, salvo dos partes: el perfil `aws-rds-db2` de 013 T007 espera a 013 T003 (Etapa 7) y la ayuda de 013 T018 espera a 010 T014 (Etapa 6) (ajustado 2026-12-29, tercer Analyze, TA-30).
 
-**Salida**: la suite de conformidad corre igual contra TS, Go y Java; Db2 z/OS e IBM i probados en el runner propio con el *jar* de licencia. **Hito v2.0**.
+**Salida**: la suite de conformidad corre igual contra TS, Go y Java; Db2 z/OS e IBM i probados en el runner propio con el *jar* de licencia. La etapa puede cerrar sin el perfil `aws-rds-db2` de 013 T007 y sin la ayuda de 013 T018 si la 7 o la 6 no cerraron: esas partes pasan a la salida de la que cierre última (perfil: Etapa 7; ayuda: Etapa 6). Las casillas de T007 y T018 se marcan recién ahí (ajustado 2026-12-29, tercer Analyze, TA-30). **Hito v2.0**.
 
 ## Etapa 9: Firebird, SAP HANA y Teradata
 
@@ -129,7 +129,7 @@ De la 013 (T009–T011): **Firebird** y **SAP HANA** (`go-hdb`) en el sidecar Go
 
 ## Etapa 10: formatos de escritorio y MongoDB
 
-De la 013 (T012–T015): **Access** (UCanAccess/Jackcess, origen y destino; 014 T013), **Excel** (Apache POI; 014 T014), **dBase/FoxPro** (`.dbf` con memo y página de códigos; lenguaje según los gates de 011) y **MongoDB** (NC-004.6), que es **obligatorio**: el usuario decidió el sistema completo, sin MVP; lo cubren las tareas MongoDB de 013, con **004 T016** (dialecto y mapeo) y **011 T020** (ADR del driver legacy). Además, **007 T031 y T032** (MongoDB y dBase), la parte de Excel, MongoDB y dBase de **007 T036** y 002 T035 (TraceStore externo, NC-002.10), que necesita el `DdlDialect` de los plugins.
+De la 013 (T012–T015): **Access** (UCanAccess/Jackcess, origen y destino; 014 T013), **Excel** (Apache POI; 014 T014), **dBase/FoxPro** (`.dbf` con memo y página de códigos; lenguaje según los gates de 011) y **MongoDB** (NC-004.6), que es **obligatorio**: el usuario decidió el sistema completo, sin MVP; lo cubren las tareas MongoDB de 013, con **004 T016** (dialecto y mapeo; depende de 013 T019 a T022) y **011 T020** (ADR del driver legacy). Además, **007 T031 y T032** (MongoDB y dBase), la parte de Excel, MongoDB y dBase de **007 T036** y 002 T035 (TraceStore externo, NC-002.10), que necesita el `DdlDialect` de los plugins.
 
 **Salida**: migración de archivos a cualquier base y de vuelta donde el formato lo permita; MongoDB con su mapeo documental; el TraceStore externo pasa su suite. **Hito v2.2: sistema completo.**
 
@@ -181,4 +181,4 @@ La flecha `0 → 1` no frena el arranque de la Etapa 1 en Linux x64 (ver Etapa 0
 6, 7, 10, 12 → 11
 ```
 
-La Etapa 8 depende del protocolo de la Etapa 3 y del Load Governor de la 007 (Etapa 4): arranca cuando cierra la 4 y puede correr en paralelo con las Etapas 5, 6 y 7 si hay capacidad. No se adelanta a la 4.
+La Etapa 8 depende del protocolo de la Etapa 3 y del Load Governor de la 007 (Etapa 4): arranca cuando cierra la 4 y puede correr en paralelo con las Etapas 5, 6 y 7 si hay capacidad. No se adelanta a la 4. Puede adelantarse a la 6 y la 7, salvo las dos partes que figuran en la Etapa 8.
