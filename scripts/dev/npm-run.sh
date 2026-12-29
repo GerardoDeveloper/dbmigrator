@@ -10,8 +10,8 @@
 #      la red; las vulnerabilidades las revisan OSV-Scanner y Trivy).
 #   4. Si la caché de npm (npm_config_cache, en el volumen /cache) no es escribible por este uid (CI corre con 1001 y la
 #      caché pudo crearla el 1000), usa una caché temporal y lo avisa.
-# Salida: 0 si instala (y el script pasa); 1 con mensaje si falta un archivo o falla npm ci o un rebuild; si no, el código
-# del script.
+# Salida: 0 si instala (y el script pasa); 1 con mensaje si falta un archivo, node_modules es de otro uid o falla npm ci o
+# un rebuild; si no, el código del script.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 allow_file=${DBM_NPM_ALLOW_SCRIPTS:-$here/npm-install-scripts.allow}
@@ -35,6 +35,16 @@ ensure_cache() {
   trap 'rm -rf "$npm_tmp_cache"' EXIT
   echo "AVISO: la caché de npm ($cache) no es escribible por el uid $(id -u); se usa una caché temporal"
   export npm_config_cache=$npm_tmp_cache
+}
+
+# check_node_modules: falla con un mensaje claro si node_modules tiene directorios que este uid no puede escribir (lo
+# instaló otro uid, por ejemplo el contenedor con otro DBM_UID). Por qué: `npm ci` borra node_modules y fallaría con un
+# EACCES confuso a mitad del borrado. Complejidad: O(d); d = directorios de node_modules.
+check_node_modules() {
+  local blocked
+  [ -d node_modules ] || return 0
+  blocked=$(find node_modules -type d ! -writable -print -quit 2>/dev/null)
+  [ -z "$blocked" ] || fail "npm ci no puede borrar node_modules: $blocked no es escribible por el uid $(id -u) (lo instaló otro usuario); borralo con ese usuario y volvé a correr"
 }
 
 # allowed_packages: lista los paquetes de la lista blanca (uno por línea; sin comentarios ni líneas vacías).
@@ -80,8 +90,9 @@ run_allowed_scripts() {
 [ -f package.json ] || fail "no hay package.json en $PWD"
 [ -f package-lock.json ] || fail "falta package-lock.json en $PWD: npm ci lo exige para instalar de forma reproducible"
 ensure_cache
+check_node_modules
 if ! npm ci --ignore-scripts; then
-  fail "npm ci falló en $PWD (¿package-lock.json desincronizado con package.json?): no se corre ${1:+npm run $1 }con dependencias viejas"
+  fail "npm ci falló en $PWD (lock desincronizado con package.json, red o permisos: ver el error de npm arriba): no se corre ${1:+npm run $1 }con dependencias viejas"
 fi
 run_allowed_scripts
 # Sin `exec`: así corre el trap que borra la caché temporal; con `set -e`, el código del script es el de salida.

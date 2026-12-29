@@ -96,12 +96,19 @@ expect nopackage 1 empty verify
 cp -R "$tmp/ok" "$tmp/badscript"
 expect badscript 1 badscript no-existe-este-script
 
-# Caché no escribible (otro uid la creó): usa una caché temporal y lo avisa. Como root todo es escribible: se omite.
+# Casos de permisos (otro uid creó la caché o node_modules). Como root todo es escribible: se omiten.
+# Caché no escribible: usa una caché temporal y lo avisa.
 if [ "$(id -u)" -ne 0 ]; then
   mkdir -p "$tmp/ro-cache/_cacache" && chmod 555 "$tmp/ro-cache/_cacache"
   npm_config_cache="$tmp/ro-cache" expect rocache 0 ok
   check rocache "no avisó de la caché no escribible" grep -q 'AVISO: la caché de npm' "$tmp/rocache.out"
   chmod 755 "$tmp/ro-cache/_cacache"
+  # node_modules instalado por otro uid (simulado con un directorio sin escritura): falla con mensaje y no corre verify.
+  cp -R "$tmp/ok" "$tmp/foreign" && chmod 555 "$tmp/foreign/node_modules/dep-a"
+  expect foreign 1 foreign verify
+  check foreign "corrió npm run verify con node_modules ajeno" test ! -e "$tmp/marks-foreign/verify"
+  check foreign "el mensaje no explica la falla" grep -q 'no puede borrar node_modules' "$tmp/foreign.out"
+  chmod 755 "$tmp/foreign/node_modules/dep-a"
 fi
 
 if [ "$failures" -ne 0 ]; then echo "test-npm-run: $failures caso(s) fallaron" >&2; exit 1; fi
