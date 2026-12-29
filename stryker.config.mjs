@@ -5,7 +5,14 @@ const config = {
   testRunner: 'vitest',
   vitest: { configFile: 'vitest.config.ts', related: false },
   plugins: ['@stryker-mutator/vitest-runner'],
-  mutate: ['src/**/*.{ts,mts,cts}', '!src/**/*.d.{ts,mts,cts}', '!src/**/*.spec.ts', '!src/frontend/**'],
+  // Sin los modelos de tla-ts (015 T034): los comprueba `make test-tla` y ninguna prueba de Vitest mataría sus mutantes.
+  mutate: [
+    'src/**/*.{ts,mts,cts}',
+    '!src/**/*.d.{ts,mts,cts}',
+    '!src/**/*.spec.ts',
+    '!src/frontend/**',
+    '!src/backend/tla-tsTest/**',
+  ],
   coverageAnalysis: 'perTest',
   // Vitest no verifica tipos, así que Stryker no necesita anteponer su directiva que apaga el compilador; además,
   // check:forbidden la rechaza y la prueba que revisa el repositorio fallaría dentro del sandbox.

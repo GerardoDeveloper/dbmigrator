@@ -19,6 +19,7 @@ Corren con Node 24.21.0 directamente, sin paso de compilación: `node scripts/<a
 | `mutation-score.ts` | Lee el reporte JSON de Stryker y compara el score de cada capa con su umbral. | `npm run test:mutation` (corre Stryker y después este control) |
 | `typecheck.ts` | Corre `tsc --noEmit` por cada configuración. Una configuración sin archivos todavía se avisa y se omite. | `npm run typecheck` |
 | `vitest-project.ts` | Corre un proyecto de Vitest. Un proyecto sin pruebas avisa y sale con 0. | `npm run test`, `test:native`, `test:integration`, `test:contract`, `test:chaos`, `test:bench`, `test:coverage` |
+| `component-tests.ts` | Corre `ng test` con cobertura (umbrales en `angular.json`) para las pruebas de componentes de `src/frontend/`. Mientras no haya ningún `.spec.ts` ahí, avisa y sale con 0; con el primero se activa sola (lo trae 015 T022). | `npm run test:components` |
 | `quality-thresholds.ts` | Umbrales de cobertura y de mutación por capa (§16.8). No es un comando: lo importan `mutation-score.ts` y la configuración de cobertura. | — |
 | `vitest-projects.ts` | Lista de proyectos de Vitest, fuente única. No es un comando. | — |
 | `mutation-score/` | Piezas de `mutation-score.ts`: `score.ts` calcula el score por capa, `runtime.ts` decide si un archivo tiene código de ejecución y `scope.ts` lee qué archivos tuvo Stryker en su entrada. Un archivo con código que el reporte no trae y Stryker no tuvo en su entrada hace fallar la corrida. No es un comando. | — |
@@ -28,7 +29,7 @@ Corren con Node 24.21.0 directamente, sin paso de compilación: `node scripts/<a
 | `eslint/restricted-syntax.ts` | Selectores de `no-restricted-syntax` que arma `eslint.config.js`: identificadores fuera de ASCII, copias acumulativas (spread, `concat`, `Object.assign`, `new Set` o `new Map` de un spread, `toSorted` y similares) en bucles, callbacks y métodos por trozo de un stream, y `shift()`, `unshift()` o `splice(0, n)` en bucles. Ver «Reglas de sintaxis». No es un comando. | — |
 | `eslint/async-throws.ts` | Decora la regla `jsdoc/require-throws` de `eslint-plugin-jsdoc` para que también mire las funciones async: una que lanza sin `@throws` falla `check:docs`. No es un comando. | — |
 
-`npm run verify` encadena lint, typecheck, `depcruise`, `knip`, `check:forbidden`, las pruebas unitarias, las nativas y `test:inventory`. `depcruise` usa `.dependency-cruiser.cjs` y el lint usa `eslint.config.js`. `check:docs` no está en esa cadena: `make verify` lo corre aparte (ver «Control de documentación»).
+`npm run verify` encadena lint, typecheck, `depcruise`, `knip`, `check:forbidden`, `test:coverage` (las pruebas unitarias y las nativas juntas, con los umbrales de §16.8; sin las nativas, el código que carga `better-sqlite3` contaría como 0 %), `test:components` y `test:inventory`. Ya no llama a `test` ni a `test:native` por separado. La cobertura excluye `src/frontend/**` (la mide `test:components`) y `src/backend/tla-tsTest/**` (lo comprueba `make test-tla`); el inventario y Stryker también excluyen `tla-tsTest/`. `depcruise` usa `.dependency-cruiser.cjs` y el lint usa `eslint.config.js`. `check:docs` no está en esa cadena: `make verify` lo corre aparte (ver «Control de documentación»).
 
 ## Control de documentación (`check:docs`)
 
@@ -74,6 +75,7 @@ Corren con Node 24.21.0 directamente, sin paso de compilación: `node scripts/<a
 - `aws-guard.sh`: `3` si rechaza el destino.
 - `pending.sh`: siempre `1`, a propósito.
 - `vitest-project.ts`: `1` si el proyecto no existe; si existe, el código que devuelve Vitest.
+- `component-tests.ts`: `0` si todavía no hay ningún `.spec.ts` en `src/frontend/` (con aviso); si hay, el código que devuelve `ng test`.
 - `verify.sh`: corre todos sus controles aunque falle uno, y sale con `1` al final si alguno falló.
 
 ## Pruebas que cargan módulos nativos

@@ -84,6 +84,18 @@ describe('runInventory', () => {
     expect(runInventory(root, []).missing).toEqual([]);
   });
 
+  // 015 T034: los modelos de tla-ts los comprueba make test-tla; una carpeta vecina con nombre parecido sí cuenta.
+  it('leaves out the tla-ts models and only that folder', () => {
+    const model = 'export function next(): number { return 1; }\n';
+    const root = makeTree({
+      'src/backend/tla-tsTest/ledger.tla.ts': model,
+      'src/backend/tla-tsTest/fixtures/broken.tla.ts': model,
+      'src/backend/lib/tla-tsTest/real.ts': model,
+    });
+
+    expect(runInventory(root, []).missing.map((row) => row.id)).toEqual(['src/backend/lib/tla-tsTest/real.ts#next']);
+  });
+
   it('returns no symbols for an empty src/', () => {
     expect(runInventory(makeTree({ 'src/backend/domain/.gitkeep': '' }), []).rows).toEqual([]);
   });

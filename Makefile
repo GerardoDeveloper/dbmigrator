@@ -104,7 +104,7 @@ test-tla:
 dev:
 	@bash scripts/dev/pending.sh $@ "012 T001 y T002 (src/backend/shell/ y los sidecars core y engine) y 015 T003/T028 (noVNC)"
 dev-web:
-	@bash scripts/dev/pending.sh $@ "015 T022 (Angular con IPC simulado) sobre el renderer de la feature 010"
+	@bash scripts/dev/pending.sh $@ "015 T022 (pantalla mínima de Angular con IPC simulado)"
 bench:
 	@bash scripts/dev/npm-run.sh test:bench
 docs:

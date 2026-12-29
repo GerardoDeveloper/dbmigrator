@@ -384,3 +384,19 @@
   ```
 - La última corrección de la segunda pasada (copia dentro de una propiedad) la comprobaron las pruebas y el orquestador; code-reviewer había dejado escrito el arreglo.
 - Sin correr: Windows y ARM64. Go, Java y Rust: sus controles llegan con su primer código (T006, T008, T033 y T036 siguen abiertas).
+
+## 2026-12-29 — Tercer Analyze de Spec-kit: correcciones (tercera parte; 36 de 36)
+- TA-15: `npm run verify` corre `test:coverage` (proyectos `unit` y `native` juntos, umbrales de §16.8) y `test:components` (`scripts/component-tests.ts`, `ng test`; avisa mientras no haya `.spec.ts` en `src/frontend`). TA-23: los modelos de `src/backend/tla-tsTest/` quedan fuera del inventario, la cobertura y Stryker. TA-24: lo resolvió la 015 T008. TA-25: `orchestrator` regenera `TEST_MATRIX.md` al integrar. TA-27: 015 T033d va antes de 012 T001.
+- Código y pruebas: agente principal (Opus 5.6). Documentación: `doc-writer` (Haiku). Revisión: `code-reviewer`, aprobado con 2 hallazgos importantes y 2 menores, los 4 corregidos.
+- Control negativo, con un archivo sin prueba en `domain`: `npm run test:coverage`, código 1:
+  ```
+  ERROR: Coverage for lines (0%) does not meet "src/backend/domain/**" threshold (98%)
+  ERROR: Coverage for branches (0%) does not meet "src/backend/domain/**" threshold (95%)
+  ```
+- `npm run verify` y `check:docs` en local con Node 24.21.0, sin Docker: código 0 en los dos.
+  ```
+  Test Files  46 passed (46)
+       Tests  1007 passed (1007)
+  test:inventory: 0 símbolos; matriz en documentation/TEST_MATRIX.md
+  ```
+- `make verify` completo: lo corre CI con este commit.

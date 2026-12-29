@@ -9,6 +9,7 @@ import { makeTree, removeTrees, REPO_ROOT, runNode } from './fixture-tree.ts';
 
 const TYPECHECK = 'scripts/typecheck.ts';
 const VITEST_PROJECT = 'scripts/vitest-project.ts';
+const COMPONENT_TESTS = 'scripts/component-tests.ts';
 const TSCONFIG = JSON.stringify({
   compilerOptions: { strict: true, noEmit: true, types: [] },
   include: ['src/**/*.ts'],
@@ -98,5 +99,23 @@ describe('vitest project wrapper', () => {
 
     expect(runNode(VITEST_PROJECT, ['unit'], root).stdout).toContain('AVISO: el proyecto unit');
     expect(runNode(VITEST_PROJECT, ['native'], root).stdout).not.toContain('AVISO');
+  });
+});
+
+describe('Angular component tests wrapper', () => {
+  it('warns and passes while src/frontend has no spec files, naming the task that brings them', () => {
+    const run = runNode(COMPONENT_TESTS, [], makeTree({ 'tests/unit/a.spec.ts': '' }));
+
+    expect(run.status).toBe(0);
+    expect(run.stdout).toContain('AVISO: src/frontend no tiene pruebas de componentes todavía (las trae 015 T022)');
+  });
+
+  it('runs ng test as soon as the first spec file exists', () => {
+    // --help: la ayuda la escribe ng, así que prueba que se lo llamó sin depender de un proyecto Angular armado.
+    const run = runNode(COMPONENT_TESTS, ['--help'], makeTree({ 'src/frontend/app/app.spec.ts': '' }));
+
+    expect(run.status).toBe(0);
+    expect(run.stdout).toContain('--coverage-include');
+    expect(run.stdout).not.toContain('AVISO');
   });
 });

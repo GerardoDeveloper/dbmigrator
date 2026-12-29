@@ -16,7 +16,7 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 
 ## Dónde me quedé
 
-- Especificación cerrada y reauditada (constitución 1.12.2, ADR-0032: tercer Analyze; faltan TA-15, TA-23, TA-24 y TA-25). Rama de trabajo: **`gerardo`** (regla en `CLAUDE.md`, «Git y flujo de ramas»).
+- Especificación cerrada y reauditada (constitución 1.12.2, ADR-0032: tercer Analyze, 36 de 36 aplicados; 8 NC nuevas esperan ratificación). Rama de trabajo: **`gerardo`** (regla en `CLAUDE.md`, «Git y flujo de ramas»).
 - **Entorno (015 T001, T002, T005)**: contenedor `dev` (Ubuntu 22.04, toolchains con hash en `docker/dev/tools.lock`), `docker/compose.yaml` con sus siete perfiles, `Makefile` con todos los targets de T002 (los que necesitan código todavía fallan a propósito diciendo qué tarea los habilita) y `documentation/docker-excepciones.md` con el sustituto local de cada excepción (FR-036).
 - **001 Fase 1 (T001 a T009) hecha y aprobada**: esqueleto de `src/` y `tests/`, `package.json` con lock, TypeScript, ESLint, dependency-cruiser, Vitest, Stryker, Playwright, knip, `check:forbidden` y `test:inventory`. Guía de los controles: `scripts/README.md`. Evidencia en `PROGRESS.md`.
 - **Controles de la 015 para TypeScript, hechos** (paso 2 del ROADMAP): 015 T006, T008, T033a y T036a (a) y (b), y 011 T010. `check:docs` exige TSDoc; ESLint marca copias acumuladas y `shift()` en bucle; `check:forbidden` y dependency-cruiser cuidan `src/backend/lib/`; `tests/support/scale.ts` mide la escala. T006, T008, T033 y T036 siguen abiertas por Go, Java y Rust.

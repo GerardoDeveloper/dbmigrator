@@ -45,7 +45,7 @@ make db-up    # levanta PostgreSQL, MySQL, MariaDB y SQL Server 2022 de prueba (
 ## Pruebas
 
 - `make verify` corre actionlint, terraform (fmt y validate), shellcheck, gitleaks (si la imagen lo trae), el control de lecciones de `CLAUDE.md`, el de Spec-kit y el de archivos congelados. Todo está en `scripts/dev/verify.sh`. Si hay `package.json`, también corre `npm run verify` y `check:docs`.
-- `npm run verify` encadena lint, tipos, capas con dependency-cruiser, knip, `check:forbidden`, unitarias, nativas e inventario de pruebas.
+- `npm run verify` encadena lint, tipos, capas con dependency-cruiser, knip, `check:forbidden`, cobertura de las pruebas unitarias y nativas (`test:coverage`), pruebas de componentes de Angular (`test:components`, que hoy avisa y sale bien porque todavía no hay ninguna) e inventario de pruebas.
 - `make test-unit` corre las pruebas unitarias (`npm run test`, con `npm ci` previo). Hoy son las de los controles de `scripts/`.
 - `make test-integration` y `make bench` ya corren; avisan si todavía no hay pruebas. `make test-mutation` sigue pendiente (001 T034 y 015 T010). Los indica `make help`.
 - Los controles de `scripts/` (`check:forbidden`, `test:inventory`, `typecheck`, `mutation-score`) y cómo sumar excepciones o motores: [`scripts/README.md`](scripts/README.md).

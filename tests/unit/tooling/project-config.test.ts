@@ -19,15 +19,15 @@ const pkg = json('package.json') as { engines: { node: string }; scripts: Record
   unknown
 >;
 const NODE_VERSION = '24.21.0';
-// Lo que exige NC-001.5 dentro de `npm run verify` (check:docs llega con 015 T008).
+// Lo que exige NC-001.5 dentro de `npm run verify`; check:docs va aparte (015 T008). test:coverage corre unit y native.
 const VERIFY_STEPS = [
   'lint',
   'typecheck',
   'depcruise',
   'knip',
   'check:forbidden',
-  'test',
-  'test:native',
+  'test:coverage',
+  'test:components',
   'test:inventory',
 ];
 
@@ -91,6 +91,11 @@ describe('package.json scripts (§5.1, NC-001.5)', () => {
     expect(pkg.scripts['verify']).toBe(VERIFY_STEPS.map((step) => `npm run ${step}`).join(' && '));
   });
 
+  // Sin native, el código que carga better-sqlite3 (infrastructure) quedaría en 0 % y el umbral de §16.8 fallaría.
+  it('measures coverage over the unit and native projects together', () => {
+    expect(pkg.scripts['test:coverage']).toBe('node scripts/vitest-project.ts unit --project native --coverage');
+  });
+
   it.each(Object.entries(pkg.scripts))('does not use Electron or cross-env: %s', (_name, command) => {
     expect(command).not.toMatch(/electron|cross-env|docker compose/);
   });
@@ -135,6 +140,28 @@ describe('vitest.config.ts (T006, §16.8)', () => {
     for (const layer of LAYER_THRESHOLDS) {
       expect(thresholds).toHaveProperty([layer.glob], { lines: layer.lines, branches: layer.branches });
     }
+  });
+
+  // La cobertura de Vitest excluye el frontend: su única guarda son los umbrales de `ng test`, atados acá a §16.8.
+  it('applies the renderer thresholds to the Angular component tests', () => {
+    const renderer = LAYER_THRESHOLDS.find((threshold) => threshold.layer === 'renderer');
+
+    expect(json('angular.json')).toHaveProperty('projects.dbmigrator.architect.test.options.coverageThresholds', {
+      lines: renderer?.lines,
+      branches: renderer?.branches,
+    });
+  });
+
+  // 015 T034: la exclusión vale solo para la carpeta de modelos, no para el resto del backend.
+  it('keeps the tla-ts models, and only them in the backend, out of coverage and mutation', async () => {
+    const stryker = (await import(join(REPO_ROOT, 'stryker.config.mjs'))) as { default: { mutate: string[] } };
+    const coverage = config.test?.coverage;
+    const excluded = coverage !== undefined && 'exclude' in coverage ? (coverage.exclude ?? []) : [];
+
+    expect(excluded.filter((glob) => glob.includes('backend'))).toEqual(['src/backend/tla-tsTest/**']);
+    expect(stryker.default.mutate.filter((glob) => glob.startsWith('!src/backend'))).toEqual([
+      '!src/backend/tla-tsTest/**',
+    ]);
   });
 
   it('matches the §16.8 table', () => {

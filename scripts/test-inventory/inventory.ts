@@ -9,7 +9,13 @@ import { collectReferences } from './references.ts';
 import { collectSymbols } from './symbols.ts';
 
 // Todas las extensiones de TypeScript: un .mts o .cts exporta comportamiento igual que un .ts.
-const SOURCE_GLOBS = ['src/**/*.{ts,mts,cts}', '!src/**/*.d.{ts,mts,cts}', '!src/**/*.spec.ts'];
+// Los modelos de tla-ts quedan fuera (015 T034): los comprueba `make test-tla`, no una prueba de Vitest.
+const SOURCE_GLOBS = [
+  'src/**/*.{ts,mts,cts}',
+  '!src/**/*.d.{ts,mts,cts}',
+  '!src/**/*.spec.ts',
+  '!src/backend/tla-tsTest/**',
+];
 // Pruebas de tests/ y, para los componentes de Angular (NC-001.12), los .spec.ts junto al código.
 const TEST_GLOBS = ['tests/**/*.test.ts', 'tests/**/*.spec.ts', 'src/**/*.spec.ts'];
 

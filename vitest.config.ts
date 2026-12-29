@@ -41,7 +41,9 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['src/**/*.{ts,mts,cts}'],
-      exclude: ['src/**/*.d.{ts,mts,cts}', 'src/**/*.spec.ts'],
+      // El frontend lo mide `npm run test:components` con sus propios umbrales (angular.json) y los modelos de tla-ts los
+      // comprueba `make test-tla` (015 T034): acá contarían como código sin cubrir.
+      exclude: ['src/**/*.d.{ts,mts,cts}', 'src/**/*.spec.ts', 'src/frontend/**', 'src/backend/tla-tsTest/**'],
       reportsDirectory: 'reports/coverage',
       reporter: ['text-summary', 'json-summary'],
       thresholds: coverageThresholds,
