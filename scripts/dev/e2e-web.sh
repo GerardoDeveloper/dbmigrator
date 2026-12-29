@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Prueba web en Chromium (015 T022, FR-030): levanta `npm run dev:web` (Angular con el IPC simulado), espera a que responda,
-# corre `npm run test:e2e:web` y siempre baja el servidor. Corre en el perfil test-e2e (`make test-e2e-web`), cuya imagen
-# trae Chromium fijado en DBM_CHROMIUM. No reemplaza a `make test-e2e` (tauri-driver, 015 T011): Chromium no es el WebView.
+# Prueba web en Chromium (015 T022, FR-030): comprueba que el puerto esté libre, levanta `npm run dev:web` (Angular; el IPC
+# simulado llega con 001 T031), espera a que responda, corre `npm run test:e2e:web` y siempre baja el servidor. Corre en el
+# perfil test-e2e (`make test-e2e-web`), cuya imagen trae Chromium fijado en DBM_CHROMIUM. No reemplaza a `make test-e2e`
+# (tauri-driver, 015 T011): Chromium no es el WebView.
 # Uso: e2e-web.sh   (en el directorio de package.json)
 # Entorno (opcional):
 #   DBM_WEB_BASE_URL     URL que tiene que responder (por defecto http://127.0.0.1:4200/); la misma variable la lee
@@ -9,8 +10,8 @@
 #   DBM_DEV_WEB_TIMEOUT  segundos máximos de espera al servidor (por defecto 180: la primera compilación de Angular).
 #   DBM_DEV_WEB_GRACE    segundos entre SIGTERM y SIGKILL al bajar el servidor (por defecto 10).
 # Efectos: npm ci (scripts/dev/npm-run.sh); log del servidor en reports/dev-web/server.log.
-# Salida: el código de `npm run test:e2e:web`; 1 si falta Chromium, si falla npm ci o si el servidor muere o no responde
-# a tiempo (en esos casos las pruebas no corren).
+# Salida: el código de `npm run test:e2e:web`; 1 si falta Chromium, si el puerto de DBM_WEB_BASE_URL ya está ocupado, si
+# falla npm ci o si el servidor muere o no responde a tiempo (en esos casos las pruebas no corren).
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 export DBM_WEB_BASE_URL=${DBM_WEB_BASE_URL:-http://127.0.0.1:4200/}
@@ -19,6 +20,8 @@ grace_s=${DBM_DEV_WEB_GRACE:-10}
 log_dir=reports/dev-web
 poll_s=0.25
 server_pid=""
+# Código de curl para «no se pudo conectar»: el único que prueba que nadie escucha en el puerto.
+curl_couldnt_connect=7
 
 # fail <mensaje>: imprime el mensaje con el prefijo del script y termina con 1 (el trap baja el servidor).
 fail() {
@@ -45,6 +48,22 @@ stop_server() {
   wait "$server_pid" 2>/dev/null || true
 }
 
+# probe_url: pide DBM_WEB_BASE_URL una vez, sin proxy; devuelve el código de curl (0 si respondió 2xx).
+probe_url() {
+  curl -fsS -o /dev/null --max-time 2 --noproxy 127.0.0.1,localhost,::1 "$DBM_WEB_BASE_URL" 2>/dev/null
+}
+
+# require_free_port: termina con 1 si algo ya acepta conexiones en DBM_WEB_BASE_URL. Por qué: si otro servidor (un
+# `make dev-web` olvidado, otro proyecto) ocupa el puerto, `ng serve` no puede escuchar y wait_ready vería responder al
+# ajeno; las pruebas correrían contra un renderer que no es este. Cualquier resultado de curl que no sea «no se pudo
+# conectar» cuenta como ocupado: ante la duda, no se prueba.
+require_free_port() {
+  local rc=0
+  probe_url || rc=$?
+  [ "$rc" -eq "$curl_couldnt_connect" ] \
+    || fail "ya hay algo escuchando en $DBM_WEB_BASE_URL (curl $rc): bajalo o usá otro puerto con DBM_WEB_BASE_URL"
+}
+
 # wait_ready: espera hasta que DBM_WEB_BASE_URL responda 2xx, con tope de DBM_DEV_WEB_TIMEOUT. Sin espera fija: sondea y
 # corta apenas responde, o apenas el servidor muere (no tiene sentido esperar el tope). Errores: termina con 1.
 wait_ready() {
@@ -52,7 +71,8 @@ wait_ready() {
   while [ "$SECONDS" -lt "$deadline" ]; do
     kill -0 "$server_pid" 2>/dev/null \
       || fail "el servidor (npm run dev:web) terminó antes de responder; últimas líneas de $log_dir/server.log:$(printf '\n'; tail -n 20 "$log_dir/server.log")"
-    if curl -fsS -o /dev/null --max-time 2 --noproxy 127.0.0.1,localhost,::1 "$DBM_WEB_BASE_URL" 2>/dev/null; then
+    # La respuesta solo cuenta si el servidor propio sigue vivo después de darla: si murió en el medio, contestó otro.
+    if probe_url && kill -0 "$server_pid" 2>/dev/null; then
       echo "e2e-web: el servidor responde en $DBM_WEB_BASE_URL"
       return 0
     fi
@@ -63,6 +83,7 @@ wait_ready() {
 
 [ -n "${DBM_CHROMIUM:-}" ] && [ -x "$DBM_CHROMIUM" ] \
   || fail "falta Chromium (DBM_CHROMIUM='${DBM_CHROMIUM:-}'): corré esto en el perfil test-e2e con \`make test-e2e-web\`"
+require_free_port
 bash "$here/npm-run.sh"
 mkdir -p "$log_dir"
 trap stop_server EXIT

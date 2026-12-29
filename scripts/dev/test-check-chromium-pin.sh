@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Prueba de scripts/dev/check-chromium-pin.py (015 T022): versión igual pasa; versión distinta, pin ausente, navegador
-# ausente y JSON roto fallan con un mensaje claro. Corre en `make verify`.
+# ausente, nombre repetido en tools.lock y JSON roto fallan con un mensaje claro; las comillas del shell se aceptan.
+# Corre en `make verify`.
 # Salida: 0 si todos los casos se comportan como se espera; 1 si alguno no.
 set -uo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -32,6 +33,16 @@ expect "versión igual pasa" 0 "coincide" "$tmp/lock" "$tmp/same.json"
 expect "Playwright nuevo sin subir el pin falla" 1 "espera 162.0.1.1" "$tmp/lock" "$tmp/newer.json"
 expect "sin CHROMIUM_VERSION falla" 1 "falta CHROMIUM_VERSION" "$tmp/lock-sin" "$tmp/same.json"
 expect "sin la entrada chromium falla" 1 "falta la entrada chromium" "$tmp/lock" "$tmp/no-chromium.json"
+# tools.lock se lee como el shell: comillas simples o dobles alrededor del valor no cambian la versión.
+printf "CHROMIUM_VERSION='161.0.8219.4'\n" > "$tmp/lock-simple"
+printf 'CHROMIUM_VERSION="161.0.8219.4"\n' > "$tmp/lock-doble"
+expect "pin entre comillas simples pasa" 0 "coincide" "$tmp/lock-simple" "$tmp/same.json"
+expect "pin entre comillas dobles pasa" 0 "coincide" "$tmp/lock-doble" "$tmp/same.json"
+# Un nombre repetido es un error aunque los valores coincidan o el repetido no sea el pin de Chromium.
+printf 'CHROMIUM_VERSION=161.0.8219.4\nCHROMIUM_VERSION=161.0.8219.4\n' > "$tmp/lock-dup-igual"
+printf 'NODE_VERSION=24.21.0\nCHROMIUM_VERSION=161.0.8219.4\nNODE_VERSION=24.22.0\n' > "$tmp/lock-dup-otro"
+expect "pin repetido con el mismo valor falla" 1 "CHROMIUM_VERSION ya está asignado" "$tmp/lock-dup-igual" "$tmp/same.json"
+expect "otro nombre repetido falla" 1 "NODE_VERSION ya está asignado" "$tmp/lock-dup-otro" "$tmp/same.json"
 expect "JSON roto falla" 1 "no se pudo leer" "$tmp/lock" "$tmp/broken.json"
 expect "browsers.json ausente falla" 1 "no se pudo leer" "$tmp/lock" "$tmp/no-existe.json"
 # El pin real del repo tiene que poder leerse (control positivo sobre el archivo verdadero).

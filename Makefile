@@ -29,13 +29,13 @@ help: ## Lista los targets
 	  test-integration 'Pruebas de integración: npm ci y npm run test:integration; avisa si todavía no hay pruebas (job de CI: 001 T035)' \
 	  test-hardened 'Pruebas contra servidores endurecidos, ENGINE=<motor> (pendiente: 015 T012-T016)' \
 	  test-e2e 'E2E de Linux con xvfb y tauri-driver (pendiente: 015 T011)' \
-	  test-e2e-web 'Pruebas web en Chromium fijado contra make dev-web, perfil test-e2e: npm run test:e2e:web (015 T022)' \
+	  test-e2e-web 'Pruebas web en Chromium fijado contra make dev-web y prueba de su oráculo, perfil test-e2e (015 T022)' \
 	  test-mutation 'Pruebas de mutación (pendiente: 001 T034 y 015 T010)' \
 	  test-tla 'Modelos tla-ts de verificación formal (pendiente: 015 T034)' \
 	  test-aws 'Prueba de humo contra AWS Emulator, nunca AWS real (015 T021)' \
 	  aws-emulator-up 'Levanta AWS Emulator en 127.0.0.1:9297 (015 T021)' \
 	  dev 'App de escritorio con tauri dev y los sidecars core y engine (pendiente: 012 T001-T002, 015 T003/T028)' \
-	  dev-web 'Angular con IPC simulado en 127.0.0.1:4200: npm ci y npm run dev:web (015 T022)' \
+	  dev-web 'Angular en 127.0.0.1:4200, todavía sin IPC simulado (llega con 001 T031): npm ci y npm run dev:web (015 T022)' \
 	  bench 'Benchmarks: npm ci y npm run test:bench; avisa si todavía no hay benchmarks (los primeros: 007 T027)' \
 	  db-up 'Levanta PostgreSQL, MySQL, MariaDB y SQL Server 2022 de prueba' \
 	  docs 'Genera la documentación (pendiente: 015 T020)' \
@@ -103,16 +103,19 @@ test-hardened:
 test-e2e:
 	@bash scripts/dev/pending.sh $@ "015 T011 (tauri-driver en el perfil test-e2e; las pruebas web en Chromium ya corren con make test-e2e-web)"
 # Levanta dev:web, espera a que responda, corre npm run test:e2e:web y siempre baja el servidor (scripts/dev/e2e-web.sh).
+# Después, la prueba del oráculo: la misma prueba del renderer contra páginas con fallas sembradas tiene que fallar (unos
+# 15 s; usa los node_modules que instaló e2e-web.sh).
 test-e2e-web:
 	@bash scripts/dev/e2e-web.sh
+	@bash scripts/dev/test-e2e-web-oracle-adversarial.sh
 test-mutation:
 	@bash scripts/dev/pending.sh $@ "001 T034 (umbral de mutation score por capa) y 015 T010 (mutación por lenguaje)"
 test-tla:
 	@bash scripts/dev/pending.sh $@ "015 T034 (tla-ts 0.0.22 y modelos en src/backend/tla-tsTest/)"
 dev:
 	@bash scripts/dev/pending.sh $@ "012 T001 y T002 (src/backend/shell/ y los sidecars core y engine) y 015 T003/T028 (noVNC)"
-# Servidor de Angular con el IPC simulado (015 T022). Escucha en 0.0.0.0:4200 dentro del contenedor, porque el puerto
-# publicado llega por la interfaz del contenedor y no por su loopback; afuera se publica solo en 127.0.0.1:4200 (servicio
+# Servidor de Angular (015 T022); el IPC simulado todavía no existe y llega con 001 T031. Escucha en 0.0.0.0:4200 dentro
+# del contenedor, porque el puerto publicado llega por la interfaz del contenedor y no por su loopback; afuera se publica solo en 127.0.0.1:4200 (servicio
 # `dev` de docker/compose.yaml, con --service-ports). `npm run dev:web` fuera de Docker sigue en localhost.
 dev-web:
 	@bash scripts/dev/npm-run.sh dev:web -- --host 0.0.0.0

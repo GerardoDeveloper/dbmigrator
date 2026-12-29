@@ -5,21 +5,44 @@ Uso: check-chromium-pin.py <tools.lock> <browsers.json de playwright-core>
 Compara CHROMIUM_VERSION de tools.lock con el `browserVersion` de la entrada `chromium` de browsers.json. Por qué: el perfil
 test-e2e no baja el navegador de Playwright (cdn.playwright.dev); usa el Chrome for Testing fijado por hash, y Playwright solo
 garantiza el protocolo con la versión que trae. Si Dependabot sube @playwright/test sin subir el pin, este control falla.
-Salida: 0 si coinciden; 1 con el motivo si difieren, falta un dato o un archivo no se puede leer.
-Complejidad: O(l) tiempo y O(1) memoria extra; l = líneas de tools.lock (browsers.json es de tamaño fijo).
+tools.lock se lee como lo lee el shell (`.` en install-tool.sh): el valor sin sus comillas simples o dobles. Un nombre
+asignado dos veces es un error en sí mismo, porque el shell se queda con la última asignación sin avisar y quien lee el
+archivo ve la primera: cada pin tiene que estar una sola vez.
+Salida: 0 si coinciden; 1 con el motivo si difieren, falta un dato, un nombre se repite o un archivo no se puede leer.
+Complejidad: O(l) tiempo y O(k) memoria; l = líneas de tools.lock, k = nombres asignados (browsers.json es de tamaño fijo).
 """
 import json
 import sys
 
+PIN = "CHROMIUM_VERSION"
+QUOTES = ("'", '"')
+
+
+def unquote(value):
+    """Quita un par de comillas simples o dobles que encierran el valor entero, como hace el shell en una asignación."""
+    if len(value) >= 2 and value[0] in QUOTES and value[-1] == value[0]:
+        return value[1:-1]
+    return value
+
 
 def pinned_version(lock_path):
-    """Devuelve el valor de CHROMIUM_VERSION en tools.lock, o None si no está. Recorre el archivo en streaming."""
+    """Devuelve el valor de CHROMIUM_VERSION en tools.lock, o None si no está. Recorre el archivo en streaming.
+
+    Errores: ValueError si un nombre se asigna más de una vez (cualquiera, no solo el pin de Chromium).
+    """
+    seen = set()
+    pinned = None
     with open(lock_path, encoding="utf-8") as fh:
-        for line in fh:
+        for n, line in enumerate(fh, 1):
             key, sep, value = line.strip().partition("=")
-            if sep and key == "CHROMIUM_VERSION":
-                return value.strip().strip('"')
-    return None
+            if not sep or key.startswith("#"):
+                continue
+            if key in seen:
+                raise ValueError(f"{lock_path}:{n}: {key} ya está asignado más arriba; dejá una sola asignación")
+            seen.add(key)
+            if key == PIN:
+                pinned = unquote(value.strip())
+    return pinned
 
 
 def playwright_version(browsers_path):

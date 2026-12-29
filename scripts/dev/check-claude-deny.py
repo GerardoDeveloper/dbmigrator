@@ -6,6 +6,8 @@ Uso: check-claude-deny.py <settings.json> <lista de comandos>   (la lista: scrip
 Comprueba, para cada línea de la lista:
   - `deny`: alguna regla `Bash(...)` de `permissions.deny` cubre el comando.
   - `allow` (control positivo): alguna regla de `permissions.allow` lo cubre y ninguna de `deny` lo tapa.
+Además, la lista tiene que tener al menos un `deny` de publicación, uno de firma y un `allow`: una lista vacía o sin una
+de esas clases no comprueba nada y no puede aprobar.
 Las reglas se interpretan como Claude Code: `Bash(x:*)` y `Bash(x *)` al final cubren `x` seguido de argumentos (con
 `:*`, también `x` solo); `*` en otro lugar cubre cualquier texto; sin comodín, solo el comando exacto. La interpretación
 es estricta a propósito: si acá una regla cubre un comando, en Claude Code también.
@@ -18,6 +20,8 @@ import re
 import sys
 
 BASH_RULE = re.compile(r"^Bash\((.*)\)$", re.DOTALL)
+# Clases que la lista tiene que traer al menos una vez: (tipo, categoría); None en la categoría acepta cualquiera.
+REQUIRED_CLASSES = (("deny", "publicación"), ("deny", "firma"), ("allow", None))
 
 
 def rule_regex(body):
@@ -71,7 +75,9 @@ def check(settings_path, required_path):
     deny = compile_rules(perms.get("deny"))
     allow = compile_rules(perms.get("allow"))
     problems = []
+    seen = set()
     for kind, category, command in read_required(required_path):
+        seen.update(((kind, category), (kind, None)))
         denied_by = first_match(deny, command)
         if kind == "deny" and denied_by is None:
             problems.append(f"{category}: «{command}» no está bloqueado por ninguna regla de permissions.deny")
@@ -79,6 +85,8 @@ def check(settings_path, required_path):
             problems.append(f"control positivo: «{command}» (ciclo) queda bloqueado por {denied_by}")
         elif kind == "allow" and first_match(allow, command) is None:
             problems.append(f"control positivo: «{command}» (ciclo) no está en permissions.allow")
+    problems.extend(f"{required_path}: falta al menos una línea {kind}|{category or '<categoría>'}|<comando>"
+                    for kind, category in REQUIRED_CLASSES if (kind, category) not in seen)
     return problems
 
 

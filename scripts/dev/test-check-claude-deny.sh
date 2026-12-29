@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Prueba de scripts/dev/check-claude-deny.py (015 T022, FR-031): un settings.json completo pasa y cada falla sembrada
 # (regla de firma o de publicación que falta, regla sin comodín, deny que tapa el ciclo, allow que falta, JSON roto,
-# lista mal formada) hace fallar el control con un mensaje que nombra el comando. Corre en `make verify`.
+# lista mal formada, lista sin líneas de firma o sin control positivo) hace fallar el control con un mensaje que nombra el comando. Corre en `make verify`.
 # Salida: 0 si todos los casos se comportan como se espera; 1 si alguno no.
 set -uo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -79,6 +79,12 @@ expect "ciclo fuera de allow falla" 1 "«make verify» (ciclo) no está en permi
 printf '{"permissions": {"deny": [' > "$tmp/broken.json"
 expect "JSON inválido falla" 1 "no se pudo leer" "$tmp/broken.json"
 expect "settings inexistente falla" 1 "no se pudo leer" "$tmp/no-existe.json"
+
+# La lista tiene que traer publicación, firma y control positivo: sin firma no se comprueba la clave del updater.
+grep -v '^deny|firma|' "$list" > "$tmp/no-firma.required"
+expect "lista sin líneas de firma falla" 1 "falta al menos una línea deny|firma|" "$tmp/full.json" "$tmp/no-firma.required"
+grep -v '^allow|' "$list" > "$tmp/no-allow.required"
+expect "lista sin control positivo falla" 1 "falta al menos una línea allow|" "$tmp/full.json" "$tmp/no-allow.required"
 
 printf 'deny|sin-comando|\n' > "$tmp/bad.required"
 expect "lista mal formada falla" 1 "formato inválido" "$tmp/full.json" "$tmp/bad.required"

@@ -94,7 +94,7 @@ CMD ["bash"]
 # no trae ya por WebKitGTK (nss, nspr, alsa, gbm, vulkan, cups, fuentes Liberation); wget no, porque Chromium no lo necesita.
 # Sandbox: Chromium corre sin el suyo (--no-sandbox, que Playwright pasa por defecto) porque con cap_drop ALL,
 # no-new-privileges y el seccomp por defecto de Docker no puede crear espacios de nombres de usuario ni usar el SUID. La
-# excepción vale solo acá: el contenedor es el aislamiento y solo carga la app local con el IPC simulado (127.0.0.1:4200).
+# excepción vale solo acá: el contenedor es el aislamiento y solo carga la app local (127.0.0.1:4200).
 FROM devenv AS e2e
 USER root
 RUN --mount=type=secret,id=extra_ca,required=false with-ca.sh sh -c 'apt-get update && apt-get install -y --no-install-recommends \

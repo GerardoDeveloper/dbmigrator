@@ -9,8 +9,9 @@
 # en CI es falla, NC-015.9) y el mensaje final dice que la verificación NO es completa.
 # Siempre corre: actionlint, terraform (fmt, init sin backend, validate), shellcheck, el control de lecciones (FR-032),
 # las pruebas de npm-run.sh, check-docs.sh y e2e-web.sh, la prueba de la guarda de AWS, los bloqueos de publicación y firma
-# de .claude/settings.json (FR-031) y su prueba, el pin de Chromium (T022) y su prueba, y el de Spec-kit (FR-040). gitleaks y zizmor corren si la imagen los trae; si falta el
-# binario, avisan y se omiten.
+# de .claude/settings.json (FR-031) y su prueba, el pin de Chromium (T022) y su prueba, las pruebas adversariales de los
+# scripts de T022 y el control de Spec-kit (FR-040). gitleaks y zizmor corren si la imagen los trae; si falta el binario,
+# avisan y se omiten.
 # No incluye `spikes/` (son exploraciones, no producto). No escribe en el repo: terraform trabaja sobre una copia temporal.
 # Salida: 0 si todo pasa, 1 si algún control falla (se listan al final); cada control corre aunque falle uno anterior.
 set -uo pipefail
@@ -199,6 +200,8 @@ else
 fi
 step "prueba del control del pin de Chromium" bash scripts/dev/test-check-chromium-pin.sh
 step "prueba del arranque y parada del servidor web de las pruebas (scripts/dev/e2e-web.sh)" bash scripts/dev/test-e2e-web.sh
+step "pruebas adversariales de los scripts de T022 (e2e-web.sh, bloqueos y pin de Chromium)" \
+  bash scripts/dev/test-t022-adversarial.sh
 step "Spec-kit versionado y adaptado a documentation/specs/ (015 FR-040)" bash scripts/dev/check-speckit.sh
 step "archivos congelados intactos (documentation/frozen-files.sha256)" bash scripts/dev/check-frozen.sh
 

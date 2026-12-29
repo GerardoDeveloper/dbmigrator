@@ -1,5 +1,5 @@
-// 015 T022 (FR-030): abre el renderer servido por `make dev-web` en Chromium y exige consola limpia, red sin fallos y
-// axe-core sin violaciones bloqueantes. Deja en reports/ la captura, la consola, la red y el informe de axe.
+// 015 T022 (FR-030): abre el renderer servido por `make dev-web` en Chromium y exige consola limpia (también durante
+// CONSOLE_OBSERVATION_MS después de la carga), red sin fallos y axe-core sin violaciones bloqueantes. Deja en reports/ la captura, la consola, la red y el informe de axe.
 import { writeFile } from 'node:fs/promises';
 import { request } from 'node:http';
 
@@ -10,8 +10,13 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test';
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 // Violaciones que bloquean (010 SC-001): las graves y las críticas. El resto queda en el informe.
 const BLOCKING_IMPACTS = new Set(['serious', 'critical']);
-// Lo que cuenta como ruido en la consola: errores, advertencias y excepciones sin atrapar.
-const NOISY_CONSOLE_TYPES = new Set(['error', 'warning', 'pageerror']);
+// Lo que cuenta como ruido en la consola: errores, advertencias, `console.assert` fallidos y excepciones sin atrapar.
+const NOISY_CONSOLE_TYPES = new Set(['error', 'warning', 'assert', 'pageerror']);
+// Ventana de observación: «consola limpia» significa sin ruido durante este tiempo después de que el renderer quedó
+// visible, no solo hasta el evento load. Por qué: un error que dispara un temporizador, una suscripción o la primera
+// respuesta del IPC llega después de la carga y la prueba tiene que verlo. No espera a nada en particular (no hay carrera
+// que esconder): es la definición de la ventana; 2 s cubren los efectos diferidos de arranque sin alargar la suite.
+const CONSOLE_OBSERVATION_MS = 2_000;
 // Un código HTTP desde 400 es una petición fallida.
 const FIRST_HTTP_ERROR = 400;
 // Respuestas del servidor de desarrollo según la cabecera Host: acepta los nombres locales y rechaza los demás.
@@ -114,6 +119,7 @@ test('el renderer abre en Chromium con consola limpia, red sin fallos y sin viol
   await expect(page.getByRole('main').getByRole('heading', { level: 1, name: 'DBMigrator' })).toBeVisible();
   await expect(page).toHaveTitle('DBMigrator');
   await expect(page.locator('html')).toHaveAttribute('lang', 'es-AR');
+  await page.waitForTimeout(CONSOLE_OBSERVATION_MS);
 
   const axe = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
   const screenshot = testInfo.outputPath('screenshot.png');
