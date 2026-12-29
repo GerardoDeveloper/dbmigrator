@@ -333,3 +333,25 @@
   check-speckit: Spec-kit 1.5.1 instalado y adaptado a documentation/specs/
   ```
 - Sin correr: `make verify` completo en local (no cambió código). Sin medir: que WebKitGTK abra con `cap_drop: [ALL]` (015 T003).
+
+## 2026-12-29 — Tercer Analyze de Spec-kit: correcciones de la especificación (primera parte)
+- Pedido: Gerardo, tarjeta «Sí, corregir los 36». Informe corrido sobre `7343a82`: 36 hallazgos (TA-01 a TA-36).
+- Aplicados: TA-01 a TA-13, TA-19 a TA-22, TA-28 a TA-35 (features 002 a 009, 013, 016 a 019, ROADMAP, `supersede.md`, ESTADO-VIGENTE, ADR-0032) y TA-36 salvo su línea en la 011. Escribió `doc-writer-arquitectura` (Sonnet).
+- Dos auditorías por agentes que no escribieron el cambio (L-009): la primera encontró 22 defectos (6 altos, 13 medios, 3 bajos) y la segunda, 4 altos o medios y 5 bajos, ninguno crítico. Todos corregidos; la última corrección la revisó solo el agente principal.
+- Pendientes: TA-14 a TA-18 y TA-23 a TA-27 (Etapa 1 y CI), después de integrar lo que está en curso en la 015.
+- Controles corridos (código 0): `check-frozen.sh`, `check-speckit.sh` y `check-lessons.py`. No cambió código: `make verify` no se corrió en local.
+
+## 2026-12-29 — Tercer Analyze de Spec-kit: correcciones (segunda parte, Etapa 1 y CI)
+- Aplicados: TA-14, TA-16, TA-17, TA-18, TA-26, TA-27 y el resto de TA-36; más `bigint` como *string* (001 FR-014) en 001 T031. Textos: `doc-writer-arquitectura` (Sonnet), revisados por el agente principal, que cambió `ci.yml`.
+- `ci.yml`: los jobs de integración endurecida y E2E se activan cuando su propio target deja de llamar a `pending.sh` (antes, con solo crear `Cargo.toml`, y fallaban siempre); el de Windows ya no espera el `go.mod` de la Etapa 3.
+- Prueba del paso `detect` con seis árboles armados, código 0 en todos:
+  ```
+  hoy              has-hardened=false has-e2e=false has-windows=false
+  con app          has-hardened=false has-e2e=false has-windows=false
+  hardened listo   has-hardened=true  has-e2e=false has-windows=false
+  e2e listo        has-hardened=false has-e2e=true  has-windows=false
+  e2e sin app      has-hardened=false has-e2e=false has-windows=false
+  windows          has-hardened=false has-e2e=false has-windows=true
+  ```
+- `actionlint` 1.7.12 (código 0) y `zizmor` 1.33.1 sin conexión («No findings to report»). `make verify` local no se corrió (sin Docker): lo corre CI.
+- Pendientes: TA-15 y TA-23 (código de `package.json` y de los controles), TA-24, TA-25 y dos frases de 015 T033, cuando se integre lo que está en curso en la 015.

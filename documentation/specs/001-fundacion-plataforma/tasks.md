@@ -48,8 +48,8 @@ description: "Lista de tareas de la feature 001 — Fundación de la plataforma"
 **Prueba independiente**: SC-001.
 
 ### Pruebas (escribir primero; deben fallar)
-- [ ] T016 [P] [US1] Test de la regla de dependencias: fixture con import prohibido debe hacer fallar `depcruise` en `tests/unit/architecture/layers.test.ts` (AC-F0-1)
-- [ ] T017 [P] [US1] Test de lint: `if (engine === …)` e imports de drivers fuera de `src/backend/plugins` fallan en `tests/unit/architecture/no-engine-conditionals.test.ts`
+- [ ] T016 [P] [US1] Test de la regla de dependencias: fixture con import prohibido debe hacer fallar `depcruise` en `tests/unit/architecture/layers.test.ts` (AC-F0-1). Esa prueba ya existe en Fase 1 con otro nombre: `tests/unit/tooling/depcruise.test.ts` (con `depcruise-edges.ts`), así que no se crea `layers.test.ts`. Lo que resta: comprobar en T022 que cubre AC-F0-1 (ajustado 2026-12-29, tercer Analyze, TA-27)
+- [ ] T017 [P] [US1] Test de lint: `if (engine === …)` e imports de drivers fuera de `src/backend/plugins` fallan en `tests/unit/architecture/no-engine-conditionals.test.ts`. Ya está cubierto con otros nombres, así que no se crea ese archivo: los nombres de motor, en `tests/unit/tooling/check-forbidden*.test.ts` (regla de `check:forbidden`, no de ESLint), y los imports de drivers, en `depcruise.test.ts` y `depcruise-edges.ts` (regla `drivers-only-in-plugins`). Lo que resta: comprobarlo en T022 (ajustado 2026-12-29, tercer Analyze, TA-27)
 
 ### Implementación
 - [ ] T018 [US1] Extender `src/backend/main/index.ts` (entrypoint del sidecar `core`, que crea 012 T002: arranque ordenado y cableado del relay con el shell) y crear `security.ts` (validación de canal y payload). La ventana, el protocolo propio de la aplicación que sirve el *build* y su CSP son del shell Rust (`src/backend/shell/`, feature 012 FR-004 y T001), no de `core`
@@ -83,7 +83,7 @@ description: "Lista de tareas de la feature 001 — Fundación de la plataforma"
 
 ### Implementación
 - [ ] T030 [US3] Aplicar el hardening de la feature 012 (capacidades mínimas, CSP, navegación, instancia única) en `src/backend/shell/` y verificación de integridad de sidecars (NC-012.4)
-- [ ] T031 [US3] Implementar `src/backend/shared/contracts/ipc.ts` (mapa único), `src/backend/main/ipc/router.ts` y `safeHandler` (valida request/response; el origen lo valida el relay del shell). Suma cada canal al simulador mínimo del IPC que entrega 015 T022 (`make dev-web`) (RI-15)
+- [ ] T031 [US3] Implementar `src/backend/shared/contracts/ipc.ts` (mapa único), `src/backend/main/ipc/router.ts` y `safeHandler` (valida request/response; el origen lo valida el relay del shell). Suma cada canal al simulador mínimo del IPC que entrega 015 T022 (`make dev-web`) (RI-15). Ningún `bigint` cruza el IPC: los esquemas lo declaran como *string* decimal (FR-014), con su prueba de un valor mayor que 2^53 que llega sin perder dígitos y de un `bigint` sin convertir que el esquema rechaza (ajustado 2026-12-29, tercer Analyze)
 - [ ] T032 [US3] Documentar en `documentation/SECURITY.md` el estado de cada control de la tabla FR-004 (feature 012)
 
 ---
@@ -91,16 +91,16 @@ description: "Lista de tareas de la feature 001 — Fundación de la plataforma"
 ## Fase 6: Historia 4 — Puertas de calidad (P2)
 
 - [ ] T033 [P] [US4] Completar y activar el workflow `.github/workflows/ci.yml` (ya existe; matriz de SO × Node según NC-001.1), en dos partes (ajustado 2026-12-29, revisión independiente, RI-19). **(a)** Etapa 1: PR con lint, typecheck, depcruise, knip, unit, contract con dobles, inventario, build y E2E de humo. **(b)** Etapa 3: contract con PostgreSQL y SQLite reales (los plugins no existen antes). La casilla se marca con las dos partes. **Salida**: (a) el workflow pasa en un PR en la Etapa 1; (b) el job de contract corre contra PostgreSQL y SQLite
-- [ ] T034 [P] [US4] Configurar umbrales de cobertura por capa (§16.8) en `vitest.config.ts` y *mutation score* en `stryker.config.mjs`
-- [ ] T035 [US4] Configurar job de integración con Docker y E2E en ambos SO (Linux con `xvfb-run`)
-- [ ] T036 [US4] Definir `npm run verify` única (NC-001.5 resuelta; es la parte TS/Angular de `make verify`) y Husky pre-push
+- [ ] T034 [P] [US4] Configurar umbrales de cobertura por capa (§16.8) en `vitest.config.ts` y *mutation score* en `stryker.config.mjs`. Ya están en `scripts/quality-thresholds.ts` los de `domain`, `application`, `infrastructure`, `plugins` y `renderer`: cobertura para las cinco y *mutation score* para las cuatro primeras, que aplica `scripts/mutation-score.ts`. Lo que resta: los de `lib`, `main`, `engine-host` y `shared`, de cobertura y de *mutation score* (§16.8 no les da número: se fija con `/speckit-clarify`, no se inventa, antes del primer código de cada capa; no frena 010 T004, porque el umbral de `renderer` ya existe), y que `make test-mutation` deje de ser un aviso de `pending.sh`. La parte de cobertura va antes de 010 T004 (ajustado 2026-12-29, tercer Analyze, TA-15 y TA-27)
+- [ ] T035 [US4] Configurar job de integración con Docker y E2E en ambos SO (Linux con `xvfb-run`). Quien reemplaza un target pendiente activa su job con eso, sin tocar `ci.yml` (`documentation/ci-cd.md`, «Entradas que faltan crear con el código») (ajustado 2026-12-29, tercer Analyze, TA-16)
+- [ ] T036 [US4] Definir `npm run verify` única (NC-001.5 resuelta; es la parte TS/Angular de `make verify`) y Husky pre-push. Ya existen el script `verify` en `package.json` y `.husky/pre-push`, que lo corre. Lo que resta: que `verify` corra las pruebas de unidad con cobertura (`test:coverage`, umbrales de T034) en lugar de `test` y, desde que exista el primer componente (015 T022), las de componentes de Angular (`ng test`, NC-001.12). Va antes de 010 T004 (ajustado 2026-12-29, tercer Analyze, TA-15 y TA-27)
 
 ---
 
 ## Fase 7: Historia 5 — Empaquetado, firma y release (P2) — *Fase 13 original*
 
 - [ ] T037 [P] [US5] Configuración del bundler de Tauri (NSIS/MSI; AppImage/deb/rpm según S1) con `externalBin` para Node y drivers; x64 y arm64
-- [ ] T038 [P] [US5] Completar y activar `.github/workflows/release.yml` (ya existe; build por SO/arquitectura en runners nativos, firma, SHA-256, SBOM CycloneDX, borrador de release)
+- [ ] T038 [P] [US5] Completar y activar `.github/workflows/release.yml` (ya existe; build por SO/arquitectura en runners nativos, firma, SHA-256, SBOM CycloneDX, borrador de release). Esta tarea crea `scripts/ci/build-release.sh` (ajustado 2026-12-29, tercer Analyze, TA-17)
 - [ ] T039 [US5] Smoke tests de instalación en las distribuciones de NC-012.1 con `xvfb`; instalación/arranque/desinstalación en Windows 10/11
 - [ ] T040 [US5] Escribir `documentation/USER_GUIDE.md`
 
@@ -149,7 +149,7 @@ Las tareas T047–T052 son la campaña final de la Etapa 11 de `documentation/RO
 ## Dependencias y orden de ejecución
 
 - Preparación (Fase 1) → Fundacional (Fase 2) → historias en orden de prioridad (US1, US2, US3 → US4, US5 → US6, US7) → Cierre.
-- Orden dentro de la Etapa 1 (`documentation/ROADMAP.md`; Analyze, AN-30): Fase 1 → 015 T006, T008 (parte TS), 011 T010, 015 T033a y T036a (a) y (b), antes de cualquier código TS de producto → 015 T022, después 010 T002 y T004, y Fase 2 (con T059) → T029, T031, T024 y T025 (a) → 012 Fase 1. La Fase 1 de 012 depende de las Fases 1–2, de T031 y de T025 (a); los E2E de su FR-004 se cierran con T028 y T030 (ajustado 2026-12-29, segundo Analyze, ER-37).
+- Orden dentro de la Etapa 1 (`documentation/ROADMAP.md`; Analyze, AN-30): Fase 1 → 015 T006, T008 (parte TS), 011 T010, 015 T033a y T036a (a) y (b), antes de cualquier código TS de producto → 015 T022, después T036 y la parte de cobertura de T034 (ajustado 2026-12-29, tercer Analyze, TA-15), 010 T002 y T004, y Fase 2 (con T059) → T029, T031, T024 y T025 (a) → 012 Fase 1. La Fase 1 de 012 depende de las Fases 1–2, de T031 y de T025 (a); los E2E de su FR-004 se cierran con T028 y T030 (ajustado 2026-12-29, segundo Analyze, ER-37).
 - T044 depende de 012 T021 (updater).
 - US2 depende parcialmente de la feature 002 (TraceStore) para el `Ack` real; usar un doble hasta entonces.
 - La campaña final (T047–T052 y T055–T058, Etapa 11) solo se ejecuta cuando todas las features 001–019 estén completas (ROADMAP: las Etapas 6, 7 y 10 la preceden).

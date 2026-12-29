@@ -22,5 +22,5 @@
 1. Filtrar por estado/entorno; abrir detalle; clonar plan → el wizard abre un borrador nuevo.
 
 ## Escenario 6 — Retención y rotación
-1. Reducir la retención, purgar y verificar el registro en `security_event`.
-2. «Rotar archivo de trazas» → archivo firmado de solo lectura; la cadena continúa.
+1. Reducir la retención, purgar y verificar el registro en `security_event`. Un Run pausado y viejo no pierde filas y aparece listado (NC-002.13).
+2. «Rotar archivo de trazas» con un Run abierto → se rechaza con la lista. Sin trabajo abierto → archivo firmado de solo lectura; la cadena continúa.

@@ -130,7 +130,7 @@ Orden: `doc-writer` documenta **antes** del `make verify` completo, porque la do
 | Dependencias | OSV-Scanner | `govulncheck` | OWASP Dependency-Check | `cargo audit`, `cargo deny` |
 | Documentación | TSDoc + `check:docs` | GoDoc + `check:docs` | Javadoc + `check:docs` | rustdoc + `check:docs` |
 
-Transversal: Semgrep o CodeQL, gitleaks (en `make verify`) y TruffleHog (en CI), Trivy, SBOM CycloneDX, Toxiproxy, Samba AD.
+Transversal: Semgrep o CodeQL, gitleaks (en `make verify` y en CI; ajustado 2026-12-29, tercer Analyze, TA-18), Trivy, SBOM CycloneDX, Toxiproxy, Samba AD.
 
 ## Verificación de la constitución
 Arts. I a XX (ajustado 2026-12-28, Analyze, AN-41).

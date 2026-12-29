@@ -65,7 +65,7 @@ Versión de referencia: constitución **1.12.2** (Arts. I a XX). Se detallan los
 | Seguridad: secretos solo en `core` | ✅ | La introspección del destino usa las credenciales de 003 como cualquier otra lectura; ningún secreto va a la UI |
 | SQL: identificadores por `quoteIdent` sobre lista blanca | ✅ | La lista blanca suma el destino introspectado; la persona elige de una lista, no escribe nombres (FR-003) |
 | Integridad > comodidad | ✅ | Par `LOSSY`, `UNSUPPORTED` o no verificable bloquea; nada se acepta solo (NC-019.2, NC-019.3) |
-| No afectar producción | ✅ | Sin DDL de estructura en las tablas emparejadas; `truncate_and_load` con confirmación reforzada (FR-013, FR-014) |
+| No afectar producción | ✅ | Sin DDL de estructura en las tablas emparejadas (salvo desactivar y reactivar lo que ya tenían, FR-014); `truncate_and_load` con confirmación reforzada (FR-013, FR-014) |
 | Memoria O(1) | ✅ | Introspección paginada; sin cargar todo el catálogo en un mensaje (FR-024) |
 | Números y fechas | ✅ | Conteos `bigint`/*string*; precisión y escala como enteros pequeños, nunca `Number()` sobre conteos |
 | Fallas ambiguas | ✅ | Sin reintento automático; el destino que cambia detiene el plan o la tabla, no se reintenta |
