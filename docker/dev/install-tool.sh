@@ -1,14 +1,15 @@
 #!/bin/sh
 # Instala un toolchain de tools.lock verificando su SHA-256 (015 FR-014).
-# Uso: install-tool.sh <node|rust|go|jdk|actionlint|terraform|shellcheck|golangci-lint|gitleaks|uv|specify>
-# Entorno: TARGETARCH (amd64 o arm64; lo define BuildKit). Efectos: escribe en /usr/local y /opt.
+# Uso: install-tool.sh <node|npm|rust|go|jdk|actionlint|terraform|shellcheck|golangci-lint|gitleaks|uv|specify>
+# Entorno: TARGETARCH (amd64 o arm64; lo define BuildKit). Efectos: escribe en /usr/local y /opt; actionlint, terraform,
+# golangci-lint y gitleaks se compilan con el Go de `install-tool.sh go` y van a $DBM_TOOLS_OUT.
 # Errores: sale distinto de cero si la arquitectura no se soporta o si el hash no coincide.
 set -eu
 . /usr/local/share/dbm/tools.lock
 : "${TARGETARCH:?Falta TARGETARCH: construí la imagen con BuildKit (docker buildx o docker compose build)}"
 case "$TARGETARCH" in
-  amd64) NODE_A=x64; RUST_A=x86_64; JDK_A=x64; GH_A=amd64; SC_A=x86_64; GL_A=x64 ;;
-  arm64) NODE_A=arm64; RUST_A=aarch64; JDK_A=aarch64; GH_A=arm64; SC_A=aarch64; GL_A=arm64 ;;
+  amd64) NODE_A=x64; RUST_A=x86_64; JDK_A=x64; GH_A=amd64; SC_A=x86_64 ;;
+  arm64) NODE_A=arm64; RUST_A=aarch64; JDK_A=aarch64; GH_A=arm64; SC_A=aarch64 ;;
   *) echo "Arquitectura no soportada: $TARGETARCH (solo amd64 y arm64)" >&2; exit 1 ;;
 esac
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
@@ -17,11 +18,35 @@ pkg="$tmp/pkg"
 # Descarga $1 (URL) y la verifica contra el hash de la variable `<PREFIJO>_SHA256_<arch>` (PREFIJO = $2).
 fetch() { expected=""; eval "expected=\${$2_SHA256_$TARGETARCH}"; fetch-verified.sh "$1" "$expected" "$pkg"; }
 
+# Compila una herramienta Go desde el tar.gz de su tag, verificado por hash. $1 = repositorio, $2 = paquete principal,
+# $3 = ldflag de versión. El prefijo en tools.lock sale del nombre de la herramienta (golangci-lint: GOLANGCI_LINT). Los
+# módulos se verifican con el go.sum de la herramienta, y los de <PREFIJO>_GO_BUMPS con sum.golang.org. Escribe el binario
+# en $DBM_TOOLS_OUT con el nombre del argumento de este script.
+build_go() {
+  version=""; sha=""; bumps=""
+  prefix=$(echo "$tool" | tr a-z- A-Z_)
+  eval "version=\$${prefix}_VERSION; sha=\$${prefix}_SRC_SHA256; bumps=\${${prefix}_GO_BUMPS:-}"
+  fetch-verified.sh "$1/archive/refs/tags/v${version}.tar.gz" "$sha" "$pkg"
+  mkdir "$tmp/src" && tar -xzf "$pkg" -C "$tmp/src" --strip-components=1
+  export GOTOOLCHAIN=local CGO_ENABLED=0
+  # shellcheck disable=SC2086 # bumps es una lista separada por espacios.
+  [ -z "$bumps" ] || go -C "$tmp/src" get $bumps
+  go -C "$tmp/src" build -trimpath -buildvcs=false -ldflags "-s -w $3" -o "${DBM_TOOLS_OUT:?Falta DBM_TOOLS_OUT}/$tool" "$2"
+}
+
 GH=https://github.com
+tool=$1
 case "$1" in
   node)
     fetch "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-${NODE_A}.tar.xz" NODE
     tar -xJf "$pkg" -C /usr/local --strip-components=1 --exclude='*/CHANGELOG.md' --exclude='*/LICENSE' --exclude='*/README.md' ;;
+  npm)
+    npm_dir=/usr/local/lib/node_modules/npm
+    fetch-verified.sh "https://registry.npmjs.org/npm/-/npm-${NPM_VERSION}.tgz" "$NPM_SHA256" "$pkg"
+    rm -rf "$npm_dir" && mkdir "$npm_dir" && tar -xzf "$pkg" -C "$npm_dir" --strip-components=1
+    fetch-verified.sh "https://registry.npmjs.org/tar/-/tar-${NPM_TAR_VERSION}.tgz" "$NPM_TAR_SHA256" "$pkg"
+    rm -rf "$npm_dir/node_modules/tar" && mkdir "$npm_dir/node_modules/tar"
+    tar -xzf "$pkg" -C "$npm_dir/node_modules/tar" --strip-components=1 ;;
   rust)
     fetch "https://static.rust-lang.org/rustup/archive/${RUSTUP_VERSION}/${RUST_A}-unknown-linux-gnu/rustup-init" RUSTUP
     # rustup-init decide qué hacer según el nombre con el que se lo invoca: tiene que llamarse rustup-init.
@@ -37,20 +62,17 @@ case "$1" in
     fetch "$GH/adoptium/temurin25-binaries/releases/download/jdk-${JDK_VERSION}%2B${JDK_BUILD}/OpenJDK25U-jdk_${JDK_A}_linux_hotspot_${JDK_VERSION}_${JDK_BUILD}.tar.gz" JDK
     mkdir -p /opt/jdk && tar -xzf "$pkg" -C /opt/jdk --strip-components=1 ;;
   actionlint)
-    fetch "$GH/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_${GH_A}.tar.gz" ACTIONLINT
-    tar -xzf "$pkg" -C /usr/local/bin actionlint ;;
+    build_go "$GH/rhysd/actionlint" ./cmd/actionlint "-X github.com/rhysd/actionlint.version=${ACTIONLINT_VERSION}" ;;
   terraform)
-    fetch "https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/terraform_${TERRAFORM_VERSION}_linux_${GH_A}.zip" TERRAFORM
-    unzip -q "$pkg" terraform -d /usr/local/bin ;;
+    build_go "$GH/hashicorp/terraform" . "-X github.com/hashicorp/terraform/version.dev=no" ;;
   shellcheck)
     fetch "$GH/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/shellcheck-v${SHELLCHECK_VERSION}.linux.${SC_A}.tar.xz" SHELLCHECK
     tar -xJf "$pkg" -C /usr/local/bin --strip-components=1 "shellcheck-v${SHELLCHECK_VERSION}/shellcheck" ;;
   golangci-lint)
-    fetch "$GH/golangci/golangci-lint/releases/download/v${GOLANGCI_LINT_VERSION}/golangci-lint-${GOLANGCI_LINT_VERSION}-linux-${GH_A}.tar.gz" GOLANGCI_LINT
-    tar -xzf "$pkg" -C /usr/local/bin --strip-components=1 "golangci-lint-${GOLANGCI_LINT_VERSION}-linux-${GH_A}/golangci-lint" ;;
+    # Sin main.date, golangci-lint ignora main.version e informa «(devel)».
+    build_go "$GH/golangci/golangci-lint" ./cmd/golangci-lint "-X main.version=${GOLANGCI_LINT_VERSION} -X main.date=source" ;;
   gitleaks)
-    fetch "$GH/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_${GL_A}.tar.gz" GITLEAKS
-    tar -xzf "$pkg" -C /usr/local/bin gitleaks ;;
+    build_go "$GH/gitleaks/gitleaks" . "-X github.com/zricethezav/gitleaks/v8/version.Version=${GITLEAKS_VERSION}" ;;
   uv)
     fetch "$GH/astral-sh/uv/releases/download/${UV_VERSION}/uv-${RUST_A}-unknown-linux-gnu.tar.gz" UV
     tar -xzf "$pkg" -C /usr/local/bin --strip-components=1 "uv-${RUST_A}-unknown-linux-gnu/uv" ;;
@@ -61,6 +83,8 @@ case "$1" in
     export UV_PYTHON_INSTALL_DIR=/opt/python UV_NO_CACHE=1 UV_PYTHON_DOWNLOADS=manual \
       UV_PYTHON_INSTALL_MIRROR=https://github.com/astral-sh/python-build-standalone/releases/download
     uv python install --no-bin "$SPECKIT_PYTHON_VERSION"
+    # El pip de ese Python no se usa (instala uv) y trae código viejo de setuptools con vulnerabilidades.
+    rm -rf /opt/python/*/bin/pip* /opt/python/*/lib/python*/site-packages/pip /opt/python/*/lib/python*/site-packages/pip-*.dist-info
     uv venv --quiet --managed-python --python "$SPECKIT_PYTHON_VERSION" /opt/specify
     uv pip install --quiet --python /opt/specify/bin/python --require-hashes --no-deps -r /usr/local/share/dbm/specify-cli.lock
     installed=$(/opt/specify/bin/python -c 'import importlib.metadata as m; print(m.version("specify-cli"))')

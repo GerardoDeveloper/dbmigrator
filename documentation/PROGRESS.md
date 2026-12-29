@@ -304,3 +304,21 @@
 - Sin correr: Windows y ARM64, `ng build`, Playwright y zizmor en la imagen.
 - CI de `1978f97` (run 52473960489): el job con `make verify` pasa; el único paso en rojo es Trivy sobre la imagen `dev`, igual que antes.
 - Pendiente: el alcance de la regla de nombres de motores antes de T010 y T015, y las ratificaciones de `DECISIONS.md`.
+
+### 2026-12-29 · 015 (entorno) · Vulnerabilidades de la imagen `dev`
+- Pedido de Gerardo: actualizar las herramientas que Trivy marca y que dejaban el CI en rojo. Flujo ODD: la prueba que falla es el paso «Trivy sobre la imagen dev» (run 52473960489, salida 1, 112 HIGH/CRITICAL).
+- Agente: principal (Opus 5.6) · Revisó: code-reviewer (cambios menores, aplicados; después se agregó `main.date` para que golangci-lint informe su versión). Sin test-breaker: no hay código de producto.
+- Causa: binarios oficiales compilados con un Go viejo (aun en su última versión), npm 11.19.0 de Node 24.21.0, base de Ubuntu vieja y el pip del Python de Spec-kit.
+- Qué se hizo: gitleaks 8.30.1, actionlint 1.7.12, golangci-lint 2.16.0 y terraform 1.17.3 se compilan con Go 1.27.5; npm 11.21.3 con `tar` 7.5.24; base `ubuntu:22.04` nueva; sin ese pip. Excepción de 21 CVE de la `tar` de npm, aprobada por Gerardo hasta el 2027-03-31. Se probó tar 8 dentro de npm: `npm ci` falla.
+- Comandos: `trivy image --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --ignorefile .trivyignore.yaml dbmigrator-dev:local` (0.70.0, la del CI) y `bash scripts/dev/verify.sh` en la imagen nueva, con la red del anfitrión y espejo de Terraform (L-001).
+- Código de salida: 0 y 0
+  ```
+  usr/local/bin/actionlint      gobinary  0
+  usr/local/bin/gitleaks        gobinary  0
+  usr/local/bin/golangci-lint   gobinary  0
+  usr/local/bin/terraform       gobinary  0
+  Test Files  31 passed (31)
+       Tests  587 passed (587)
+  verify: todos los controles que corresponden a esta etapa pasaron (ver los AVISO de lo omitido)
+  ```
+- Sin correr: build en arm64.

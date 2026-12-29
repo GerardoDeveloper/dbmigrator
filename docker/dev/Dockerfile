@@ -6,7 +6,7 @@
 # Versiones y hashes de los toolchains: docker/dev/tools.lock (amd64 y arm64, según TARGETARCH).
 # La CA del proxy entra solo como secreto de build opcional (`--secret id=extra_ca,src=<ca.crt>`) y nunca queda en la imagen;
 # sin el secreto (CI) el build funciona igual.
-FROM ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb
+FROM ubuntu:22.04@sha256:f8094bc50f643efc04935a4bc01e4050c7e117cfaefc6653c8215aa876f7762f AS base
 
 # bash con pipefail para todo RUN: así `herramienta -version | sed -n 1p` falla si falla la herramienta. Se usa `sed -n 1p` y
 # no `head -1`: head cierra la tubería antes y, con pipefail, un SIGPIPE del escritor rompería el build.
@@ -38,13 +38,31 @@ RUN --mount=type=secret,id=extra_ca,required=false \
     rm -rf /var/lib/apt/lists/*
 
 # Toolchains fijados por versión y hash (cada RUN usa el secreto solo mientras corre).
-RUN --mount=type=secret,id=extra_ca,required=false with-ca.sh install-tool.sh node && node --version
 RUN --mount=type=secret,id=extra_ca,required=false with-ca.sh install-tool.sh go && /usr/local/go/bin/go version
+
+# Herramientas en Go compiladas con el Go fijado (el porqué está en tools.lock). Etapa aparte para que el código fuente y las
+# cachés no queden en la imagen final. Un cambio en tools.lock vuelve a correr las cuatro RUN; con los montajes de caché,
+# en la misma máquina, Go recompila solo lo que cambió.
+FROM base AS go-tools
+ENV DBM_TOOLS_OUT=/out PATH=/usr/local/go/bin:$PATH
+RUN mkdir /out
+RUN --mount=type=secret,id=extra_ca,required=false --mount=type=cache,target=/root/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    with-ca.sh install-tool.sh terraform
+RUN --mount=type=secret,id=extra_ca,required=false --mount=type=cache,target=/root/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    with-ca.sh install-tool.sh golangci-lint
+RUN --mount=type=secret,id=extra_ca,required=false --mount=type=cache,target=/root/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    with-ca.sh install-tool.sh gitleaks
+RUN --mount=type=secret,id=extra_ca,required=false --mount=type=cache,target=/root/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    with-ca.sh install-tool.sh actionlint
+
+FROM base AS dev
+RUN --mount=type=secret,id=extra_ca,required=false with-ca.sh install-tool.sh node && with-ca.sh install-tool.sh npm && node --version && npm --version
 RUN --mount=type=secret,id=extra_ca,required=false with-ca.sh install-tool.sh jdk && /opt/jdk/bin/java -version
 ENV RUSTUP_HOME=/opt/rustup CARGO_HOME=/opt/cargo
 RUN --mount=type=secret,id=extra_ca,required=false with-ca.sh install-tool.sh rust && /opt/cargo/bin/rustc --version
-RUN --mount=type=secret,id=extra_ca,required=false sh -c 'for t in actionlint terraform shellcheck golangci-lint gitleaks; do with-ca.sh install-tool.sh $t || exit 1; done' \
-    && actionlint -version | sed -n 1p && terraform version | sed -n 1p && shellcheck --version | sed -n 2p \
+RUN --mount=type=secret,id=extra_ca,required=false with-ca.sh install-tool.sh shellcheck
+COPY --from=go-tools /out/ /usr/local/bin/
+RUN actionlint -version | sed -n 1p && terraform version | sed -n 1p && shellcheck --version | sed -n 2p \
     && golangci-lint --version | sed -n 1p && gitleaks version
 
 # GitHub Spec-kit (015 FR-040): CLI `specify` fijado por versión y hash, para `make speckit-init` y sus actualizaciones.

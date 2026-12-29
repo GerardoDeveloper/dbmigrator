@@ -1,7 +1,7 @@
 # Versiones y SHA-256 de los toolchains del contenedor de desarrollo (015 FR-014). Se carga con `.` desde install-tool.sh.
 # Cada hash se calculó sobre la descarga oficial y, donde el origen publica sumas (Node: SHASUMS256.txt; Terraform:
 # SHA256SUMS; Temurin: .sha256.txt; rustup: .sha256), se contrastó con esa suma. Para subir una versión: cambiá la versión,
-# recalculá los dos hashes (amd64 y arm64) y corré `make verify`. Fecha del último cálculo: 2026-12-13.
+# recalculá sus hashes (amd64 y arm64, o el único de *_SRC_SHA256) y corré `make verify`. Fecha del último cálculo: 2026-12-13.
 
 NODE_VERSION=24.21.0
 NODE_SHA256_amd64=fd8e59d5a511510f6a298afb548f18c7d2b1be404d8b4a27d94fbe49f56cb2d6
@@ -19,7 +19,7 @@ RUST_MANIFEST_SHA256=3804d2666f7c12ce64205baa69b6be52f910b45b158091013264beb7aa1
 # Go se baja como módulo golang.org/toolchain del proxy de módulos (go.dev y dl.google.com no están en la lista del proxy de agentes).
 # 1.27.x según 011 plan.md y supersede.md (antes 1.26.12, sin motivo registrado). Hashes del 2026-12-19: zip bajado con
 # `go mod download` (verificado contra sum.golang.org: h1:sPYjVmg… amd64, h1:xqtd9UKf… arm64) y contrastado con la descarga
-# directa del proxy. golangci-lint 2.16.0 está compilado con go1.27.4, así que puede analizar módulos `go 1.27`.
+# directa del proxy. También compila actionlint, terraform, golangci-lint y gitleaks (ver abajo).
 GO_VERSION=1.27.5
 GO_SHA256_amd64=4759eb3a2fe575e774414e1d470f4ba6306dabcd41721064d788ef09836a1476
 GO_SHA256_arm64=925e6c32e83fc4081e5728484cfb43feefb530e39d38ee355a9753dba7d0993e
@@ -29,25 +29,36 @@ JDK_BUILD=8
 JDK_SHA256_amd64=68982529869257d0ee6b824ec5aa270ff8b118bb438670da0b97ebdab178d7fb
 JDK_SHA256_arm64=bb5b2ded252f21c6090cf780b0a408ad0d83bbb557e702955643557f13231880
 
+# npm propio en lugar del que trae Node: el de Node 24.21.0 (11.19.0) arrastra librerías con vulnerabilidades. Misma versión
+# mayor. NPM_TAR_VERSION reemplaza la `tar` que npm empaqueta por el último parche de la misma rama 7 (npm pide ^7.5.22); tar 8
+# cambió su API y npm no instala con ella. Hashes de los .tgz del registro, contrastados con su `dist.integrity`.
+# Al subir npm: si ya trae una `tar` igual o más nueva, borrá NPM_TAR_* y su paso en install-tool.sh.
+NPM_VERSION=11.21.3
+NPM_SHA256=ee5fc68e724c4bdba38db9d96d9c661d4e736e4be7001ae44d2fbbaa52159514
+NPM_TAR_VERSION=7.5.24
+NPM_TAR_SHA256=c6720e7bb10839d1bc01261741b12ec0e5f46d16f15f5e5691ce6bae561d85f6
+
+# Herramientas en Go compiladas acá con GO_VERSION. Por qué: sus binarios oficiales, aun en la última versión publicada,
+# llevan un Go viejo con vulnerabilidades conocidas. *_SRC_SHA256 es el hash del tar.gz del tag en GitHub (uno solo: el
+# código fuente no depende de la arquitectura). *_GO_BUMPS sube módulos puntuales con vulnerabilidades, a versión exacta
+# (`go get`, verificado contra sum.golang.org); si la versión nueva de la herramienta ya los trae, borralos.
 ACTIONLINT_VERSION=1.7.12
-ACTIONLINT_SHA256_amd64=8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
-ACTIONLINT_SHA256_arm64=325e971b6ba9bfa504672e29be93c24981eeb1c07576d730e9f7c8805afff0c6
+ACTIONLINT_SRC_SHA256=454800bd4f854592bcfe79b161f71d56e35940eb7016e48a26dd356adc9d400a
 
 TERRAFORM_VERSION=1.17.3
-TERRAFORM_SHA256_amd64=c020da3e2b9e6ab1484119034bfe4233aa2b1669fc10e2455edded020ccd0510
-TERRAFORM_SHA256_arm64=f776c79bfd8ab9c2ddef36a2a2c27b8b44f9cd0ab56f7e6ce1e39e5884a985db
+TERRAFORM_SRC_SHA256=ae0f7acfb79e9134081b58228c0e2b407d51c8e748c3791ba6c42fca1f3dcf4f
+TERRAFORM_GO_BUMPS="golang.org/x/net@v0.64.0"
 
 SHELLCHECK_VERSION=0.12.0
 SHELLCHECK_SHA256_amd64=28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754
 SHELLCHECK_SHA256_arm64=ce1d8583a588c1065afc6808ee2d80746d463228323281e625300b3c5df35491
 
 GOLANGCI_LINT_VERSION=2.16.0
-GOLANGCI_LINT_SHA256_amd64=9bb2f6f4a1d527a30f4dbf185efcb6435e86578f3bef62eb0a476467ca15e758
-GOLANGCI_LINT_SHA256_arm64=528fd13315d32c624407cbd1f8e0193cbb469c3911ff5c998fbc5a40091e1066
+GOLANGCI_LINT_SRC_SHA256=06ae7c50ba351b53dab67ea7373b8b5bde3e3ad3039bcd0c26b4a9d978ed1d8d
 
 GITLEAKS_VERSION=8.30.1
-GITLEAKS_SHA256_amd64=551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
-GITLEAKS_SHA256_arm64=e4a487ee7ccd7d3a7f7ec08657610aa3606637dab924210b3aee62570fb4b080
+GITLEAKS_SRC_SHA256=e90fb266d75837e75894c778bf594ab8e2787f12dce5a62651f21b893eaf9abb
+GITLEAKS_GO_BUMPS="golang.org/x/crypto@v0.55.0 golang.org/x/text@v0.41.0 github.com/klauspost/compress@v1.20.2"
 
 # uv (Astral) instala Python y Spec-kit. Hash contrastado con el .sha256 que publica cada release de github.com/astral-sh/uv.
 UV_VERSION=0.14.0
