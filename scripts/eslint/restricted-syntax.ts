@@ -63,11 +63,17 @@ const ACCUMULATORS = [
   ...returnedBy(REDUCE_CALLBACK, REDUCE_CALLBACK),
   ...returnedBy(`${REPEATED} ${UPDATE_CALLBACK}`, UPDATE_CALLBACK),
 ];
-// Lo que no cambia de qué valor se trata: un `as` o un `satisfies`, y las ramas de un ternario o de un `??`/`||`. Se
-// mira a través de hasta dos de ellos, como `(cond ? [...acc, x] : acc) as T[]`.
+// Lo que no cambia de qué valor se trata: un `as`, un `satisfies` o un `!`, y las ramas de un ternario o de un
+// `??`/`||`, como `(cond ? [...acc, x] : acc) as T[]`.
 const PASS_THROUGH =
   ':matches(TSAsExpression, TSSatisfiesExpression, TSNonNullExpression, ConditionalExpression, LogicalExpression) >';
-const WRAPPERS = ['', PASS_THROUGH, `${PASS_THROUGH} ${PASS_THROUGH}`];
+// El valor de una propiedad de un objeto con spread: `{ ...state, items: [...state.items, x] }` reemplaza al acumulado
+// y copia, en la propiedad, todo lo acumulado en ella.
+const IN_SPREAD_OBJECT = 'ObjectExpression:has(> SpreadElement) > Property >';
+// Se mira a través de hasta dos pasos, en cualquier combinación. Cada selector fija la cadena de padres completa, así
+// que un mismo nodo solo lo alcanza uno de ellos y cada copia avisa una vez.
+const STEPS = [PASS_THROUGH, IN_SPREAD_OBJECT];
+const WRAPPERS = ['', ...STEPS, ...STEPS.flatMap((outer) => STEPS.map((inner) => `${outer} ${inner}`))];
 // El valor es una copia de todo lo anterior: un arreglo literal con spread; un objeto literal con spread que puede
 // crecer (una clave computada o más de un spread: `{ ...s, campo: v }` con claves fijas no crece y no se marca); una
 // colección nueva armada con uno de ellos; un Map o un Set copiado y extendido (`new Map(m).set(…)`); `concat` y los
@@ -117,15 +123,23 @@ const SHIFT: RestrictedSyntax = {
  * vuelta de un bucle. La lista va en un solo bloque, porque en la configuración plana un bloque posterior que nombre la
  * misma regla reemplaza sus opciones.
  *
- * Límites: sin tipos no se sabe qué es un arreglo. Una copia (literal de arreglo con spread, literal de objeto con
- * spread que puede crecer, `new Set`/`new Map` de uno de ellos o copiado y extendido con `set`/`add`, `concat`,
- * `toSpliced`, `toSorted`, `toReversed`, `with(i, v)` u `Object.assign` sobre un objeto nuevo) se marca solo si es el
- * valor que reemplaza al acumulado: lo que se asigna con `=` o se pasa al `set` de un argumento dentro de un bucle, de
- * un callback de `forEach`, `map`, `flatMap`, `reduce` o `reduceRight`, de un manejador de `on`, `addListener`,
- * `addEventListener` o `subscribe` o de un método por trozo de un stream (`transform`, `write`, `writev`, `read`, con o
- * sin `_`, en las opciones de `new Transform({…})` y sus hermanos o en una clase que extiende uno); lo que devuelve el
- * callback de `reduce` o el de `update` en ese código, sin contar los `return` de funciones anidadas; y a través de
- * hasta dos `as`, `satisfies`, `!`, ternarios o `??`/`||`. Con `+=`, o en una función que el bucle llama, no se marca.
- * `shift()` sin argumentos, `unshift()` y `splice(0, n)` se marcan dentro de ese mismo código repetido.
+ * Qué se marca: una copia (literal de arreglo con spread; literal de objeto con spread que puede crecer, es decir con
+ * una clave computada o más de un spread; `new Set`/`new Map` de uno de ellos; `new Map(m).set(…)` o
+ * `new Set(s).add(…)`; `concat`, `toSpliced`, `toSorted`, `toReversed`; `with(i, v)`; u `Object.assign` sobre un
+ * objeto nuevo) cuando es el valor que reemplaza al acumulado. Ese valor es lo que se asigna con `=` o se pasa al `set`
+ * de un argumento dentro de código repetido (un bucle; un callback de `forEach`, `map`, `flatMap`, `reduce` o
+ * `reduceRight`; un manejador de `on`, `addListener`, `addEventListener` o `subscribe`; o un método por trozo de un
+ * stream: `transform`, `write`, `writev` o `read`, con o sin `_`, en las opciones de `new Transform({…})` y sus
+ * hermanos o en una clase que extiende uno), y lo que devuelve el callback de `reduce` o el de `update` en ese código,
+ * sin contar los `return` de funciones anidadas. Se lo busca a través de hasta dos pasos, combinados como sea: un `as`,
+ * un `satisfies`, un `!`, una rama de un ternario o de `??`/`||`, o el valor de una propiedad de un objeto con spread
+ * (`{ ...s, items: [...s.items, x] }`). Cada copia avisa una sola vez. `shift()` sin argumentos, `unshift()` y
+ * `splice(0, n)` se marcan dentro del mismo código repetido.
+ *
+ * Límites: sin tipos no se sabe qué es un arreglo, así que se juzga por la forma. No se marcan: un objeto de claves
+ * fijas con un solo spread (`{ ...s, campo: v }`, que no crece); la copia que se acumula con `+=`, en una función que
+ * el bucle llama o detrás de más de dos pasos; un `new Map(m).set(a, b).set(c, d)` encadenado, porque solo se mira la
+ * llamada que recibe la colección nueva; y el `with` que recibe un objeto literal (el de Temporal), que es el único
+ * `with` exento.
  */
 export const RESTRICTED_SYNTAX: readonly RestrictedSyntax[] = [...IDENTIFIERS, ...ACCUMULATING, SHIFT];

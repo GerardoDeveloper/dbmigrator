@@ -183,3 +183,30 @@ describe('T036a (a): methods that copy the whole collection', () => {
     expect(await restrictedMessages(code)).toEqual([]);
   });
 });
+
+describe('T036a (a): a property of an object with spread is also the accumulated value', () => {
+  it.each([
+    [
+      'a spread array in a property in a loop',
+      'for (const x of xs) { state = { ...state, items: [...state.items, x] }; }',
+    ],
+    [
+      'a spread array in a property of a signal update in a subscribe handler',
+      'rows$.subscribe((r) => this.state.update((s) => ({ ...s, rows: [...s.rows, r] })));',
+    ],
+    [
+      'a concat in a property returned by reduce',
+      'xs.reduce((acc, x) => ({ ...acc, list: acc.list.concat(x) }), { list: [] });',
+    ],
+  ])('rejects %s once', async (_case, code) => {
+    expect(await restrictedMessages(code)).toEqual([expect.stringMatching(SPREAD)]);
+  });
+
+  it.each([
+    ['a plain value in a property', 'data$.subscribe((d) => this.state.update((s) => ({ ...s, data: d })));'],
+    // Copiar la fila elegida es O(campos) por vuelta, no copia lo acumulado.
+    ['a fixed-keys copy in a property', 'for (const row of rows) { state = { ...state, selected: { ...row } }; }'],
+  ])('allows %s', async (_case, code) => {
+    expect(await restrictedMessages(code)).toEqual([]);
+  });
+});
