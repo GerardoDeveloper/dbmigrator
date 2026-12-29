@@ -30,6 +30,14 @@ type ConfigState = 'empty' | 'ready' | 'invalid';
 function configState(configPath: string): ConfigState {
   const host: ts.ParseConfigFileHost = {
     ...ts.sys,
+    /**
+     * Descarta el diagnóstico de un tsconfig que no se puede leer.
+     *
+     * @returns `undefined`: no se reporta nada desde acá.
+     *
+     * Por qué: `getParsedCommandLineOfConfigFile` devuelve `undefined` en ese caso, y `configState` lo cuenta como
+     * inválido. Así `tsc` muestra el error con su formato habitual.
+     */
     onUnRecoverableConfigFileDiagnostic: () => undefined,
   };
   const parsed = ts.getParsedCommandLineOfConfigFile(configPath, {}, host);

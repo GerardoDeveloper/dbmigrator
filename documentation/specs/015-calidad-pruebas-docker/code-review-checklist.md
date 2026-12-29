@@ -14,6 +14,7 @@
 ## 2. Clean Code
 - Nombres en inglés que revelan intención; sin abreviaturas crípticas.
 - Límites: funciones ≤ 40 líneas y ≤ 3 parámetros, complejidad ≤ 10, archivos ≤ 300 líneas, anidamiento ≤ 3.
+- Complejidad cognitiva: mirala a ojo (anidamiento, condiciones encadenadas); ya no hay herramienta que la mida (`supersede.md`, §25.2).
 - Sin código muerto, duplicado ni comentado; sin `TODO` en una tarea cerrada.
 
 ## 3. Comentarios y documentación

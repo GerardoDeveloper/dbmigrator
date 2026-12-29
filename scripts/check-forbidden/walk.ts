@@ -108,6 +108,7 @@ function entryTarget(context: WalkContext, entry: Dirent, full: string): Target 
  *
  * @param context - Estado del recorrido. Su `branch` se completa mientras dura la visita.
  * @param dir - Carpeta a recorrer.
+ * @yields Cada ruta de archivo revisable de la carpeta, en orden por nombre.
  * @returns Un generador con las rutas de los archivos, en orden estable.
  *
  * Efectos: lee el sistema de archivos. Una carpeta ya presente en la rama actual se omite (ciclo por enlace).
@@ -136,6 +137,7 @@ function* walkDir(context: WalkContext, dir: string): Generator<string> {
  *
  * @param context - Estado del recorrido.
  * @param entry - Entrada de la raíz.
+ * @yields Cada ruta revisable de esa entrada. No emite nada para el resto de la raíz.
  * @returns Un generador con las rutas revisables de esa entrada. Vacío para el resto de la raíz.
  *
  * Por qué: los archivos sueltos de la raíz (configuraciones) se revisan; las demás carpetas no son código del
@@ -159,6 +161,7 @@ function* rootEntry(context: WalkContext, entry: Dirent): Generator<string> {
  *
  * @param root - Raíz absoluta del repositorio.
  * @param report - Destino de las violaciones de enlaces (roto o fuera del repositorio).
+ * @yields Cada ruta absoluta de un archivo revisable, en orden estable.
  * @returns Un generador de rutas absolutas. Es perezoso: no recorre más de lo que se consume.
  *
  * Efectos: lee el árbol y resuelve enlaces. Complejidad: O(f log e), f = entradas de las carpetas recorridas

@@ -40,7 +40,7 @@ function symbolIds(root: string, symbol: MorphSymbol | undefined): string[] {
 }
 
 /**
- * Busca la propiedad que toma una desestructuración «const { area } = <valor>».
+ * Busca la propiedad que toma una desestructuración `const { area } = <valor>`.
  *
  * @param element - Elemento de la desestructuración.
  * @returns El símbolo de la propiedad en el tipo del valor, o `undefined` si el valor no tiene tipo de objeto.

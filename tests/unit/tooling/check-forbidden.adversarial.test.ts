@@ -66,7 +66,7 @@ describe('check:forbidden at scale', () => {
   it('reports every violation of a file with 200 000 violating lines', () => {
     const content = `// ${PENDING} x\n`.repeat(200_000);
 
-    const result = check(makeTree({ 'src/backend/lib/generated.ts': content }));
+    const result = check(makeTree({ 'src/backend/domain/generated.ts': content }));
 
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('200000 violación(es)');
@@ -90,7 +90,7 @@ describe('check:forbidden blocks legitimate code of the next tasks', () => {
 
   it('allows common words and identifiers that contain an engine name', () => {
     const files = {
-      'src/backend/lib/a.ts': 'export const accessToken = 1; // excelente, mongoose, Johana, postgrest\n',
+      'src/backend/application/a.ts': 'export const accessToken = 1; // excelente, mongoose, Johana, postgrest\n',
     };
 
     expect(check(makeTree(files)).status).toBe(0);

@@ -38,7 +38,7 @@ const TRANSPARENT: ReadonlySet<ts.SyntaxKind> = new Set([
  * @returns `true` si es el nombre de una propiedad, de un método, de un miembro de clase, de tipo o de enum, o la
  * parte derecha de un nombre calificado. `false` si es una referencia.
  *
- * Por qué: «a.console» y «{ console: 1 }» son datos, no la consola global. Si se contaran, la regla de consola
+ * Por qué: «a.console» y `{ console: 1 }` son datos, no la consola global. Si se contaran, la regla de consola
  * marcaría objetos que no escriben nada.
  */
 function isMemberName(node: ts.Identifier): boolean {

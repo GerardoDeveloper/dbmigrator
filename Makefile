@@ -8,6 +8,8 @@
 COMPOSE := docker compose -f docker/compose.yaml
 # Variables que se reenvían al contenedor si el usuario las define: ENGINE (make test-hardened ENGINE=postgresql, ci.yml) y
 # LANG_TARGET (make test-mutation LANG_TARGET=go, nightly.yml). Si un workflow pasa otra variable a make, sumala acá.
+# SKIP_DOCS y GITHUB_ACTIONS no van acá: las pasa docker/compose.yaml desde el entorno (make exporta a la receta lo
+# definido en su línea de comandos), así llegan igual con `make verify SKIP_DOCS=1` y con `docker compose run`.
 FORWARD_VARS := $(if $(ENGINE),ENGINE=$(ENGINE)) $(if $(LANG_TARGET),LANG_TARGET=$(LANG_TARGET))
 # Enlaza el contenedor con el usuario del anfitrión para que los archivos generados no queden de root.
 HOST_USER := DBM_UID=$$(id -u) DBM_GID=$$(id -g)
@@ -20,7 +22,8 @@ DB_SERVICES := postgres mysql mariadb sqlserver
 help: ## Lista los targets
 	@printf 'Targets de DBMigrator (todo corre en Docker; ver docker/compose.yaml):\n\n'
 	@printf '  %-22s %s\n' \
-	  verify 'Controles de la etapa: npm ci y npm run verify, actionlint, terraform, shellcheck, lecciones, Spec-kit y lo que exista del producto' \
+	  verify 'Controles de la etapa: npm ci, npm run verify, check:docs, actionlint, terraform, shellcheck, lecciones, Spec-kit y lo que exista del producto' \
+	  'verify SKIP_DOCS=1' 'Lo mismo sin check:docs, con AVISO: solo el árbol de un experto; en CI falla (015 T008, NC-015.9)' \
 	  speckit-init 'Instala o actualiza los comandos /speckit-* y las plantillas de Spec-kit (015 FR-040)' \
 	  test-unit 'Pruebas unitarias: npm ci y npm run test' \
 	  test-integration 'Pruebas de integración: npm ci y npm run test:integration; avisa si todavía no hay pruebas (job de CI: 001 T035)' \

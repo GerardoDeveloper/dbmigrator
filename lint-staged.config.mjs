@@ -3,6 +3,12 @@
 const config = {
   '*.{ts,mts,cts,js,mjs,cjs}': ['eslint --max-warnings=0', 'prettier --check'],
   '*.json': ['prettier --check'],
+  /**
+   * Devuelve el typecheck completo, que lint-staged corre una sola vez por commit y no por archivo.
+   *
+   * @returns El comando `npm run typecheck`. Ignora los archivos preparados: `tsc` no compila archivos sueltos con la
+   * configuración del proyecto.
+   */
   '*.{ts,mts,cts}': () => 'npm run typecheck',
 };
 

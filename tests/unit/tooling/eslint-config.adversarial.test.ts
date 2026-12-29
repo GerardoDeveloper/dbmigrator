@@ -25,7 +25,7 @@ function functionOfLines(total: number): string {
   return `export function f(): number {\n  let sum = 0;\n${body}\n  return sum;\n}\n`;
 }
 
-// Función con `ifs` decisiones en secuencia: complejidad ciclomática = ifs + 1, cognitiva = ifs.
+// Función con `ifs` decisiones en secuencia: complejidad ciclomática = ifs + 1.
 function functionWithIfs(ifs: number): string {
   const branches = Array.from({ length: ifs }, (_, i) => `  if (x === ${String(i)}) { y += 1; }`).join('\n');
   return `export function f(x: number): number {\n  let y = 0;\n${branches}\n  return y;\n}\n`;
@@ -53,7 +53,6 @@ describe('ESLint clean code limits at the boundary', () => {
     ['max-lines-per-function', functionOfLines(40), functionOfLines(41)],
     ['max-params', params(3), params(4)],
     ['complexity', functionWithIfs(9), functionWithIfs(10)],
-    ['sonarjs/cognitive-complexity', functionWithIfs(15), functionWithIfs(16)],
     ['max-depth', functionWithDepth(3), functionWithDepth(4)],
     ['max-lines', fileOfLines(300), fileOfLines(301)],
   ])('%s allows the limit and rejects limit + 1', async (rule, atLimit, overLimit) => {

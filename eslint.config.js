@@ -1,4 +1,4 @@
-// ESLint (001 T004, §25.2, §28.3): typescript-eslint strict-type-checked, sonarjs y los límites de Clean Code, más
+// ESLint (001 T004, §25.2, §28.3): typescript-eslint strict-type-checked y los límites de Clean Code, más
 // límites de imports por capa para el aviso temprano en el editor. La matriz completa de §4.2 la hace cumplir
 // dependency-cruiser (.dependency-cruiser.cjs); acá van las reglas que piden quickstart escenario 2 y §28.3 #17.
 // Excepciones de configuración (§25.2): en las pruebas no rige max-lines-per-function. Ninguna otra sin ADR.
@@ -7,20 +7,19 @@ import { builtinModules } from 'node:module';
 import js from '@eslint/js';
 import vitest from '@vitest/eslint-plugin';
 import { defineConfig, globalIgnores } from 'eslint/config';
-import sonarjs from 'eslint-plugin-sonarjs';
 import tseslint from 'typescript-eslint';
+
+import { RESTRICTED_SYNTAX } from './scripts/eslint/restricted-syntax.ts';
 
 // TypeScript en todas sus extensiones: .mts y .cts son TS válido (Node 24 los corre con type stripping).
 const TS_EXT = '{ts,mts,cts}';
 const TS_FILES = [`**/*.${TS_EXT}`];
 const JS_FILES = ['**/*.js', '**/*.mjs', '**/*.cjs'];
 const TEST_FILES = [`tests/**/*.${TS_EXT}`, 'src/**/*.spec.ts'];
-// Llamadas que cuentan como aserción para vitest/expect-expect: expect (con sus variantes) y las de tipos. Solo van las
-// que también reconoce sonarjs/assertions-in-tests; las demás serían letra muerta, porque la prueba fallaría igual por
-// esa regla. sonarjs no reconoce fc.assert de fast-check, el bench de Vitest 5 ni el assert de Vitest (chai), así que la
-// convención (scripts/README.md) es envolverlos, `expect(() => fc.assert(p)).not.toThrow()`, y que el benchmark compare
-// su resultado con expect.
-const ASSERT_FUNCTIONS = ['expect', 'expectTypeOf', 'assertType'];
+// Llamadas que cuentan como aserción para vitest/expect-expect, la única regla de aserción del lint: expect (con sus
+// variantes), las de tipos, el assert de Vitest (chai, con sus métodos), el fc.assert de fast-check y el bench de
+// Vitest 5, que llega por el contexto de la prueba. La regla compara el nombre completo de la llamada con cada patrón.
+const ASSERT_FUNCTIONS = ['expect', 'expectTypeOf', 'assertType', 'assert', 'fc.assert', 'bench'];
 
 // Paquetes de drivers de motores: solo en src/backend/plugins (Art. II). SQLite (better-sqlite3 y el node:sqlite de
 // Node 24) además en infrastructure (App DB y TraceStore, §14 y feature 002).
@@ -104,8 +103,22 @@ const NODE_ACCESS = [
   },
 ];
 
+// Carpetas que ningún control de ESLint revisa. La comparte eslint.docs.config.js (check:docs).
+export const BASE_IGNORES = [
+  '**/node_modules/',
+  '**/dist/',
+  'reports/',
+  'coverage/',
+  '.claude/',
+  '.specify/',
+  'documentation/',
+  'spikes/',
+  'infra/',
+  'docker/',
+  '.github/',
+];
+
 const CLEAN_CODE = {
-  'sonarjs/cognitive-complexity': ['error', 15],
   complexity: ['error', 10],
   'max-depth': ['error', 3],
   'max-params': ['error', 3],
@@ -113,10 +126,9 @@ const CLEAN_CODE = {
   'max-lines': ['error', { max: 300, skipBlankLines: true, skipComments: true }],
   // stdout es del protocolo en core, engine y drivers (012 FR-005); las herramientas escriben con process.stdout.
   'no-console': 'error',
-  // Apagada a propósito: marca la palabra «todo» en cualquier caja, y en los comentarios en es-AR es una palabra común
-  // («revisa todo el lote»). La reemplaza la regla pending-marker de check:forbidden (T007), que solo marca el
-  // marcador en mayúsculas y corre en verify y en CI.
-  'sonarjs/todo-tag': 'off',
+  // FR-005 (identificadores en ASCII) y T036a (a) (spread, concat y shift acumulativos, FR-045). Va solo acá: un bloque
+  // posterior que nombre esta regla reemplazaría la lista entera en sus archivos.
+  'no-restricted-syntax': ['error', ...RESTRICTED_SYNTAX],
 };
 
 /**
@@ -126,22 +138,9 @@ const CLEAN_CODE = {
  * opciones de la regla y no las suma; por eso los bloques de capas van de lo general a lo particular.
  */
 export default defineConfig([
-  globalIgnores([
-    '**/node_modules/',
-    '**/dist/',
-    'reports/',
-    'coverage/',
-    '.claude/',
-    '.specify/',
-    'documentation/',
-    'spikes/',
-    'infra/',
-    'docker/',
-    '.github/',
-  ]),
+  globalIgnores(BASE_IGNORES),
   { linterOptions: { reportUnusedDisableDirectives: 'error' } },
   js.configs.recommended,
-  sonarjs.configs.recommended,
   {
     files: TS_FILES,
     extends: [tseslint.configs.strictTypeChecked],
@@ -161,11 +160,9 @@ export default defineConfig([
     plugins: { vitest },
     rules: {
       ...vitest.configs.recommended.rules,
-      // Toda prueba necesita al menos una aserción: lo exigen en `make verify` (lint) esta regla y
-      // sonarjs/assertions-in-tests, que viene activa con sonarjs.configs.recommended. No se usa el
+      // Toda prueba necesita al menos una aserción: lo exige en `make verify` (lint) esta regla. No se usa el
       // `expect.requireAssertions` de Vitest porque cuenta solo `expect` en tiempo de ejecución y rompe las pruebas de
-      // tipos (expectTypeOf), que son legítimas sin `expect`. fast-check y bench se envuelven en expect (ver
-      // ASSERT_FUNCTIONS).
+      // tipos (expectTypeOf), que son legítimas sin `expect`. Qué cuenta como aserción: ver ASSERT_FUNCTIONS.
       'vitest/expect-expect': ['error', { assertFunctionNames: ASSERT_FUNCTIONS }],
       'vitest/no-focused-tests': 'error',
       'vitest/no-disabled-tests': 'error',

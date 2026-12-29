@@ -29,6 +29,7 @@
     "depcruise": "depcruise src --config .dependency-cruiser.cjs",
     "knip": "knip",
     "check:forbidden": "node scripts/check-forbidden.ts",
+    "check:docs": "eslint --config eslint.docs.config.js --no-inline-config --max-warnings=0 .",
     "verify": "npm run lint && npm run typecheck && npm run depcruise && npm run knip && npm run check:forbidden && npm run test && npm run test:native && npm run test:inventory",
     "dist:win": "bash scripts/dev/pending.sh build-windows \"015 T004 y T028 (instalador NSIS) sobre el shell de la feature 012\"",
     "dist:linux": "bash scripts/dev/pending.sh build-linux \"la feature 012 (shell Tauri en src/backend/shell/)\""
@@ -47,7 +48,8 @@
     "@vitest/eslint-plugin": "1.6.28",
     "dependency-cruiser": "18.9.1",
     "eslint": "10.17.0",
-    "eslint-plugin-sonarjs": "4.2.3",
+    "eslint-plugin-jsdoc": "65.11.0",
+    "eslint-plugin-tsdoc": "0.5.4",
     "husky": "9.1.7",
     "knip": "6.57.0",
     "lint-staged": "17.7.1",
@@ -58,6 +60,9 @@
     "vitest": "5.1.2"
   },
   "overrides": {
-    "qs": "6.17.2"
+    "qs": "6.17.2",
+    "eslint-plugin-tsdoc": {
+      "@typescript-eslint/utils": "8.77.0"
+    }
   }
 }

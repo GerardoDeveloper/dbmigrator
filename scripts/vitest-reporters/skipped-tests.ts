@@ -62,13 +62,20 @@ function filterOf(specification: TestSpecification): ModuleFilter {
  * Reporter de Vitest que hace fallar la corrida si alguna prueba quedó salteada o pendiente por su propio código.
  *
  * Por qué: §28.3 #4 pide que no haya pruebas salteadas ni pendientes. Las reglas por nombre de check:forbidden no
- * ven opciones como «{ skip: true }» ni el skip del contexto. Este reporter sí, porque mira el resultado de cada
+ * ven opciones como `{ skip: true }` ni el skip del contexto. Este reporter sí, porque mira el resultado de cada
  * prueba. Las pruebas que quedan afuera por un filtro de la corrida no cuentan.
  *
  * Memoria: O(m + o); n = m + o, archivos de la corrida más pruebas salteadas o pendientes que se listan.
  */
 export class SkippedTestsReporter implements Reporter {
   readonly #filters = new Map<string, ModuleFilter>();
+  /**
+   * Devuelve el patrón de `-t` de la corrida. Hasta que `onInit` lo reemplaza, no hay patrón.
+   *
+   * @returns El patrón global de Vitest, o `undefined` si la corrida no tiene `-t`.
+   *
+   * Por qué: el valor vive en la instancia de Vitest, que llega después de crear el reporter.
+   */
   #globalPattern: () => RegExp | undefined = () => undefined;
 
   /**
@@ -79,7 +86,11 @@ export class SkippedTestsReporter implements Reporter {
    * Efectos: cambia `#globalPattern` para leer el patrón en cada decisión.
    */
   onInit(vitest: Vitest): void {
-    // El patrón de «-t» vive en la instancia de Vitest y se lee en cada corrida (puede cambiar entre corridas).
+    /**
+     * Lee el patrón de `-t` de la instancia de Vitest en cada decisión, porque puede cambiar entre corridas.
+     *
+     * @returns El patrón global de la corrida, o `undefined` si no tiene `-t`.
+     */
     this.#globalPattern = () => vitest.getGlobalTestNamePattern();
   }
 

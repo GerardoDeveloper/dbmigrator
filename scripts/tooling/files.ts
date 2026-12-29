@@ -30,6 +30,7 @@ export function toPosixPath(root: string, absolutePath: string): string {
  * Recorre un directorio en profundidad y emite todos sus archivos, sin entrar en `SKIPPED_DIRS`.
  *
  * @param dir - Directorio a recorrer.
+ * @yields Cada ruta de archivo bajo `dir`, en orden alfabético por entrada.
  * @returns Un generador con las rutas de los archivos, en orden alfabético por entrada.
  *
  * Efectos: lee el sistema de archivos. Si `dir` no existe, no emite nada y no falla.

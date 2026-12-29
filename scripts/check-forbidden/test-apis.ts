@@ -24,10 +24,11 @@ const TEST_FILE_SUFFIX = /\.(?:test|spec|bench)\.[cm]?[jt]sx?$/u;
 export interface CodeContext {
   /**
    * Nombres locales que apuntan a una API de prueba de Vitest: los importados, los de siempre en un archivo de prueba,
-   * los armados con `.extend(...)` sobre otra API y el contexto que recibe el callback de una prueba («(ctx) => …»).
+   * los armados con `.extend(...)` sobre otra API y el contexto que recibe el callback de una prueba
+   * (`(ctx) => …`).
    */
   readonly testApis: ReadonlySet<string>;
-  /** Nombres locales de la `skip` desestructurada del contexto de una prueba («({ skip }) => …»). */
+  /** Nombres locales de la `skip` desestructurada del contexto de una prueba (`({ skip }) => …`). */
   readonly contextSkips: ReadonlySet<string>;
 }
 
@@ -118,7 +119,7 @@ interface Extension {
 interface Callback {
   /** Identificador con el que empieza la llamada, por ejemplo «test» en «test.skip(…)». */
   readonly root: string;
-  /** Patrón del primer parámetro: un identificador («ctx») o una desestructuración («{ skip }»). */
+  /** Patrón del primer parámetro: un identificador («ctx») o una desestructuración (`{ skip }`). */
   readonly context: ts.BindingName;
 }
 
@@ -146,7 +147,7 @@ interface Findings {
  *
  * Efectos: ninguno.
  *
- * Por qué: «test.extend({…})» crea otra API de prueba, con sus `only` y `skip`. Si la variable no se reconoce, sus
+ * Por qué: `test.extend({…})` crea otra API de prueba, con sus `only` y `skip`. Si la variable no se reconoce, sus
  * modificadores quedan sin marcar.
  * Complejidad: O(k); n = k, largo de la cadena del inicializador.
  */
@@ -173,8 +174,8 @@ function extensionOf(declaration: ts.VariableDeclaration): Extension | undefined
  *
  * Efectos: ninguno.
  *
- * Por qué: en «test(…, (ctx) => …)» el primer parámetro es el contexto de la prueba. Si la fila de
- * «test.each(rows)(…, (row) => …)» se tomara como contexto, `row` se marcaría como API.
+ * Por qué: en `test(…, (ctx) => …)` el primer parámetro es el contexto de la prueba. Si la fila de
+ * `test.each(rows)(…, (row) => …)` se tomara como contexto, `row` se marcaría como API.
  * Complejidad: O(a + k); n = a, argumentos de la llamada, y k, largo de la cadena.
  */
 function callbackOf(call: ts.CallExpression): Callback | undefined {
@@ -254,7 +255,7 @@ function collect(file: ts.SourceFile): Findings {
 /**
  * Agrega a `apis` o a `skips` los nombres locales que un parámetro de callback trae del contexto de una prueba.
  *
- * @param binding - Parámetro del callback: un identificador («ctx») o un patrón de objeto («{ skip: omitir }»).
+ * @param binding - Parámetro del callback: un identificador («ctx») o un patrón de objeto (`{ skip: omitir }`).
  * @param apis - Conjunto de APIs del archivo. Se modifica en el lugar.
  * @param skips - Conjunto de `skip` del contexto. Se modifica en el lugar.
  *

@@ -34,6 +34,7 @@ Se documenta el **contrato y el porqué**, nunca una paráfrasis línea por lín
  */
 ```
 
+- Una función `async` que lanza lleva `@throws` igual: su error sale como rechazo de la promesa. Un generador lleva `@yields` con descripción. Un `@override` suelto no alcanza: la herencia se escribe con `{@inheritDoc X.y}`.
 - Herramienta: `eslint-plugin-jsdoc` con `require-jsdoc` activado para declaraciones, funciones flecha asignadas, métodos y constructores (**no solo exportados**), más `require-param`, `require-returns`, `require-throws`, `check-param-names`, `check-tag-names` y `eslint-plugin-tsdoc` para la sintaxis. Se evita repetir tipos en la doc (el tipo ya está en TS).
 
 ## Go — GoDoc

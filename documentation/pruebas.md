@@ -1,0 +1,148 @@
+# Guía de pruebas
+
+**A quién va dirigida**: a quien escribe, ataca o revisa código de DBMigrator (personas y agentes), de junior a senior.
+
+**Qué supone**: que sabés TypeScript, que conocés Vitest (`describe`, `it`, `expect`) y la notación O(n). Todo corre dentro de Docker.
+
+> Esqueleto (015 T036a). Hoy está completa la sección «Pruebas de escala». Las demás las completa la tarea que figura en el índice.
+
+## Índice
+
+| Sección | Estado |
+|---|---|
+| Cómo correr las pruebas | pendiente: 015 T020 |
+| Capas de prueba: unitarias, integración y E2E (FR-008) | pendiente: 015 T020 |
+| Pruebas adversariales, propiedades, *fuzzing* y mutación (FR-009 a FR-012) | pendiente: 015 T010 y T020 |
+| Entorno que emula producción (FR-019 a FR-022) | pendiente: 015 T012 a T016 y T020 |
+| [Pruebas de escala](#pruebas-de-escala) | completa |
+| Prueba de heap de `core` y `engine` | pendiente: 015 T036a (d), Etapa 4 |
+| Verificación formal con `tla-ts` | pendiente: 015 T034 (f) |
+
+## Pruebas de escala
+
+Una prueba de escala comprueba que una función crece como dice su documentación. Una prueba de ejemplo no lo ve: con 10 elementos, una función O(n²) también es rápida. El problema aparece con miles de tablas o millones de filas (015 FR-045, NC-015.7).
+
+### Cuándo es obligatoria
+
+Para cada función de TypeScript que:
+
+- está en el camino caliente (por fila o por valor), o
+- declara un N sobre datos o esquema sin tope (filas, *chunks*, tablas, columnas, claves foráneas, eventos).
+
+### Cómo funciona
+
+1. Elegís N. Tiene que ser un entero de al menos 1.000 (`MIN_SCALE_SIZE`). Con un N chico, las constantes pesan más que el crecimiento y el tope daría fallos falsos.
+2. El caso corre dos veces, con N y con 10·N. Cada corrida usa un contador nuevo.
+3. Se divide la cuenta grande por la chica.
+4. Si el cociente supera el tope de lo declarado, la prueba falla.
+
+| `growth` | Declara | Tope | Referencia |
+|---|---|---|---|
+| `'linear'` | O(n) | 12× | Uno lineal da 10×. Uno cuadrático da 100× |
+| `'linearithmic'` | O(n log n) | 15× | Con N = 1.000 da unos 13,3× |
+
+Un cociente igual al tope pasa. Crecer menos de lo declarado también pasa.
+
+### Se cuentan operaciones, nunca tiempo
+
+No uses reloj (`Date`, `performance.now()`, *timeouts*). El tiempo depende de la máquina y de la carga, y la prueba se vuelve inestable (constitución, Art. VIII). La entrada también tiene que ser fija: si necesitás datos desordenados, usá un generador con semilla, no `Math.random`.
+
+Las operaciones las cuenta un `OperationCounter`. Hay dos formas de avisarle:
+
+- `countCalls(fn, counter)` envuelve una función y suma 1 por llamada. Es la más común: sirve para una clave, un comparador o un método de un puerto falso.
+- `counter.tick(n)` suma `n` a mano. Sirve dentro de un iterador o un doble propio. `n` es un entero no negativo.
+
+### Una medición en cero falla
+
+Si alguna de las dos corridas no contó nada, la prueba falla con «no contó ninguna operación». Sin ese control, un doble mal conectado daría una prueba en verde que no midió nada.
+
+### Lo que no se instrumenta no se cuenta
+
+El contador solo ve lo que pasa por `countCalls` o `tick`. Un `includes`, `indexOf` o `Set.has` nativo es invisible.
+
+Cuidado con este caso: una función cuenta una lectura por elemento y además hace `array.includes(x)` dentro del bucle. Es O(n²), pero la cuenta crece 10× y **la prueba pasa**. Para evitarlo:
+
+- contá la operación que puede repetirse de más (por ejemplo, pasando la comparación como función inyectada), y
+- en la revisión, compará la complejidad declarada con el código. La prueba de escala no reemplaza esa lectura.
+
+### Ejemplo
+
+La función está en `tests/fixtures/scale/unique-by.ts`:
+
+```ts
+// Bien: O(n) tiempo y O(n) memoria; n = elementos. Un Set guarda las claves vistas y `key` se llama una vez por
+// elemento.
+export function uniqueBy<T>(items: readonly T[], key: (item: T) => string): T[] {
+  const seen = new Set<string>();
+  const unique: T[] = [];
+  for (const item of items) {
+    const itemKey = key(item);
+    if (!seen.has(itemKey)) {
+      seen.add(itemKey);
+      unique.push(item);
+    }
+  }
+  return unique;
+}
+```
+
+Su prueba, adaptada de `tests/unit/tooling/scale.test.ts` (el original además compara la medición exacta):
+
+```ts
+import { describe, expect, it } from 'vitest';
+
+import { uniqueBy } from '../../fixtures/scale/unique-by.ts';
+import { assertScale, countCalls, MIN_SCALE_SIZE, type ScaleCase } from '../../support/scale.ts';
+
+// Claves todas distintas: el peor caso de la búsqueda lineal.
+const distinctItems = (n: number): string[] => Array.from({ length: n }, (_, i) => `k${String(i)}`);
+
+describe('uniqueBy', () => {
+  it('grows linearly', () => {
+    const scaleCase: ScaleCase = {
+      size: MIN_SCALE_SIZE,
+      growth: 'linear',
+      run: (n, counter) => {
+        uniqueBy(
+          distinctItems(n),
+          countCalls((item: string) => item, counter),
+        );
+      },
+    };
+
+    expect(() => assertScale(scaleCase)).not.toThrow();
+  });
+});
+```
+
+Escribí `assertScale` dentro de un `expect`. Así ESLint reconoce que la prueba tiene una aserción.
+
+El mismo archivo trae `uniqueByScan`, la versión mala: busca cada clave recorriendo lo que ya guardó. `scale.test.ts` comprueba que la prueba de escala la rechaza. Se detecta porque cada comparación vuelve a llamar a `key`, que está instrumentada.
+
+Cuando escribas una prueba de escala, elegí el **peor caso** de entrada. En el ejemplo, con claves repetidas, `uniqueByScan` casi no recorre nada y pasaría.
+
+### Funciones async
+
+Una corrida async (un pipeline o un iterador async) usa el tipo `AsyncScaleRun`: devuelve una `Promise<void>` y la prueba la espera antes de contar. Así se mide la corrida entera. Si se midiera solo hasta el primer `await`, una O(n²) pasaría por O(n).
+
+La forma de la aserción es la de `tests/unit/tooling/scale.async.test.ts`:
+
+```ts
+await expect(assertScale({ size: MIN_SCALE_SIZE, growth: 'linear', run: quadratic })).rejects.toThrow(
+  /Crece más que linear: .*tope ×12/u,
+);
+await expect(measureScale({ size: MIN_SCALE_SIZE, growth: 'linear', run })).resolves.toEqual({
+  small: 1000,
+  large: 10_000,
+  ratio: 10,
+  limit: 12,
+});
+```
+
+- Una corrida sincrónica no puede devolver una promesa. Su tipo `ScaleRun` devuelve `undefined`, así que TypeScript rechaza una función `async` en ese lugar. Para una corrida async, usá `AsyncScaleRun`.
+- Si una corrida sincrónica deja una promesa sin cumplir cuando termina, la medición falla con «dejó trabajo asincrónico sin esperar». Lo que se cuente después de un `await` quedaría fuera de la medición, y la prueba no puede medir en silencio. Devolvé la promesa desde `run` para que la prueba la espere. Una promesa que ya se cumplió al volver la corrida no cuenta como pendiente.
+- Una corrida async que no cuenta ninguna operación falla igual, con «no contó ninguna operación».
+
+### Límite
+
+La prueba mide una entrada y las operaciones que instrumentaste. No demuestra que la complejidad sea la mínima: eso lo juzga `code-reviewer`.

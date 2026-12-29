@@ -14,6 +14,7 @@ Corren con Node 24.21.0 directamente, sin paso de compilación: `node scripts/<a
 | `check-forbidden.ts` | Busca marcadores de pendiente, pruebas enfocadas o salteadas, salida a stdout, directivas que apagan el compilador o ESLint sin motivo, nombres de motores fuera de `plugins/` y `drivers/`, enlaces que salen del repositorio y drivers sin ADR. Su lógica está en `check-forbidden/`. | `npm run check:forbidden` |
 | `check-forbidden/test-apis.ts` | Piezas de `check-forbidden.ts`. Decide qué nombres de un archivo son APIs de prueba de Vitest: los importados de `'vitest'`, los armados con `.extend(...)` sobre ellos, el contexto que recibe el callback de una prueba y, en un archivo de prueba, los de siempre. `code-rules.ts` (la misma carpeta) usa esa lista para las reglas de consola y de modificadores de prueba. No es un comando. | — |
 | `check-forbidden/member-chain.ts` | Piezas de `check-forbidden.ts`. Lee cadenas de accesos y llamadas («describe.skip.each», «test.extend({})»): el nombre de un miembro, el identificador inicial y los paréntesis que envuelven una expresión. `code-rules.ts` y `test-apis.ts` (la misma carpeta) lo usan. No es un comando. | — |
+| `check-forbidden/lib-modules.ts` | Piezas de `check-forbidden.ts`. Revisa `src/backend/lib/`: cada subcarpeta es un módulo, con su `README.md` con texto y una prueba propia con un caso, y no hay archivos sueltos. Ver «Módulos genéricos de `lib`». No es un comando. | — |
 | `test-inventory.ts` | Lista los símbolos exportados y los métodos públicos de `src/`, busca las pruebas que los nombran y reescribe la tabla entre las marcas de `documentation/TEST_MATRIX.md`. Su lógica está en `test-inventory/`. | `npm run test:inventory` |
 | `mutation-score.ts` | Lee el reporte JSON de Stryker y compara el score de cada capa con su umbral. | `npm run test:mutation` (corre Stryker y después este control) |
 | `typecheck.ts` | Corre `tsc --noEmit` por cada configuración. Una configuración sin archivos todavía se avisa y se omite. | `npm run typecheck` |
@@ -23,8 +24,27 @@ Corren con Node 24.21.0 directamente, sin paso de compilación: `node scripts/<a
 | `mutation-score/` | Piezas de `mutation-score.ts`: `score.ts` calcula el score por capa, `runtime.ts` decide si un archivo tiene código de ejecución y `scope.ts` lee qué archivos tuvo Stryker en su entrada. Un archivo con código que el reporte no trae y Stryker no tuvo en su entrada hace fallar la corrida. No es un comando. | — |
 | `vitest-reporters/skipped-tests.ts` | Reporter de Vitest. Una prueba salteada o pendiente por su propio código hace fallar la corrida (código 1) y se lista en stderr. Lo carga `vitest.config.ts`. | Cada corrida de Vitest |
 | `tooling/files.ts` | Recorrido de archivos, rutas con `/` y extensiones, compartidos por los controles. No es un comando. | — |
+| `eslint/throws-type-processor.ts` | Procesador de `check:docs`. Descarta solo los avisos de `tsdoc/syntax` sobre las llaves de `@throws {Tipo}`; el resto de la sintaxis TSDoc se sigue revisando. No es un comando. | — |
+| `eslint/restricted-syntax.ts` | Selectores de `no-restricted-syntax` que arma `eslint.config.js`: identificadores fuera de ASCII, copias acumulativas (spread, `concat`, `Object.assign`, `new Set` o `new Map` de un spread, `toSorted` y similares) en bucles, callbacks y métodos por trozo de un stream, y `shift()`, `unshift()` o `splice(0, n)` en bucles. Ver «Reglas de sintaxis». No es un comando. | — |
+| `eslint/async-throws.ts` | Decora la regla `jsdoc/require-throws` de `eslint-plugin-jsdoc` para que también mire las funciones async: una que lanza sin `@throws` falla `check:docs`. No es un comando. | — |
 
-`npm run verify` encadena lint, typecheck, `depcruise`, `knip`, `check:forbidden`, las pruebas unitarias, las nativas y `test:inventory`. `depcruise` usa `.dependency-cruiser.cjs` y el lint usa `eslint.config.js`.
+`npm run verify` encadena lint, typecheck, `depcruise`, `knip`, `check:forbidden`, las pruebas unitarias, las nativas y `test:inventory`. `depcruise` usa `.dependency-cruiser.cjs` y el lint usa `eslint.config.js`. `check:docs` no está en esa cadena: `make verify` lo corre aparte (ver «Control de documentación»).
+
+## Control de documentación (`check:docs`)
+
+**Qué exige.** Toda función, método, constructor, clase y función flecha o expresión con nombre de `src/`, `scripts/` y de los `.ts` y `.js` de la raíz lleva TSDoc: resumen, `@param` y `@returns` con descripción, `@throws` si la función lanza, y sintaxis TSDoc válida. Cuentan también los privados y los anidados. Quedan fuera las pruebas (`tests/` y `src/**/*.spec.ts`) y los modelos de `src/backend/tla-tsTest/`; la lista está en `eslint.docs.config.js`.
+
+**Por qué aparte.** `check:docs` corre `eslint --config eslint.docs.config.js --no-inline-config`, no `npm run lint`. Así el código puede pasar `lint` antes de que `doc-writer` escriba su documentación. `npm run verify` no lo incluye: `make verify` lo corre como paso propio, después de `npm run verify`, y si uno de los dos falla el otro igual se informa.
+
+**No se apaga con comentarios.** `--no-inline-config` ignora las directivas `eslint-disable` del código. Una excepción va en `eslint.docs.config.js`, con su motivo escrito junto a la regla o al alcance, y pasa por revisión antes de fusionar. No se pide con un comentario en el código.
+
+**Omitirlo con `SKIP_DOCS=1`.** `make verify SKIP_DOCS=1` salta `check:docs` con un aviso que dice que la verificación no es completa. Solo sirve en el árbol de un experto del equipo: el resultado integrado se verifica con `make verify` completo, sin la variable. En CI la variable es falla. `scripts/dev/check-docs.sh` también falla si un archivo de `.github/` que no es `.md` nombra `SKIP_DOCS`, asigna `CI` o `GITHUB_ACTIONS`, o los borra, porque así no se puede evadir desde la CI.
+
+**Herencia.** Una etiqueta suelta como `@override` no reemplaza la documentación: el método sobrescrito sigue sin contrato. La herencia se escribe con `{@inheritDoc Clase.método}`, que copia el contrato entero, así que ese bloque no repite parámetros, retorno ni errores. Las reglas están en `eslint.docs.config.js`.
+
+**Generadores.** Un generador documenta lo que produce con `@yields`, con descripción. `tsdoc.json`, en la raíz, define esa etiqueta para `tsdoc/syntax`, porque TSDoc no la trae.
+
+**Parámetros de tipo.** Se documentan con `@typeParam`. `@template` es de JSDoc y `tsdoc/syntax` lo rechaza.
 
 ## Shell y Python
 
@@ -36,11 +56,12 @@ Corren con Node 24.21.0 directamente, sin paso de compilación: `node scripts/<a
 | `dev/check-lessons.py` | Valida la sección «Lecciones aprendidas» de `CLAUDE.md`. | `python3 scripts/dev/check-lessons.py CLAUDE.md` |
 | `dev/check-speckit.sh` | Revisa la instalación versionada de Spec-kit. | Lo corre `make verify` |
 | `dev/check-frozen.sh` | Verifica los hashes de los archivos congelados de la especificación. | Lo corre `make verify` |
+| `dev/check-docs.sh` | Control de documentación de `make verify`: corre `npm run check:docs`, rechaza `SKIP_DOCS` en CI y, con `SKIP_DOCS=1` fuera de CI, se omite con un aviso. Su guarda lee todo `.github/` salvo los `.md`. | Lo corre `make verify`; `make verify SKIP_DOCS=1` lo omite |
 | `dev/speckit-init.sh` | Instala o actualiza Spec-kit. | `make speckit-init` |
 | `dev/aws-emulator.sh` | `up` levanta AWS Emulator; `test` corre la prueba de humo y lo baja. Corre en el anfitrión. | `make aws-emulator-up`, `make test-aws` |
 | `dev/aws-smoke.sh` | Prueba de humo contra el emulador. Corre dentro del contenedor `aws-cli`. | Lo llama `aws-emulator.sh test` |
 | `dev/pending.sh` | Falla a propósito un target que todavía no tiene código, con la tarea que lo habilita. | Lo llama el `Makefile` |
-| `dev/test-npm-run.sh`, `dev/test-check-lessons.sh` | Pruebas de `npm-run.sh` y de `check-lessons.py`. | Lo corre `make verify` |
+| `dev/test-npm-run.sh`, `dev/test-check-lessons.sh`, `dev/test-check-docs.sh` | Pruebas de `npm-run.sh`, de `check-lessons.py` y de `check-docs.sh`. | Lo corre `make verify` |
 | `ci/aws-guard.sh` | Guarda que termina con código 3 si el destino no es AWS Emulator. Se carga con `source`. | Lo cargan los demás scripts de `ci/` |
 | `ci/test-aws-guard.sh` | Prueba la guarda con cada caso de entorno. | Lo corre `make verify` |
 | `ci/publish-aws.sh` | Publica un release en S3 y CloudFront sin pisar objetos. Con `--rollback` reapunta el updater a una versión anterior. | `release.yml` y `rollback.yml` |
@@ -84,10 +105,37 @@ Un paquete npm corre sus scripts de instalación solo si está en `dev/npm-insta
 
 - El reporter de `vitest-reporters/` hace fallar la corrida si una prueba queda salteada o pendiente por su propio código. Las pruebas que deja afuera un filtro de la corrida (`-t`, o el que arma Stryker) no cuentan.
 - `check:forbidden` reconoce `test.extend(...)` y la `skip` que una prueba toma de su contexto (`({ skip }) => …`). Una API extendida que se importa de otro archivo no se reconoce: ahí la corrida la frena sola, con `allowOnly: false` en `vitest.config.ts` (una prueba enfocada hace fallar) y con el reporter (una salteada también).
-- Toda prueba lleva al menos una aserción. ESLint lo exige con dos reglas activas: `vitest/expect-expect` y `sonarjs/assertions-in-tests`. No se apagan. La segunda no reconoce fast-check, `bench` ni el `assert` de Vitest, así que la convención es usar `expect`:
-  - Una propiedad de fast-check se escribe `expect(() => fc.assert(propiedad)).not.toThrow()`. Si es asincrónica, `await expect(fc.assert(propiedad)).resolves.toBeUndefined()`.
-  - Un benchmark compara su resultado con `expect`, por ejemplo contra su umbral.
+- Toda prueba lleva al menos una aserción. La exige sola `vitest/expect-expect` (`eslint.config.js`), que no se apaga. Cuentan `expect`, `expectTypeOf`, `assertType`, `assert`, `fc.assert` y `bench`, escritas en el cuerpo de la prueba, sin envolver. Una propiedad de fast-check cuenta con `fc.assert`. Un benchmark compara su resultado con `expect`, por ejemplo contra su umbral.
+- La escala de una función (que su costo crezca como dice su documentación) no la mide el lint. Se prueba con una prueba de escala: ver [`documentation/pruebas.md`](../documentation/pruebas.md#pruebas-de-escala).
 - Los benchmarks se corren con `npm run test:bench`. El script elige la variante `bench (bench)` que Vitest 5 crea para cada proyecto; `--project bench` no elige ninguna.
+
+## Reglas de sintaxis (`no-restricted-syntax`)
+
+Las arma `scripts/eslint/restricted-syntax.ts` y las aplica `eslint.config.js` a todo el repositorio.
+
+- **Identificadores en ASCII** (FR-005): el código va en inglés. ESLint rechaza un identificador con caracteres fuera de ASCII. Los comentarios y los textos quedan libres.
+- **Código repetido**: bucles (`for`, `while`, `do`), callbacks de `forEach`, `map`, `flatMap`, `reduce` y `reduceRight`, manejadores de `on`, `addListener`, `addEventListener` y `subscribe`, y los métodos por trozo de un stream (`transform`, `write`, `writev` y `read`, con o sin `_`). Un stream emite un evento por fila, así que el manejador es un bucle aunque no lo parezca. Los métodos por trozo cuentan solo en las opciones de `new Transform({…})` (y de `Writable`, `Readable`, `Duplex`, `PassThrough`, `TransformStream` y `WritableStream`) o en una clase que extiende uno de ellos. `flush` y `final` corren una vez por stream y no cuentan.
+- **Copia acumulativa** (FR-045): dentro de ese código, `x = [...x, y]`, `x = x.concat(y)`, `new Set([...x])`, `new Map(m).set(k, v)`, `new Set(s).add(v)`, `x.toSpliced(…)`, `x.toSorted(…)`, `x.toReversed()`, `x.with(i, v)` o `Object.assign({}, x)` copian todo lo acumulado en cada vuelta y quedan O(n²). Usá `push`, `Map.set` o una mutación local. Un objeto literal con spread cuenta solo si puede crecer: tiene una clave computada o más de un spread. `{ ...s, campo: v }` no se marca, porque es el idioma normal de Angular para actualizar una señal. Sí se marca la copia que crece dentro de una propiedad de un objeto con spread: `{ ...s, rows: [...s.rows, r] }` queda marcado, y `{ ...s, data: d }` no, porque `d` no es una copia. Un objeto sin spread (`{ items: [...state.items, x] }`) no se mira: es un límite.
+- **Qué cuenta como reemplazo**: la copia tiene que ser el valor que reemplaza al acumulado. Cuentan el lado derecho de un `=`, el argumento de un `set` de una señal o de un `set` de un solo argumento, y lo que devuelve el callback de `reduce` o el de `update` de una señal. Se mira a través de `as`, `satisfies`, `!`, ternarios y `??`/`||`, hasta dos de ellos. La regla no mira si la copia incluye a `x`: `x = [...y]` en un bucle también se marca.
+- **`shift()`, `unshift()` y `splice(0, n)` en código repetido** mueven todo el arreglo en cada vuelta. Usá un índice o una cola circular. Un `shift(n)` propio no se marca, y `splice(0)` solo, que vacía el arreglo, tampoco. Sin tipos no se distingue una cola propia: si tu cola tiene un `shift()` sin argumentos, nombrá su método `dequeue` o `next`.
+- **Límites** (no se marcan): `+=`; una copia dentro de una función que el bucle llama; una copia detrás de más de dos pasos; un `new Map(m).set(a, b).set(c, d)` encadenado, porque solo se mira la llamada que recibe la colección nueva; y `{ ...s, campo: v }` con claves fijas, que no crece. El `with` queda exento solo si su primer argumento es un objeto literal (el de Temporal, `o.with({ a: 1 }, v)`); cualquier otro `with(i, v)` se marca. El detalle está en el TSDoc de `RESTRICTED_SYNTAX` en `restricted-syntax.ts`.
+
+## Módulos genéricos de `lib` (FR-042)
+
+Cada subcarpeta directa de `src/backend/lib/` es un módulo. Para pasar `check:forbidden`:
+
+- Tiene un `README.md` con texto.
+- Tiene una prueba propia en `tests/<proyecto>/lib/<módulo>/`, con al menos un caso que corra un proyecto de Vitest en modo `run`. Un `.test.ts` junto al código, dentro de `src/`, Vitest no lo corre y no cuenta. La prueba tiene que importar algo del módulo. Un caso con el cuerpo pasado por nombre (`it('x', fn)`) también cuenta.
+- No hay archivos sueltos en `src/backend/lib/`.
+- Ninguna carpeta lib nombra un motor: `src/backend/lib/`, `src/backend/drivers/go/internal/lib/`, `src/backend/drivers/jvm/lib/` y `src/backend/shell/crates/`.
+
+Si `src/backend/lib/` o `tests/` existe y no se puede leer (un permiso, o un archivo en lugar de la carpeta), `check:forbidden` falla. Solo se tolera que no exista: cualquier otro error sube, porque ocultarlo daría el control por cumplido sin haberlo revisado.
+
+El control de carpetas por módulo, hoy, solo mira `src/backend/lib/` (TypeScript). Las carpetas lib de Go, Java y Rust lo traen con su primer manifiesto. El control de nombres de motor ya cubre las cuatro.
+
+## Dependencias con override
+
+`package.json` fija `@typescript-eslint/utils` en `8.77.0` dentro de `eslint-plugin-tsdoc` (campo `overrides`). Así el plugin usa la misma copia que el resto del lint y no se instala una segunda copia de TypeScript 5.9. Si se cambia `typescript-eslint`, revisá este override a la par.
 
 ## Reglas de consola y de globales de Node
 
@@ -99,4 +147,5 @@ Un paquete npm corre sus scripts de instalación solo si está en `dev/npm-insta
 
 - Reglas para los agentes y el flujo de verificación: [`CLAUDE.md`](../CLAUDE.md).
 - Matriz de pruebas: [`documentation/TEST_MATRIX.md`](../documentation/TEST_MATRIX.md).
+- Guía de pruebas, con las pruebas de escala: [`documentation/pruebas.md`](../documentation/pruebas.md).
 - CI/CD y controles de seguridad: [`documentation/ci-cd.md`](../documentation/ci-cd.md).

@@ -3,9 +3,12 @@
 # Etapa 0 (sin src/): corre lo que existe y avisa en UNA línea por cada parte que omite porque falta su manifiesto: nada se
 # omite en silencio. Apenas existe src/backend/ o src/frontend/, un manifiesto esperado que falta es FALLA, no aviso
 # (ver require_manifests).
-# Con package.json, instala las dependencias con npm ci (scripts/dev/npm-run.sh) antes de `npm run verify`.
+# Con package.json, instala las dependencias UNA vez con npm ci (scripts/dev/npm-run.sh) y, si instaló, corre `npm run
+# verify` y, en la raíz, el control de documentación `check:docs` (scripts/dev/check-docs.sh, 015 T008) como pasos propios:
+# si falla uno, el otro igual se informa. `SKIP_DOCS=1` omite check:docs con un AVISO (solo el árbol de un experto;
+# en CI es falla, NC-015.9) y el mensaje final dice que la verificación NO es completa.
 # Siempre corre: actionlint, terraform (fmt, init sin backend, validate), shellcheck, el control de lecciones (FR-032),
-# la prueba de npm-run.sh, la prueba de la guarda de AWS y el de Spec-kit (FR-040). gitleaks y zizmor corren si la imagen los trae; si falta el
+# las pruebas de npm-run.sh y de check-docs.sh, la prueba de la guarda de AWS y el de Spec-kit (FR-040). gitleaks y zizmor corren si la imagen los trae; si falta el
 # binario, avisan y se omiten.
 # No incluye `spikes/` (son exploraciones, no producto). No escribe en el repo: terraform trabaja sobre una copia temporal.
 # Salida: 0 si todo pasa, 1 si algún control falla (se listan al final); cada control corre aunque falle uno anterior.
@@ -16,15 +19,21 @@ cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)" || exit 1
 export CHECKPOINT_DISABLE=1 TF_IN_AUTOMATION=1
 if [ -d /cache ]; then mkdir -p /cache/terraform-plugins && export TF_PLUGIN_CACHE_DIR=/cache/terraform-plugins; fi
 
+# Mismo entorno de npm que npm-run.sh también para `npm run verify` y check:docs: sin hooks ni consultas a la red.
+export HUSKY=0 npm_config_update_notifier=false npm_config_audit=false npm_config_fund=false
+
 failed=()
+root_npm_failed=""
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
 # step <nombre> <comando...>: corre el comando, muestra su salida y registra la falla sin cortar la corrida.
+# Retorno: el resultado del comando (0 o 1), para encadenar pasos que dependen de otro.
 step() {
   local name=$1; shift
   echo "== $name"
-  if "$@"; then echo "   ok: $name"; else echo "   FALLA: $name" >&2; failed+=("$name"); fi
+  if "$@"; then echo "   ok: $name"; return 0; fi
+  echo "   FALLA: $name" >&2; failed+=("$name"); return 1
 }
 
 # find_manifests <patrón>...: lista los manifiestos del producto, excluyendo spikes, dependencias y salidas de build.
@@ -134,10 +143,32 @@ shell_lint() {
   shellcheck --external-sources --source-path=SCRIPTDIR $files
 }
 
+# ts_parts: por cada package.json, `npm ci` una sola vez (npm-run.sh: lock exacto, `--ignore-scripts`, sin hooks) y, solo
+# si instaló, `npm run verify` en un paso aparte. Efecto: deja root_npm_failed=1 si falló la instalación de la raíz, para
+# que check:docs no corra con dependencias viejas. Sin package.json, avisa. Complejidad: O(p); p = package.json del producto.
+ts_parts() {
+  local found file dir
+  found=$(find_manifests package.json)
+  if [ -z "$found" ]; then
+    echo "AVISO: omitido TypeScript/Angular (npm ci y npm run verify): no hay package.json (todavía no existe esa parte del producto)"
+    return 0
+  fi
+  while IFS= read -r file; do
+    dir=$(dirname "$file")
+    if step "npm ci en $dir" in_dir "$dir" bash "$PWD/scripts/dev/npm-run.sh"; then
+      step "TypeScript/Angular (npm run verify) en $dir" in_dir "$dir" npm run verify
+    else
+      echo "AVISO: no corre npm run verify en $dir: falló npm ci (no se verifica con dependencias viejas)"
+      [ "$dir" != . ] || root_npm_failed=1
+    fi
+  done <<< "$found"
+}
+
 # Partes del producto: cada una corre solo si existe su manifiesto y, si no, avisa (o falla, con src/ ya creado).
 if product_started; then step "manifiestos esperados del producto" require_manifests; fi
-# npm-run.sh instala con `npm ci --ignore-scripts` (lock exacto, sin hooks) y solo si instaló corre `npm run verify`.
-run_in_dirs "TypeScript/Angular (npm ci y npm run verify)" package.json bash "$PWD/scripts/dev/npm-run.sh" verify
+ts_parts
+docs_ok=0
+step "documentación (check:docs, 015 T008)" bash scripts/dev/check-docs.sh ${root_npm_failed:+--npm-failed} && docs_ok=1
 run_in_dirs "Go (vet, golangci-lint, test)" go.mod bash -c 'go vet ./... && golangci-lint run ./... && go test ./...'
 run_in_dirs "Rust (clippy, test)" Cargo.toml bash -c 'cargo clippy --all-targets -- -D warnings && cargo test'
 run_gradle_roots
@@ -152,11 +183,21 @@ step "prueba de la guarda de AWS (scripts/ci/aws-guard.sh)" bash scripts/ci/test
 step "lecciones aprendidas (CLAUDE.md)" python3 scripts/dev/check-lessons.py CLAUDE.md
 step "prueba del control de lecciones" bash scripts/dev/test-check-lessons.sh
 step "prueba de la instalación npm reproducible (scripts/dev/npm-run.sh)" bash scripts/dev/test-npm-run.sh
+step "prueba del control de documentación (scripts/dev/check-docs.sh)" bash scripts/dev/test-check-docs.sh
 step "Spec-kit versionado y adaptado a documentation/specs/ (015 FR-040)" bash scripts/dev/check-speckit.sh
 step "archivos congelados intactos (documentation/frozen-files.sha256)" bash scripts/dev/check-frozen.sh
 
 echo
+# Con SKIP_DOCS=1 aceptado (fuera de CI), el resumen lo repite: un verde sin check:docs no habilita la fusión (NC-015.9).
+# Si el control lo rechazó (CI), no se omitió nada: ya figura como falla.
+partial=""
+if [ "${SKIP_DOCS:-}" = 1 ] && [ "$docs_ok" = 1 ]; then
+  partial="AVISO: verificación NO completa: SKIP_DOCS=1 omitió check:docs (solo para el árbol de un experto)"
+fi
 if [ "${#failed[@]}" -gt 0 ]; then
-  echo "verify: FALLARON ${#failed[@]} control(es):" >&2; printf '  - %s\n' "${failed[@]}" >&2; exit 1
+  echo "verify: FALLARON ${#failed[@]} control(es):" >&2; printf '  - %s\n' "${failed[@]}" >&2
+  [ -z "$partial" ] || echo "$partial" >&2
+  exit 1
 fi
 echo "verify: todos los controles que corresponden a esta etapa pasaron (ver los AVISO de lo omitido)"
+[ -z "$partial" ] || echo "$partial"
