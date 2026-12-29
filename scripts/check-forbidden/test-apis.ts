@@ -96,25 +96,60 @@ const CONTEXT_SKIP = 'skip';
 // Variantes por filas: su callback recibe primero la fila de datos, no el contexto.
 const DATA_ROWS: ReadonlySet<string> = new Set(['each', 'for']);
 
-/** Una declaración «const name = root….extend(...)»: `name` es API si `root` lo es. */
+/**
+ * Una declaración «const name = root….extend(...)»: `name` es API si `root` lo es.
+ *
+ * Por qué: la API derivada solo se reconoce si su raíz ya es una API. Se guarda la raíz para resolverla al final,
+ * cuando se conocen todas las APIs del archivo.
+ */
 interface Extension {
+  /** Nombre local de la variable que recibe la API extendida. */
   readonly name: string;
+  /** Identificador con el que empieza la cadena de `extend`. Puede ser otra API derivada. */
   readonly root: string;
 }
 
-/** El primer parámetro del callback de una llamada que empieza en `root`: es el contexto si `root` es una API. */
+/**
+ * El primer parámetro del callback de una llamada que empieza en `root`: es el contexto si `root` es una API.
+ *
+ * Por qué: el contexto de una prueba trae su `skip`, que se puede llamar como función suelta. Para reconocerla hay
+ * que leer el patrón del parámetro.
+ */
 interface Callback {
+  /** Identificador con el que empieza la llamada, por ejemplo «test» en «test.skip(…)». */
   readonly root: string;
+  /** Patrón del primer parámetro: un identificador («ctx») o una desestructuración («{ skip }»). */
   readonly context: ts.BindingName;
 }
 
-/** Lo que junta el recorrido del archivo, en orden de aparición, para resolverlo cuando se conocen todas las APIs. */
+/**
+ * Lo que junta el recorrido del archivo, en orden de aparición, para resolverlo cuando se conocen todas las APIs.
+ *
+ * Por qué: una carga dinámica de 'vitest' puede aparecer después de la llamada que la usa. Por eso nada se resuelve
+ * hasta terminar el recorrido.
+ */
 interface Findings {
+  /** `true` si el archivo carga 'vitest' con `import()` o `require`, en cualquier lugar. */
   runtimeVitest: boolean;
+  /** Declaraciones «const name = root….extend(...)», en orden de aparición. */
   readonly extensions: Extension[];
+  /** Llamadas con un callback que tiene parámetros y no es una variante por filas, en orden de aparición. */
   readonly callbacks: Callback[];
 }
 
+/**
+ * Reconoce una declaración «const name = root.extend(...)» y devuelve el nombre nuevo y la API de la que sale.
+ *
+ * @param declaration - Declaración de variable del archivo.
+ * @returns `{ name, root }` si el nombre es un identificador y el inicializador es una llamada a `extend`, con punto
+ * o con corchetes, sobre una cadena que empieza en un identificador. `undefined` en cualquier otro caso.
+ *
+ * Efectos: ninguno.
+ *
+ * Por qué: «test.extend({…})» crea otra API de prueba, con sus `only` y `skip`. Si la variable no se reconoce, sus
+ * modificadores quedan sin marcar.
+ * Complejidad: O(k); n = k, largo de la cadena del inicializador.
+ */
 function extensionOf(declaration: ts.VariableDeclaration): Extension | undefined {
   const init = declaration.initializer === undefined ? undefined : withoutParentheses(declaration.initializer);
   if (init === undefined || !ts.isIdentifier(declaration.name) || !ts.isCallExpression(init)) {
@@ -128,6 +163,20 @@ function extensionOf(declaration: ts.VariableDeclaration): Extension | undefined
   return root === undefined ? undefined : { name: declaration.name.text, root };
 }
 
+/**
+ * Devuelve el primer callback de una llamada, con su primer parámetro y la API con la que empieza la cadena.
+ *
+ * @param call - Llamada a revisar.
+ * @returns `{ root, context }` si la llamada trae una función (flecha o `function`) con al menos un parámetro y su
+ * cadena empieza en un identificador. `undefined` en cualquier otro caso, también en una variante por filas (`each`
+ * o `for`), donde el primer parámetro es la fila y no el contexto.
+ *
+ * Efectos: ninguno.
+ *
+ * Por qué: en «test(…, (ctx) => …)» el primer parámetro es el contexto de la prueba. Si la fila de
+ * «test.each(rows)(…, (row) => …)» se tomara como contexto, `row` se marcaría como API.
+ * Complejidad: O(a + k); n = a, argumentos de la llamada, y k, largo de la cadena.
+ */
 function callbackOf(call: ts.CallExpression): Callback | undefined {
   const callback = call.arguments.find(
     (argument): argument is ts.ArrowFunction | ts.FunctionExpression =>
@@ -141,6 +190,18 @@ function callbackOf(call: ts.CallExpression): Callback | undefined {
   return root === undefined ? undefined : { root, context };
 }
 
+/**
+ * Junta en `findings` lo que aporta un nodo: una declaración con `extend`, una carga de 'vitest' o un callback.
+ *
+ * @param node - Nodo del árbol, en orden de aparición.
+ * @param findings - Acumulador de `collect`. Se modifica en el lugar.
+ *
+ * Efectos: agrega a `findings.extensions` o a `findings.callbacks`, o marca `findings.runtimeVitest`. No recorre los
+ * hijos: eso lo hace `collect`.
+ *
+ * Por qué: no resuelve nada. La resolución se hace en `addDerived`, cuando ya se leyó todo el archivo.
+ * Complejidad: O(a + k) por nodo; n = a, argumentos de la llamada, y k, largo de la cadena.
+ */
 function visit(node: ts.Node, findings: Findings): void {
   if (ts.isVariableDeclaration(node)) {
     const extension = extensionOf(node);
@@ -161,6 +222,18 @@ function visit(node: ts.Node, findings: Findings): void {
   }
 }
 
+/**
+ * Recorre el árbol del archivo y reúne lo que aporta cada nodo, en orden de aparición.
+ *
+ * @param file - Árbol del archivo, ya parseado. El recorrido empieza en su raíz.
+ * @returns Los hallazgos del archivo, en un objeto nuevo.
+ *
+ * Efectos: ninguno fuera del objeto que devuelve. El recorrido usa una pila explícita, no recursión.
+ *
+ * Por qué: el orden de aparición importa para `addDerived`. En «const t2 = t1.extend()», `t1` tiene que estar antes
+ * que `t2`. Por eso los hijos se apilan al revés, para salir en orden.
+ * Complejidad: O(c); n = c, nodos del árbol.
+ */
 function collect(file: ts.SourceFile): Findings {
   const findings: Findings = { runtimeVitest: false, extensions: [], callbacks: [] };
   const pending: ts.Node[] = [file];
@@ -178,6 +251,20 @@ function collect(file: ts.SourceFile): Findings {
   return findings;
 }
 
+/**
+ * Agrega a `apis` o a `skips` los nombres locales que un parámetro de callback trae del contexto de una prueba.
+ *
+ * @param binding - Parámetro del callback: un identificador («ctx») o un patrón de objeto («{ skip: omitir }»).
+ * @param apis - Conjunto de APIs del archivo. Se modifica en el lugar.
+ * @param skips - Conjunto de `skip` del contexto. Se modifica en el lugar.
+ *
+ * Efectos: un identificador se agrega a `apis`. Un patrón de objeto solo aporta a `skips` el nombre local de su
+ * `skip`; los demás campos se ignoran, y un patrón de array no aporta nada.
+ *
+ * Por qué: un identificador de contexto es una API, porque «ctx.skip()» tiene que contar. La `skip` desestructurada
+ * se llama como función suelta, así que se guarda aparte.
+ * Complejidad: O(e); n = e, elementos del patrón.
+ */
 function addContext(binding: ts.BindingName, apis: Set<string>, skips: Set<string>): void {
   if (ts.isIdentifier(binding)) {
     apis.add(binding.text);
@@ -200,6 +287,8 @@ function addContext(binding: ts.BindingName, apis: Set<string>, skips: Set<strin
  *
  * @param file - Árbol del archivo, ya parseado. Su `fileName` es la ruta relativa a la raíz, con «/».
  * @returns Conjuntos nuevos en cada llamada.
+ *
+ * Efectos: ninguno; el árbol no se modifica.
  *
  * Por qué: en un archivo de prueba (bajo `tests/` o con sufijo `.test`, `.spec` o `.bench`) los nombres de siempre
  * valen aunque no haya import. En el resto solo cuentan los importados de 'vitest' y los de una carga dinámica de
@@ -226,6 +315,19 @@ export function codeContextOf(file: ts.SourceFile): CodeContext {
   return { testApis: apis, contextSkips: addDerived(findings, apis) };
 }
 
+/**
+ * Resuelve las APIs que dependen de otras: las armadas con `extend` y los contextos de los callbacks.
+ *
+ * @param findings - Lo que reunió `collect`, en orden de aparición.
+ * @param apis - Conjunto de APIs del archivo. Se completa en el lugar.
+ * @returns Los nombres locales de las `skip` tomadas del contexto de una prueba, en un conjunto nuevo.
+ *
+ * Efectos: agrega a `apis`. Los contextos se resuelven contra una copia de `apis` tomada antes de agregarlos.
+ *
+ * Por qué: un contexto no arma otra API ni otro contexto. Con la copia, un parámetro nunca sirve de raíz a otro
+ * callback del mismo archivo.
+ * Complejidad: O(e + a + p); n = e + a, hallazgos del archivo, y p, APIs del archivo.
+ */
 function addDerived(findings: Findings, apis: Set<string>): ReadonlySet<string> {
   for (const { name, root } of findings.extensions) {
     if (apis.has(root)) {

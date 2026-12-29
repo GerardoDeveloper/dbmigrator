@@ -12,7 +12,8 @@ Corren con Node 24.21.0 directamente, sin paso de compilación: `node scripts/<a
 | Archivo | Qué hace | Cómo se corre |
 |---|---|---|
 | `check-forbidden.ts` | Busca marcadores de pendiente, pruebas enfocadas o salteadas, salida a stdout, directivas que apagan el compilador o ESLint sin motivo, nombres de motores fuera de `plugins/` y `drivers/`, enlaces que salen del repositorio y drivers sin ADR. Su lógica está en `check-forbidden/`. | `npm run check:forbidden` |
-| `check-forbidden/test-apis.ts` | Piezas de `check-forbidden.ts`. Decide qué nombres de un archivo son APIs de prueba de Vitest: los importados de `'vitest'` o, en un archivo de prueba, los de siempre. `code-rules.ts` (la misma carpeta) usa esa lista para las reglas de consola y de modificadores de prueba. No es un comando. | — |
+| `check-forbidden/test-apis.ts` | Piezas de `check-forbidden.ts`. Decide qué nombres de un archivo son APIs de prueba de Vitest: los importados de `'vitest'`, los armados con `.extend(...)` sobre ellos, el contexto que recibe el callback de una prueba y, en un archivo de prueba, los de siempre. `code-rules.ts` (la misma carpeta) usa esa lista para las reglas de consola y de modificadores de prueba. No es un comando. | — |
+| `check-forbidden/member-chain.ts` | Piezas de `check-forbidden.ts`. Lee cadenas de accesos y llamadas («describe.skip.each», «test.extend({})»): el nombre de un miembro, el identificador inicial y los paréntesis que envuelven una expresión. `code-rules.ts` y `test-apis.ts` (la misma carpeta) lo usan. No es un comando. | — |
 | `test-inventory.ts` | Lista los símbolos exportados y los métodos públicos de `src/`, busca las pruebas que los nombran y reescribe la tabla entre las marcas de `documentation/TEST_MATRIX.md`. Su lógica está en `test-inventory/`. | `npm run test:inventory` |
 | `mutation-score.ts` | Lee el reporte JSON de Stryker y compara el score de cada capa con su umbral. | `npm run test:mutation` (corre Stryker y después este control) |
 | `typecheck.ts` | Corre `tsc --noEmit` por cada configuración. Una configuración sin archivos todavía se avisa y se omite. | `npm run typecheck` |
@@ -82,6 +83,7 @@ Un paquete npm corre sus scripts de instalación solo si está en `dev/npm-insta
 ## Reglas de las pruebas
 
 - El reporter de `vitest-reporters/` hace fallar la corrida si una prueba queda salteada o pendiente por su propio código. Las pruebas que deja afuera un filtro de la corrida (`-t`, o el que arma Stryker) no cuentan.
+- `check:forbidden` reconoce `test.extend(...)` y la `skip` que una prueba toma de su contexto (`({ skip }) => …`). Una API extendida que se importa de otro archivo no se reconoce: ahí la corrida la frena sola, con `allowOnly: false` en `vitest.config.ts` (una prueba enfocada hace fallar) y con el reporter (una salteada también).
 - Toda prueba lleva al menos una aserción. ESLint lo exige con dos reglas activas: `vitest/expect-expect` y `sonarjs/assertions-in-tests`. No se apagan. La segunda no reconoce fast-check ni `bench`, así que la convención es:
   - Una propiedad de fast-check se escribe `expect(() => fc.assert(propiedad)).not.toThrow()`. Si es asincrónica, `await expect(fc.assert(propiedad)).resolves.toBeUndefined()`.
   - Un benchmark compara su resultado con `expect`, por ejemplo contra su umbral.
