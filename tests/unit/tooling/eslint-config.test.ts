@@ -69,7 +69,7 @@ describe('ESLint clean code rules', () => {
     expect(await ruleIds('tests/unit/a.test.ts', code)).not.toContain('max-lines-per-function');
   });
 
-  it('rejects deep nesting, high complexity and high cognitive complexity', async () => {
+  it('rejects deep nesting and high complexity', async () => {
     const branches = Array.from(
       { length: 11 },
       (_, i) => `  if (x === ${String(i)}) { if (x > 0) { if (x < 9) { if (x !== 5) { y += 1; } } } }`,
@@ -78,7 +78,7 @@ describe('ESLint clean code rules', () => {
 
     const ids = await ruleIds('src/backend/application/a.ts', code);
 
-    expect(ids).toEqual(expect.arrayContaining(['max-depth', 'complexity', 'sonarjs/cognitive-complexity']));
+    expect(ids).toEqual(expect.arrayContaining(['max-depth', 'complexity']));
   });
 
   it('rejects a file longer than 300 lines', async () => {

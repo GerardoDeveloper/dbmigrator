@@ -90,9 +90,9 @@ module.exports = {
     ]),
     forbid([
       'lib-imports-no-layer',
-      'lib no importa ninguna capa ni shared (Art. II 1.10.1).',
+      'Dentro de src/, lib solo importa lib: ninguna capa, ni shared, ni otra carpeta (Art. II 1.10.1).',
       { path: layer('lib') },
-      { path: [anyOf(others(['lib'])), FRONTEND] },
+      { path: '^src/', pathNot: layer('lib') },
     ]),
     forbid([
       'lib-no-tauri-or-drivers',
