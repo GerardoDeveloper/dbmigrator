@@ -11,18 +11,28 @@
     "prepare": "husky",
     "ng": "ng",
     "dev": "bash scripts/dev/pending.sh dev \"012 T001 y T002 (shell Tauri y sidecars core y engine) y 015 T003/T028\"",
+<<<<<<< HEAD
     "build": "bash scripts/dev/pending.sh build \"012 T001 (shell Tauri) y 015 T022 (src/frontend/main.ts)\"",
+=======
+    "dev:web": "ng serve",
+    "build": "bash scripts/dev/pending.sh build \"012 T001 (shell Tauri) y la primera tarea de UI de la feature 010 (src/frontend/main.ts)\"",
+>>>>>>> agent/015-t022-frontend
     "typecheck": "node scripts/typecheck.ts tsconfig.node.json tsconfig.web.json tsconfig.tooling.json",
     "lint": "eslint . --max-warnings=0",
     "format": "prettier --write .",
     "test": "node scripts/vitest-project.ts unit",
+<<<<<<< HEAD
     "test:coverage": "node scripts/vitest-project.ts unit --project native --coverage",
     "test:components": "node scripts/component-tests.ts",
+=======
+    "test:coverage": "node scripts/vitest-project.ts unit --coverage",
+>>>>>>> agent/015-t022-frontend
     "test:native": "node scripts/vitest-project.ts native",
     "test:integration": "node scripts/vitest-project.ts integration",
     "test:contract": "node scripts/vitest-project.ts contract",
     "test:chaos": "node scripts/vitest-project.ts chaos",
     "test:e2e": "bash scripts/dev/pending.sh test-e2e \"015 T011 y T022 (tauri-driver y Playwright en el perfil test-e2e) sobre la app de la feature 012\"",
+    "test:e2e:web": "playwright test",
     "test:bench": "node scripts/vitest-project.ts bench",
     "test:mutation": "stryker run && node scripts/mutation-score.ts",
     "test:inventory": "node scripts/test-inventory.ts",
@@ -35,11 +45,19 @@
     "dist:win": "bash scripts/dev/pending.sh build-windows \"015 T004 y T028 (instalador NSIS) sobre el shell de la feature 012\"",
     "dist:linux": "bash scripts/dev/pending.sh build-linux \"la feature 012 (shell Tauri en src/backend/shell/)\""
   },
+  "dependencies": {
+    "@angular/common": "22.3.4",
+    "@angular/core": "22.3.4",
+    "@angular/platform-browser": "22.3.4",
+    "rxjs": "7.8.2",
+    "tslib": "2.9.1"
+  },
   "devDependencies": {
     "@angular/build": "22.3.2",
     "@angular/cli": "22.3.2",
     "@angular/compiler": "22.3.4",
     "@angular/compiler-cli": "22.3.4",
+    "@axe-core/playwright": "4.14.1",
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.66.1",
     "@stryker-mutator/core": "10.2.0",
@@ -52,6 +70,7 @@
     "eslint-plugin-jsdoc": "65.11.0",
     "eslint-plugin-tsdoc": "0.5.4",
     "husky": "9.1.7",
+    "jsdom": "31.3.0",
     "knip": "6.57.0",
     "lint-staged": "17.7.1",
     "prettier": "3.10.3",

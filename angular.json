@@ -20,23 +20,43 @@
             "index": "src/frontend/index.html",
             "browser": "src/frontend/main.ts",
             "tsConfig": "tsconfig.web.json",
-            "assets": [{ "glob": "**/*", "input": "src/frontend/assets", "output": "assets" }],
-            "optimization": {
-              "scripts": true,
-              "styles": { "minify": true, "inlineCritical": false },
-              "fonts": { "inline": false }
-            },
-            "sourceMap": false,
-            "outputHashing": "all"
+            "assets": [
+              {
+                "glob": "**/*",
+                "input": "src/frontend/assets",
+                "output": "assets"
+              }
+            ]
           },
           "configurations": {
+            "production": {
+              "optimization": {
+                "scripts": true,
+                "styles": {
+                  "minify": true,
+                  "inlineCritical": false
+                },
+                "fonts": {
+                  "inline": false
+                }
+              },
+              "sourceMap": false,
+              "outputHashing": "all"
+            },
             "development": {
               "optimization": false,
               "sourceMap": true,
               "outputHashing": "none"
             }
           },
-          "defaultConfiguration": "development"
+          "defaultConfiguration": "production"
+        },
+        "serve": {
+          "builder": "@angular/build:dev-server",
+          "options": {
+            "buildTarget": "dbmigrator:build:development",
+            "port": 4200
+          }
         },
         "test": {
           "builder": "@angular/build:unit-test",
@@ -46,7 +66,10 @@
             "runner": "vitest",
             "include": ["src/frontend/**/*.spec.ts"],
             "coverageInclude": ["src/frontend/**/*.ts"],
-            "coverageThresholds": { "lines": 80, "branches": 75 }
+            "coverageThresholds": {
+              "lines": 80,
+              "branches": 75
+            }
           }
         }
       }
