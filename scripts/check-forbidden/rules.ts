@@ -27,7 +27,8 @@ const RULE_MESSAGES: Readonly<Record<RuleId, string>> = {
   'inline-lint-config':
     'configuración de ESLint en un comentario: apaga o cambia reglas sin que nada lo vea; va en eslint.config.js',
   'engine-name-outside-plugins':
-    'nombre de motor fuera de src/backend/plugins y src/backend/drivers (Art. II): falta un puerto o una capability',
+    'nombre de motor fuera de src/backend/plugins y src/backend/drivers, o dentro de una carpeta lib (Art. II, ' +
+    'FR-042): falta un puerto o una capability',
   'symlink-outside-repo':
     'enlace simbólico roto o que sale del repositorio: check:forbidden no puede revisar lo que apunta',
 };
