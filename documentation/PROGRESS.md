@@ -259,3 +259,4 @@
   - `bash scripts/dev/test-check-lessons.sh` · salida 0 · todos los casos se comportan como se espera
   - `bash scripts/dev/check-speckit.sh` · salida 0 · check-speckit: Spec-kit 1.5.1 instalado y adaptado a documentation/specs/
 - Pendiente: que Gerardo decida las 7 NC que cambiaron de fondo y si la Etapa 1 arranca con brechas N0 abiertas.
+- CI de `eb4f6e0` (run 52439661662): `make verify` · salida 0; Trivy sobre el repositorio pasa; Trivy sobre la imagen `dev` · salida 1, 112 HIGH/CRITICAL en herramientas de desarrollo (detalle en `documentation/handoff.md`).
