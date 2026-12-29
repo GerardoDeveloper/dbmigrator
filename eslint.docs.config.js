@@ -11,7 +11,6 @@
 import { defineConfig, globalIgnores } from 'eslint/config';
 import vitest from '@vitest/eslint-plugin';
 import jsdoc from 'eslint-plugin-jsdoc';
-import sonarjs from 'eslint-plugin-sonarjs';
 import tsdoc from 'eslint-plugin-tsdoc';
 import tseslint from 'typescript-eslint';
 
@@ -73,7 +72,7 @@ const DOC_RULES = {
 export default defineConfig([
   globalIgnores([...BASE_IGNORES, ...DOCS_IGNORES]),
   tseslint.configs.base,
-  { plugins: { sonarjs, vitest } },
+  { plugins: { vitest } },
   {
     files: ALL_FILES,
     plugins: { jsdoc, tsdoc },
