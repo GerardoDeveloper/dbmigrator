@@ -4,9 +4,10 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { ESLint } from 'eslint';
+import { ESLint, type Linter } from 'eslint';
 import { describe, expect, it } from 'vitest';
 
+import { createThrowsTypeProcessor } from '../../../scripts/eslint/throws-type-processor.ts';
 import { REPO_ROOT } from './fixture-tree.ts';
 
 const eslint = new ESLint({
@@ -148,6 +149,60 @@ describe('check:docs checks the tags against the signature', () => {
     expect(result?.messages.map((message) => `${String(message.line)}:${message.ruleId ?? ''}`)).toEqual([
       '4:tsdoc/syntax',
       '4:tsdoc/syntax',
+    ]);
+  });
+});
+
+// Un aviso de tsdoc/syntax de llave malformada en la posición indicada, como los que emite sobre `@throws {Tipo}`.
+const braceWarning = (line: number, column: number): Linter.LintMessage => ({
+  ruleId: 'tsdoc/syntax',
+  messageId: 'tsdoc-malformed-inline-tag',
+  message: 'malformed',
+  severity: 2,
+  line,
+  column,
+});
+
+// Pasa el texto por el procesador y devuelve, de los avisos dados, los que no descartó, como «línea:columna».
+function keptWarnings(text: string, warnings: Linter.LintMessage[]): string[] {
+  const processor = createThrowsTypeProcessor();
+  processor.preprocess?.(text, 'a.ts');
+  const kept = processor.postprocess?.([warnings], 'a.ts') ?? [];
+  return kept.map((message) => `${String(message.line)}:${String(message.column)}`);
+}
+
+describe('check:docs: the positions of the @throws braces', () => {
+  it.each([
+    ['U+2028', '/**\u2028 * @throws {E} x\u2028 */'],
+    ['U+2029', '/**\u2029 * @throws {E} x\u2029 */'],
+    ['a lone CR', '/**\r * @throws {E} x\r */'],
+    ['CRLF', '/**\r\n * @throws {E} x\r\n */'],
+  ])('counts %s as one line break, like ESLint', (_case, text) => {
+    // La llave que abre está en la línea 2, columna 12, y la que cierra en la columna 14.
+    expect(keptWarnings(text, [braceWarning(2, 12), braceWarning(2, 14), braceWarning(2, 13)])).toEqual(['2:13']);
+  });
+
+  it('finds every typed @throws of a line and of the lines after it', () => {
+    const text = '/** @throws {A} a @throws {Bb} b\n\n\n * @throws {C} c */';
+    const warnings = [
+      [1, 13],
+      [1, 15],
+      [1, 27],
+      [1, 30],
+      [4, 12],
+      [4, 14],
+      [4, 13],
+      [3, 12],
+    ].map(([line, column]) => braceWarning(line ?? 0, column ?? 0));
+
+    expect(keptWarnings(text, warnings)).toEqual(['4:13', '3:12']);
+  });
+
+  it('does not join a type that spans two lines', () => {
+    // El tipo entre llaves va en una línea: una llave sin cerrar no se toma como el tipo de @throws.
+    expect(keptWarnings('/** @throws {A\n * b} */', [braceWarning(1, 13), braceWarning(2, 5)])).toEqual([
+      '1:13',
+      '2:5',
     ]);
   });
 });

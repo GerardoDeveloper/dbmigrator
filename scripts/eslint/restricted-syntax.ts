@@ -1,6 +1,7 @@
 // Selectores de `no-restricted-syntax` (015 FR-005 y T036a (a), FR-045): identificadores fuera de ASCII, copias
-// acumulativas en un bucle o en reduce, y shift(), unshift() o splice(0, …) en un bucle. Los arma eslint.config.js en un solo bloque, porque en la
-// configuración plana el último bloque que nombra la regla reemplaza sus opciones y no las suma.
+// acumulativas en un bucle o en reduce, y shift(), unshift() o splice(0, …) en un bucle. Los arma eslint.config.js en
+// un solo bloque, porque en la configuración plana el último bloque que nombra la regla reemplaza sus opciones y no las
+// suma.
 
 interface RestrictedSyntax {
   readonly selector: string;
@@ -15,49 +16,70 @@ const IDENTIFIERS: readonly RestrictedSyntax[] = ['Identifier', 'PrivateIdentifi
   message: 'Los identificadores van en inglés y en ASCII (015 FR-005).',
 }));
 
-// Código que corre una vez por elemento: los bucles, los callbacks de los métodos de arreglo que recorren todo y los
-// manejadores de eventos (un stream emite un 'data' por fila: es un bucle aunque no lo parezca).
+// Código que corre una vez por elemento: los bucles, los callbacks de los métodos de arreglo que recorren todo, los
+// manejadores de eventos (un stream emite un 'data' por fila: es un bucle aunque no lo parezca) y los métodos de un
+// stream que reciben o entregan un trozo. Estos últimos se acotan a las opciones de `new Transform({…})` y sus
+// hermanos y a los métodos de una clase que extiende uno de ellos: `read` y `write` son nombres comunes de métodos
+// propios que corren una vez. `flush` y `final` corren una sola vez por stream y no cuentan.
 const LOOPS = 'ForStatement, ForInStatement, ForOfStatement, WhileStatement, DoWhileStatement';
 const ITERATING_CALLBACK = String.raw`CallExpression[callee.property.name=/^(forEach|map|flatMap|reduce|reduceRight)$/] > :function`;
 const EVENT_HANDLER = String.raw`CallExpression[callee.property.name=/^(on|addListener|addEventListener|subscribe)$/] > :function`;
-const REPEATED = `:matches(${LOOPS}, ${ITERATING_CALLBACK}, ${EVENT_HANDLER})`;
+const STREAM = String.raw`/^(Transform|Writable|Readable|Duplex|PassThrough|TransformStream|WritableStream)$/`;
+const PER_CHUNK = String.raw`/^_?(transform|write|writev|read)$/`;
+const STREAM_OPTIONS = `:matches(NewExpression[callee.name=${STREAM}], NewExpression[callee.property.name=${STREAM}]) > ObjectExpression > Property[key.name=${PER_CHUNK}] > :function`;
+const STREAM_SUBCLASS = `:matches(ClassDeclaration, ClassExpression):matches([superClass.name=${STREAM}], [superClass.property.name=${STREAM}]) > ClassBody > :matches(MethodDefinition, PropertyDefinition)[key.name=${PER_CHUNK}] > :function`;
+const REPEATED = `:matches(${LOOPS}, ${ITERATING_CALLBACK}, ${EVENT_HANDLER}, ${STREAM_OPTIONS}, ${STREAM_SUBCLASS})`;
 
 // Callbacks cuyo valor de retorno reemplaza al acumulado: el de reduce, y el de `update` de una señal dentro de código
-// repetido. De un callback se mira el cuerpo de una flecha concisa o lo que sigue a un return.
-const REDUCER = String.raw`CallExpression[callee.property.name=/^reduce(Right)?$/] > :function:first-child`;
-const UPDATER = `${REPEATED} CallExpression[callee.property.name='update'] > :function:first-child`;
+// repetido. De un callback se mira el cuerpo de una flecha concisa o lo que sigue a un return propio.
+const REDUCE_CALLBACK = String.raw`CallExpression[callee.property.name=/^reduce(Right)?$/] > :function:first-child`;
+const UPDATE_CALLBACK = `CallExpression[callee.property.name='update'] > :function:first-child`;
 /**
  * Arma los selectores que alcanzan el valor que devuelve un callback: el cuerpo de una flecha concisa y lo que
- * entrega cada `return`.
+ * entrega cada `return` propio.
  *
  * Por qué: en `reduce` y en el `update` de una señal, el valor de retorno reemplaza al acumulado. Sin estos
- * selectores, la copia que se devuelve no se marcaría.
+ * selectores, la copia que se devuelve no se marcaría. Un `return` de una función anidada (el `map` de cada ítem)
+ * devuelve otra cosa, así que no cuenta.
  *
- * @param callback - Selector del callback que se revisa, por ejemplo el de `reduce`.
- * @returns Dos selectores: uno para el cuerpo de una flecha concisa y otro para el argumento de cada `return` del
- * callback. Un `return` de una función anidada también lo alcanza: el selector no mira el alcance.
+ * @param callback - Selector del callback que se revisa, por ejemplo el de `reduce` dentro de código repetido.
+ * @param kind - Selector de cualquier callback de la misma clase, sin el contexto que pide `callback`.
+ * @returns Dos selectores: uno para el cuerpo de una flecha concisa y otro para el argumento de cada `return` que no
+ * tiene, entre un callback de la clase y él, otra función que no sea de la clase. Límite: un `reduce` dentro de una
+ * función común dentro de otro `reduce` no se ve por sus `return`, sí por su flecha concisa.
  */
-const returnedBy = (callback: string): string[] => [`${callback} >`, `${callback} ReturnStatement >`];
+const returnedBy = (callback: string, kind: string): string[] => [
+  `${callback} >`,
+  `${callback} ReturnStatement:not(${kind} :function:not(${kind}) ReturnStatement) >`,
+];
 // Lugares donde el valor nuevo reemplaza al acumulado: una asignación o el `set` de una señal (un solo argumento, no
 // el de un Map) en código repetido, y lo que devuelven esos callbacks.
 const ACCUMULATORS = [
   `${REPEATED} AssignmentExpression[operator='='] >`,
   `${REPEATED} CallExpression[callee.property.name='set'][arguments.length=1] >`,
-  ...returnedBy(REDUCER),
-  ...returnedBy(UPDATER),
+  ...returnedBy(REDUCE_CALLBACK, REDUCE_CALLBACK),
+  ...returnedBy(`${REPEATED} ${UPDATE_CALLBACK}`, UPDATE_CALLBACK),
 ];
 // Lo que no cambia de qué valor se trata: un `as` o un `satisfies`, y las ramas de un ternario o de un `??`/`||`. Se
 // mira a través de hasta dos de ellos, como `(cond ? [...acc, x] : acc) as T[]`.
 const PASS_THROUGH =
   ':matches(TSAsExpression, TSSatisfiesExpression, TSNonNullExpression, ConditionalExpression, LogicalExpression) >';
 const WRAPPERS = ['', PASS_THROUGH, `${PASS_THROUGH} ${PASS_THROUGH}`];
-// El valor es una copia de todo lo anterior: un literal con spread, una colección nueva armada con un spread, un
-// concat o un Object.assign sobre un objeto nuevo. Se marca el valor, no cada spread, así cada copia avisa una vez.
-const SPREAD_LITERAL = ':matches(ArrayExpression, ObjectExpression):has(> SpreadElement)';
+// El valor es una copia de todo lo anterior: un arreglo literal con spread; un objeto literal con spread que puede
+// crecer (una clave computada o más de un spread: `{ ...s, campo: v }` con claves fijas no crece y no se marca); una
+// colección nueva armada con uno de ellos; un Map o un Set copiado y extendido (`new Map(m).set(…)`); `concat` y los
+// métodos de ES2023 que devuelven el arreglo entero copiado (`toSpliced`, `toSorted`, `toReversed`, y `with` de un
+// índice y un valor, no el de Temporal, que recibe un objeto); o un Object.assign sobre un objeto nuevo. Se marca el
+// valor, no cada spread, así cada copia avisa una vez.
+const GROWING_OBJECT =
+  'ObjectExpression:has(> SpreadElement):matches(:has(> Property[computed=true]), :has(> SpreadElement ~ SpreadElement))';
+const SPREAD_LITERAL = `:matches(ArrayExpression:has(> SpreadElement), ${GROWING_OBJECT})`;
 const COPY = `:matches(${[
   SPREAD_LITERAL,
   `NewExpression:has(> ${SPREAD_LITERAL})`,
-  String.raw`CallExpression[callee.property.name='concat']`,
+  String.raw`CallExpression[callee.property.name=/^(set|add)$/][callee.object.type='NewExpression'][callee.object.callee.name=/^(Map|Set)$/][callee.object.arguments.length>0]`,
+  String.raw`CallExpression[callee.property.name=/^(concat|toSpliced|toSorted|toReversed)$/]`,
+  String.raw`CallExpression[callee.property.name='with'][arguments.length=2][arguments.0.type!='ObjectExpression']`,
   String.raw`CallExpression[callee.object.name='Object'][callee.property.name='assign'][arguments.0.type='ObjectExpression']`,
 ].join(', ')})`;
 
@@ -92,12 +114,15 @@ const SHIFT: RestrictedSyntax = {
  * vuelta de un bucle. La lista va en un solo bloque, porque en la configuración plana un bloque posterior que nombre la
  * misma regla reemplaza sus opciones.
  *
- * Límites: sin tipos no se sabe qué es un arreglo. Una copia (literal con spread, `new Set`/`new Map` de un spread,
- * `concat` u `Object.assign` sobre un objeto nuevo) se marca solo si es el valor que reemplaza al acumulado: lo que se
- * asigna con `=` o se pasa al `set` de un argumento dentro de un bucle, de un callback de `forEach`, `map`, `flatMap`,
- * `reduce` o `reduceRight` o de un manejador de `on`, `addListener`, `addEventListener` o `subscribe`, lo que devuelve
- * el callback de `reduce` o el de `update` en ese código, y a través de hasta dos `as`, `satisfies`, `!`, ternarios o
- * `??`/`||`. Con `+=`, o en una función que el bucle llama, no se marca. `shift()` sin argumentos, `unshift()` y
- * `splice(0, n)` se marcan dentro de ese mismo código repetido.
+ * Límites: sin tipos no se sabe qué es un arreglo. Una copia (literal de arreglo con spread, literal de objeto con
+ * spread que puede crecer, `new Set`/`new Map` de uno de ellos o copiado y extendido con `set`/`add`, `concat`,
+ * `toSpliced`, `toSorted`, `toReversed`, `with(i, v)` u `Object.assign` sobre un objeto nuevo) se marca solo si es el
+ * valor que reemplaza al acumulado: lo que se asigna con `=` o se pasa al `set` de un argumento dentro de un bucle, de
+ * un callback de `forEach`, `map`, `flatMap`, `reduce` o `reduceRight`, de un manejador de `on`, `addListener`,
+ * `addEventListener` o `subscribe` o de un método por trozo de un stream (`transform`, `write`, `writev`, `read`, con o
+ * sin `_`, en las opciones de `new Transform({…})` y sus hermanos o en una clase que extiende uno); lo que devuelve el
+ * callback de `reduce` o el de `update` en ese código, sin contar los `return` de funciones anidadas; y a través de
+ * hasta dos `as`, `satisfies`, `!`, ternarios o `??`/`||`. Con `+=`, o en una función que el bucle llama, no se marca.
+ * `shift()` sin argumentos, `unshift()` y `splice(0, n)` se marcan dentro de ese mismo código repetido.
  */
 export const RESTRICTED_SYNTAX: readonly RestrictedSyntax[] = [...IDENTIFIERS, ...ACCUMULATING, SHIFT];

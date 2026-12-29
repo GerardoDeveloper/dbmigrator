@@ -70,3 +70,116 @@ describe('T036a (a): moving the whole array from its front', () => {
     expect(await restrictedMessages(code)).toEqual([]);
   });
 });
+
+describe('T036a (a): only an object that can grow is an accumulated copy', () => {
+  it.each([
+    ['two spreads in a loop', 'for (const x of xs) { o = { ...o, ...x }; }'],
+    ['a computed key in a subscribe handler', 'rows$.subscribe((r) => { this.byId = { ...this.byId, [r.id]: r }; });'],
+    ['a computed key in a signal update', 'for (const r of rows) { map.update((m) => ({ ...m, [r.id]: r })); }'],
+  ])('rejects %s', async (_case, code) => {
+    expect(await restrictedMessages(code)).toEqual([expect.stringMatching(SPREAD)]);
+  });
+
+  it.each([
+    // El idioma de Angular: el estado se reemplaza con las mismas claves, O(campos) y no O(n).
+    ['a signal update with fixed keys', 'data$.subscribe((d) => this.state.update((s) => ({ ...s, data: d })));'],
+    ['fixed keys in a loop', 'for (const x of xs) { state = { ...state, last: x, count: state.count + 1 }; }'],
+    ['fixed keys returned by reduce', 'xs.reduce((acc, x) => ({ ...acc, total: acc.total + x }), { total: 0 });'],
+  ])('allows %s', async (_case, code) => {
+    expect(await restrictedMessages(code)).toEqual([]);
+  });
+});
+
+describe('T036a (a): the return of a callback is its own return', () => {
+  it.each([
+    [
+      'a return inside an if of the reducer',
+      'xs.reduce((acc, x) => { if (x.ok) { return [...acc, x]; } return acc; }, []);',
+    ],
+    [
+      'a reduce nested in the callback of another reduce',
+      'xs.reduce((acc, x) => { acc.push(x.ys.reduce((a, y) => { return [...a, y]; }, [])); return acc; }, []);',
+    ],
+  ])('rejects %s', async (_case, code) => {
+    expect(await restrictedMessages(code)).toEqual([expect.stringMatching(SPREAD)]);
+  });
+
+  it.each([
+    [
+      'a nested map that returns a copy of each item',
+      'xs.reduce((acc, g) => { acc.push(g.items.map((i) => { return [...i, g.id]; })); return acc; }, []);',
+    ],
+    [
+      'a helper declared in the updater',
+      'for (const r of rows) { items.update((l) => { function tag(t) { return [...t, r]; } l.push(tag(r.tags)); return l; }); }',
+    ],
+  ])('allows %s', async (_case, code) => {
+    expect(await restrictedMessages(code)).toEqual([]);
+  });
+});
+
+describe('T036a (a): a stream method runs once per chunk', () => {
+  it.each([
+    [
+      'transform in the options of a Transform',
+      'new Transform({ transform(c, e, cb) { rows = [...rows, c]; cb(); } });',
+    ],
+    [
+      'write as an arrow of a stream.Writable',
+      'new stream.Writable({ write: (c, e, cb) => { all = all.concat(c); cb(); } });',
+    ],
+    [
+      '_write of a class that extends Writable',
+      'class Sink extends Writable { _write(c, e, cb) { this.rows = [...this.rows, c]; cb(); } }',
+    ],
+    [
+      '_transform of a class expression',
+      'const T = class extends Transform { _transform(c) { this.seen = new Set([...this.seen, c]); } };',
+    ],
+    ['write of a WritableStream', 'new WritableStream({ write(c) { rows = [...rows, c]; } });'],
+  ])('rejects a copy in %s', async (_case, code) => {
+    expect(await restrictedMessages(code)).toEqual([expect.stringMatching(SPREAD)]);
+  });
+
+  it('rejects shift() in _read of a Readable', async () => {
+    const code = 'class Src extends Readable { _read() { this.push(this.queue.shift()); } }';
+
+    expect(await restrictedMessages(code)).toEqual([expect.stringMatching(SHIFT)]);
+  });
+
+  it.each([
+    [
+      'flush, which runs once',
+      'new Transform({ transform(c, e, cb) { cb(null, c); }, flush(cb) { out = [...out, 1]; cb(); } });',
+    ],
+    [
+      'final of a Writable subclass',
+      'class Sink extends Writable { _final(cb) { this.rows = [...this.rows, 0]; cb(); } }',
+    ],
+    ['write of a class that is not a stream', 'class Config { write(x) { this.keys = [...this.keys, x]; } }'],
+    ['read of a plain object', 'export const repo = { read() { cache = [...cache, 1]; return cache; } };'],
+  ])('allows %s', async (_case, code) => {
+    expect(await restrictedMessages(code)).toEqual([]);
+  });
+});
+
+describe('T036a (a): methods that copy the whole collection', () => {
+  it.each([
+    ['toSorted in a loop', 'for (const x of xs) { list = list.toSorted(byId); }'],
+    ['toReversed in reduce', 'xs.reduce((acc) => acc.toReversed(), []);'],
+    ['a Set copied and extended in a loop', 'for (const x of xs) { seen = new Set(seen).add(x); }'],
+  ])('rejects %s', async (_case, code) => {
+    expect(await restrictedMessages(code)).toEqual([expect.stringMatching(SPREAD)]);
+  });
+
+  it.each([
+    ['a fresh Map with one entry per item', 'for (const x of xs) { last = new Map().set(x.id, x); }'],
+    ['with() of a Temporal date', 'for (const d of days) { date = date.with({ day: d }); }'],
+    [
+      'with() of a Temporal date and its options',
+      "for (const d of days) { date = date.with({ day: d }, { overflow: 'reject' }); }",
+    ],
+  ])('allows %s', async (_case, code) => {
+    expect(await restrictedMessages(code)).toEqual([]);
+  });
+});

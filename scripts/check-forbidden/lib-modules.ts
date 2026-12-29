@@ -52,18 +52,33 @@ function violation(file: string, rule: LibRule): Violation {
 }
 
 /**
+ * Indica si un error de `node:fs` es el de una ruta que no existe.
+ *
+ * @param error - Valor atrapado. Puede ser de cualquier tipo.
+ * @returns `true` solo si es un `Error` con `code` igual a `ENOENT`.
+ */
+function isMissingPath(error: unknown): boolean {
+  return error instanceof Error && 'code' in error && error.code === 'ENOENT';
+}
+
+/**
  * Entradas visibles de un directorio, ordenadas por nombre.
  *
  * @param dir - Ruta del directorio a leer.
- * @returns Las entradas que no empiezan con punto. Vacío si el directorio no existe o no se puede leer.
+ * @returns Las entradas que no empiezan con punto. Vacío si el directorio no existe.
+ * @throws {Error} El error de `readdirSync` si la ruta existe pero no se puede leer como directorio (un archivo,
+ * permisos): ocultarlo daría el control por cumplido sin haber revisado nada.
  */
 function visibleEntries(dir: string): Dirent[] {
   let entries: Dirent[];
   try {
     entries = readdirSync(dir, { withFileTypes: true });
-  } catch {
-    // Una carpeta que todavía no existe (src/backend/lib/ o tests/) no aporta entradas.
-    return [];
+  } catch (error) {
+    // Una carpeta que todavía no existe (src/backend/lib/ o tests/) no aporta entradas; cualquier otra falla sube.
+    if (isMissingPath(error)) {
+      return [];
+    }
+    throw error;
   }
   return entries.filter((entry) => !entry.name.startsWith('.')).sort((a, b) => a.name.localeCompare(b.name));
 }
