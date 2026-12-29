@@ -19,26 +19,48 @@ const SCRIPT_KINDS: ReadonlyMap<string, ts.ScriptKind> = new Map([
   ['.jsx', ts.ScriptKind.JSX],
 ]);
 
+/** Extensiones de TS y JS que se revisan con el parser de TypeScript. */
 export const SCRIPT_EXTENSIONS: ReadonlySet<string> = new Set(SCRIPT_KINDS.keys());
 
+/**
+ * Un archivo TS o JS listo para revisar.
+ */
 export interface ScriptSource {
+  /** Ruta relativa a la raíz, con barras «/». */
   readonly path: string;
+  /** Extensión con punto («.ts», «.mjs»…); decide cómo parsear el texto. */
   readonly extension: string;
+  /** Contenido completo del archivo. */
   readonly text: string;
-  // Nombres de motores tolerados en el archivo; undefined = la regla de motores no aplica.
+  /** Nombres de motores tolerados en el archivo. `undefined` = la regla de motores no aplica. */
   readonly engines: ReadonlySet<string> | undefined;
 }
 
+/** Estado compartido por las funciones de un mismo recorrido de archivo. */
 interface ScanState {
   readonly file: ts.SourceFile;
   readonly engines: ReadonlySet<string> | undefined;
   readonly hit: Hit;
 }
 
+/**
+ * Convierte una posición del texto en su número de línea.
+ *
+ * @param state - Estado del recorrido con el archivo parseado.
+ * @param position - Posición de carácter dentro del texto.
+ * @returns Número de línea, desde 1.
+ */
 const lineOf = (state: ScanState, position: number): number =>
   state.file.getLineAndCharacterOfPosition(position).line + 1;
 
-// Texto de un token hoja que puede nombrar un motor: identificadores, literales (ya decodificados) y texto de JSX.
+/**
+ * Devuelve el texto de un token hoja que puede nombrar un motor.
+ *
+ * @param node - Nodo hoja del árbol.
+ * @returns Identificadores, literales ya decodificados y texto de JSX. `undefined` para el resto de los tokens.
+ *
+ * Por qué: el texto decodificado es el que ve el programa, así que un escape no oculta un nombre.
+ */
 function leafText(node: ts.Node): string | undefined {
   if (ts.isIdentifier(node) || ts.isPrivateIdentifier(node) || ts.isJsxText(node)) {
     return node.text;
@@ -46,6 +68,15 @@ function leafText(node: ts.Node): string | undefined {
   return ts.isLiteralExpression(node) || ts.isTemplateLiteralToken(node) ? node.text : undefined;
 }
 
+/**
+ * Informa el primer nombre de motor no tolerado que aparezca en un texto.
+ *
+ * @param state - Estado del recorrido; si `engines` es `undefined`, no hace nada.
+ * @param text - Texto a revisar.
+ * @param base - Posición del texto dentro del archivo, para calcular la línea.
+ *
+ * Efectos: informa con `state.hit`, a lo sumo una vez por llamada.
+ */
 function checkEngine(state: ScanState, text: string, base: number): void {
   if (state.engines === undefined) {
     return;
@@ -56,7 +87,15 @@ function checkEngine(state: ScanState, text: string, base: number): void {
   }
 }
 
-// Fin del comentario que empieza en `start`, o undefined si ahí no empieza uno. Un comentario sin cerrar llega a `to`.
+/**
+ * Calcula dónde termina el comentario que empieza en `start`.
+ *
+ * @param text - Texto completo del archivo.
+ * @param start - Posición de la barra inicial del comentario.
+ * @param to - Límite de la trivia que se recorre. Nunca se devuelve una posición mayor.
+ * @returns La posición siguiente al comentario, o `undefined` si ahí no empieza uno. Un comentario sin
+ * cerrar termina en `to`.
+ */
 function commentEnd(text: string, start: number, to: number): number | undefined {
   if (text.startsWith('//', start)) {
     const newline = text.indexOf('\n', start);
@@ -69,6 +108,15 @@ function commentEnd(text: string, start: number, to: number): number | undefined
   return undefined;
 }
 
+/**
+ * Aplica las reglas de comentario y de motores a un comentario del archivo.
+ *
+ * @param state - Estado del recorrido.
+ * @param start - Posición donde empieza el comentario, con sus delimitadores.
+ * @param end - Posición donde termina el comentario.
+ *
+ * Efectos: informa con `state.hit` las directivas rotas y los nombres de motor del texto del comentario.
+ */
 function checkComment(state: ScanState, start: number, end: number): void {
   const block = state.file.text.startsWith('/*', start);
   const valueEnd = block && state.file.text.endsWith('*/', end) ? end - 2 : end;
@@ -79,8 +127,17 @@ function checkComment(state: ScanState, start: number, end: number): void {
   checkEngine(state, value, start + 2);
 }
 
-// Comentarios de la trivia [from, to) que precede a un token: fuera de ellos solo hay espacios (y el shebang al
-// principio del archivo). Complejidad: O(to - from).
+/**
+ * Revisa los comentarios de la trivia que precede a un token.
+ *
+ * @param state - Estado del recorrido.
+ * @param from - Inicio de la trivia (posición siguiente al token anterior).
+ * @param to - Inicio del token: la trivia es [from, to).
+ *
+ * Por qué: fuera de los comentarios la trivia solo tiene espacios, salvo el shebang al principio del archivo,
+ * que se saltea. Así cada comentario se visita una sola vez.
+ * Complejidad: O(to - from).
+ */
 function scanTrivia(state: ScanState, from: number, to: number): void {
   const text = state.file.text;
   let position = from === 0 && text.startsWith('#!') ? Math.max(text.indexOf('\n'), 0) : from;
@@ -95,6 +152,14 @@ function scanTrivia(state: ScanState, from: number, to: number): void {
   }
 }
 
+/**
+ * Revisa un token hoja: su trivia previa, su texto como nombre de motor y los módulos «pg».
+ *
+ * @param state - Estado del recorrido.
+ * @param node - Token hoja del árbol. Las listas vacías de sintaxis se omiten.
+ *
+ * Efectos: informa con `state.hit`. La trivia de cada token se revisa una sola vez.
+ */
 function scanLeaf(state: ScanState, node: ts.Node): void {
   if (node.kind === ts.SyntaxKind.SyntaxList) {
     // Lista vacía: su trivia es la del token que la sigue, que la revisa una sola vez.
@@ -113,6 +178,14 @@ function scanLeaf(state: ScanState, node: ts.Node): void {
   }
 }
 
+/**
+ * Aplica las reglas de código a un nodo que no es hoja (accesos, desestructuraciones).
+ *
+ * @param state - Estado del recorrido.
+ * @param node - Nodo intermedio del árbol.
+ *
+ * Efectos: informa con `state.hit` si el nodo rompe una regla de código.
+ */
 function scanNode(state: ScanState, node: ts.Node): void {
   const rule = codeRule(node);
   if (rule !== undefined) {
@@ -120,9 +193,19 @@ function scanNode(state: ScanState, node: ts.Node): void {
   }
 }
 
-// Recorre todos los nodos y tokens del archivo con una pila explícita (un árbol muy profundo no agota la pila de
-// llamadas). Los comentarios salen de la trivia de cada token hoja, que cubre el archivo entero sin solaparse.
-// Complejidad: O(c), c = caracteres del archivo (cada nodo y cada carácter de trivia se visita una vez).
+/**
+ * Parsea un archivo TS o JS y aplica todas sus reglas con el árbol sintáctico.
+ *
+ * @param source - Archivo a revisar, con su ruta, extensión, contenido y motores tolerados.
+ * @param hit - Destino de las reglas rotas, con su línea.
+ *
+ * Por qué: el árbol distingue comentario, string, identificador y código. Así una directiva solo cuenta en un
+ * comentario, y un string con «console.log» no es una llamada. Los comentarios salen de la trivia de cada token
+ * hoja, que cubre el archivo entero sin solaparse. La pila es explícita: un árbol muy profundo no agota la
+ * pila de llamadas.
+ *
+ * Complejidad: O(c), c = caracteres del archivo (cada nodo y cada carácter de trivia se visita una vez).
+ */
 export function scanScript(source: ScriptSource, hit: Hit): void {
   const kind = SCRIPT_KINDS.get(source.extension) ?? ts.ScriptKind.TS;
   const options = { languageVersion: ts.ScriptTarget.Latest, jsDocParsingMode: ts.JSDocParsingMode.ParseNone };

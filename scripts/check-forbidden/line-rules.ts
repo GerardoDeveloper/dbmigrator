@@ -7,12 +7,28 @@ import type { Hit } from './rules.ts';
 // En mayúsculas a propósito: «todo» y «todos» en minúsculas son palabras comunes en los comentarios en castellano.
 const PENDING_MARKER = /\b(?:T\u004FDO|F\u0049XME)[Ss]?\b/u;
 
+/**
+ * Lo que necesita el revisor por línea: los motores tolerados y el destino de los hallazgos.
+ */
 export interface LineScan {
-  // Nombres de motores tolerados; undefined = no se buscan motores por línea (TS y JS los revisa el parser).
+  /**
+   * Nombres de motores tolerados. `undefined` = no se buscan motores por línea, porque en TS y JS
+   * el parser los revisa token por token.
+   */
   readonly engines: ReadonlySet<string> | undefined;
+  /** Destino de cada regla rota, con su línea. */
   readonly hit: Hit;
 }
 
+/**
+ * Revisa una línea: marcador de pendiente y, si corresponde, nombres de motor.
+ *
+ * @param scan - Motores tolerados y destino de los hallazgos.
+ * @param text - Contenido de la línea, sin el salto de línea.
+ * @param line - Número de línea, desde 1.
+ *
+ * Efectos: informa cada regla rota con `scan.hit`. No devuelve nada.
+ */
 function checkLine(scan: LineScan, text: string, line: number): void {
   if (PENDING_MARKER.test(text)) {
     scan.hit('pending-marker', line);
@@ -23,7 +39,15 @@ function checkLine(scan: LineScan, text: string, line: number): void {
   }
 }
 
-// Complejidad: O(c), c = caracteres del archivo; memoria O(l), l = largo de la línea más larga.
+/**
+ * Recorre un archivo línea por línea y aplica las reglas de `checkLine`.
+ *
+ * @param text - Contenido completo del archivo.
+ * @param scan - Motores tolerados y destino de los hallazgos.
+ *
+ * Por qué: se parte el texto sin armar una lista de líneas, así la memoria no crece con el archivo.
+ * Complejidad: O(c), c = caracteres del archivo; memoria O(l), l = largo de la línea más larga.
+ */
 export function scanLines(text: string, scan: LineScan): void {
   let start = 0;
   let line = 1;

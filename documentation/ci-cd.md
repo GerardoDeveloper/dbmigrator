@@ -73,6 +73,10 @@ Son variables (no secretos) en Settings → Secrets and variables → Actions �
 | El rol de publicación no puede borrar objetos | Política IAM sin `s3:DeleteObject` |
 | Endurecimiento del runner con auditoría de tráfico saliente | `step-security/harden-runner` (pasar a `egress-policy: block` con lista de dominios cuando haya código) |
 
+### Cadena de suministro de npm
+
+Las dependencias se instalan con `npm ci --ignore-scripts`: ningún paquete corre código al instalarse. `make verify` y `make test-unit` pasan por `scripts/dev/npm-run.sh`, que exige el lock exacto y solo ejecuta los scripts de instalación de los paquetes listados en `scripts/dev/npm-install-scripts.allow`, con `npm rebuild`. Un paquete con scripts que no está en esa lista genera un aviso y queda instalado sin correrlos. Hoy la lista está vacía. Agregar un paquete exige que sin su script no funcione, y va en el mismo commit que lo suma a `package.json`, con su porqué en un comentario del archivo.
+
 ## Puesta en marcha (la hace una persona)
 
 1. **Infraestructura**: copiá `infra/aws/backend.tf.example` como `backend.tf` y `terraform.tfvars.example` como `terraform.tfvars`, completalos y corré `terraform init && terraform plan && terraform apply`. Los dos archivos completos no se suben al repositorio.

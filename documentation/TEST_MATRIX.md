@@ -6,7 +6,7 @@
 
 ## Inventario generado
 
-Lo que está entre las marcas lo escribe `npm run test:inventory` (pendiente: 001 T007 y T008). No se edita a mano.
+Lo que está entre las marcas lo escribe `npm run test:inventory`. No se edita a mano.
 
 <!-- inventario:inicio -->
 Generado por `npm run test:inventory` (§16.7); no editar a mano entre las marcas.

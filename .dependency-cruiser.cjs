@@ -4,15 +4,35 @@
 
 const B = '^src/backend/';
 const LAYERS = ['domain', 'application', 'infrastructure', 'plugins', 'engine-host', 'main', 'shared', 'lib'];
+/**
+ * Ruta de una capa de `src/backend/`, con barra final.
+ *
+ * @param name - Nombre de la capa, por ejemplo `domain`.
+ * @returns Expresión regular que casa con cualquier archivo de esa capa.
+ */
 const layer = (name) => `${B}${name}/`;
+/**
+ * Ruta de cualquiera de varias capas de `src/backend/`.
+ *
+ * @param names - Nombres de capa.
+ * @returns Expresión regular que casa con un archivo de cualquiera de ellas.
+ */
 const anyOf = (names) => `${B}(${names.join('|')})/`;
 const FRONTEND = '^src/frontend/';
 // NC-001.8: infraestructura que engine-host puede importar (crypto: solo hash/HMAC, lo revisa code-reviewer).
 const ENGINE_HOST_INFRA = ['canonical-encoding', 'crypto', 'logging', 'system', 'driver-ipc', 'temp-files'];
-// Paquete npm por nombre, instalado o no: dependency-cruiser resuelve un paquete instalado a su ruta dentro de
-// node_modules («node_modules/pg/index.js», sin barra inicial; o anidado en otro node_modules) y deja el nombre tal
-// cual («pg/lib/client.js») si no lo encuentra. La expresión acepta las tres formas.
-// (Sin cuantificadores anidados: dependency-cruiser rechaza las expresiones con riesgo de backtracking.)
+/**
+ * Expresión regular para un paquete npm, esté instalado o no.
+ *
+ * @param names - Nombres de paquete, separados por «|», ya escapados si hace falta.
+ * @returns Casa con la ruta dentro de `node_modules` (con o sin barra inicial, también anidada) y con el
+ * nombre tal cual.
+ *
+ * Por qué: dependency-cruiser resuelve un paquete instalado a su ruta dentro de node_modules
+ * («node_modules/pg/index.js») y deja el nombre tal cual («pg/lib/client.js») si no lo encuentra. La
+ * expresión acepta las tres formas. Sin cuantificadores anidados: dependency-cruiser rechaza las expresiones
+ * con riesgo de backtracking.
+ */
 const npm = (names) => `(?:^|/)node_modules/(?:${names})(?:/|$)|^(?:${names})(?:/|$)`;
 // Drivers de motores (npm): solo en plugins; SQLite también en infrastructure (App DB y TraceStore).
 const DRIVERS = npm('pg|pg-[^/]+|postgres|mysql2?|mariadb|mssql|tedious|oracledb|mongodb|sqlite3|ibm_db|odbc');
@@ -20,10 +40,27 @@ const DRIVERS = npm('pg|pg-[^/]+|postgres|mysql2?|mariadb|mssql|tedious|oracledb
 const NATIVE_SQLITE = [npm('better-sqlite3'), '^(?:node:)?sqlite$'];
 const TAURI = npm('@tauri-apps/[^/]+');
 
-// [nombre, comentario, from, to] → regla de dependency-cruiser con severidad error.
+/**
+ * Arma una regla de dependency-cruiser con severidad de error.
+ *
+ * @param tuple - `[nombre, comentario, from, to]`. El nombre aparece en el informe.
+ * @returns La regla lista para la lista `forbidden`.
+ */
 const forbid = ([name, comment, from, to]) => ({ name, comment, severity: 'error', from, to });
+/**
+ * Capas que no están en la lista permitida.
+ *
+ * @param allowed - Capas que sí puede importar la regla.
+ * @returns Los nombres de `LAYERS` que quedan afuera. Se usan en un `path` negado para armar la matriz.
+ */
 const others = (allowed) => LAYERS.filter((name) => !allowed.includes(name));
 
+/**
+ * Configuración de dependency-cruiser del repositorio: reglas `forbidden` y opciones de resolución.
+ *
+ * Por qué: la matriz de §4.2 y las reglas de NC-001.8 viven acá, para que `npm run depcruise` las haga cumplir
+ * en cada corrida.
+ */
 module.exports = {
   forbidden: [
     forbid(['no-circular', 'Sin ciclos (§4.2, T005).', {}, { circular: true }]),

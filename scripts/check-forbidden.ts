@@ -14,8 +14,22 @@ import { repositoryFiles } from './check-forbidden/walk.ts';
 // Violaciones que se listan: más allá, la lista no ayuda a nadie y se resume con el total. El total siempre es exacto.
 const MAX_LISTED = 1000;
 
+/**
+ * Revisa todos los archivos del repositorio y junta sus violaciones.
+ *
+ * @param root - Raíz absoluta del repositorio. Las rutas del informe son relativas a ella.
+ * @returns Las violaciones ordenadas por archivo, línea y regla. Vacío si el repositorio cumple.
+ *
+ * Efectos: lee los archivos revisables y escribe en stdout la cantidad revisada. Revisa todo antes de
+ * devolver: una lista parcial obligaría a corregir de a una violación por corrida.
+ */
 function collectViolations(root: string): Violation[] {
   const violations: Violation[] = [];
+  /**
+   * Acumula una violación en la lista del CLI. No la filtra ni la ordena.
+   *
+   * @param violation - Violación ya armada por el revisor.
+   */
   const report = (violation: Violation): void => {
     violations.push(violation);
   };
@@ -29,6 +43,14 @@ function collectViolations(root: string): Violation[] {
   return violations.sort(compareViolations);
 }
 
+/**
+ * Escribe las violaciones en stderr, una por línea, con el total al final.
+ *
+ * @param violations - Violaciones ya ordenadas. Solo las primeras `MAX_LISTED` se listan.
+ *
+ * Efectos: escribe en stderr. El total informado es el exacto aunque no se liste todo: una lista de miles
+ * de líneas no ayuda a corregir.
+ */
 function writeViolations(violations: readonly Violation[]): void {
   process.stderr.write(violations.slice(0, MAX_LISTED).map(formatViolation).join('\n') + '\n');
   const omitted = violations.length - MAX_LISTED;
@@ -38,6 +60,12 @@ function writeViolations(violations: readonly Violation[]): void {
   process.stderr.write(`check:forbidden: ${String(violations.length)} violación(es)\n`);
 }
 
+/**
+ * Punto de entrada del CLI: lee `--root`, revisa el repositorio y fija el código de salida.
+ *
+ * Código de salida: 0 sin violaciones; 1 si hay alguna. Un fallo al leer un archivo no se captura: la
+ * corrida termina con su error y nunca se informa como «sin violaciones».
+ */
 function main(): void {
   const { values } = parseArgs({ options: { root: { type: 'string' } } });
   const root = resolve(values.root ?? process.cwd());

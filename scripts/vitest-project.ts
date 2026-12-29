@@ -13,16 +13,40 @@ const require = createRequire(import.meta.url);
 // vitest no exporta su binario como subruta: se ubica desde su package.json, que sí exporta.
 const VITEST = join(dirname(require.resolve('vitest/package.json')), 'vitest.mjs');
 
-// Complejidad: O(f), f = archivos bajo tests/ que recorre el glob.
+/**
+ * Lista los archivos de prueba de un proyecto de Vitest.
+ *
+ * @param project - Proyecto con sus patrones de inclusión y exclusión.
+ * @param cwd - Directorio desde el que se resuelven los patrones.
+ * @returns Las rutas que coinciden. Vacío si el proyecto todavía no tiene pruebas.
+ *
+ * Efectos: lee el sistema de archivos. Complejidad: O(f), f = archivos bajo tests/ que recorre el glob.
+ */
 function projectFiles(project: VitestProject, cwd: string): string[] {
   return globSync([...project.include], { cwd, exclude: [...project.exclude] });
 }
 
+/**
+ * Arma los argumentos de Vitest para un proyecto: `run` o `bench` según el modo, más lo que pasó el usuario.
+ *
+ * @param project - Proyecto a correr.
+ * @param extra - Argumentos adicionales, que se pasan sin cambios.
+ * @returns La lista para `spawnSync`, empezando por la ruta de Vitest.
+ */
 function vitestArgs(project: VitestProject, extra: readonly string[]): string[] {
   const command = project.mode === 'bench' ? ['bench', '--run'] : ['run'];
   return [VITEST, ...command, '--project', project.name, ...extra];
 }
 
+/**
+ * Punto de entrada: elige el proyecto, avisa si no tiene pruebas y corre Vitest.
+ *
+ * Uso: `node scripts/vitest-project.ts <proyecto> [argumentos de vitest]`. Código de salida: el de Vitest;
+ * 0 si el proyecto está vacío (con aviso); 1 si el proyecto no existe.
+ *
+ * Por qué: un proyecto sin archivos sale con 0 para no romper `make verify` antes de su feature; con archivos,
+ * Vitest corre sin `passWithNoTests`, así que cualquier falla cuenta.
+ */
 function main(): void {
   const [name, ...extra] = process.argv.slice(2);
   const project = VITEST_PROJECTS.find((candidate) => candidate.name === name);

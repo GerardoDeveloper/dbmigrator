@@ -26,12 +26,25 @@ const CODE_EXTENSIONS: ReadonlySet<string> = new Set([
   '.py',
 ]);
 
+/**
+ * Archivo a revisar, con la raíz del repositorio para calcular su ruta relativa.
+ */
 export interface ScannedFile {
+  /** Raíz absoluta del repositorio. */
   readonly root: string;
+  /** Ruta absoluta del archivo, dentro de `root`. */
   readonly absolutePath: string;
 }
 
-// Complejidad: O(c), c = caracteres del archivo (una pasada por línea y, en TS y JS, un recorrido del árbol).
+/**
+ * Revisa un archivo: su ruta, sus líneas y, si es TS o JS, su árbol sintáctico.
+ *
+ * @param target - Archivo a revisar.
+ * @param report - Destino de las violaciones.
+ *
+ * Efectos: lee el archivo completo del disco. Los archivos de extensión no revisada solo pasan por la regla de ruta.
+ * Complejidad: O(c), c = caracteres del archivo (una pasada por línea y, en TS y JS, un recorrido del árbol).
+ */
 export function scanFile(target: ScannedFile, report: Report): void {
   const path = toPosixPath(target.root, target.absolutePath);
   const hit = fileReporter(path, report);

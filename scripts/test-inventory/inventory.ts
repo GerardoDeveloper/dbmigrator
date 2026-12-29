@@ -13,13 +13,27 @@ const SOURCE_GLOBS = ['src/**/*.{ts,mts,cts}', '!src/**/*.d.{ts,mts,cts}', '!src
 // Pruebas de tests/ y, para los componentes de Angular (NC-001.12), los .spec.ts junto al código.
 const TEST_GLOBS = ['tests/**/*.test.ts', 'tests/**/*.spec.ts', 'src/**/*.spec.ts'];
 
+/**
+ * Resultado de un inventario: la tabla completa y los problemas encontrados.
+ */
 export interface InventoryResult {
+  /** Una fila por símbolo de `src/`, ordenada por id. */
   readonly rows: readonly MatrixRow[];
+  /** Filas sin prueba y sin excepción. Si no está vacío, el CLI falla. */
   readonly missing: readonly MatrixRow[];
+  /** Ids de excepciones que ya no corresponden a ningún símbolo. */
   readonly staleExceptions: readonly string[];
+  /** Ids de excepciones sin motivo escrito. */
   readonly unjustifiedExceptions: readonly string[];
 }
 
+/**
+ * Crea el proyecto de ts-morph del repositorio, con sus alias si existen.
+ *
+ * @param root - Raíz del repositorio.
+ * @returns El proyecto. Con `tsconfig.base.json` usa sus alias (`@domain/*`…); sin él, la resolución por
+ * defecto alcanza para imports relativos.
+ */
 function createProject(root: string): Project {
   const tsConfigFilePath = join(root, 'tsconfig.base.json');
   // Con la configuración del repositorio se resuelven los alias (@domain/*, @lib/*…); un árbol de prueba sin ella
@@ -29,11 +43,27 @@ function createProject(root: string): Project {
     : new Project({ compilerOptions: { allowImportingTsExtensions: true, noEmit: true } });
 }
 
+/**
+ * Convierte globs relativos a la raíz en globs absolutos. Respeta la negación «!».
+ *
+ * @param root - Raíz del repositorio.
+ * @param globs - Globs relativos; los que empiezan con «!» excluyen.
+ * @returns Los mismos globs con la raíz delante.
+ */
 const absoluteGlobs = (root: string, globs: readonly string[]): string[] =>
   globs.map((glob) => (glob.startsWith('!') ? `!${join(root, glob.slice(1))}` : join(root, glob)));
 
-// Complejidad: O(n), n = símbolos de src/ más nodos de referencia de las pruebas (ver collectSymbols y
-// collectReferences); la unión con las excepciones usa un Map.
+/**
+ * Arma el inventario de símbolos de `src/`, lo cruza con las pruebas y con las excepciones.
+ *
+ * @param root - Raíz del repositorio.
+ * @param exceptions - Excepciones declaradas en `exceptions.ts`.
+ * @returns La tabla, los símbolos sin prueba, las excepciones viejas y las excepciones sin motivo.
+ *
+ * Efectos: lee y analiza los archivos de `src/` y de las pruebas con el verificador de tipos. No escribe nada.
+ * Complejidad: O(n), n = símbolos de src/ más nodos de referencia de las pruebas (ver collectSymbols y
+ * collectReferences); la unión con las excepciones usa un Map.
+ */
 export function runInventory(root: string, exceptions: readonly InventoryException[]): InventoryResult {
   const project = createProject(root);
   const sources = project.addSourceFilesAtPaths(absoluteGlobs(root, SOURCE_GLOBS));

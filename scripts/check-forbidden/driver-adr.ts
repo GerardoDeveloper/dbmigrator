@@ -19,6 +19,15 @@ const SUPPORT_DIRS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
 // drivers/proto/ es el contrato Protobuf compartido: no es un lenguaje con motores.
 const SHARED_DIRS: ReadonlySet<string> = new Set(['proto']);
 
+/**
+ * Lista las subcarpetas directas de un directorio, sin las ocultas, en orden alfabético.
+ *
+ * @param dir - Ruta del directorio.
+ * @returns Los nombres de las subcarpetas. Vacío si `dir` no existe: una carpeta de drivers que aún no
+ * está creada no es un error.
+ *
+ * Efectos: lee el sistema de archivos. Complejidad: O(e log e), e = entradas de `dir`.
+ */
 function childDirectories(dir: string): string[] {
   if (!existsSync(dir)) {
     return [];
@@ -29,6 +38,16 @@ function childDirectories(dir: string): string[] {
     .sort((a, b) => a.localeCompare(b));
 }
 
+/**
+ * Arma la violación de un motor que no tiene su ADR de lenguaje.
+ *
+ * @param root - Raíz del repositorio, para buscar `documentation/adr/drivers/<motor>.md`.
+ * @param language - Carpeta de lenguaje donde está el motor (`go` o `jvm`).
+ * @param engine - Nombre de la carpeta del motor.
+ * @returns La violación `driver-without-adr`, o `undefined` si el ADR existe.
+ *
+ * Por qué: el Art. XII exige fijar el lenguaje antes de codificar; sin ADR no hay decisión que revisar.
+ */
 function missingAdr(root: string, language: string, engine: string): Violation | undefined {
   const adr = `${ADR_DIR}/${engine}.md`;
   if (existsSync(join(root, adr))) {
@@ -42,6 +61,15 @@ function missingAdr(root: string, language: string, engine: string): Violation |
   };
 }
 
+/**
+ * Arma la violación de una carpeta bajo `src/backend/drivers/` que no es un lenguaje de drivers.
+ *
+ * @param language - Nombre de la carpeta.
+ * @returns La violación `driver-unknown-language`.
+ *
+ * Por qué: solo Go y Java escriben drivers (Art. XII). Una carpeta nueva se suma a SUPPORT_DIRS o a
+ * SHARED_DIRS a propósito, no pasa sin control.
+ */
 function unknownLanguage(language: string): Violation {
   return {
     file: `${DRIVERS_DIR}/${language}`,
@@ -51,6 +79,15 @@ function unknownLanguage(language: string): Violation {
   };
 }
 
+/**
+ * Revisa los motores de un lenguaje de drivers y reporta los que no tienen su ADR.
+ *
+ * @param root - Raíz del repositorio.
+ * @param language - Carpeta de lenguaje dentro de `src/backend/drivers/`.
+ * @param report - Destino de las violaciones.
+ *
+ * Efectos: lee el sistema de archivos. Las carpetas de soporte (`cmd`, `lib`, etc.) no exigen ADR.
+ */
 function checkLanguage(root: string, language: string, report: Report): void {
   const support = SUPPORT_DIRS.get(language);
   if (support === undefined) {
@@ -67,7 +104,14 @@ function checkLanguage(root: string, language: string, report: Report): void {
   }
 }
 
-// Complejidad: O(d), d = carpetas directas de src/backend/drivers/ y de cada lenguaje.
+/**
+ * Revisa que cada driver de `src/backend/drivers/` tenga su ADR de lenguaje antes de codificar.
+ *
+ * @param root - Raíz del repositorio.
+ * @param report - Destino de las violaciones: una por motor sin ADR o por lenguaje desconocido.
+ *
+ * Complejidad: O(d), d = carpetas directas de src/backend/drivers/ y de cada lenguaje.
+ */
 export function checkDriverAdrs(root: string, report: Report): void {
   for (const language of childDirectories(join(root, DRIVERS_DIR))) {
     checkLanguage(root, language, report);

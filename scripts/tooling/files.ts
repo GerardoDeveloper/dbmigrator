@@ -1,7 +1,11 @@
 import { readdirSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
-// Carpetas que nunca se recorren: dependencias, salidas de build y reportes locales.
+/**
+ * Carpetas que nunca se recorren: dependencias, salidas de build, reportes locales y el repositorio de Git.
+ *
+ * Por qué: revisar `node_modules` o `dist` tardaría mucho y daría hallazgos de código ajeno.
+ */
 export const SKIPPED_DIRS: ReadonlySet<string> = new Set([
   'node_modules',
   'dist',
@@ -11,10 +15,26 @@ export const SKIPPED_DIRS: ReadonlySet<string> = new Set([
   '.git',
 ]);
 
+/**
+ * Convierte una ruta absoluta en una ruta relativa a la raíz, con «/» como separador.
+ *
+ * @param root - Raíz del repositorio.
+ * @param absolutePath - Ruta absoluta dentro de la raíz.
+ * @returns La ruta relativa con «/», aunque el sistema use «\\».
+ */
 export function toPosixPath(root: string, absolutePath: string): string {
   return relative(root, absolutePath).split(sep).join('/');
 }
 
+/**
+ * Recorre un directorio en profundidad y emite todos sus archivos, sin entrar en `SKIPPED_DIRS`.
+ *
+ * @param dir - Directorio a recorrer.
+ * @returns Un generador con las rutas de los archivos, en orden alfabético por entrada.
+ *
+ * Efectos: lee el sistema de archivos. Si `dir` no existe, no emite nada y no falla.
+ * Memoria O(p), p = profundidad del árbol, porque el recorrido es perezoso.
+ */
 export function* walkFiles(dir: string): Generator<string> {
   let entries;
   try {
@@ -33,6 +53,14 @@ export function* walkFiles(dir: string): Generator<string> {
   }
 }
 
+/**
+ * Devuelve la extensión de un archivo, con el punto.
+ *
+ * @param filePath - Ruta o nombre de archivo.
+ * @returns La extensión («.ts»), o cadena vacía si no tiene.
+ *
+ * Por qué: un punto antes de la última barra (una carpeta «v1.2») no cuenta como extensión.
+ */
 export function extensionOf(filePath: string): string {
   const dot = filePath.lastIndexOf('.');
   const slash = Math.max(filePath.lastIndexOf('/'), filePath.lastIndexOf('\\'));

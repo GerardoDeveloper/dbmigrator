@@ -23,6 +23,13 @@ const MORE_DRIVERS = ['mongodb', 'sqlite3', 'ibm_db', 'odbc'];
 const NATIVE_SQLITE = ['better-sqlite3', 'node:sqlite'];
 const NODE_BUILTINS = ['node:*', ...builtinModules];
 
+/**
+ * Arma un patrón de `no-restricted-imports` con su mensaje.
+ *
+ * @param group - Globs de paquetes prohibidos.
+ * @param message - Texto que ve el desarrollador al violar la regla.
+ * @returns El patrón listo para la opción `patterns`.
+ */
 const restrict = (group, message) => ({ group, message });
 const TAURI = restrict(['@tauri-apps/*'], 'La API de Tauri solo se usa en src/frontend/app/tauri-bridge.ts.');
 const DRIVERS = restrict([...DRIVER_PACKAGES, ...MORE_DRIVERS], 'Los drivers solo se importan en src/backend/plugins.');
@@ -37,7 +44,20 @@ const DOMAIN_ONLY = { regex: String.raw`^(?!\.{1,2}/|@domain/)`, message: 'domai
 
 // Un bloque por capa con la lista completa: en la configuración plana, el último bloque que coincide reemplaza las
 // opciones de la regla, no las suma. Por eso los bloques van de lo general a lo particular.
+/**
+ * Arma un bloque de configuración que aplica `no-restricted-imports` a un conjunto de archivos.
+ *
+ * @param files - Globs de archivos a los que aplica el bloque.
+ * @param patterns - Patrones prohibidos para esos archivos.
+ * @returns Un bloque de configuración plano de ESLint.
+ */
 const layerImports = (files, patterns) => ({ files, rules: { 'no-restricted-imports': ['error', { patterns }] } });
+/**
+ * Glob de los archivos TypeScript de una carpeta, en todas sus subcarpetas.
+ *
+ * @param dir - Carpeta relativa a la raíz.
+ * @returns El glob de esa carpeta y todo lo que tenga debajo, con las extensiones TypeScript.
+ */
 const inLayer = (dir) => `${dir}/**/*.${TS_EXT}`;
 const LAYER_IMPORTS = [
   layerImports([inLayer('src')], [TAURI, DRIVERS, SQLITE]),
@@ -64,6 +84,12 @@ const CLEAN_CODE = {
   'sonarjs/todo-tag': 'off',
 };
 
+/**
+ * Configuración plana de ESLint del repositorio. ESLint la lee desde la raíz.
+ *
+ * Por qué: el orden importa. En la configuración plana, el último bloque que casa con un archivo reemplaza las
+ * opciones de la regla y no las suma; por eso los bloques de capas van de lo general a lo particular.
+ */
 export default defineConfig([
   globalIgnores([
     '**/node_modules/',

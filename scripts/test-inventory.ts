@@ -11,6 +11,12 @@ import { renderMatrix, writeMatrix } from './test-inventory/matrix.ts';
 
 const MATRIX_PATH = 'documentation/TEST_MATRIX.md';
 
+/**
+ * Convierte el resultado del inventario en los mensajes de problema que muestra el CLI.
+ *
+ * @param result - Resultado de `runInventory`.
+ * @returns Una línea por símbolo sin prueba, excepción vieja o excepción sin motivo. Vacío si todo está bien.
+ */
 function problems(result: InventoryResult): string[] {
   return [
     ...result.missing.map((row) => `${row.location}: ${row.id} no tiene una prueba que lo referencie`),
@@ -19,6 +25,14 @@ function problems(result: InventoryResult): string[] {
   ];
 }
 
+/**
+ * Punto de entrada: arma el inventario, reescribe la matriz y fija el código de salida.
+ *
+ * Uso: `node scripts/test-inventory.ts [--root <dir>]`. Código de salida: 0 si todo símbolo tiene prueba o
+ * excepción justificada; 1 si hay problemas o si `TEST_MATRIX.md` no tiene las marcas.
+ *
+ * Efectos: escribe `documentation/TEST_MATRIX.md`, solo entre las marcas, y escribe en stdout y stderr.
+ */
 function main(): void {
   const { values } = parseArgs({ options: { root: { type: 'string' } } });
   const root = resolve(values.root ?? process.cwd());

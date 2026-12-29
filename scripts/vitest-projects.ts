@@ -2,17 +2,30 @@
 // `unit` no carga módulos nativos; las pruebas que cargan better-sqlite3 se nombran *.native.test.ts y corren en
 // `native`, con el mismo Node 24.21.0 que se empaqueta como sidecar (supersede.md: sin ELECTRON_RUN_AS_NODE).
 
+/**
+ * Un proyecto de Vitest: qué archivos incluye y cómo se corre.
+ */
 export interface VitestProject {
+  /** Nombre del proyecto, el que se pasa a `--project`. */
   readonly name: string;
+  /** Patrones de archivos que incluye, relativos a la raíz. */
   readonly include: readonly string[];
+  /** Patrones que excluye de `include`. */
   readonly exclude: readonly string[];
+  /** `run` para pruebas; `bench` para benchmarks. */
   readonly mode: 'run' | 'bench';
-  // Tarea que trae las primeras pruebas del proyecto, para el aviso de proyecto vacío.
+  /** Tarea que trae las primeras pruebas del proyecto, para el aviso de proyecto vacío. */
   readonly enabledBy: string;
 }
 
 const NATIVE_SUFFIX = '**/*.native.test.ts';
 
+/**
+ * Los proyectos de Vitest del repositorio, en orden. Fuente única para `vitest.config.ts` y para el CLI.
+ *
+ * Por qué: `unit` excluye los `*.native.test.ts` para no cargar módulos nativos; esos corren en `native`, con el
+ * mismo Node que se empaqueta como sidecar.
+ */
 export const VITEST_PROJECTS: readonly VitestProject[] = [
   { name: 'unit', include: ['tests/unit/**/*.test.ts'], exclude: [NATIVE_SUFFIX], mode: 'run', enabledBy: '001 T001' },
   {

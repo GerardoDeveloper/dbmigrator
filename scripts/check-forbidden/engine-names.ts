@@ -43,32 +43,82 @@ const ENGINE_PATTERN = new RegExp(
 const PG_NAME = /^pg(?:\/|$)/i;
 const NO_NAMES: ReadonlySet<string> = new Set();
 
+/**
+ * Indica si un carácter es una letra o un dígito ASCII.
+ *
+ * @param char - Un carácter.
+ * @returns `true` si `char` es `A-Z`, `a-z` o `0-9`.
+ */
 const isAlphanumeric = (char: string): boolean => /[A-Za-z0-9]/.test(char);
+/**
+ * Indica si un carácter es una mayúscula ASCII.
+ *
+ * @param char - Un carácter.
+ * @returns `true` si `char` es `A-Z`.
+ */
 const isUpper = (char: string): boolean => /[A-Z]/.test(char);
+/**
+ * Indica si un carácter es una minúscula o un dígito ASCII.
+ *
+ * @param char - Un carácter.
+ * @returns `true` si `char` es `a-z` o `0-9`.
+ */
 const isLowerOrDigit = (char: string): boolean => /[a-z0-9]/.test(char);
 
-// Forma canónica para comparar con la lista de nombres permitidos: minúsculas y sin separadores.
+/**
+ * Forma canónica de un nombre para compararlo con la lista de nombres permitidos.
+ *
+ * @param name - Nombre tal como aparece en el texto.
+ * @returns Minúsculas y sin espacios, guiones ni guiones bajos («SQL_Server» → `sqlserver`).
+ */
 const canonical = (name: string): string => name.toLowerCase().replace(/[\s_-]/g, '');
 
-// Borde izquierdo: inicio, un no alfanumérico o un cambio de minúscula a mayúscula (camelCase: «isPostgres»).
+/**
+ * Indica si una coincidencia empieza en un límite de palabra.
+ *
+ * @param text - Texto completo donde se buscó.
+ * @param start - Posición del primer carácter de la coincidencia.
+ * @returns `true` si no hay un carácter alfanumérico antes, o si hay un cambio de minúscula a mayúscula
+ * (camelCase: «isPostgres»).
+ */
 function hasLeftBoundary(text: string, start: number): boolean {
   const previous = text.charAt(start - 1);
   const first = text.charAt(start);
   return previous === '' || !isAlphanumeric(previous) || (isLowerOrDigit(previous) && isUpper(first));
 }
 
-// Borde derecho: fin, un no alfanumérico, una mayúscula (camelCase: «mysqlDriver») o un dígito de versión («mysql8»).
+/**
+ * Indica si una coincidencia termina en un límite de palabra.
+ *
+ * @param text - Texto completo donde se buscó.
+ * @param end - Posición del carácter siguiente a la coincidencia.
+ * @returns `true` si el siguiente carácter no es una minúscula. Así «mysqlDriver» y «mysql8» cuentan, y
+ * «mysqlite» no.
+ */
 function hasRightBoundary(text: string, end: number): boolean {
   return !/[a-z]/.test(text.charAt(end));
 }
 
+/**
+ * Un nombre de motor hallado en un texto y su posición.
+ */
 export interface EngineMatch {
+  /** Texto tal como aparece en el original, sin normalizar. */
   readonly name: string;
+  /** Índice del primer carácter de la coincidencia dentro del texto. */
   readonly index: number;
 }
 
-// Primer nombre de motor de `text` que no está en `ignored` (forma canónica), con su posición.
-// Complejidad: O(n), n = largo del texto (una pasada de la expresión regular, alternativas en número fijo).
+/**
+ * Busca el primer nombre de motor de un texto que no esté en la lista de tolerados.
+ *
+ * @param text - Texto a revisar (un nombre de archivo, una línea o un comentario).
+ * @param ignored - Nombres tolerados, en forma canónica. Vacío por defecto: todo nombre cuenta.
+ * @returns La primera coincidencia con límites de palabra, o `undefined` si no hay ninguna.
+ *
+ * Por qué: los límites de palabra evitan falsos positivos como «oracle» dentro de otra palabra.
+ * Complejidad: O(n), n = largo del texto (una pasada de la expresión regular, alternativas en número fijo).
+ */
 export function findEngineMatch(text: string, ignored: ReadonlySet<string> = NO_NAMES): EngineMatch | undefined {
   for (const match of text.matchAll(ENGINE_PATTERN)) {
     const end = match.index + match[0].length;
@@ -80,11 +130,25 @@ export function findEngineMatch(text: string, ignored: ReadonlySet<string> = NO_
   return undefined;
 }
 
+/**
+ * Igual que findEngineMatch, pero devuelve solo el nombre hallado.
+ *
+ * @param text - Texto a revisar.
+ * @param ignored - Nombres tolerados, en forma canónica.
+ * @returns El nombre del motor, o `undefined` si no hay ninguno.
+ */
 export function findEngineName(text: string, ignored: ReadonlySet<string> = NO_NAMES): string | undefined {
   return findEngineMatch(text, ignored)?.name;
 }
 
-// «pg» como identificador completo o como módulo («pg», «pg/lib/client.js»).
+/**
+ * Indica si un texto es «pg» como identificador completo o como módulo («pg», «pg/lib/client.js»).
+ *
+ * @param text - Identificador, literal de módulo o segmento de ruta.
+ * @returns `true` si el texto empieza con «pg» seguido de una barra o termina ahí.
+ *
+ * Por qué: «pg» es demasiado corto para buscarlo como subcadena; solo cuenta como nombre completo.
+ */
 export function namesPg(text: string): boolean {
   return PG_NAME.test(text);
 }
@@ -99,8 +163,16 @@ const APP_STORE_PREFIXES: readonly string[] = [
 ];
 const APP_STORE_ENGINES: ReadonlySet<string> = new Set(['sqlite']);
 
-// Nombres que se toleran en `relativePath`, o undefined si la regla de motores no aplica al archivo (fuera de src/,
-// o en plugins y drivers). Complejidad: O(1) (listas fijas de prefijos).
+/**
+ * Devuelve los nombres de motor que se toleran en un archivo, según su ruta.
+ *
+ * @param relativePath - Ruta del archivo desde la raíz, con barras «/».
+ * @returns Los nombres tolerados (solo SQLite en el almacén de la app), vacío si el archivo no puede usar
+ * ninguno, o `undefined` si la regla de motores no aplica: fuera de `src/`, o en plugins y drivers.
+ *
+ * Por qué: Art. II reserva los nombres de motor para plugins y drivers; el almacén propio de la app es SQLite.
+ * Complejidad: O(1) (listas fijas de prefijos).
+ */
 export function ignoredEngines(relativePath: string): ReadonlySet<string> | undefined {
   const inSrc = relativePath.startsWith('src/');
   if (!inSrc || ALLOWED_PREFIXES.some((prefix) => relativePath.startsWith(prefix))) {
@@ -109,8 +181,15 @@ export function ignoredEngines(relativePath: string): ReadonlySet<string> | unde
   return APP_STORE_PREFIXES.some((prefix) => relativePath.startsWith(prefix)) ? APP_STORE_ENGINES : NO_NAMES;
 }
 
-// Motor nombrado por la ruta del archivo (carpetas o nombre), o undefined.
-// Complejidad: O(p), p = largo de la ruta.
+/**
+ * Busca un nombre de motor en la ruta de un archivo: en las carpetas o en el nombre.
+ *
+ * @param relativePath - Ruta del archivo desde la raíz.
+ * @param ignored - Nombres tolerados para esa ruta (ver ignoredEngines).
+ * @returns El nombre hallado, o `undefined` si la ruta no nombra un motor. Un segmento «pg» cuenta como `pg`.
+ *
+ * Complejidad: O(p), p = largo de la ruta.
+ */
 export function engineInPath(relativePath: string, ignored: ReadonlySet<string>): string | undefined {
   const named = findEngineName(relativePath, ignored);
   if (named !== undefined) {

@@ -1,0 +1,83 @@
+# scripts/
+
+**Para quién**: quien corre o cambia los controles de calidad, el entorno Docker o la CI del repositorio.
+**Qué supone**: usar `npm run` y `make` desde la raíz, y leer la salida de consola. No hace falta saber TypeScript para correr los scripts.
+
+Cada script trae en su encabezado el uso, la salida y los efectos. Acá está el resumen y cómo se corre cada uno. Los comandos salen de `package.json` y del `Makefile`.
+
+## Scripts de TypeScript
+
+Corren con Node 24.21.0 directamente, sin paso de compilación: `node scripts/<archivo>.ts`.
+
+| Archivo | Qué hace | Cómo se corre |
+|---|---|---|
+| `check-forbidden.ts` | Busca marcadores de pendiente, pruebas enfocadas o salteadas, salida a stdout, directivas que apagan el compilador o ESLint sin motivo, nombres de motores fuera de `plugins/` y `drivers/`, enlaces que salen del repositorio y drivers sin ADR. Su lógica está en `check-forbidden/`. | `npm run check:forbidden` |
+| `test-inventory.ts` | Lista los símbolos exportados y los métodos públicos de `src/`, busca las pruebas que los nombran y reescribe la tabla entre las marcas de `documentation/TEST_MATRIX.md`. Su lógica está en `test-inventory/`. | `npm run test:inventory` |
+| `mutation-score.ts` | Lee el reporte JSON de Stryker y compara el score de cada capa con su umbral. | `npm run test:mutation` (corre Stryker y después este control) |
+| `typecheck.ts` | Corre `tsc --noEmit` por cada configuración. Una configuración sin archivos todavía se avisa y se omite. | `npm run typecheck` |
+| `vitest-project.ts` | Corre un proyecto de Vitest. Un proyecto sin pruebas avisa y sale con 0. | `npm run test`, `test:native`, `test:integration`, `test:contract`, `test:chaos`, `test:bench`, `test:coverage` |
+| `quality-thresholds.ts` | Umbrales de cobertura y de mutación por capa (§16.8). No es un comando: lo importan `mutation-score.ts` y la configuración de cobertura. | — |
+| `vitest-projects.ts` | Lista de proyectos de Vitest, fuente única. No es un comando. | — |
+| `tooling/files.ts` | Recorrido de archivos, rutas con `/` y extensiones, compartidos por los controles. No es un comando. | — |
+
+`npm run verify` encadena lint, typecheck, `depcruise`, `knip`, `check:forbidden`, las pruebas unitarias, las nativas y `test:inventory`. `depcruise` usa `.dependency-cruiser.cjs` y el lint usa `eslint.config.js`.
+
+## Shell y Python
+
+| Archivo | Qué hace | Cómo se corre |
+|---|---|---|
+| `dev/verify.sh` | Controles de la etapa: actionlint, terraform, shellcheck, lecciones, instalación de npm, guarda de AWS, Spec-kit, archivos congelados y, si hay `package.json`, `npm run verify`. | `make verify` |
+| `dev/npm-run.sh` | Instala con `npm ci --ignore-scripts` y, si se le pasa un nombre, corre ese script de npm. | `make test-unit` (usa `npm-run.sh test`) |
+| `dev/npm-install-scripts.allow` | Lista de paquetes que sí pueden correr sus scripts de instalación. Lo lee `npm-run.sh`. | No se corre: lo consume `npm-run.sh` |
+| `dev/check-lessons.py` | Valida la sección «Lecciones aprendidas» de `CLAUDE.md`. | `python3 scripts/dev/check-lessons.py CLAUDE.md` |
+| `dev/check-speckit.sh` | Revisa la instalación versionada de Spec-kit. | Lo corre `make verify` |
+| `dev/check-frozen.sh` | Verifica los hashes de los archivos congelados de la especificación. | Lo corre `make verify` |
+| `dev/speckit-init.sh` | Instala o actualiza Spec-kit. | `make speckit-init` |
+| `dev/aws-emulator.sh` | `up` levanta AWS Emulator; `test` corre la prueba de humo y lo baja. Corre en el anfitrión. | `make aws-emulator-up`, `make test-aws` |
+| `dev/aws-smoke.sh` | Prueba de humo contra el emulador. Corre dentro del contenedor `aws-cli`. | Lo llama `aws-emulator.sh test` |
+| `dev/pending.sh` | Falla a propósito un target que todavía no tiene código, con la tarea que lo habilita. | Lo llama el `Makefile` |
+| `dev/test-npm-run.sh`, `dev/test-check-lessons.sh` | Pruebas de `npm-run.sh` y de `check-lessons.py`. | Lo corre `make verify` |
+| `ci/aws-guard.sh` | Guarda que termina con código 3 si el destino no es AWS Emulator. Se carga con `source`. | Lo cargan los demás scripts de `ci/` |
+| `ci/test-aws-guard.sh` | Prueba la guarda con cada caso de entorno. | Lo corre `make verify` |
+| `ci/publish-aws.sh` | Publica un release en S3 y CloudFront sin pisar objetos. Con `--rollback` reapunta el updater a una versión anterior. | `release.yml` y `rollback.yml` |
+| `ci/smoke-release.sh` | Prueba de humo después de publicar: manifiesto, versión y checksums. | `release.yml` |
+
+## Códigos de salida
+
+- Regla general: `0` cumple; `1` falla, con el detalle en stderr.
+- `check-lessons.py`: `1` si hay incumplimientos y `2` si falta el archivo o su sección.
+- `aws-guard.sh`: `3` si rechaza el destino.
+- `pending.sh`: siempre `1`, a propósito.
+- `vitest-project.ts`: `1` si el proyecto no existe; si existe, el código que devuelve Vitest.
+- `verify.sh`: corre todos sus controles aunque falle uno, y sale con `1` al final si alguno falló.
+
+## Pruebas que cargan módulos nativos
+
+Las pruebas que cargan `better-sqlite3` (o cualquier módulo nativo) se nombran `*.native.test.ts`, dentro de `tests/unit/`. El proyecto `unit` las excluye, así que no carga binarios; el proyecto `native` las corre con el mismo Node que se empaqueta como sidecar. Una prueba que carga un módulo nativo sin ese sufijo corre en `unit`, que no está pensado para eso.
+
+## Sumar una excepción al inventario
+
+El inventario (`npm run test:inventory`) pide una prueba por símbolo exportado de `src/`. Para una excepción justificada:
+
+1. Abrí `scripts/test-inventory/exceptions.ts`.
+2. Agregá una entrada con `id` y `reason`. El `id` es `ruta#nombre` o `ruta#Clase.método`, con la ruta desde la raíz. El `reason` no puede quedar vacío.
+3. Corré `npm run test:inventory`. Reescribe la tabla de `documentation/TEST_MATRIX.md` entre sus marcas.
+
+Una excepción que ya no corresponde a ningún símbolo hace fallar el control: borrala.
+
+## Sumar un motor nuevo
+
+1. Decidí el lenguaje de su driver (Go o Java) con `documentation/specs/011-drivers-nativos-go-rust/asignacion-de-lenguajes.md`.
+2. Escribí su ADR en `documentation/adr/drivers/<motor>.md` antes de codificar. Lo escribe `doc-writer-arquitectura`. Sin ese archivo, `check:forbidden` falla con `driver-without-adr`.
+3. Creá la carpeta `src/backend/drivers/<go|jvm>/<motor>/`.
+4. Si el nombre del motor no debe aparecer fuera de `plugins/` y `drivers/`, agregalo a `ENGINE_NAMES` en `check-forbidden/engine-names.ts`.
+
+## Sumar un paquete a la lista de scripts de instalación
+
+Un paquete npm corre sus scripts de instalación solo si está en `dev/npm-install-scripts.allow`. Agregalo solo si no funciona sin su script (por ejemplo, un módulo nativo sin binario precompilado). Hacelo en el mismo commit que lo agrega a `package.json`, y dejá el porqué en un comentario del archivo. Un paquete con scripts que no está en la lista genera un aviso de `npm-run.sh` y no se ejecuta.
+
+## Enlaces
+
+- Reglas para los agentes y el flujo de verificación: [`CLAUDE.md`](../CLAUDE.md).
+- Matriz de pruebas: [`documentation/TEST_MATRIX.md`](../documentation/TEST_MATRIX.md).
+- CI/CD y controles de seguridad: [`documentation/ci-cd.md`](../documentation/ci-cd.md).

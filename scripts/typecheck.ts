@@ -13,8 +13,20 @@ const NO_INPUTS_CODE = 18003;
 const require = createRequire(import.meta.url);
 const TSC = require.resolve('typescript/bin/tsc');
 
+/**
+ * Estado de una configuración de TypeScript: sin archivos todavía, lista para compilar, o inválida.
+ */
 type ConfigState = 'empty' | 'ready' | 'invalid';
 
+/**
+ * Clasifica una configuración de TypeScript antes de compilarla.
+ *
+ * @param configPath - Ruta del tsconfig.
+ * @returns `'empty'` si el `include` no encuentra archivos (TS18003 se ignora); `'invalid'` si tiene errores
+ * distintos de ese; `'ready'` en otro caso.
+ *
+ * Por qué: sin esta lectura, tsc falla con TS18003 aunque no haya nada que revisar.
+ */
 function configState(configPath: string): ConfigState {
   const host: ts.ParseConfigFileHost = {
     ...ts.sys,
@@ -31,6 +43,14 @@ function configState(configPath: string): ConfigState {
   return parsed.fileNames.length === 0 ? 'empty' : 'ready';
 }
 
+/**
+ * Compila una configuración con `tsc --noEmit`, salvo que no tenga archivos todavía.
+ *
+ * @param configPath - Ruta del tsconfig.
+ * @returns `true` si pasa o si se omite con aviso; `false` si `tsc` falla.
+ *
+ * Efectos: escribe un aviso en stdout si omite la configuración. `tsc` hereda stdout y stderr.
+ */
 function typecheck(configPath: string): boolean {
   if (configState(configPath) === 'empty') {
     process.stdout.write(`AVISO: typecheck sin archivos todavía en ${configPath} (se activa con el primer .ts)\n`);
@@ -41,6 +61,12 @@ function typecheck(configPath: string): boolean {
   return result.status === 0;
 }
 
+/**
+ * Punto de entrada: compila cada configuración recibida y fija el código de salida.
+ *
+ * Uso: `node scripts/typecheck.ts <tsconfig>...`. Sin argumentos sale con 1 y un mensaje de uso. Código de
+ * salida: 0 si todas pasan; 1 si alguna falla.
+ */
 function main(): void {
   const configs = process.argv.slice(2);
   if (configs.length === 0) {

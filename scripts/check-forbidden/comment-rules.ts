@@ -4,9 +4,13 @@
 // sigue al comentario no puede aportar una justificación falsa.
 import type { RuleId } from './rules.ts';
 
+/**
+ * Un comentario de TS o JS ya separado de sus delimitadores.
+ */
 export interface CommentText {
-  // Texto entre los delimitadores («//», «/*» y «*/»), como el `value` de un comentario de ESLint.
+  /** Texto sin los delimitadores de cada forma (línea y bloque), como el `value` de un comentario de ESLint. */
   readonly value: string;
+  /** `true` si el comentario es de bloque. ESLint solo lee la configuración inline en ese caso. */
   readonly block: boolean;
 }
 
@@ -22,6 +26,15 @@ interface Directive {
   readonly justified: boolean;
 }
 
+/**
+ * Separa la etiqueta de una directiva de ESLint de su justificación.
+ *
+ * @param value - Texto del comentario, sin delimitadores.
+ * @returns La etiqueta y si trae justificación. `undefined` si el comentario no empieza con una directiva.
+ *
+ * Por qué: ESLint toma la justificación solo después de « -- » dentro del mismo comentario. Así el código
+ * que sigue al comentario no puede justificarla.
+ */
 function parseDirective(value: string): Directive | undefined {
   const separator = JUSTIFICATION.exec(value);
   const directive = (separator === null ? value : value.slice(0, separator.index)).trim();
@@ -30,6 +43,15 @@ function parseDirective(value: string): Directive | undefined {
   return label === undefined ? undefined : { label, justified: justification !== '' };
 }
 
+/**
+ * Evalúa la directiva de ESLint de un comentario: desactivación sin justificación o configuración inline.
+ *
+ * @param comment - Comentario a revisar.
+ * @returns La regla rota, o `undefined` si el comentario no es una directiva o está justificado.
+ *
+ * Por qué: desactivar una regla sin motivo escrito deja la excepción sin registro; la configuración inline
+ * solo vale en el archivo de configuración, donde la ve todo el equipo.
+ */
 function directiveRule(comment: CommentText): RuleId | undefined {
   const directive = parseDirective(comment.value);
   if (directive === undefined) {
@@ -41,7 +63,16 @@ function directiveRule(comment: CommentText): RuleId | undefined {
   return comment.block && INLINE_CONFIG.has(directive.label) ? 'inline-lint-config' : undefined;
 }
 
-// Reglas que rompe un comentario. Complejidad: O(c), c = largo del comentario.
+/**
+ * Lista las reglas de check:forbidden que rompe el texto de un comentario.
+ *
+ * @param comment - Comentario con su texto y si es de bloque.
+ * @returns Las reglas rotas, sin repetir. Vacío si el comentario está limpio.
+ *
+ * Por qué: la directiva del compilador se busca en cualquier parte del comentario, porque basta con que
+ * aparezca para apagar la revisión. La de ESLint solo cuenta al principio, como la lee ESLint.
+ * Complejidad: O(c), c = largo del comentario.
+ */
 export function commentRules(comment: CommentText): RuleId[] {
   const rules: RuleId[] = [];
   if (COMPILER_DIRECTIVE.test(comment.value)) {

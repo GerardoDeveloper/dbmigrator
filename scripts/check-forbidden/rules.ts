@@ -2,6 +2,9 @@
 // que los revisores (texto, comentarios, código, rutas y enlaces) solo digan qué regla se rompió y en qué línea.
 import type { Report } from './types.ts';
 
+/**
+ * Identificador de cada regla de check:forbidden. Cada uno tiene su mensaje en `RULE_MESSAGES`.
+ */
 export type RuleId =
   | 'pending-marker'
   | 'focused-or-skipped-test'
@@ -29,11 +32,25 @@ const RULE_MESSAGES: Readonly<Record<RuleId, string>> = {
     'enlace simbólico roto o que sale del repositorio: check:forbidden no puede revisar lo que apunta',
 };
 
-// Informa una regla rota en una línea del archivo; `detail` agrega lo encontrado (por ejemplo, el nombre del motor).
+/**
+ * Informa una regla rota en una línea del archivo.
+ *
+ * @param rule - Regla rota.
+ * @param line - Línea donde se rompió, desde 1.
+ * @param detail - Lo encontrado, por ejemplo el nombre del motor. Se agrega al mensaje.
+ */
 export type Hit = (rule: RuleId, line: number, detail?: string) => void;
 
-// Informe de un archivo: una violación por regla y línea, aunque la línea la rompa varias veces.
-// Complejidad: O(1) por llamada; memoria O(v), v = violaciones distintas del archivo.
+/**
+ * Crea el informador de un archivo: una violación por regla y línea.
+ *
+ * @param file - Ruta del archivo, relativa a la raíz.
+ * @param report - Destino de las violaciones.
+ * @returns El `Hit` del archivo. Descarta los repetidos de la misma regla en la misma línea.
+ *
+ * Por qué: una línea puede romper la misma regla varias veces (dos nombres de motor); el informe la cuenta una vez.
+ * Complejidad: O(1) por llamada; memoria O(v), v = violaciones distintas del archivo.
+ */
 export function fileReporter(file: string, report: Report): Hit {
   const seen = new Set<string>();
   return (rule, line, detail) => {

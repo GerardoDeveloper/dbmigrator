@@ -4,7 +4,7 @@ Aplicación de escritorio para migrar bases de datos entre motores, con trazabil
 
 ## Estado
 
-Etapa 1 habilitada en Linux x64 (ver [`documentation/ROADMAP.md`](documentation/ROADMAP.md)). Todavía no hay código de producto ni app para abrir: hoy existen el entorno Docker y los controles de `make verify`. Las brechas abiertas por plataforma están en [`documentation/ANALISIS-DE-BRECHAS.md`](documentation/ANALISIS-DE-BRECHAS.md).
+Etapa 1 en curso en Linux x64 (ver [`documentation/ROADMAP.md`](documentation/ROADMAP.md)). La preparación (Fase 1 de la 001) está hecha: entorno Docker, controles de `make verify`, `npm run verify` y el proyecto de pruebas unitarias. Todavía no hay app para abrir. Las brechas abiertas por plataforma están en [`documentation/ANALISIS-DE-BRECHAS.md`](documentation/ANALISIS-DE-BRECHAS.md).
 
 ## Requisitos
 
@@ -32,20 +32,23 @@ make db-up    # levanta PostgreSQL, MySQL, MariaDB y SQL Server 2022 de prueba (
 |---|---|
 | `documentation/` | Specs, ADR, registros de trabajo y la documentación del proyecto. |
 | `docker/` | Imagen `dev` y servicios de prueba (`compose.yaml`). |
-| `scripts/` | `scripts/dev/` (entorno y controles) y `scripts/ci/` (scripts de CI). |
+| `scripts/` | Controles de calidad en TypeScript, `scripts/dev/` (entorno y controles) y `scripts/ci/` (scripts de CI). Ver [`scripts/README.md`](scripts/README.md). |
+| `package.json`, `tsconfig*.json`, `vitest.config.ts`, `eslint.config.js` | Dependencias, scripts de npm y configuración de TypeScript, Vitest y ESLint. |
 | `infra/` | Terraform de AWS (`infra/aws/`). |
 | `spikes/` | Exploraciones de la Etapa 0. No son producto. |
 | `.github/` | Workflows de CI. |
 | `.specify/` | Spec-kit: constitución, plantillas y comandos. |
 | `.claude/` | Agentes y comandos para Claude Code. |
-| `src/frontend/`, `src/backend/` | Código de la app. Todavía no existe: lo crea la Etapa 1 (001 T001 y 012 T001). |
-| `tests/` | Pruebas del producto. Todavía no existe: lo crea 001 T001. |
+| `src/frontend/`, `src/backend/` | Código de la app. Hoy es solo el esqueleto de carpetas (`.gitkeep`); lo llenan las tareas de la 001 y la 012. |
+| `tests/` | Pruebas. Hoy `tests/unit/tooling/` prueba los controles de `scripts/`; el resto llega con cada feature. |
 
 ## Pruebas
 
-- `make verify` corre actionlint, terraform (fmt y validate), shellcheck, gitleaks (si la imagen lo trae), el control de lecciones de `CLAUDE.md`, el de Spec-kit y el de archivos congelados. Todo está en `scripts/dev/verify.sh`.
-- `npm run verify` (lint, tipos, capas con dependency-cruiser, knip, `check:forbidden`, unitarias e inventario de pruebas) todavía no existe: llega con 001 T008. `make verify` lo corre en cuanto exista `package.json`.
-- `make test-unit` todavía no tiene código para probar (pendiente: 001 T006 y T008).
+- `make verify` corre actionlint, terraform (fmt y validate), shellcheck, gitleaks (si la imagen lo trae), el control de lecciones de `CLAUDE.md`, el de Spec-kit y el de archivos congelados. Todo está en `scripts/dev/verify.sh`. Si hay `package.json`, también corre `npm run verify`.
+- `npm run verify` encadena lint, tipos, capas con dependency-cruiser, knip, `check:forbidden`, unitarias, nativas e inventario de pruebas.
+- `make test-unit` corre las pruebas unitarias (`npm run test`, con `npm ci` previo). Hoy son las de los controles de `scripts/`.
+- `make test-integration`, `make test-mutation` y `make bench` siguen pendientes de sus tareas. Los indica `make help`.
+- Los controles de `scripts/` (`check:forbidden`, `test:inventory`, `typecheck`, `mutation-score`) y cómo sumar excepciones o motores: [`scripts/README.md`](scripts/README.md).
 - `check:docs` todavía no existe (pendiente: 015 T008).
 
 ## Documentación

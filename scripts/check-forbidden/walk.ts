@@ -12,19 +12,41 @@ import type { Report } from './types.ts';
 // documentation/, .specify/, spikes/ e infra/ no son código del producto.
 const SCANNED_DIRS: ReadonlySet<string> = new Set(['src', 'tests', 'scripts']);
 
+/** Estado del recorrido: raíz, destino de las violaciones y carpetas de la rama actual. */
 interface WalkContext {
+  /** Raíz del repositorio, tal como la pasó el CLI. */
   readonly root: string;
+  /** Raíz con los enlaces resueltos; se compara contra ella para saber si algo sale del repositorio. */
   readonly realRoot: string;
   readonly report: Report;
-  // Carpetas reales de la rama que se está recorriendo: un enlace a una de ellas cerraría un ciclo.
+  /**
+   * Carpetas reales de la rama que se está recorriendo. Un enlace a una de ellas cerraría un ciclo, así
+   * que no se vuelve a entrar.
+   */
   readonly branch: Set<string>;
 }
 
+/** Lo que es una entrada: archivo, carpeta o nada revisable (enlace roto, otro tipo). */
 type Target = 'file' | 'dir' | undefined;
 
+/**
+ * Indica si una ruta real queda dentro de la raíz del repositorio.
+ *
+ * @param context - Estado del recorrido, con la raíz real.
+ * @param real - Ruta ya resuelta (sin enlaces).
+ * @returns `true` si `real` es la raíz o está debajo de ella.
+ */
 const insideRoot = (context: WalkContext, real: string): boolean =>
   real === context.realRoot || real.startsWith(context.realRoot + sep);
 
+/**
+ * Lista las entradas de un directorio, ordenadas por nombre para que el informe sea estable.
+ *
+ * @param dir - Ruta del directorio.
+ * @returns Las entradas con su tipo. Vacío si el directorio no se puede leer.
+ *
+ * Por qué: una raíz que no existe (por ejemplo, `tests/` antes de crearla) no es un error del repositorio.
+ */
 function sortedEntries(dir: string): Dirent[] {
   try {
     return readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
@@ -34,7 +56,17 @@ function sortedEntries(dir: string): Dirent[] {
   }
 }
 
-// Tipo de lo que apunta el enlace; informa la violación si está roto o sale del repositorio.
+/**
+ * Resuelve un enlace simbólico y dice qué apunta. Informa si está roto o sale del repositorio.
+ *
+ * @param context - Estado del recorrido.
+ * @param link - Ruta del enlace.
+ * @returns `'dir'` o `'file'` según lo que apunte; `undefined` si está roto, sale del repositorio o no es ni
+ * archivo ni carpeta.
+ *
+ * Efectos: informa `symlink-outside-repo` con `context.report`.
+ * Por qué: lo que apunta fuera del repositorio entra al build sin que el control lo revise.
+ */
 function linkTarget(context: WalkContext, link: string): Target {
   let real: string;
   try {
@@ -53,6 +85,14 @@ function linkTarget(context: WalkContext, link: string): Target {
   return stats.isFile() ? 'file' : undefined;
 }
 
+/**
+ * Clasifica una entrada del directorio, siguiendo los enlaces simbólicos.
+ *
+ * @param context - Estado del recorrido.
+ * @param entry - Entrada leída con su tipo.
+ * @param full - Ruta completa de la entrada.
+ * @returns `'file'`, `'dir'` o `undefined` si no es revisable.
+ */
 function entryTarget(context: WalkContext, entry: Dirent, full: string): Target {
   if (entry.isSymbolicLink()) {
     return linkTarget(context, full);
@@ -63,6 +103,16 @@ function entryTarget(context: WalkContext, entry: Dirent, full: string): Target 
   return entry.isFile() ? 'file' : undefined;
 }
 
+/**
+ * Recorre una carpeta en profundidad y emite sus archivos revisables.
+ *
+ * @param context - Estado del recorrido. Su `branch` se completa mientras dura la visita.
+ * @param dir - Carpeta a recorrer.
+ * @returns Un generador con las rutas de los archivos, en orden estable.
+ *
+ * Efectos: lee el sistema de archivos. Una carpeta ya presente en la rama actual se omite (ciclo por enlace).
+ * Las carpetas de `SKIPPED_DIRS` no se entran.
+ */
 function* walkDir(context: WalkContext, dir: string): Generator<string> {
   const real = realpathSync(dir);
   if (context.branch.has(real)) {
@@ -81,6 +131,16 @@ function* walkDir(context: WalkContext, dir: string): Generator<string> {
   context.branch.delete(real);
 }
 
+/**
+ * Emite los archivos de una entrada de la raíz, solo si es un archivo o una carpeta de `SCANNED_DIRS`.
+ *
+ * @param context - Estado del recorrido.
+ * @param entry - Entrada de la raíz.
+ * @returns Un generador con las rutas revisables de esa entrada. Vacío para el resto de la raíz.
+ *
+ * Por qué: los archivos sueltos de la raíz (configuraciones) se revisan; las demás carpetas no son código del
+ * producto y se dejan fuera.
+ */
 function* rootEntry(context: WalkContext, entry: Dirent): Generator<string> {
   const full = join(context.root, entry.name);
   if (SKIPPED_DIRS.has(entry.name) || (entry.isDirectory() && !SCANNED_DIRS.has(entry.name))) {
@@ -94,8 +154,16 @@ function* rootEntry(context: WalkContext, entry: Dirent): Generator<string> {
   }
 }
 
-// Archivos revisables, en orden estable. Complejidad: O(f), f = entradas de las carpetas recorridas (cada una con un
-// realpath si es carpeta o enlace); memoria O(p), p = profundidad del árbol.
+/**
+ * Emite, en orden estable, las rutas de los archivos que revisa check:forbidden.
+ *
+ * @param root - Raíz absoluta del repositorio.
+ * @param report - Destino de las violaciones de enlaces (roto o fuera del repositorio).
+ * @returns Un generador de rutas absolutas. Es perezoso: no recorre más de lo que se consume.
+ *
+ * Efectos: lee el árbol y resuelve enlaces. Complejidad: O(f), f = entradas de las carpetas recorridas (cada
+ * una con un realpath si es carpeta o enlace); memoria O(p), p = profundidad del árbol.
+ */
 export function* repositoryFiles(root: string, report: Report): Generator<string> {
   const context: WalkContext = { root, realRoot: realpathSync(root), report, branch: new Set() };
   for (const entry of sortedEntries(root)) {
