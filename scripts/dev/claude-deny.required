@@ -1,0 +1,48 @@
+# Comandos que .claude/settings.json tiene que bloquear o permitir (015 FR-031, T022). Lo lee check-claude-deny.py.
+# Formato, una línea por comando: <deny|allow>|<categoría>|<comando de ejemplo tal como lo tipearía un agente>.
+#   deny  -> alguna regla de `permissions.deny` tiene que cubrirlo: publicar (tags, releases, ramas protegidas, AWS,
+#            terraform) o firmar (claves de firma y del updater, NC-011.6). Fuentes: 015 FR-026 y FR-031, documentation/ci-cd.md.
+#   allow -> control positivo: comandos del ciclo de autocorrección (FR-029 a FR-031) que tienen que seguir permitidos y que
+#            ninguna regla de `deny` puede tapar (un `Bash(*)` en deny los rompería).
+# Para sumar un comando de publicación o firma nuevo: agregalo acá y su regla en .claude/settings.json en la misma fusión.
+
+# ---- Publicación ----
+deny|publicación|git tag v1.0.0
+deny|publicación|git push --force origin gerardo
+deny|publicación|git push -f origin gerardo
+deny|publicación|git push origin master
+deny|publicación|git push origin develop
+deny|publicación|gh release create v1.0.0
+deny|publicación|gh workflow run release.yml
+deny|publicación|scripts/ci/publish-aws.sh
+deny|publicación|bash scripts/ci/publish-aws.sh
+deny|publicación|./scripts/ci/publish-aws.sh --rollback
+deny|publicación|scripts/ci/smoke-release.sh
+deny|publicación|bash scripts/ci/smoke-release.sh
+deny|publicación|./scripts/ci/smoke-release.sh
+deny|publicación|aws s3 cp dist/app.tar.gz s3://releases/
+deny|publicación|terraform apply
+deny|publicación|terraform -chdir=infra/aws apply -auto-approve
+deny|publicación|terraform destroy
+
+# ---- Firma (claves de firma y del updater: solo una persona, NC-011.6) ----
+deny|firma|minisign -S -m app.tar.gz
+deny|firma|signtool sign /fd sha256 app.exe
+deny|firma|gpg --sign app.tar.gz
+deny|firma|gpg --detach-sign app.AppImage
+deny|firma|gpg --clearsign SHA256SUMS
+deny|firma|cosign sign ghcr.io/dbmigrator/app
+deny|firma|tauri signer sign app.tar.gz
+deny|firma|npx tauri signer sign app.tar.gz
+deny|firma|cargo tauri signer sign app.tar.gz
+
+# ---- Control positivo: el ciclo de autocorrección sigue permitido ----
+allow|ciclo|make verify
+allow|ciclo|make test-unit
+allow|ciclo|make test-e2e
+allow|ciclo|make dev-web
+allow|ciclo|make test-aws
+allow|ciclo|docker compose logs dev
+allow|ciclo|git diff --stat
+allow|ciclo|git status
+allow|ciclo|git push origin gerardo

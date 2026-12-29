@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+"""Control de permisos de Claude Code (015 FR-031, T022): `.claude/settings.json` bloquea publicar y firmar.
+
+Uso: check-claude-deny.py <settings.json> <lista de comandos>   (la lista: scripts/dev/claude-deny.required)
+
+Comprueba, para cada línea de la lista:
+  - `deny`: alguna regla `Bash(...)` de `permissions.deny` cubre el comando.
+  - `allow` (control positivo): alguna regla de `permissions.allow` lo cubre y ninguna de `deny` lo tapa.
+Las reglas se interpretan como Claude Code: `Bash(x:*)` y `Bash(x *)` al final cubren `x` seguido de argumentos (con
+`:*`, también `x` solo); `*` en otro lugar cubre cualquier texto; sin comodín, solo el comando exacto. La interpretación
+es estricta a propósito: si acá una regla cubre un comando, en Claude Code también.
+
+Salida: 0 si todo se cumple; 1 con una línea por comando que falla (o si el archivo falta o no es JSON válido).
+Complejidad: O(c·r) tiempo y O(r) memoria; c = comandos de la lista, r = reglas del archivo (los dos son decenas).
+"""
+import json
+import re
+import sys
+
+BASH_RULE = re.compile(r"^Bash\((.*)\)$", re.DOTALL)
+
+
+def rule_regex(body):
+    """Traduce el cuerpo de una regla `Bash(...)` a una expresión regular anclada. Retorno: re.Pattern."""
+    tail = ""
+    if body.endswith(":*"):
+        body, tail = body[:-2], r"(?:\s.*)?"
+    elif body.endswith(" *"):
+        body, tail = body[:-2], r"\s.*"
+    parts = [re.escape(p) for p in body.split("*")]
+    return re.compile("^" + ".*".join(parts) + tail + "$", re.DOTALL)
+
+
+def compile_rules(rules):
+    """Compila las reglas `Bash(...)` de una lista de permisos; ignora las de otras herramientas (Read, Task…)."""
+    out = []
+    for rule in rules if isinstance(rules, list) else []:
+        m = BASH_RULE.match(rule) if isinstance(rule, str) else None
+        if m:
+            out.append((rule, rule_regex(m.group(1))))
+        elif rule == "Bash":
+            out.append((rule, re.compile(r"^.*$", re.DOTALL)))
+    return out
+
+
+def first_match(rules, command):
+    """Devuelve la primera regla que cubre el comando, o None."""
+    return next((rule for rule, rx in rules if rx.match(command)), None)
+
+
+def read_required(path):
+    """Itera (tipo, categoría, comando) de la lista, saltando comentarios y líneas vacías. Errores: ValueError si una línea no tiene el formato."""
+    with open(path, encoding="utf-8") as fh:
+        for n, raw in enumerate(fh, 1):
+            line = raw.strip()
+            if not line or line.startswith("#"):
+                continue
+            parts = line.split("|", 2)
+            if len(parts) != 3 or parts[0] not in ("deny", "allow") or not parts[2].strip():
+                raise ValueError(f"{path}:{n}: formato inválido (se espera deny|allow|<categoría>|<comando>)")
+            yield parts[0], parts[1], parts[2].strip()
+
+
+def check(settings_path, required_path):
+    """Devuelve la lista de problemas encontrados (vacía si todo se cumple)."""
+    try:
+        with open(settings_path, encoding="utf-8") as fh:
+            perms = json.load(fh).get("permissions", {})
+    except (OSError, ValueError, AttributeError) as exc:
+        return [f"no se pudo leer {settings_path}: {exc}"]
+    deny = compile_rules(perms.get("deny"))
+    allow = compile_rules(perms.get("allow"))
+    problems = []
+    for kind, category, command in read_required(required_path):
+        denied_by = first_match(deny, command)
+        if kind == "deny" and denied_by is None:
+            problems.append(f"{category}: «{command}» no está bloqueado por ninguna regla de permissions.deny")
+        elif kind == "allow" and denied_by is not None:
+            problems.append(f"control positivo: «{command}» (ciclo) queda bloqueado por {denied_by}")
+        elif kind == "allow" and first_match(allow, command) is None:
+            problems.append(f"control positivo: «{command}» (ciclo) no está en permissions.allow")
+    return problems
+
+
+def main(argv):
+    """Punto de entrada: imprime los problemas y devuelve el código de salida."""
+    if len(argv) != 3:
+        print("Uso: check-claude-deny.py <settings.json> <lista de comandos>", file=sys.stderr)
+        return 2
+    try:
+        problems = check(argv[1], argv[2])
+    except (OSError, ValueError) as exc:
+        problems = [str(exc)]
+    for p in problems:
+        print(f"check-claude-deny: {p}", file=sys.stderr)
+    if problems:
+        return 1
+    print(f"check-claude-deny: {argv[1]} bloquea publicación y firma y permite el ciclo de autocorrección")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
