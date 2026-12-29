@@ -15,9 +15,12 @@ const TS_EXT = '{ts,mts,cts}';
 const TS_FILES = [`**/*.${TS_EXT}`];
 const JS_FILES = ['**/*.js', '**/*.mjs', '**/*.cjs'];
 const TEST_FILES = [`tests/**/*.${TS_EXT}`, 'src/**/*.spec.ts'];
-// Llamadas que cuentan como aserción en una prueba: las de Vitest (expect y sus variantes, assert, las de tipos), la de
-// fast-check y el bench del contexto de Vitest 5, que mide y no compara.
-const ASSERT_FUNCTIONS = ['expect', 'assert', 'expectTypeOf', 'assertType', 'fc.assert', 'bench'];
+// Llamadas que cuentan como aserción para vitest/expect-expect: expect (con sus variantes) y las de tipos. Solo van las
+// que también reconoce sonarjs/assertions-in-tests; las demás serían letra muerta, porque la prueba fallaría igual por
+// esa regla. sonarjs no reconoce fc.assert de fast-check, el bench de Vitest 5 ni el assert de Vitest (chai), así que la
+// convención (scripts/README.md) es envolverlos, `expect(() => fc.assert(p)).not.toThrow()`, y que el benchmark compare
+// su resultado con expect.
+const ASSERT_FUNCTIONS = ['expect', 'expectTypeOf', 'assertType'];
 
 // Paquetes de drivers de motores: solo en src/backend/plugins (Art. II). SQLite (better-sqlite3 y el node:sqlite de
 // Node 24) además en infrastructure (App DB y TraceStore, §14 y feature 002).
@@ -158,10 +161,11 @@ export default defineConfig([
     plugins: { vitest },
     rules: {
       ...vitest.configs.recommended.rules,
-      // Toda prueba necesita al menos una aserción, y esta regla lo exige en `make verify` (lint). No se usa el
-      // `expect.requireAssertions` de Vitest porque cuenta solo `expect`: rompe las pruebas de tipos (expectTypeOf), las
-      // propiedades de fast-check (fc.assert lanza ante un contraejemplo) y los benchmarks de Vitest 5 (bench del
-      // contexto), que son pruebas legítimas sin `expect`.
+      // Toda prueba necesita al menos una aserción: lo exigen en `make verify` (lint) esta regla y
+      // sonarjs/assertions-in-tests, que viene activa con sonarjs.configs.recommended. No se usa el
+      // `expect.requireAssertions` de Vitest porque cuenta solo `expect` en tiempo de ejecución y rompe las pruebas de
+      // tipos (expectTypeOf), que son legítimas sin `expect`. fast-check y bench se envuelven en expect (ver
+      // ASSERT_FUNCTIONS).
       'vitest/expect-expect': ['error', { assertFunctionNames: ASSERT_FUNCTIONS }],
       'vitest/no-focused-tests': 'error',
       'vitest/no-disabled-tests': 'error',
