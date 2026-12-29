@@ -25,9 +25,8 @@ Corren con Node 24.21.0 directamente, sin paso de compilación: `node scripts/<a
 | `vitest-reporters/skipped-tests.ts` | Reporter de Vitest. Una prueba salteada o pendiente por su propio código hace fallar la corrida (código 1) y se lista en stderr. Lo carga `vitest.config.ts`. | Cada corrida de Vitest |
 | `tooling/files.ts` | Recorrido de archivos, rutas con `/` y extensiones, compartidos por los controles. No es un comando. | — |
 | `eslint/throws-type-processor.ts` | Procesador de `check:docs`. Descarta solo los avisos de `tsdoc/syntax` sobre las llaves de `@throws {Tipo}`; el resto de la sintaxis TSDoc se sigue revisando. No es un comando. | — |
-| `eslint/restricted-syntax.ts` | Selectores de `no-restricted-syntax` que arma `eslint.config.js`: identificadores fuera de ASCII, copias acumulativas (spread, `concat`, `Object.assign`, `new Set` o `new Map` de un spread) en bucles y callbacks, y `shift()`, `unshift()` o `splice(0, n)` en bucles. Ver «Reglas de sintaxis». No es un comando. | — |
+| `eslint/restricted-syntax.ts` | Selectores de `no-restricted-syntax` que arma `eslint.config.js`: identificadores fuera de ASCII, copias acumulativas (spread, `concat`, `Object.assign`, `new Set` o `new Map` de un spread, `toSorted` y similares) en bucles, callbacks y métodos por trozo de un stream, y `shift()`, `unshift()` o `splice(0, n)` en bucles. Ver «Reglas de sintaxis». No es un comando. | — |
 | `eslint/async-throws.ts` | Decora la regla `jsdoc/require-throws` de `eslint-plugin-jsdoc` para que también mire las funciones async: una que lanza sin `@throws` falla `check:docs`. No es un comando. | — |
-| `tsdoc.json` (raíz) | Configuración de `eslint-plugin-tsdoc`. Define la etiqueta `@yields`, que TSDoc no trae, para los generadores. No es un comando. | — |
 
 `npm run verify` encadena lint, typecheck, `depcruise`, `knip`, `check:forbidden`, las pruebas unitarias, las nativas y `test:inventory`. `depcruise` usa `.dependency-cruiser.cjs` y el lint usa `eslint.config.js`. `check:docs` no está en esa cadena: `make verify` lo corre aparte (ver «Control de documentación»).
 
@@ -43,7 +42,9 @@ Corren con Node 24.21.0 directamente, sin paso de compilación: `node scripts/<a
 
 **Herencia.** Una etiqueta suelta como `@override` no reemplaza la documentación: el método sobrescrito sigue sin contrato. La herencia se escribe con `{@inheritDoc Clase.método}`, que copia el contrato entero, así que ese bloque no repite parámetros, retorno ni errores. Las reglas están en `eslint.docs.config.js`.
 
-**Generadores.** Un generador documenta lo que produce con `@yields`, con descripción. `tsdoc.json` define esa etiqueta para `tsdoc/syntax`.
+**Generadores.** Un generador documenta lo que produce con `@yields`, con descripción. `tsdoc.json`, en la raíz, define esa etiqueta para `tsdoc/syntax`, porque TSDoc no la trae.
+
+**Parámetros de tipo.** Se documentan con `@typeParam`. `@template` es de JSDoc y `tsdoc/syntax` lo rechaza.
 
 ## Shell y Python
 
@@ -113,11 +114,11 @@ Un paquete npm corre sus scripts de instalación solo si está en `dev/npm-insta
 Las arma `scripts/eslint/restricted-syntax.ts` y las aplica `eslint.config.js` a todo el repositorio.
 
 - **Identificadores en ASCII** (FR-005): el código va en inglés. ESLint rechaza un identificador con caracteres fuera de ASCII. Los comentarios y los textos quedan libres.
-- **Código repetido**: bucles (`for`, `while`, `do`), callbacks de `forEach`, `map`, `flatMap`, `reduce` y `reduceRight`, y manejadores de `on`, `addListener`, `addEventListener` y `subscribe`. Un stream emite un evento por fila, así que el manejador es un bucle aunque no lo parezca.
-- **Copia acumulativa** (FR-045): dentro de ese código, `x = [...x, y]`, `x = x.concat(y)`, `new Set([...x])`, `new Map([...x])` o `Object.assign({}, x)` copian todo lo acumulado en cada vuelta y quedan O(n²). Usá `push`, `Map.set` o una mutación local.
+- **Código repetido**: bucles (`for`, `while`, `do`), callbacks de `forEach`, `map`, `flatMap`, `reduce` y `reduceRight`, manejadores de `on`, `addListener`, `addEventListener` y `subscribe`, y los métodos por trozo de un stream (`transform`, `write`, `writev` y `read`, con o sin `_`). Un stream emite un evento por fila, así que el manejador es un bucle aunque no lo parezca. Los métodos por trozo cuentan solo en las opciones de `new Transform({…})` (y de `Writable`, `Readable`, `Duplex`, `PassThrough`, `TransformStream` y `WritableStream`) o en una clase que extiende uno de ellos. `flush` y `final` corren una vez por stream y no cuentan.
+- **Copia acumulativa** (FR-045): dentro de ese código, `x = [...x, y]`, `x = x.concat(y)`, `new Set([...x])`, `new Map(m).set(k, v)`, `new Set(s).add(v)`, `x.toSpliced(…)`, `x.toSorted(…)`, `x.toReversed()`, `x.with(i, v)` o `Object.assign({}, x)` copian todo lo acumulado en cada vuelta y quedan O(n²). Usá `push`, `Map.set` o una mutación local. Un objeto literal con spread cuenta solo si puede crecer: tiene una clave computada o más de un spread. `{ ...s, campo: v }` no se marca, porque es el idioma normal de Angular para actualizar una señal.
 - **Qué cuenta como reemplazo**: la copia tiene que ser el valor que reemplaza al acumulado. Cuentan el lado derecho de un `=`, el argumento de un `set` de una señal o de un `set` de un solo argumento, y lo que devuelve el callback de `reduce` o el de `update` de una señal. Se mira a través de `as`, `satisfies`, `!`, ternarios y `??`/`||`, hasta dos de ellos. La regla no mira si la copia incluye a `x`: `x = [...y]` en un bucle también se marca.
 - **`shift()`, `unshift()` y `splice(0, n)` en código repetido** mueven todo el arreglo en cada vuelta. Usá un índice o una cola circular. Un `shift(n)` propio no se marca, y `splice(0)` solo, que vacía el arreglo, tampoco. Sin tipos no se distingue una cola propia: si tu cola tiene un `shift()` sin argumentos, nombrá su método `dequeue` o `next`.
-- **Límites**: con `+=`, o en una función que el bucle llama, no se marca. El detalle está en el TSDoc de `RESTRICTED_SYNTAX` en `restricted-syntax.ts`.
+- **Límites**: con `+=`, o en una función que el bucle llama, no se marca. Solo cuenta el `return` propio del callback. Punto ciego: un `reduce` dentro de una función común, a su vez dentro de otro `reduce`, no se ve por sus `return` (sí por su flecha concisa). El detalle está en el TSDoc de `RESTRICTED_SYNTAX` en `restricted-syntax.ts`.
 
 ## Módulos genéricos de `lib` (FR-042)
 
@@ -127,6 +128,8 @@ Cada subcarpeta directa de `src/backend/lib/` es un módulo. Para pasar `check:f
 - Tiene una prueba propia en `tests/<proyecto>/lib/<módulo>/`, con al menos un caso que corra un proyecto de Vitest en modo `run`. Un `.test.ts` junto al código, dentro de `src/`, Vitest no lo corre y no cuenta. La prueba tiene que importar algo del módulo. Un caso con el cuerpo pasado por nombre (`it('x', fn)`) también cuenta.
 - No hay archivos sueltos en `src/backend/lib/`.
 - Ninguna carpeta lib nombra un motor: `src/backend/lib/`, `src/backend/drivers/go/internal/lib/`, `src/backend/drivers/jvm/lib/` y `src/backend/shell/crates/`.
+
+Si `src/backend/lib/` o `tests/` existe y no se puede leer (un permiso, o un archivo en lugar de la carpeta), `check:forbidden` falla. Solo se tolera que no exista: cualquier otro error sube, porque ocultarlo daría el control por cumplido sin haberlo revisado.
 
 El control de carpetas por módulo, hoy, solo mira `src/backend/lib/` (TypeScript). Las carpetas lib de Go, Java y Rust lo traen con su primer manifiesto. El control de nombres de motor ya cubre las cuatro.
 

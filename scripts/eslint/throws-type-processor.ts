@@ -13,7 +13,13 @@ const LINE_BREAKS: ReadonlySet<string> = new Set(['\n', '\r', '\u2028', '\u2029'
 const TYPE_MESSAGES: ReadonlySet<string> = new Set(['tsdoc-malformed-inline-tag', 'tsdoc-escape-right-brace']);
 const TSDOC_RULE = 'tsdoc/syntax';
 
-/** Posición de la búsqueda: línea actual (base 1), dónde empieza y hasta dónde ya se contaron los cortes. */
+/**
+ * Posición de la búsqueda de `throwsTypeBraces`. `line` es la línea actual (base 1), `lineStart` el índice UTF-16 de su
+ * primer carácter y `scanned` el índice hasta el que ya se contaron sus cortes.
+ *
+ * Por qué: las coincidencias salen en orden de texto, así que basta con avanzar. No hace falta partir el archivo en
+ * líneas para convertir cada posición.
+ */
 interface Cursor {
   line: number;
   lineStart: number;
@@ -49,10 +55,12 @@ function throwsTypeBraces(text: string): ReadonlySet<string> {
  * Avanza el cursor hasta una posición, contando los cortes de línea que hay en el medio.
  *
  * @param text - Texto completo del archivo.
- * @param offset - Posición (índice UTF-16) hasta la que se cuentan cortes. No puede ser menor que la de la llamada
- * anterior con el mismo cursor ni caer entre un CR y su LF.
+ * @param offset - Posición (índice UTF-16) hasta la que se cuentan cortes. No puede ser menor que `cursor.scanned`: el
+ * cursor no retrocede.
  * @param cursor - Cursor de la búsqueda. Se modifica en el lugar.
  *
+ * Por qué: un CR seguido de LF cuenta como un corte solo en el LF, y esa mirada hacia adelante no depende del punto
+ * donde se corta la búsqueda. Por eso no hace falta una llamada alineada con los cortes.
  * Efectos: modifica `cursor`. Cada carácter se lee una sola vez en toda la búsqueda.
  * Complejidad: O(offset − cursor.scanned) por llamada; O(t) sumado sobre la búsqueda.
  */

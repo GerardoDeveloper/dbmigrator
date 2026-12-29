@@ -42,11 +42,14 @@ const UPDATE_CALLBACK = `CallExpression[callee.property.name='update'] > :functi
  * selectores, la copia que se devuelve no se marcaría. Un `return` de una función anidada (el `map` de cada ítem)
  * devuelve otra cosa, así que no cuenta.
  *
+ * Límite: un `reduce` dentro de una función común, a su vez dentro de otro `reduce`, no se ve por sus `return`; sí por
+ * su flecha concisa.
+ *
  * @param callback - Selector del callback que se revisa, por ejemplo el de `reduce` dentro de código repetido.
- * @param kind - Selector de cualquier callback de la misma clase, sin el contexto que pide `callback`.
- * @returns Dos selectores: uno para el cuerpo de una flecha concisa y otro para el argumento de cada `return` que no
- * tiene, entre un callback de la clase y él, otra función que no sea de la clase. Límite: un `reduce` dentro de una
- * función común dentro de otro `reduce` no se ve por sus `return`, sí por su flecha concisa.
+ * @param kind - Selector de la clase de callback (`reduce` o `update`) a la que pertenece `callback`, sin el código
+ * repetido que lo rodea.
+ * @returns Dos selectores: el cuerpo de una flecha concisa, y el argumento de cada `return` que no queda dentro de una
+ * función común anidada en un callback de la clase.
  */
 const returnedBy = (callback: string, kind: string): string[] => [
   `${callback} >`,

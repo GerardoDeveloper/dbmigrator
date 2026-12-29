@@ -54,6 +54,9 @@ function violation(file: string, rule: LibRule): Violation {
 /**
  * Indica si un error de `node:fs` es el de una ruta que no existe.
  *
+ * Por qué: una carpeta opcional (`src/backend/lib/`, `tests/`) que todavía no existe es un caso normal. Cualquier otra
+ * falla (permisos, un archivo en su lugar) tiene que llegar al llamador.
+ *
  * @param error - Valor atrapado. Puede ser de cualquier tipo.
  * @returns `true` solo si es un `Error` con `code` igual a `ENOENT`.
  */
@@ -63,6 +66,9 @@ function isMissingPath(error: unknown): boolean {
 
 /**
  * Entradas visibles de un directorio, ordenadas por nombre.
+ *
+ * Por qué: los archivos ocultos (`.gitkeep`, `.DS_Store`) no son módulos ni archivos sueltos. Ordenar por nombre
+ * hace que el informe no dependa del orden en que el sistema de archivos devuelve las entradas.
  *
  * @param dir - Ruta del directorio a leer.
  * @returns Las entradas que no empiezan con punto. Vacío si el directorio no existe.
