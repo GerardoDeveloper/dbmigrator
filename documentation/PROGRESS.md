@@ -2,7 +2,7 @@
 
 > Bitácora de trabajo. Una entrada por tarea cerrada, con la **salida real** de `make verify` (no un resumen). Nunca se declara «hecho» algo que no se ejecutó (constitución, Art. VIII). La etapa actual sale de `documentation/ROADMAP.md`.
 
-**Etapa actual**: 0 (spikes, entorno y compras). **Estado**: en curso; entorno Docker y spikes hechos en Linux x64, faltan las corridas de Windows, ARM64 y SQL Server 2008 R2, el RPM de AWS Emulator y las compras (las hace una persona).
+**Etapa actual**: 1 en Linux x64 (001 Fase 1 cerrada; siguen los controles de 015). La Etapa 0 sigue abierta en otras plataformas: faltan las corridas de Windows, ARM64 y SQL Server 2008 R2, el RPM de AWS Emulator y las compras (las hace una persona).
 
 ## Plantilla de entrada
 
@@ -263,3 +263,43 @@
 
 ### 2026-12-29 · Etapa 1 habilitada en Linux x64
 - Decisiones de Gerardo por tarjeta: arrancar en Linux con las brechas N0 abiertas y aprobar las 7 NC que cambiaron de fondo. Solo documentación y registros; `make verify` corre en el CI al empujar.
+
+### 2026-12-29 · 001/T001 a T009 · Fase 1, preparación de la plataforma
+- Etapa: 1 (Linux x64)
+- Agente: expert-core-ts y expert-platform-ops · Revisó: code-reviewer (**aprobado**, sin bloqueantes) · Rompió: test-breaker (3 rondas y un control puntual)
+- Documentó: doc-writer (Haiku)
+- Equipo (FR-044): core-ts en `agent/001-fase1-expert-core-ts` (T001 a T007, scripts de `package.json` de T008 y sus pruebas) · platform-ops en `agent/001-fase1-expert-platform-ops` (`scripts/dev/`, `Makefile`, `ci.yml`, Dependabot) · doc-writer (T009, README, TSDoc). Modelos, según la configuración de cada agente: expertos y test-breaker Opus 5.5, code-reviewer Fable 5.1, doc-writer Haiku. **Desvío**: la sesión que orquestó corrió con Opus 5.6, no con Fable 5.1 (no se arrancó con `claude --agent orchestrator`); no escribió código de producto ni pruebas. Rondas de devolución: 5 (3 de test-breaker, 1 de su control puntual y 1 de la revisión)
+- Desvío de reparto: en la ronda 2, core-ts tocó `scripts/dev/npm-run.sh` y su prueba, que son de platform-ops.
+- Qué se hizo: esqueleto de `src/` y `tests/`, versiones exactas y lock, TypeScript estricto, ESLint, capas con dependency-cruiser, Vitest, Stryker, Playwright, knip, `check:forbidden`, `test:inventory`, `npm ci` reproducible sin scripts de instalación y los documentos base. `src/backend/shell/` no existe (salida de T001). Todavía no hay código de la app.
+- Hallazgos de test-breaker: 16 (2 bloqueantes), 11 y 8, más 2 del control puntual; todos corregidos en el código. Una prueba propia de test-breaker partía de una premisa vieja y la corrigió él, con control negativo.
+- Decisiones: ver las filas del 2026-12-29 en `DECISIONS.md` (001 Fase 1)
+- Comando: `bash scripts/dev/verify.sh` dentro de la imagen `dev` (lo que corre `make verify` en el contenedor), con la red del anfitrión y un espejo local de Terraform (L-001). `make verify` por `docker compose` no llega a npm desde este entorno; lo corre el CI.
+- Código de salida: 0
+- Intentos del ciclo de autocorrección: ninguna falla pasó de 2
+- Reescritura: sí, `check:forbidden` (T007): la primera versión buscaba con expresiones regulares línea por línea y se evadía; se rehízo sobre el parser de TypeScript. Después tuvo tres correcciones más. No se tomó como diseño mediocre, con acuerdo de code-reviewer: cada una sumó una evasión que faltaba, sin casos especiales, sobre el mismo diseño.
+- Commits: los `fix(001)` son correcciones dentro de la tarea de SDD, no ODD.
+- Salida de `make verify`:
+  ```
+  ✔ no dependency violations found (0 modules, 0 dependencies cruised)
+  check:forbidden: sin violaciones
+   Test Files  31 passed (31)
+        Tests  587 passed (587)
+  AVISO: el proyecto native no tiene pruebas todavía (las trae 001 T042 y 002 (App DB y TraceStore con better-sqlite3))
+  test:inventory: 0 símbolos; matriz en documentation/TEST_MATRIX.md
+     ok: TypeScript/Angular (npm ci y npm run verify) en .
+  AVISO: omitido Go (vet, golangci-lint, test): no hay go.mod (todavía no existe esa parte del producto)
+  AVISO: omitido Rust (clippy, test): no hay Cargo.toml (todavía no existe esa parte del producto)
+  AVISO: omitido Java (Gradle check): no hay build.gradle* (todavía no existe esa parte del producto)
+     ok: actionlint
+     ok: terraform (fmt, init, validate) en infra/aws
+     ok: shellcheck (scripts/ y docker/)
+     ok: gitleaks
+  AVISO: omitido zizmor: no está instalado en esta imagen
+     ok: prueba de la instalación npm reproducible (scripts/dev/npm-run.sh)
+     ok: Spec-kit versionado y adaptado a documentation/specs/ (015 FR-040)
+     ok: archivos congelados intactos (documentation/frozen-files.sha256)
+  verify: todos los controles que corresponden a esta etapa pasaron (ver los AVISO de lo omitido)
+  exit=0
+  ```
+- Sin correr: Windows y ARM64, `ng build`, Playwright y zizmor en la imagen.
+- Pendiente: el alcance de la regla de nombres de motores antes de T010 y T015, y las ratificaciones de `DECISIONS.md`.

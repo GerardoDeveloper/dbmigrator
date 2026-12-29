@@ -1,0 +1,6 @@
+# Paquetes npm que pueden correr sus scripts de instalación (preinstall, install, postinstall) en `make verify` y
+# `make test-unit` (scripts/dev/npm-run.sh). El resto se instala con `npm ci --ignore-scripts`: un paquete comprometido no
+# corre código al instalarse (OWASP Top 10:2025 A03).
+# Un nombre por línea (con su scope si lo tiene, por ejemplo @scope/paquete) y, en el comentario de arriba, el porqué.
+# Sumá un paquete solo si sin su script no funciona (por ejemplo, un módulo nativo sin binario precompilado), en el mismo
+# commit que lo agrega a package.json. npm-run.sh avisa de los paquetes con scripts que no están acá.

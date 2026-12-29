@@ -1,0 +1,55 @@
+{
+  "$schema": "./node_modules/@angular/cli/lib/config/schema.json",
+  "version": 1,
+  "cli": {
+    "analytics": false,
+    "packageManager": "npm"
+  },
+  "newProjectRoot": "src/frontend",
+  "projects": {
+    "dbmigrator": {
+      "projectType": "application",
+      "root": "",
+      "sourceRoot": "src/frontend",
+      "prefix": "dbm",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "outputPath": "dist/frontend",
+            "index": "src/frontend/index.html",
+            "browser": "src/frontend/main.ts",
+            "tsConfig": "tsconfig.web.json",
+            "assets": [{ "glob": "**/*", "input": "src/frontend/assets", "output": "assets" }],
+            "optimization": {
+              "scripts": true,
+              "styles": { "minify": true, "inlineCritical": false },
+              "fonts": { "inline": false }
+            },
+            "sourceMap": false,
+            "outputHashing": "all"
+          },
+          "configurations": {
+            "development": {
+              "optimization": false,
+              "sourceMap": true,
+              "outputHashing": "none"
+            }
+          },
+          "defaultConfiguration": "development"
+        },
+        "test": {
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "buildTarget": "dbmigrator:build:development",
+            "tsConfig": "tsconfig.web.json",
+            "runner": "vitest",
+            "include": ["src/frontend/**/*.spec.ts"],
+            "coverageInclude": ["src/frontend/**/*.ts"],
+            "coverageThresholds": { "lines": 80, "branches": 75 }
+          }
+        }
+      }
+    }
+  }
+}

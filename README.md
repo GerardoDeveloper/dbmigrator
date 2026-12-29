@@ -1,14 +1,87 @@
-# DBMigrator — Especificación en formato Spec-kit (SDD)
+# DBMigrator
 
-Conversión de *DBMigrator — Especificación de Ejecución v5.1.0* (2.882 líneas) al formato de [github/spec-kit](https://github.com/github/spec-kit). **Todo el texto técnico original se conservó sin modificar** (archivos con encabezado «Fuente: … Texto sin modificar»); lo redactado a mano son `constitution.md`, `CLAUDE.md`, `documentation/handoff.md`, `documentation/ROADMAP.md`, `documentation/ESTADO-VIGENTE.md`, `.claude/` (agentes, comandos y permisos), `.github/` (workflows, plantilla de PR, Dependabot), `infra/` (Terraform de AWS), `scripts/` (scripts de CI) y por feature `spec.md`, `plan.md`, `quickstart.md`, `tasks.md` (y algunos `data-model.md`). Las inconsistencias del original **no se corrigieron** en el texto fuente: se marcaron como `[NEEDS CLARIFICATION: NC-x.y]` y hoy están todas resueltas (`[RESUELTO …]`); las cerradas por «opción recomendada» esperan ratificación (ver [documentation/DECISIONS.md](documentation/DECISIONS.md)). Los archivos redactados a mano pasaron por una revisión contra el original (ver [documentation/REVISION.md](documentation/REVISION.md)).
+Aplicación de escritorio para migrar bases de datos entre motores, con trazabilidad completa, verificación de integridad y protecciones para bases de producción. La interfaz va en español de Argentina.
 
-## Spec-kit (comandos /speckit-*)
+## Estado
 
-Los comandos `/speckit-*` ya vienen instalados en el repo (`.claude/skills/` y `.specify/`), así que no hace falta instalar nada para usarlos. El ciclo SDD es `/speckit-specify` → `/speckit-clarify` → `/speckit-plan` → `/speckit-tasks` → `/speckit-analyze` → `/speckit-implement` → `/speckit-converge`.
+Etapa 1 en curso en Linux x64 (ver [`documentation/ROADMAP.md`](documentation/ROADMAP.md)). La preparación (Fase 1 de la 001) está hecha: hay entorno Docker, controles de `make verify`, `npm run verify` y el proyecto de pruebas unitarias. Todavía no hay app para abrir. Las brechas abiertas por plataforma están en [`documentation/ANALISIS-DE-BRECHAS.md`](documentation/ANALISIS-DE-BRECHAS.md).
+
+## Requisitos
+
+- Docker, con `docker compose`. Todo corre dentro del contenedor `dev` (`docker/compose.yaml`).
+- `make`.
+- Node 24.21.0, solo si trabajás fuera del contenedor.
+
+No hace falta ninguna cuenta paga para validar.
+
+## Inicio rápido
+
+Desde la raíz del repositorio:
+
+```bash
+make help     # lista los targets (corre en tu máquina, sin Docker)
+make verify   # controles de la etapa, dentro de Docker
+make db-up    # levanta PostgreSQL, MySQL, MariaDB y SQL Server 2022 de prueba (Docker, solo en 127.0.0.1)
+```
+
+`make verify` corre lo que existe en esta etapa y avisa, en una línea, cada parte que omite. Los targets que todavía no tienen código fallan con un mensaje que dice qué tarea los habilita.
+
+## Estructura
+
+| Carpeta | Qué contiene |
+|---|---|
+| `documentation/` | Specs, ADR, registros de trabajo y la documentación del proyecto. |
+| `docker/` | Imagen `dev` y servicios de prueba (`compose.yaml`). |
+| `scripts/` | Controles de calidad en TypeScript, `scripts/dev/` (entorno y controles) y `scripts/ci/` (scripts de CI). Ver [`scripts/README.md`](scripts/README.md). |
+| `package.json`, `tsconfig*.json`, `vitest.config.ts`, `eslint.config.js` | Dependencias, scripts de npm y configuración de TypeScript, Vitest y ESLint. |
+| `infra/` | Terraform de AWS (`infra/aws/`). |
+| `spikes/` | Exploraciones de la Etapa 0. No son producto. |
+| `.github/` | Workflows de CI. |
+| `.specify/` | Spec-kit: constitución, plantillas y comandos. |
+| `.claude/` | Agentes y comandos para Claude Code. |
+| `src/frontend/`, `src/backend/` | Código de la app. Hoy es solo el esqueleto de carpetas (`.gitkeep`); lo llenan las tareas de la 001 y la 012. |
+| `tests/` | Pruebas. Hoy `tests/unit/tooling/` prueba los controles de `scripts/`; el resto llega con cada feature. |
+
+## Pruebas
+
+- `make verify` corre actionlint, terraform (fmt y validate), shellcheck, gitleaks (si la imagen lo trae), el control de lecciones de `CLAUDE.md`, el de Spec-kit y el de archivos congelados. Todo está en `scripts/dev/verify.sh`. Si hay `package.json`, también corre `npm run verify`.
+- `npm run verify` encadena lint, tipos, capas con dependency-cruiser, knip, `check:forbidden`, unitarias, nativas e inventario de pruebas.
+- `make test-unit` corre las pruebas unitarias (`npm run test`, con `npm ci` previo). Hoy son las de los controles de `scripts/`.
+- `make test-integration` y `make bench` ya corren; avisan si todavía no hay pruebas. `make test-mutation` sigue pendiente (001 T034 y 015 T010). Los indica `make help`.
+- Los controles de `scripts/` (`check:forbidden`, `test:inventory`, `typecheck`, `mutation-score`) y cómo sumar excepciones o motores: [`scripts/README.md`](scripts/README.md).
+- `check:docs` todavía no existe (pendiente: 015 T008).
+
+## Documentación
+
+- [Estado vigente](documentation/ESTADO-VIGENTE.md): lo que rige hoy, en una página.
+- [Hoja de ruta](documentation/ROADMAP.md): etapas y orden de implementación.
+- [Arquitectura](documentation/arquitectura.md): diagramas C4 (pendiente: 015 T020).
+- [Decisiones (ADR)](documentation/DECISIONS.md): índice de decisiones y aclaraciones.
+- [Seguridad](documentation/SECURITY.md) y [matriz de pruebas](documentation/TEST_MATRIX.md): esqueletos, completados por las tareas que indican.
+- [Docker y excepciones](documentation/docker-excepciones.md) y [CI/CD](documentation/ci-cd.md).
+- [Progreso](documentation/PROGRESS.md), [handoff](documentation/handoff.md) e [ideas](documentation/IDEAS.md).
+- [Reglas para agentes](CLAUDE.md) y [constitución](.specify/memory/constitution.md).
+- Onboarding, glosario vivo y guía de Docker: pendiente (015 T020).
+
+## Cómo contribuir
+
+- Todo cambio va a la rama `gerardo`. Gerardo decide las fusiones a `develop` y `master`; no abras PR contra esas ramas.
+- Antes de empujar: `git fetch origin gerardo` y, si la rama remota avanzó, `git merge --no-edit origin/gerardo`.
+- Funcionalidad nueva o cambio de contrato: SDD (spec, plan, tareas, implementación). Defecto contra la spec vigente: ODD. Ver [ADR-0018](documentation/adr/0018-metodologia-sdd-y-odd.md).
+- El código de producto se implementa con `claude --agent orchestrator` (Art. XX).
+- Un cambio que modifica lo que describe este README o un `README.md` de módulo lo actualiza en la misma fusión.
+
+## Licencia
+
+Propietaria, de uso interno (NC-001.13). Todavía no hay archivo `LICENSE`.
+
+## Especificación (Spec-kit)
+
+Los comandos `/speckit-*` ya vienen instalados en el repo (`.claude/skills/` y `.specify/`). El ciclo SDD es `/speckit-specify` → `/speckit-clarify` → `/speckit-plan` → `/speckit-tasks` → `/speckit-analyze` → `/speckit-implement` → `/speckit-converge`.
 
 Para reinstalar o actualizar los comandos, corré `make speckit-init`. Versiones, cómo subirlas y problemas frecuentes: [`documentation/speckit.md`](documentation/speckit.md).
 
-## Features y orden de dependencia
+### Features y orden de dependencia
 
 | # | Feature | Origen en el spec |
 |---|---|---|
@@ -32,17 +105,19 @@ Para reinstalar o actualizar los comandos, corré `make speckit-init`. Versiones
 | [018](documentation/specs/018-comparador-y-estimador/spec.md) | Comparador de esquemas y datos, y estimador de tiempo y volumen | **Añadida** (Etapa 12) |
 | [019](documentation/specs/019-mapeo-a-destino-existente/spec.md) | Mapeo a un destino existente | **Añadida** (Etapa 12) |
 
-**Empezá por [`documentation/ESTADO-VIGENTE.md`](documentation/ESTADO-VIGENTE.md)** (lo que rige hoy en una página). El orden de implementación, por etapas y sin recortes de alcance, está en [`documentation/ROADMAP.md`](documentation/ROADMAP.md): todo el sistema se desarrolla completo, con todos sus motores y los cuatro lenguajes (TS, Go, Java y Rust). La 012 (Tauri) y la 015 (calidad, Docker, OWASP) arrancan en la Etapa 0; la 011 (drivers Go: SQL Server en todas sus versiones, HANA y Firebird) y la 014 (sidecar Java) entran en sus etapas; la 013 suma los motores ampliados. **Texto fuente reemplazado: ver [`.specify/memory/supersede.md`](.specify/memory/supersede.md).** CI/CD: [`documentation/ci-cd.md`](documentation/ci-cd.md).
+El orden de implementación, por etapas y sin recortes de alcance, está en [`documentation/ROADMAP.md`](documentation/ROADMAP.md). El texto fuente reemplazado está en [`.specify/memory/supersede.md`](.specify/memory/supersede.md).
 
-## Nota sobre los criterios de aceptación
+### Nota sobre los criterios de aceptación
 
 El original no enumera los `AC-F<fase>-<n>`; en `tasks.md` se numeraron por orden de aparición en cada fase. Es una asignación de la conversión.
 
-## Aclaraciones
+### Aclaraciones
 
 No quedan marcas `[NEEDS CLARIFICATION]` abiertas. Las pendientes de ratificación están en [documentation/DECISIONS.md](documentation/DECISIONS.md).
 
 ## Mapa «sección original → archivo»
+
+Este mapa es la trazabilidad entre el texto original (congelado) y los archivos de la conversión.
 
 | Sección original | Archivo |
 |---|---|

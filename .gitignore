@@ -12,6 +12,18 @@ infra/aws/.terraform/
 node_modules/
 dist/
 target/
+# Salidas de las herramientas de Node y Angular (001 T006 y T008): cobertura (Vitest), mutación (Stryker), E2E
+# (Playwright), cachés de Angular, ESLint y TypeScript incremental, y logs de npm.
+coverage/
+.stryker-tmp/
+playwright-report/
+test-results/
+blob-report/
+.angular/
+.eslintcache
+*.tsbuildinfo
+npm-debug.log*
+.npm/
 
 # Árboles de trabajo de los agentes expertos (015 FR-044): viven lo que dura la tarea
 .claude/worktrees/

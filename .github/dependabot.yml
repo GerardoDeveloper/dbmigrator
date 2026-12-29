@@ -2,8 +2,8 @@
 # que es cuando suelen detectarse los paquetes comprometidos (OWASP Top 10:2025 A03).
 # Los PR van a develop (flujo gerardo → develop → master, documentation/ci-cd.md).
 # Dependabot falla («<directorio> not found») si una entrada apunta a un directorio que todavía no
-# existe en develop. Por eso las entradas de npm, Go, Gradle y Cargo quedan comentadas: descomentá
-# cada una en el mismo commit que crea su manifiesto (package.json, src/backend/drivers/go/go.mod,
+# existe en develop. Por eso las entradas de Go, Gradle y Cargo quedan comentadas (npm ya está activa: 001 T008): descomentá
+# cada una en el mismo commit que crea su manifiesto (src/backend/drivers/go/go.mod,
 # src/backend/drivers/jvm/build.gradle.kts, src/backend/shell/Cargo.toml) en las Etapas 1 a 3. Lo mismo con
 # /docker/hardened/*. Los spikes no llevan Dependabot: son experimentos cerrados.
 version: 2
@@ -22,15 +22,16 @@ updates:
     schedule: { interval: weekly }
     cooldown: { default-days: 7 }
 
-  # - package-ecosystem: npm
-  #   directory: /
-  #   target-branch: develop
-  #   schedule: { interval: weekly }
-  #   cooldown: { default-days: 7 }
-  #   open-pull-requests-limit: 10
-  #   groups:
-  #     angular: { patterns: ["@angular/*", "@angular-eslint/*"] }
-  #     dev-tooling: { dependency-type: development }
+  # npm (001 T008): activa en el mismo cambio que crea package.json y package-lock.json en la raíz.
+  - package-ecosystem: npm
+    directory: /
+    target-branch: develop
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    open-pull-requests-limit: 10
+    groups:
+      angular: { patterns: ["@angular/*", "@angular-eslint/*"] }
+      dev-tooling: { dependency-type: development }
 
   # - package-ecosystem: gomod
   #   directory: /src/backend/drivers/go

@@ -20,19 +20,19 @@ DB_SERVICES := postgres mysql mariadb sqlserver
 help: ## Lista los targets
 	@printf 'Targets de DBMigrator (todo corre en Docker; ver docker/compose.yaml):\n\n'
 	@printf '  %-22s %s\n' \
-	  verify 'Controles de la etapa: actionlint, terraform, shellcheck, lecciones, Spec-kit y lo que exista del producto' \
+	  verify 'Controles de la etapa: npm ci y npm run verify, actionlint, terraform, shellcheck, lecciones, Spec-kit y lo que exista del producto' \
 	  speckit-init 'Instala o actualiza los comandos /speckit-* y las plantillas de Spec-kit (015 FR-040)' \
-	  test-unit 'Pruebas unitarias (pendiente: 001 T006/T008)' \
-	  test-integration 'Pruebas de integración contra los motores (pendiente)' \
+	  test-unit 'Pruebas unitarias: npm ci y npm run test' \
+	  test-integration 'Pruebas de integración: npm ci y npm run test:integration; avisa si todavía no hay pruebas (job de CI: 001 T035)' \
 	  test-hardened 'Pruebas contra servidores endurecidos, ENGINE=<motor> (pendiente: 015 T012-T016)' \
 	  test-e2e 'E2E de Linux con xvfb y tauri-driver (pendiente: 015 T011/T022)' \
-	  test-mutation 'Pruebas de mutación (pendiente: 015 T010)' \
+	  test-mutation 'Pruebas de mutación (pendiente: 001 T034 y 015 T010)' \
 	  test-tla 'Modelos tla-ts de verificación formal (pendiente: 015 T034)' \
 	  test-aws 'Prueba de humo contra AWS Emulator, nunca AWS real (015 T021)' \
 	  aws-emulator-up 'Levanta AWS Emulator en 127.0.0.1:9297 (015 T021)' \
 	  dev 'App de escritorio con tauri dev y los sidecars core y engine (pendiente: 012 T001-T002, 015 T003/T028)' \
 	  dev-web 'Angular con IPC simulado en 127.0.0.1:4200 (pendiente: 015 T022)' \
-	  bench 'Benchmarks (pendiente)' \
+	  bench 'Benchmarks: npm ci y npm run test:bench; avisa si todavía no hay benchmarks (los primeros: 007 T027)' \
 	  db-up 'Levanta PostgreSQL, MySQL, MariaDB y SQL Server 2022 de prueba' \
 	  docs 'Genera la documentación (pendiente: 015 T020)' \
 	  build-linux 'Instaladores Linux sin firmar sobre Ubuntu 22.04 (pendiente: feature 012)' \
@@ -83,16 +83,19 @@ verify:
 speckit-init:
 	@bash scripts/dev/speckit-init.sh
 
+# Instalan con npm ci (lock exacto, sin scripts de instalación ni hooks; scripts/dev/npm-run.sh) y corren el proyecto de
+# Vitest. Un proyecto sin archivos de prueba sale con 0 y una línea «AVISO: … no tiene pruebas todavía» que nombra la tarea
+# que trae las primeras (scripts/vitest-project.ts); con archivos, cualquier falla cuenta.
 test-unit:
-	@bash scripts/dev/pending.sh $@ "001 T006 y T008 (Vitest y package.json) y las pruebas de cada feature"
+	@bash scripts/dev/npm-run.sh test
 test-integration:
-	@bash scripts/dev/pending.sh $@ "001 T008 y las pruebas de integración de cada feature (los motores salen de make db-up)"
+	@bash scripts/dev/npm-run.sh test:integration
 test-hardened:
 	@bash scripts/dev/pending.sh $@ "015 T012 a T016 (perfil endurecido por motor)"
 test-e2e:
 	@bash scripts/dev/pending.sh $@ "015 T011 y T022 (tauri-driver y Playwright en el perfil test-e2e)"
 test-mutation:
-	@bash scripts/dev/pending.sh $@ "015 T010 (mutación por lenguaje)"
+	@bash scripts/dev/pending.sh $@ "001 T034 (umbral de mutation score por capa) y 015 T010 (mutación por lenguaje)"
 test-tla:
 	@bash scripts/dev/pending.sh $@ "015 T034 (tla-ts 0.0.22 y modelos en src/backend/tla-tsTest/)"
 dev:
@@ -100,7 +103,7 @@ dev:
 dev-web:
 	@bash scripts/dev/pending.sh $@ "015 T022 (Angular con IPC simulado) sobre el renderer de la feature 010"
 bench:
-	@bash scripts/dev/pending.sh $@ "001 T006 (proyecto bench de Vitest) y los benchmarks de cada feature"
+	@bash scripts/dev/npm-run.sh test:bench
 docs:
 	@bash scripts/dev/pending.sh $@ "015 T020 (esqueleto de documentación) y T008 (check:docs)"
 build-linux:
