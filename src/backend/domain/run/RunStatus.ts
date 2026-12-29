@@ -5,7 +5,7 @@
 /**
  * Los 22 estados del Run, en el orden de §6.3.
  */
-export const RUN_STATUSES = Object.freeze([
+export const RUN_STATUSES = [
   'draft',
   'validated',
   'confirmed',
@@ -28,7 +28,7 @@ export const RUN_STATUSES = Object.freeze([
   'rolled_back',
   'rollback_failed',
   'manual_intervention_required',
-] as const);
+] as const;
 
 /**
  * Un estado del Run.
@@ -36,52 +36,9 @@ export const RUN_STATUSES = Object.freeze([
 export type RunStatus = (typeof RUN_STATUSES)[number];
 
 /**
- * Conjunto de solo lectura también en tiempo de ejecución: no hereda de `Set`, así que ni un `as Set` ni
- * `Set.prototype.add.call` pueden modificar la fuente única.
- */
-class FrozenSet<T> implements ReadonlySet<T> {
-  readonly #items: ReadonlySet<T>;
-
-  constructor(items: Iterable<T>) {
-    this.#items = new Set(items);
-    Object.freeze(this);
-  }
-
-  get size(): number {
-    return this.#items.size;
-  }
-
-  has(value: T): boolean {
-    return this.#items.has(value);
-  }
-
-  forEach(callback: (value: T, value2: T, set: ReadonlySet<T>) => void, thisArg?: unknown): void {
-    for (const value of this.#items) {
-      callback.call(thisArg, value, value, this);
-    }
-  }
-
-  entries(): SetIterator<[T, T]> {
-    return this.#items.entries();
-  }
-
-  keys(): SetIterator<T> {
-    return this.#items.keys();
-  }
-
-  values(): SetIterator<T> {
-    return this.#items.values();
-  }
-
-  [Symbol.iterator](): SetIterator<T> {
-    return this.#items[Symbol.iterator]();
-  }
-}
-
-/**
  * Estados terminales: «sin trabajo en curso»; de ellos solo se sale por un comando explícito del usuario (NC-007.1).
  */
-export const TERMINAL_STATUSES: ReadonlySet<RunStatus> = new FrozenSet<RunStatus>([
+export const TERMINAL_STATUSES: ReadonlySet<RunStatus> = new Set<RunStatus>([
   'cancelled',
   'completed',
   'completed_with_warnings',
