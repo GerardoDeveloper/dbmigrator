@@ -247,3 +247,15 @@
   - `bash scripts/dev/check-speckit.sh` · salida 0 · check-speckit: Spec-kit 1.5.1 instalado y adaptado a documentation/specs/
 - `make verify`: no corre en este entorno (sin Docker). Pendiente en la PC de Gerardo o en CI.
 - Pendiente: ratificar las NC (lista en `documentation/DECISIONS.md`) y aceptar ADR-0031.
+
+### 2026-12-29 · Revisión independiente de ADR-0031 y ratificación
+- Pedido de Gerardo: aplicar las acciones recomendadas para los casos pendientes, con criterio de migración de datos. Solo especificación, registros y `.gitleaks.toml`; sin código de producto.
+- Revisores de solo lectura que no escribieron el texto: 11 casos de datos y 5 de coherencia, después 8 y después 1. Más los huecos que avisaron los redactores (`doc-writer-arquitectura` y `doc-writer`). Todo corregido.
+- `make verify` completo: **pasó en el CI de GitHub** (contenedor `dev`) para el commit `6f4122b`, run 52428841348: `docker compose … run --rm dev make verify` · salida 0 · «verify: todos los controles que corresponden a esta etapa pasaron». Omitidos con aviso: TS/Angular, Go, Rust y Java (sin manifiestos todavía) y zizmor dentro de la imagen (corre como job aparte y pasa).
+- El mismo run quedó en rojo por Trivy: `github-pat` en `.gitleaks.toml:13`. Falso positivo: es el token inventado que usa `scripts/dev/test-check-lessons.sh`. Se reescribió la expresión para que acepte exactamente el mismo texto sin contenerlo entero; no se agregó ninguna excepción.
+- Controles locales:
+  - `bash scripts/dev/check-frozen.sh` · salida 0 · Archivos congelados intactos: 51
+  - `python3 scripts/dev/check-lessons.py` · salida 0 · check-lessons: 9 lección(es) en CLAUDE.md, formato y límites correctos
+  - `bash scripts/dev/test-check-lessons.sh` · salida 0 · todos los casos se comportan como se espera
+  - `bash scripts/dev/check-speckit.sh` · salida 0 · check-speckit: Spec-kit 1.5.1 instalado y adaptado a documentation/specs/
+- Pendiente: que Gerardo decida las 7 NC que cambiaron de fondo y si la Etapa 1 arranca con brechas N0 abiertas.

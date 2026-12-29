@@ -37,13 +37,13 @@ Resuelve lo que hoy es incierto antes de escribir código de producto.
 Features **001** (plataforma), **012** (shell Tauri y sidecars Node), **015** (calidad y Docker) y la base de la **010** (sistema de diseño). Orden interno:
 
 1. 001 Fase 1 (T001–T009).
-2. 015 T006, la parte TS de T008, 011 T010 (con 015 T008), T033a y T036a (a) y (b): los controles van antes de cualquier código TS de producto.
-3. 010 T002 y T004, y 001 Fase 2 (T010–T015 y T059, el `OperationAuthorizer`). 015 T035, la corrida de prueba del equipo, va con la primera tarea de código de producto.
+2. 015 T006, la parte TS de T008, 011 T010 (con 015 T008), T033a y T036a (a) y (b) (con el esqueleto de `documentation/pruebas.md`): los controles van antes de cualquier código TS de producto.
+3. 015 T022 (autocorrección y `make dev-web`), antes de 010 T004; después 010 T002 y T004, y 001 Fase 2 (T010–T015 y T059, el `OperationAuthorizer`). 015 T035, la corrida de prueba del equipo, va con la primera tarea de código de producto.
 4. 001 T029 y T031 (`ipc.ts`), y 001 T024 y T025 (a) (`protocol.ts`, que 012 T003 extiende).
 5. 015 T033d y T036d, antes del primer código Rust; después 012 Fase 1 (que crea los puntos de entrada de `core` y `engine`), 011 T011 y la parte Rust de 011 T012 y T013, y T032. Los E2E de 012 FR-004 se cierran con 001 T028 y T030, no en la salida de la Fase 1.
 6. Resto de la 015, con T034 (`tla-ts` y `src/backend/tla-tsTest/`, FR-043) y 012 T018a (modelo del ciclo de vida de procesos).
 7. Resto de 010 Fases 1–2 (T001, T003, T005), con T016 y T019 (organismo `dbm-tabs`): de ellas dependen las tareas de UI de 002, 003, 006, 007 y 009.
-8. 001 Fases 3 a 9, T053, T054 (`tests/golden/`) y T060, 012 Fases 2–3, 012 T021 (updater con clave de prueba, antes de 001 T044; la clave real la custodia una persona) y 012 T022 (aviso por WebView viejo o pantalla en blanco).
+8. 001 Fases 3 a 9 (de T033, solo la parte (a): contract con dobles), T053, T054 (`tests/golden/`) y T060, 012 Fases 2–3, 012 T021 (updater con clave de prueba, antes de 001 T044; la clave real la custodia una persona) y 012 T022 (aviso por WebView viejo o pantalla en blanco).
 
 De 015 T033 la Etapa 1 exige solo **T033a** y **T033d**; **T033b** (Go) se cumple en la Etapa 3 y **T033c** (Java) con 014 T004 (Etapa 8). De 015 T036 van **T036a**, sin la prueba de heap, y **T036d**. `theme.ts` lo crean 001 T014 y 010 T004: **010 T004 es su dueña**; 001 T014 solo agrega layout base, textos y el manejador de errores, y consume ese tema. Los demás modelos `tla-ts` se entregan en la etapa de su feature: 007 T040 (Etapa 4), 009 T025 (Etapa 5), 016 T074 y 017 T042 (Etapa 12). De la 012, T017, T018b, T019 y T020 van en la Etapa 2.
 
@@ -64,6 +64,7 @@ De 015 T033 la Etapa 1 exige solo **T033a** y **T033d**; **T033b** (Go) se cumpl
 - **011** (protocolo Protobuf, sidecar `dbm-driver-go`, documentación por función). Las tareas de SQL Server T014–T017 y T030 van en la Etapa 4; T034 y T035, en la 4; T020, en la 10; la parte Java de T018, en la 8. T010, T011 y la parte Rust de T012, T013 y T032 ya se hicieron en la Etapa 1. T033 queda en verde contra un sidecar de prueba (doble); contra TS y Go, en la Etapa 4.
 - **003** T013 (TLS con Toxiproxy) y T022 (confianza en el almacén del SO, TS y Go).
 - **008** T002, T004, T006, T023, T025 y T030 (codificación canónica; el tag sale del plan, NC-008.10), con 011 T025–T026 y los vectores en `tests/golden/` (001 T054, Etapa 1).
+- **001** T033 (b): contract en CI con PostgreSQL y SQLite reales.
 
 **Salida**: PostgreSQL, MySQL/MariaDB, SQLite y Oracle 12.1+ (TS) pasan la suite de conformidad; el sidecar Go levanta, responde al protocolo y muere al cerrarse `stdin`; codificación canónica idéntica en TS y Go contra `tests/golden/`.
 

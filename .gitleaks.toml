@@ -10,4 +10,4 @@ useDefault = true
 description = "Claves falsas sembradas en la prueba del control de lecciones (verifica que check-lessons.py las rechace)"
 condition = "AND"
 paths = ['''^scripts/dev/test-check-lessons\.sh$''']
-regexes = ['''^AKIAABCDEFGHIJKLMNOP$''', '''^ghp_abcdefghijklmnopqrstuvwxyz0123456789$''']
+regexes = ['''^AKIAABCDEFGHIJKLMNOP$''', '''^ghp_[a]bcdefghijklmnopqrstuvwxyz0123456789$''']

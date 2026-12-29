@@ -10,4 +10,4 @@
 8. **CLI**: `dbmigrator-cli compare --plan <archivo> --json`; revisar el código de salida (0 sin diferencias, 10 con diferencias).
 9. **Estimador**: abrir el preflight de un plan con ventanas de mantenimiento; ver por tabla filas, bytes y espacio en el destino, el rango p50–p90 con la etiqueta «estimación» y la fecha de fin en tu zona. Sin historial, la escritura queda «sin medir» (`plan:measureSpeed` solo aporta la lectura): el rango sale marcado «sin medir» y nunca como un número único (NC-018.12).
 10. **Estadísticas viejas**: dejar una tabla sin estadísticas; la confianza debe quedar en «baja» y la app debe ofrecer el conteo exacto sin ejecutar `ANALYZE`.
-11. **Calibración**: correr cinco migraciones del mismo par de motores; la sexta estimación debe decir «calibrada con 5 corridas».
+11. **Calibración**: correr cinco migraciones del mismo par de motores; la sexta estimación debe decir «calibrada con 5 corridas». Antes, sin corridas dice «sin medir» y con 1 a 4, «pocas muestras» (ajustado 2026-12-29, revisión independiente, RI-14).

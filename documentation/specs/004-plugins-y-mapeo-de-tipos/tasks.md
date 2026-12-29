@@ -66,7 +66,7 @@ description: "Lista de tareas de la feature 004 — Plugins y mapeo de tipos"
 
 ## Reauditoría 2026-12-19 (NC-004.11)
 
-- [ ] T021 [P] Capabilities `transactionalWrites` (`per_batch` | `none`, por tabla donde el motor lo decida) y `supportsLedger` en `DialectCapabilities` (`src/backend/application/ports/dialect/`), con la clasificación de NC-007.15 en cada plugin y un caso de contract test por valor declarado (por ejemplo, una tabla InnoDB y una MyISAM en MySQL). Tests primero. **Salida**: el plugin falso declara ambos campos y la suite rechaza un plugin que no los declare.
+- [ ] T021 [P] Capabilities `transactionalWrites` (`per_batch` | `none`, por tabla donde el motor lo decida) y `supportsLedger` en `DialectCapabilities` (`src/backend/application/ports/dialect/`), con la clasificación de NC-007.15 en cada plugin y un caso de contract test por valor declarado (por ejemplo, una tabla InnoDB y una MyISAM en MySQL). Suma `supportsTriggerDisable` (`false` en MySQL, MariaDB y SQLite), que usa 007 NC-007.20 (5). Tests primero. **Salida**: el plugin falso declara los tres campos y la suite rechaza un plugin que no los declare (ajustado 2026-12-29, revisión independiente).
 
 ## Dependencias
 Fase 1 → 2 → US1 → US2 → US3 → US4. T022, T023 y T024 van dentro de US3. El mapeo de objetos programáticos (§9.13) se coordina con la feature 006.

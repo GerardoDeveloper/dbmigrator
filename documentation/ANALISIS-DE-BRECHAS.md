@@ -14,7 +14,7 @@
 - fijar el RPM de AWS Emulator por versión y *hash* (015 T021);
 - preparar el PC con Hyper-V y las VM de SQL Server heredado (0.4, 015 T028).
 
-Además, el `make verify` completo en Docker nunca corrió entero en este entorno (el build de `dev` no llega al proxy; PROGRESS, L-001).
+Además, `make verify` pasó en el CI de GitHub (contenedor `dev`) el 2026-12-29, en el commit `6f4122b`. Los controles de TS, Go, Java y Rust todavía no tienen manifiestos. En este entorno local no corrió entero (el build de `dev` no llega al proxy; PROGRESS, L-001) (ajustado 2026-12-29, revisión independiente).
 
 | Brecha | Dónde quedó | Decisión pendiente |
 |---|---|---|

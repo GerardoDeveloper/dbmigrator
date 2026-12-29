@@ -8,7 +8,7 @@ description: "Lista de tareas de la feature 001 — Fundación de la plataforma"
 **Prerrequisitos**: plan.md, spec.md; research.md, data-model.md, contracts/ e implementation-details/ como referencia
 **Pruebas**: obligatorias (constitución VIII): se escriben primero y deben fallar antes de implementar
 **Origen**: Fases 0, 1, 13 y 15 de §18. Los IDs `AC-F<fase>-<n>` (usados también por 002: `AC-F0-*`, `AC-F2-*`, `AC-F10-*`, `AC-F15-*`) se definen en las líneas «Aceptación» de `documentation/02-plan-por-fases-original.md` (Fase 0, Fase 2, Fase 10 y Fase 15) y se numeran según el orden de aparición de cada criterio dentro de su fase (asignación hecha en la conversión; texto fuente congelado).
-**Etapas** (`documentation/ROADMAP.md`): Etapa 1 para las Fases 1–9, T053, T054, T059 y T060; Etapa 11 para la Fase 10 (T047–T052 y T055–T058). T029 y T031 (`ipc.ts`), T024 y la parte (a) de T025 (`protocol.ts`) se adelantan: van antes de la Fase 1 de 012 (Analyze, AN-30) (ajustado 2026-12-29, segundo Analyze, ER-37, ER-43).
+**Etapas** (`documentation/ROADMAP.md`): Etapa 1 para las Fases 1–9 (salvo T033 (b), en la Etapa 3), T053, T054, T059 y T060; Etapa 11 para la Fase 10 (T047–T052 y T055–T058). T029 y T031 (`ipc.ts`), T024 y la parte (a) de T025 (`protocol.ts`) se adelantan: van antes de la Fase 1 de 012 (Analyze, AN-30) (ajustado 2026-12-29, segundo Analyze, ER-37, ER-43).
 
 ## Formato: `- [ ] T### [P?] [US#] Descripción con ruta`
 - **[P]**: paralelizable (archivos distintos, sin dependencias)
@@ -16,7 +16,7 @@ description: "Lista de tareas de la feature 001 — Fundación de la plataforma"
 
 ## Fase 1: Preparación (infraestructura compartida)
 
-- [ ] T001 Inicializar el proyecto con la estructura de §5 (`src/…`, `src/backend/shell/`, `tests/…`, `documentation/…`, `scripts/…`, `docker/…`) en la raíz del repositorio *(shell y renderer: tareas de la feature 012)*. Crea `angular.json`: es su única dueña; 012 T001 y 001 T021 lo extienden (ajustado 2026-12-29, segundo Analyze, ER-37)
+- [ ] T001 Inicializar el proyecto con la estructura de §5 (`src/…`, `tests/…`, `documentation/…`, `scripts/…`, `docker/…`) en la raíz del repositorio *(shell y renderer: tareas de la feature 012)*. Crea `angular.json`: es su única dueña; 012 T001 y 001 T021 lo extienden (ajustado 2026-12-29, segundo Analyze, ER-37). **No** crea `src/backend/shell/`: la crea 012 T001 junto con su `Cargo.toml`; con la carpeta vacía, `make verify` falla. **Salida**: `src/backend/shell/` no existe al cerrar la tarea y `make verify` pasa (ajustado 2026-12-29, revisión independiente, RI-17)
 - [ ] T002 [P] Crear `.nvmrc`, `.node-version`, `engines`, `.gitattributes` (ya existe: la tarea solo verifica que cubre `* text=auto eol=lf` y no lo reescribe; reauditoría 2026-12-19, hallazgo 45) y fijar versiones exactas en `package.json` (NC-001.1 y NC-001.4 resueltas: Node 24.21.0, TypeScript 6.0.x)
 - [ ] T003 [P] Configurar `tsconfig.node.json` y `tsconfig.web.json` con las opciones estrictas y alias de §5.2, que incluyen `@lib/*` para `src/backend/lib/*` (1.10.1, hallazgo 33)
 - [ ] T004 [P] Configurar ESLint flat config (`typescript-eslint` strict-type-checked, `sonarjs` (complejidad cognitiva ≤ 15), `complexity 10`, `max-depth 3`, `max-params 3`, `max-lines-per-function 40`, `max-lines 300`), Prettier, Husky y lint-staged (`eslint.config.js`)
@@ -83,14 +83,14 @@ description: "Lista de tareas de la feature 001 — Fundación de la plataforma"
 
 ### Implementación
 - [ ] T030 [US3] Aplicar el hardening de la feature 012 (capacidades mínimas, CSP, navegación, instancia única) en `src/backend/shell/` y verificación de integridad de sidecars (NC-012.4)
-- [ ] T031 [US3] Implementar `src/backend/shared/contracts/ipc.ts` (mapa único), `src/backend/main/ipc/router.ts` y `safeHandler` (valida request/response; el origen lo valida el relay del shell)
+- [ ] T031 [US3] Implementar `src/backend/shared/contracts/ipc.ts` (mapa único), `src/backend/main/ipc/router.ts` y `safeHandler` (valida request/response; el origen lo valida el relay del shell). Suma cada canal al simulador mínimo del IPC que entrega 015 T022 (`make dev-web`) (RI-15)
 - [ ] T032 [US3] Documentar en `documentation/SECURITY.md` el estado de cada control de la tabla FR-004 (feature 012)
 
 ---
 
 ## Fase 6: Historia 4 — Puertas de calidad (P2)
 
-- [ ] T033 [P] [US4] Completar y activar el workflow `.github/workflows/ci.yml` (ya existe; matriz de SO × Node según NC-001.1; PR: lint, typecheck, depcruise, knip, unit, contract PG+SQLite, inventario, build, E2E de humo)
+- [ ] T033 [P] [US4] Completar y activar el workflow `.github/workflows/ci.yml` (ya existe; matriz de SO × Node según NC-001.1), en dos partes (ajustado 2026-12-29, revisión independiente, RI-19). **(a)** Etapa 1: PR con lint, typecheck, depcruise, knip, unit, contract con dobles, inventario, build y E2E de humo. **(b)** Etapa 3: contract con PostgreSQL y SQLite reales (los plugins no existen antes). La casilla se marca con las dos partes. **Salida**: (a) el workflow pasa en un PR en la Etapa 1; (b) el job de contract corre contra PostgreSQL y SQLite
 - [ ] T034 [P] [US4] Configurar umbrales de cobertura por capa (§16.8) en `vitest.config.ts` y *mutation score* en `stryker.config.mjs`
 - [ ] T035 [US4] Configurar job de integración con Docker y E2E en ambos SO (Linux con `xvfb-run`)
 - [ ] T036 [US4] Definir `npm run verify` única (NC-001.5 resuelta; es la parte TS/Angular de `make verify`) y Husky pre-push
@@ -149,7 +149,7 @@ Las tareas T047–T052 son la campaña final de la Etapa 11 de `documentation/RO
 ## Dependencias y orden de ejecución
 
 - Preparación (Fase 1) → Fundacional (Fase 2) → historias en orden de prioridad (US1, US2, US3 → US4, US5 → US6, US7) → Cierre.
-- Orden dentro de la Etapa 1 (`documentation/ROADMAP.md`; Analyze, AN-30): Fase 1 → 015 T006, T008 (parte TS), T033a y T036a (a) y (b), antes de cualquier código TS de producto → 010 T002 y T004, y Fase 2 (con T059) → T029, T031, T024 y T025 (a) → 012 Fase 1. La Fase 1 de 012 depende de las Fases 1–2, de T031 y de T025 (a); los E2E de su FR-004 se cierran con T028 y T030 (ajustado 2026-12-29, segundo Analyze, ER-37).
+- Orden dentro de la Etapa 1 (`documentation/ROADMAP.md`; Analyze, AN-30): Fase 1 → 015 T006, T008 (parte TS), 011 T010, 015 T033a y T036a (a) y (b), antes de cualquier código TS de producto → 015 T022, después 010 T002 y T004, y Fase 2 (con T059) → T029, T031, T024 y T025 (a) → 012 Fase 1. La Fase 1 de 012 depende de las Fases 1–2, de T031 y de T025 (a); los E2E de su FR-004 se cierran con T028 y T030 (ajustado 2026-12-29, segundo Analyze, ER-37).
 - T044 depende de 012 T021 (updater).
 - US2 depende parcialmente de la feature 002 (TraceStore) para el `Ack` real; usar un doble hasta entonces.
 - La campaña final (T047–T052 y T055–T058, Etapa 11) solo se ejecuta cuando todas las features 001–019 estén completas (ROADMAP: las Etapas 6, 7 y 10 la preceden).

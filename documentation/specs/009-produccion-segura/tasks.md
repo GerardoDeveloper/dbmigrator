@@ -17,7 +17,7 @@ description: "Lista de tareas de la feature 009 — Migraciones sobre bases prod
 ## Fase 2: Historia 1 — Perfil conservador (P1) — Etapa 5
 - [ ] T003 [P] [US1] Test: con `production` se aplican los perfiles conservadores y se exige checklist y confirmación tipada
 - [ ] T004 [P] [US1] Test: una estrategia destructiva sobre destino `production` sin backup ni `staging_swap` es rechazada
-- [ ] T005 [US1] Reglas de preflight de producción en `src/backend/application/preflight/` (una por archivo), con un test por regla. Incluyen: recomendar la lectura desde réplica con control de lag (FR-005, usa `LoadProbe`, 004 T022), informar los triggers del destino, informar el crecimiento esperado de log/WAL y sugerir backup de log (FR-007)
+- [ ] T005 [US1] Reglas de preflight de producción en `src/backend/application/preflight/` (una por archivo), con un test por regla. Incluyen: recomendar la lectura desde réplica con control de lag (FR-005, usa `LoadProbe`, 004 T022), informar los triggers del destino, informar el crecimiento esperado de log/WAL y sugerir backup de log (FR-007), y bloquear `drop_and_create` si no se puede exportar el DDL de la tabla original y de sus FK entrantes (FR-003, 007 NC-007.6; RI-7)
 - [ ] T006 [US1] Sesión de solo lectura, `lock_timeout` 2 s, prioridad baja, chunks con `EXPLAIN` en cada `src/backend/plugins/<motor>/` (coordinar con 004)
 
 **Salida**: FR-002, FR-003 y FR-004 demostrados; SC-003 (ninguna sesión de origen `production` escribe ni toma locks explícitos).

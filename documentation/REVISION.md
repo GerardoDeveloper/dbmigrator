@@ -341,10 +341,21 @@ La lista consolidada está en `README.md`.
 ## 2026-12-29 — Segundo Analyze de Spec-kit: 48 hallazgos (enmienda 1.12.2)
 
 - Pedido de Gerardo: «Si, aplica las correcciones necesarias y recomendadas». Es SDD sobre varias features.
-- Constitución 1.12.2 (parche): `check:docs` es parte de `make verify` y las NC-011.x figuran resueltas. ADR-0031 (Propuesto).
+- Constitución 1.12.2 (parche): `check:docs` es parte de `make verify` y las NC-011.x figuran resueltas. ADR-0031 (Aceptado por Gerardo ese día, salvo «Revisión independiente»).
 - Integridad (007, 008, 011): recuperación solo con autoría probada; rollback por estrategia con control de conteo; nombres auxiliares por Run; estado por tabla y transiciones nuevas; `generation` por *chunk*; validación por lote; `ledger_write` y `pre_write` en el protocolo, con borrado aparte si no hay ledger.
 - Incremental, comparador y destino existente (017, 018, 019): límite superior por tipo de marca, estados de la cadena, rollback de cadena, delta a medias, `appendOnly` en orden, estimador sin historia «sin medir» y reproceso tras `TARGET_ROWS_CHANGED`.
 - Conexiones, plan, producción y CLI (001 a 006, 009, 016): identidad de origen y destino en la confirmación, ciclo del *database snapshot*, programación separada de la ocurrencia, modo de solo lectura y aprobación que un rechazo no consume.
 - Etapas y dueños (001 a 016): tareas sin dueño creadas y varias partidas por etapa; detalle en `documentation/ROADMAP.md`.
 - 6 NC nuevas (007.25, 007.26, 007.27, 008.11, 016.20 y 017.16; opción recomendada, pendientes de ratificación) y 10 tareas nuevas (001 T060, 002 T037 y T038, 003 T024 y T025, 004 T024, 006 T022, 007 T049, 008 T031 y 012 T022). Ningún archivo congelado se tocó.
 - Una auditoría independiente del diff encontró 42 observaciones, corregidas en la misma entrega.
+
+## 2026-12-29 — Revisión independiente posterior a `6f4122b` (RI-1 a RI-19)
+
+- Integridad (007, 011, 017): avance de la cadena por tabla (RI-1), rollback siempre confirmado (RI-2), *triggers* en cadenas (RI-3), estrategias de la base (RI-4), cubos y comprobación antes de borrar (RI-5), sonda del ledger (RI-6), DDL antes del `DROP` (RI-7), orden del delta (RI-8), lote vacío (RI-9), partición de rangos (RI-10) y cadena cancelada con backup (RI-11).
+- CLI y estimador (016, 018): el 70 solo con `--plan` y 65 con `--schedule` (RI-12), datos de escritura en la calibración (RI-13) y etiquetas por cantidad de muestras (RI-14).
+- Orden y tareas (ROADMAP, 001, 015): 015 T022 antes de 010 T004 (RI-15), 011 T010 en el orden (RI-16), 001 T001 sin `src/backend/shell/` (RI-17), esqueleto de `pruebas.md` en 015 T036a (RI-18) y 001 T033 partida (RI-19).
+- Sin IDs nuevos. Ningún archivo congelado se tocó. ADR-0031, sección «Revisión independiente».
+- Rondas posteriores, *triggers* por motor: recreación en `staging_swap` y `drop_and_create`, nombre único por esquema y motores que no saben desactivarlos.
+- Restricciones que no validan: tablas `failed`; frenan el delta, no una base nueva que las recargue.
+- Reenvío con clave duplicada: se revierte entero y se vuelve a consultar el ledger.
+- Cadena cancelada: pendientes descartados, delta sin reanudar y «reactivar» siempre; el rollback de la cadena suma las restricciones.

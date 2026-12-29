@@ -10,7 +10,7 @@
 
 ## Fase 1: Dominio, puertos y protocolo — base de todo
 - [ ] T004 [P] Tipos de dominio del comparador en `src/backend/domain/comparison/`: `ComparisonSpec`, `SchemaDifference`, `TableComparison`, `RowDifference`, con esquemas Zod en los bordes. Sin E/S. Además crea `ObjectPair` en `src/backend/domain/pairing/` (lugar neutral; 019 T005 solo le agrega `pairOrigin`; tercera auditoría, H-43). Los estados de la operación `compare` incluyen `paused` (NC-018.14).
-- [ ] T005 [P] Tipos de dominio del estimador en `src/backend/domain/estimation/`: `Estimate`, `TableEstimate`, `PhaseEstimate`, `CalibrationSample`. Filas y bytes en `bigint` o *string* decimal (FR-022).
+- [ ] T005 [P] Tipos de dominio del estimador en `src/backend/domain/estimation/`: `Estimate`, `TableEstimate`, `PhaseEstimate`, `CalibrationSample` (incluye filas y bytes escritos y tiempo de escritura, FR-019). Filas y bytes en `bigint` o *string* decimal (FR-022).
 - [ ] T006 Puertos `SchemaComparator`, `ChunkDiffService` y `StatisticsProvider` en `src/backend/application/ports/`, y *capability* opcional `tableStatistics` en el manifest del plugin (puerto opcional, NC-004.1). Sin `if/switch` por motor.
 - [ ] T007 Contract tests de los tres puertos con dobles de prueba; `depcruise` verde (la matriz de capas de §4.2 no se rompe).
 - [ ] T008 Verificar si el protocolo de la 011 expone el digest de un rango y la relectura por rango fuera de un Run. Si no, agregar esa operación **de solo lectura** al protocolo y a los drivers que ya soportan L2, con pruebas de contrato (FR-005).
@@ -60,10 +60,10 @@
 **Salida**: historia 4 demostrada; SC-007 en verde.
 
 ## Fase 6: Calibración (US5) — P2
-- [ ] T035 Tabla de calibración en la App DB (cambio de esquema con su migración y prueba): estimado, real, par de motores, equipo y fecha, con valores decimales como *string* (FR-019).
-- [ ] T036 Registro al cerrar cada Run: guarda real contra estimado; una corrida con falla o cancelada no cuenta (NC-018.7).
-- [ ] T037 Factor por mediana de las últimas 20 corridas, mínimo 5 muestras, acotado a [0,25; 4], sin mezclar equipos; etiqueta «calibrada con N corridas» o «sin calibrar» (NC-018.7).
-- [ ] T038 Pruebas de la fase: menos de 5 muestras no corrige; factor acotado; equipos distintos no se mezclan; **banco de calibración**: con 5 corridas previas, el real es menor o igual al p90 en al menos el 90 % de las corridas de la matriz, y se informa aparte la parte bajo el p50 (SC-006, NC-018.12).
+- [ ] T035 Tabla de calibración en la App DB (cambio de esquema con su migración y prueba): estimado, real, filas y bytes escritos, tiempo de escritura, par de motores, equipo y fecha, con valores decimales, filas y bytes como *string* (FR-019) (ajustado 2026-12-29, revisión independiente, RI-13).
+- [ ] T036 Registro al cerrar cada Run: guarda real contra estimado, filas y bytes escritos y tiempo de escritura (RI-13); una corrida con falla o cancelada no cuenta (NC-018.7). **Salida**: test que lee de la App DB los tres datos de escritura de un Run cerrado.
+- [ ] T037 Factor por mediana de las últimas 20 corridas, mínimo 5 muestras, acotado a [0,25; 4], sin mezclar equipos; etiqueta según las muestras: 0 = «sin medir», 1 a 4 = «pocas muestras», 5 o más = «calibrada con N corridas» (NC-018.6, NC-018.7) (ajustado 2026-12-29, revisión independiente, RI-14).
+- [ ] T038 Pruebas de la fase: menos de 5 muestras no corrige; las etiquetas con 0, 1, 4 y 5 muestras son «sin medir», «pocas muestras», «pocas muestras» y calibrada; cada muestra guarda filas, bytes y tiempo de escritura (RI-13, RI-14); factor acotado; equipos distintos no se mezclan; **banco de calibración**: con 5 corridas previas, el real es menor o igual al p90 en al menos el 90 % de las corridas de la matriz, y se informa aparte la parte bajo el p50 (SC-006, NC-018.12).
 
 **Salida**: historia 5 demostrada; SC-006 en verde o constantes ajustadas y registradas en `documentation/DECISIONS.md`.
 

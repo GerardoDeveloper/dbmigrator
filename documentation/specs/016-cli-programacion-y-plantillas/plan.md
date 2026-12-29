@@ -106,5 +106,5 @@ Versión de referencia: constitución **1.12.2**, Arts. I a XX (ajustado 2026-12
 - **R-4**: Relojes y husos: horario de verano, reloj desfasado. Mitigación: instante UTC más zona IANA, reloj inyectable, pruebas con horas inexistentes y repetidas.
 - **R-5**: Que los códigos de salida se vuelvan un contrato que no se puede cambiar. Es intencional: se prueban todos (SC-002) y un cambio sube `cliOutputSchemaVersion`.
 - **R-6**: Una plantilla maliciosa (SQL interpolado, secretos, JSON gigante). Mitigación: importación como entrada no confiable y corpus adversarial (SC-007).
-- **R-7**: Una persona que instala el archivo del planificador con una aprobación que ya venció. Mitigación: el aviso al generar y el código 70 al correr.
+- **R-7**: Una persona que instala el archivo del planificador con una aprobación que ya venció. Mitigación: el aviso al generar y, al correr con `--schedule`, `SCHEDULE_INVALIDATED` (65) (ajustado 2026-12-29, revisión independiente, RI-12).
 - **R-8**: Dos instancias sobre el mismo directorio de datos si el bloqueo del SO falla en un sistema de archivos de red. Mitigación: documentar que el directorio de datos debe ser local; prueba de exclusión mutua.

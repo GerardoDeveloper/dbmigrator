@@ -60,7 +60,7 @@ Versión de referencia: constitución **1.12.2** (Arts. I a XX). Se detallan los
 
 | Artículo / regla | Estado | Nota |
 |---|---|---|
-| Estrategias destructivas | ✅ | `truncate_and_load` y `upsert` sobre tablas emparejadas exigen backup verificado, confirmación tipada de que el otro sistema está detenido (la app no puede impedir escrituras ajenas) y, en producción, lo de 009 (NC-019.12, NC-019.15); `append` no |
+| Estrategias destructivas | ✅ | `truncate_and_load` y `upsert` sobre tablas emparejadas exigen backup verificado, confirmación tipada de que el otro sistema está detenido (la app no puede impedir escrituras ajenas) y, en producción, lo de 009 (NC-019.12, NC-019.15); `append` no. El rollback restaura el backup y pide siempre confirmación tipada (007 NC-007.25) (RI-2) |
 | Origen siempre solo lectura | ✅ | Sin cambios; el destino se lee solo en catálogo hasta el Run |
 | Seguridad: secretos solo en `core` | ✅ | La introspección del destino usa las credenciales de 003 como cualquier otra lectura; ningún secreto va a la UI |
 | SQL: identificadores por `quoteIdent` sobre lista blanca | ✅ | La lista blanca suma el destino introspectado; la persona elige de una lista, no escribe nombres (FR-003) |
