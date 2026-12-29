@@ -37,11 +37,13 @@ step() {
   echo "   FALLA: $name" >&2; failed+=("$name"); return 1
 }
 
-# find_manifests <patrón>...: lista los manifiestos del producto, excluyendo spikes, dependencias y salidas de build.
+# find_manifests <patrón>...: lista los manifiestos del producto, excluyendo spikes, dependencias y salidas de build. La
+# caché de Angular (.angular/, de ng serve y ng build) trae package.json de las dependencias que empaqueta Vite.
 find_manifests() {
   local args=() p
   for p in "$@"; do args+=(-o -name "$p"); done
-  find . \( -path ./spikes -o -path ./.git -o -path ./.claude/worktrees -o -name node_modules -o -name target -o -name .terraform \) -prune \
+  find . \( -path ./spikes -o -path ./.git -o -path ./.claude/worktrees -o -name node_modules -o -name target -o -name .terraform \
+    -o -name .angular \) -prune \
     -o -type f \( -false "${args[@]}" \) -print
 }
 

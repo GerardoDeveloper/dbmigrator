@@ -120,6 +120,30 @@ describe('package.json scripts (§5.1, NC-001.5)', () => {
   });
 });
 
+// 015 T022: el servidor de Angular escucha en todas las interfaces solo dentro del contenedor, que publica el puerto en el
+// 127.0.0.1 del anfitrión; `npm run dev:web` a secas queda en localhost.
+describe('make dev-web (015 T022)', () => {
+  // make por ruta absoluta, como bash en las demás pruebas: la imagen dev lo trae en /usr/bin (no depende del PATH).
+  const MAKE = '/usr/bin/make';
+
+  it('listens on 0.0.0.0 inside the container', () => {
+    // Sin las variables de un make que la llame (make verify): así imprime solo la receta, sin «Entering directory».
+    const env = { ...process.env, MAKEFLAGS: '', MAKELEVEL: '' };
+    const args = ['-n', '--no-print-directory', 'dev-web', 'DBM_IN_CONTAINER=1'];
+    const run = spawnSync(MAKE, args, { cwd: REPO_ROOT, encoding: 'utf8', env });
+
+    expect(run.status).toBe(0);
+    expect(run.stdout.trim()).toBe('bash scripts/dev/npm-run.sh dev:web -- --host 0.0.0.0');
+  });
+
+  it('keeps npm run dev:web on the default host, localhost', () => {
+    const serve = json('angular.json') as { projects: { dbmigrator: { architect: { serve: { options: object } } } } };
+
+    expect(pkg.scripts['dev:web']).toBe('ng serve');
+    expect(serve.projects.dbmigrator.architect.serve.options).not.toHaveProperty('host');
+  });
+});
+
 describe('vitest.config.ts (T006, §16.8)', () => {
   it('defines one project per test type and forbids .only', () => {
     expect(VITEST_PROJECTS.map((project) => project.name)).toEqual([
@@ -189,6 +213,7 @@ describe('hooks and formatting (T004, §28.5)', () => {
     'infra/aws/x.json',
     '.github/workflows/ci.yml',
     'README.md',
+    '.angular/cache/22.3.2/dbmigrator/dev-server/vite/deps/core.js',
   ])('keeps Prettier away from %s', async (file) => {
     const info = await prettier.getFileInfo(join(REPO_ROOT, file), { ignorePath: join(REPO_ROOT, '.prettierignore') });
 

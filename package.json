@@ -11,27 +11,19 @@
     "prepare": "husky",
     "ng": "ng",
     "dev": "bash scripts/dev/pending.sh dev \"012 T001 y T002 (shell Tauri y sidecars core y engine) y 015 T003/T028\"",
-<<<<<<< HEAD
-    "build": "bash scripts/dev/pending.sh build \"012 T001 (shell Tauri) y 015 T022 (src/frontend/main.ts)\"",
-=======
     "dev:web": "ng serve",
-    "build": "bash scripts/dev/pending.sh build \"012 T001 (shell Tauri) y la primera tarea de UI de la feature 010 (src/frontend/main.ts)\"",
->>>>>>> agent/015-t022-frontend
+    "build": "bash scripts/dev/pending.sh build \"012 T001 (shell Tauri en src/backend/shell/)\"",
     "typecheck": "node scripts/typecheck.ts tsconfig.node.json tsconfig.web.json tsconfig.tooling.json",
     "lint": "eslint . --max-warnings=0",
     "format": "prettier --write .",
     "test": "node scripts/vitest-project.ts unit",
-<<<<<<< HEAD
     "test:coverage": "node scripts/vitest-project.ts unit --project native --coverage",
     "test:components": "node scripts/component-tests.ts",
-=======
-    "test:coverage": "node scripts/vitest-project.ts unit --coverage",
->>>>>>> agent/015-t022-frontend
     "test:native": "node scripts/vitest-project.ts native",
     "test:integration": "node scripts/vitest-project.ts integration",
     "test:contract": "node scripts/vitest-project.ts contract",
     "test:chaos": "node scripts/vitest-project.ts chaos",
-    "test:e2e": "bash scripts/dev/pending.sh test-e2e \"015 T011 y T022 (tauri-driver y Playwright en el perfil test-e2e) sobre la app de la feature 012\"",
+    "test:e2e": "bash scripts/dev/pending.sh test-e2e \"015 T011 (tauri-driver en el perfil test-e2e) sobre la app de la feature 012; las pruebas web en Chromium ya corren con npm run test:e2e:web\"",
     "test:e2e:web": "playwright test",
     "test:bench": "node scripts/vitest-project.ts bench",
     "test:mutation": "stryker run && node scripts/mutation-score.ts",

@@ -107,7 +107,9 @@ describe('Angular component tests wrapper', () => {
     const run = runNode(COMPONENT_TESTS, [], makeTree({ 'tests/unit/a.spec.ts': '' }));
 
     expect(run.status).toBe(0);
-    expect(run.stdout).toContain('AVISO: src/frontend no tiene pruebas de componentes todavía (las trae 015 T022)');
+    expect(run.stdout).toContain(
+      'AVISO: src/frontend no tiene pruebas de componentes (ningún src/frontend/**/*.spec.ts)',
+    );
   });
 
   it('runs ng test as soon as the first spec file exists', () => {

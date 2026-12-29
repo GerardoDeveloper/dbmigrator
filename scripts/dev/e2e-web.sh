@@ -4,7 +4,8 @@
 # trae Chromium fijado en DBM_CHROMIUM. No reemplaza a `make test-e2e` (tauri-driver, 015 T011): Chromium no es el WebView.
 # Uso: e2e-web.sh   (en el directorio de package.json)
 # Entorno (opcional):
-#   DBM_DEV_WEB_URL      URL que tiene que responder (por defecto http://127.0.0.1:4200/); se exporta a las pruebas.
+#   DBM_WEB_BASE_URL     URL que tiene que responder (por defecto http://127.0.0.1:4200/); la misma variable la lee
+#                        playwright.config.ts como baseURL de las pruebas, por eso se exporta.
 #   DBM_DEV_WEB_TIMEOUT  segundos máximos de espera al servidor (por defecto 180: la primera compilación de Angular).
 #   DBM_DEV_WEB_GRACE    segundos entre SIGTERM y SIGKILL al bajar el servidor (por defecto 10).
 # Efectos: npm ci (scripts/dev/npm-run.sh); log del servidor en reports/dev-web/server.log.
@@ -12,7 +13,7 @@
 # a tiempo (en esos casos las pruebas no corren).
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-export DBM_DEV_WEB_URL=${DBM_DEV_WEB_URL:-http://127.0.0.1:4200/}
+export DBM_WEB_BASE_URL=${DBM_WEB_BASE_URL:-http://127.0.0.1:4200/}
 timeout_s=${DBM_DEV_WEB_TIMEOUT:-180}
 grace_s=${DBM_DEV_WEB_GRACE:-10}
 log_dir=reports/dev-web
@@ -44,20 +45,20 @@ stop_server() {
   wait "$server_pid" 2>/dev/null || true
 }
 
-# wait_ready: espera hasta que DBM_DEV_WEB_URL responda 2xx, con tope de DBM_DEV_WEB_TIMEOUT. Sin espera fija: sondea y
+# wait_ready: espera hasta que DBM_WEB_BASE_URL responda 2xx, con tope de DBM_DEV_WEB_TIMEOUT. Sin espera fija: sondea y
 # corta apenas responde, o apenas el servidor muere (no tiene sentido esperar el tope). Errores: termina con 1.
 wait_ready() {
   local deadline=$((SECONDS + timeout_s))
   while [ "$SECONDS" -lt "$deadline" ]; do
     kill -0 "$server_pid" 2>/dev/null \
       || fail "el servidor (npm run dev:web) terminó antes de responder; últimas líneas de $log_dir/server.log:$(printf '\n'; tail -n 20 "$log_dir/server.log")"
-    if curl -fsS -o /dev/null --max-time 2 --noproxy 127.0.0.1,localhost,::1 "$DBM_DEV_WEB_URL" 2>/dev/null; then
-      echo "e2e-web: el servidor responde en $DBM_DEV_WEB_URL"
+    if curl -fsS -o /dev/null --max-time 2 --noproxy 127.0.0.1,localhost,::1 "$DBM_WEB_BASE_URL" 2>/dev/null; then
+      echo "e2e-web: el servidor responde en $DBM_WEB_BASE_URL"
       return 0
     fi
     sleep "$poll_s"
   done
-  fail "el servidor no respondió en $DBM_DEV_WEB_URL en ${timeout_s}s (ver $log_dir/server.log)"
+  fail "el servidor no respondió en $DBM_WEB_BASE_URL en ${timeout_s}s (ver $log_dir/server.log)"
 }
 
 [ -n "${DBM_CHROMIUM:-}" ] && [ -x "$DBM_CHROMIUM" ] \

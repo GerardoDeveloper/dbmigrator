@@ -116,6 +116,8 @@ export const BASE_IGNORES = [
   'infra/',
   'docker/',
   '.github/',
+  // Caché de Angular (ng serve, ng build): dependencias que empaqueta Vite, no código del repositorio.
+  '.angular/',
 ];
 
 const CLEAN_CODE = {
@@ -145,6 +147,11 @@ export default defineConfig([
     files: TS_FILES,
     extends: [tseslint.configs.strictTypeChecked],
     languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } },
+    rules: {
+      // En Angular la clase de un componente sin estado queda vacía y el contenido va en su decorador (@Component).
+      // Solo se acepta la clase vacía con decorador; una clase vacía o solo estática sin decorador sigue fallando.
+      '@typescript-eslint/no-extraneous-class': ['error', { allowWithDecorator: true }],
+    },
   },
   {
     files: JS_FILES,

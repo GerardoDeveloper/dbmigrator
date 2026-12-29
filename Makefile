@@ -111,10 +111,11 @@ test-tla:
 	@bash scripts/dev/pending.sh $@ "015 T034 (tla-ts 0.0.22 y modelos en src/backend/tla-tsTest/)"
 dev:
 	@bash scripts/dev/pending.sh $@ "012 T001 y T002 (src/backend/shell/ y los sidecars core y engine) y 015 T003/T028 (noVNC)"
-# Servidor de Angular con el IPC simulado (015 T022). Escucha en 0.0.0.0:4200 dentro del contenedor; afuera se publica solo
-# en 127.0.0.1:4200 (servicio `dev` de docker/compose.yaml, con --service-ports).
+# Servidor de Angular con el IPC simulado (015 T022). Escucha en 0.0.0.0:4200 dentro del contenedor, porque el puerto
+# publicado llega por la interfaz del contenedor y no por su loopback; afuera se publica solo en 127.0.0.1:4200 (servicio
+# `dev` de docker/compose.yaml, con --service-ports). `npm run dev:web` fuera de Docker sigue en localhost.
 dev-web:
-	@bash scripts/dev/npm-run.sh dev:web
+	@bash scripts/dev/npm-run.sh dev:web -- --host 0.0.0.0
 bench:
 	@bash scripts/dev/npm-run.sh test:bench
 docs:

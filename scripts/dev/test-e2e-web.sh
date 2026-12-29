@@ -42,7 +42,7 @@ no_leftovers() {
 run_case() {
   local name=$1 want=$2 text=$3 dir="$tmp/$1" out rc
   project "$dir" "$4" "$5"; shift 5
-  out=$(cd "$dir" && env DBM_CHROMIUM=/bin/true DBM_DEV_WEB_URL="$url" DBM_DEV_WEB_TIMEOUT=20 DBM_DEV_WEB_GRACE=2 "$@" \
+  out=$(cd "$dir" && env DBM_CHROMIUM=/bin/true DBM_WEB_BASE_URL="$url" DBM_DEV_WEB_TIMEOUT=20 DBM_DEV_WEB_GRACE=2 "$@" \
     bash "$script" 2>&1); rc=$?
   if [ "$rc" -ne "$want" ] || { [ -n "$text" ] && ! grep -qF -- "$text" <<< "$out"; }; then
     echo "FALLA: $name (código $rc, esperado $want; se esperaba «$text»)"; echo "$out" | tail -n 15 | sed 's/^/    /'
@@ -54,7 +54,7 @@ run_case() {
   fi
 }
 
-run_case pasa 0 "el servidor responde" "$serve" "curl -fsS --noproxy 127.0.0.1 -o /dev/null \$DBM_DEV_WEB_URL"
+run_case pasa 0 "el servidor responde" "$serve" "curl -fsS --noproxy 127.0.0.1 -o /dev/null \$DBM_WEB_BASE_URL"
 run_case pruebas-fallan 7 "" "$serve" "exit 7"
 run_case servidor-muere 1 "terminó antes de responder" "echo boom-servidor; exit 3" "touch ran"
 [ ! -e "$tmp/servidor-muere/ran" ] || { echo "FALLA: servidor-muere corrió las pruebas"; fails=$((fails + 1)); }

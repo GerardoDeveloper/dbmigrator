@@ -1,6 +1,7 @@
 // 015 T022 (FR-030): abre el renderer servido por `make dev-web` en Chromium y exige consola limpia, red sin fallos y
 // axe-core sin violaciones bloqueantes. Deja en reports/ la captura, la consola, la red y el informe de axe.
 import { writeFile } from 'node:fs/promises';
+import { request } from 'node:http';
 
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
@@ -13,6 +14,9 @@ const BLOCKING_IMPACTS = new Set(['serious', 'critical']);
 const NOISY_CONSOLE_TYPES = new Set(['error', 'warning', 'pageerror']);
 // Un código HTTP desde 400 es una petición fallida.
 const FIRST_HTTP_ERROR = 400;
+// Respuestas del servidor de desarrollo según la cabecera Host: acepta los nombres locales y rechaza los demás.
+const HTTP_OK = 200;
+const HTTP_FORBIDDEN = 403;
 
 interface ConsoleEntry {
   readonly type: string;
@@ -69,6 +73,35 @@ async function saveJson(testInfo: TestInfo, name: string, data: unknown): Promis
   await writeFile(path, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
   await testInfo.attach(name, { path, contentType: 'application/json' });
 }
+
+/**
+ * Pide la raíz del servidor con una cabecera Host elegida, sin proxy ni redirecciones.
+ *
+ * @param base - Dirección del servidor (la de `make dev-web`).
+ * @param host - Valor de la cabecera Host.
+ * @returns El código HTTP de la respuesta.
+ */
+function statusWithHost(base: URL, host: string): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const options = { hostname: base.hostname, port: base.port, path: '/', headers: { host } };
+    const req = request(options, (response) => {
+      response.resume();
+      resolve(response.statusCode ?? 0);
+    });
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+test('el servidor de desarrollo acepta la cabecera Host local y rechaza otro nombre', async ({ baseURL }) => {
+  expect(baseURL, 'Definí DBM_WEB_BASE_URL con la dirección de `make dev-web`').toBeTruthy();
+  const base = new URL(baseURL ?? '');
+
+  expect(await statusWithHost(base, `127.0.0.1:${base.port}`)).toBe(HTTP_OK);
+  expect(await statusWithHost(base, `localhost:${base.port}`)).toBe(HTTP_OK);
+  // Un nombre ajeno es la puerta del DNS rebinding: el servidor de Vite lo corta con 403.
+  expect(await statusWithHost(base, `dbm-rebinding.example:${base.port}`)).toBe(HTTP_FORBIDDEN);
+});
 
 test('el renderer abre en Chromium con consola limpia, red sin fallos y sin violaciones de axe', async ({
   page,
