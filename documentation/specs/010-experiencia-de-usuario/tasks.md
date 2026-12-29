@@ -10,13 +10,13 @@ description: "Lista de tareas de la feature 010 — Experiencia de usuario"
 
 ## Fase 1: Preparación
 - [ ] T001 [P] NC-010.1 (íconos y gráficos), NC-001.6 (lint de literales; 010.3 era duplicada) y NC-010.4 (mecanismo i18n) **ya están incorporadas en `spec.md`; el trabajo es instalarlas**: dependencias y configuración de Material Symbols, ECharts y la regla `dbm/no-literal-text`
-- [ ] T002 [P] Configurar i18n según NC-010.4: catálogo único `src/backend/shared/i18n/es-AR.json` (ICU), cargado en Angular con Transloco, con `es-AR` por defecto e inglés preparado; sin `@angular/localize`. Los mensajes ICU se formatean con `IcuTranspiler` sobre `intl-messageformat`, sin el complemento de MessageFormat de Transloco, que exige `unsafe-eval` (ADR-0033)
+- [x] T002 [P] Configurar i18n según NC-010.4: catálogo único `src/backend/shared/i18n/es-AR.json` (ICU), cargado en Angular con Transloco, con `es-AR` por defecto e inglés preparado; sin `@angular/localize`. Los mensajes ICU se formatean con `IcuTranspiler` sobre `intl-messageformat`, sin el complemento de MessageFormat de Transloco, que exige `unsafe-eval` (ADR-0033)
 
 **Salida**: la regla `dbm/no-literal-text` corre en `npm run verify` y el catálogo `es-AR` carga en la app (FR-003).
 
 ## Fase 2: Historia 1 — Sistema de diseño (P1)
 - [ ] T003 [P] [US1] Test de contraste y de tokens en claro/oscuro
-- [ ] T004 [US1] Implementar tokens y tema Angular Material en `src/frontend/app/theme.ts` y componentes base en `src/frontend/shared-ui/`. **Esta tarea es la dueña de `theme.ts`**: la T014 de la feature 001 difiere a esta. El tema se aplica sobre la pantalla mínima que crea 015 T022 (ajustado 2026-12-29, tercer Analyze, TA-14)
+- [x] T004 [US1] Implementar tokens y tema Angular Material en `src/frontend/app/theme.ts` y componentes base en `src/frontend/shared-ui/`. **Esta tarea es la dueña de `theme.ts`**: la T014 de la feature 001 difiere a esta. El tema se aplica sobre la pantalla mínima que crea 015 T022 (ajustado 2026-12-29, tercer Analyze, TA-14)
 - [ ] T005 [US1] Componentes de estado vacío/carga/error
 - [ ] T016 [US1] Librería de componentes por niveles de Atomic Design (FR-011; 015 FR-041): armar `src/frontend/shared-ui/{atoms,molecules,organisms,templates}/` con los componentes base de la T004 y los de estado de la T005 en su nivel, todos `OnPush`, agnósticos (`input()`/`model()`/`output()`/`ng-content`, sin stores, Facades ni `tauri-bridge`) y cada uno con su prueba aislada (render, entradas, salidas, estados vacío/carga/error, teclado y `axe-core`); las páginas viven en `src/frontend/features/<feature>/pages/` y conectan el store y la Facade. Depende de la T004 y de 015 T032 (reglas de `depcruise` y de lint).
 
