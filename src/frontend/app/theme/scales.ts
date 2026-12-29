@@ -85,6 +85,10 @@ const PROMINENT_LABELS: ReadonlySet<string> = new Set(['label-large', 'label-med
 /**
  * Propiedades tipográficas del sistema de Material (`--mat-sys-<estilo>` abreviada y sus partes).
  *
+ * Contrato: cada estilo de Material sale con su forma abreviada (`peso tamaño / alto de línea familia`) y con sus partes
+ * (`-font`, `-size`, `-line-height`, `-tracking`, `-weight`). El tamaño siempre sale de `FONT_SIZES`, nunca un valor
+ * suelto. Porqué: los componentes de Material leen estas propiedades y no pueden salirse de la escala.
+ *
  * @returns Pares nombre de propiedad → valor, en el orden de la escala.
  * Complejidad: O(s); s = estilos de la escala (15, fijo).
  */
@@ -111,7 +115,11 @@ export function materialTypography(): [string, string][] {
  * Esquinas del sistema de Material: todas con el radio único de §27.2, salvo `none` (cuadrada) y `full` (círculo o
  * píldora, que Material usa en controles redondos como el radio o el interruptor).
  *
+ * Porqué un radio único: §27.2 fija un solo borde de 6 px, y así un componente de Material no se ve distinto de un
+ * átomo propio. Los valores no dependen de datos: la lista es fija.
+ *
  * @returns Pares nombre de propiedad → valor.
+ * Complejidad: O(1); la lista tiene un tamaño fijo.
  */
 export function materialShape(): [string, string][] {
   const r = RADIUS;

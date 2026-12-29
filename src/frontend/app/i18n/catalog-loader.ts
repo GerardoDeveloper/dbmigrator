@@ -19,16 +19,22 @@ const CATALOGS: ReadonlyMap<string, () => Promise<Translation>> = new Map([
 /**
  * Cargador de Transloco que lee los catálogos empaquetados.
  *
- * Patrón: ninguno más que el puerto `TranslocoLoader` de Transloco, que ya coincide con lo que hace falta.
+ * Patrón: ninguno. `TranslocoLoader` ya es el puerto que hace falta, así que la clase lo implementa directo.
+ * Contrato: entrega un catálogo por idioma de `AVAILABLE_LANGS`. Un idioma fuera de esa lista se rechaza sin tocar la red.
+ * Porqué `import()` dinámico: cada catálogo es un trozo aparte, que el empaquetador incluye y la app carga solo si se
+ * usa ese idioma.
  */
 @Injectable()
 export class CatalogLoader implements TranslocoLoader {
   /**
    * Devuelve el catálogo de un idioma.
    *
+   * Efectos: carga el trozo del idioma (un `import()` del empaquetado, sin pedidos de red) la primera vez; después,
+   * el navegador ya lo tiene.
+   *
    * @param lang - Idioma pedido.
    * @returns El catálogo.
-   * @throws {RangeError} (como rechazo) Si el idioma no tiene catálogo.
+   * @throws {RangeError} (como rechazo de la promesa) Si el idioma no tiene catálogo.
    */
   getTranslation(lang: string): Promise<Translation> {
     const load = CATALOGS.get(lang);

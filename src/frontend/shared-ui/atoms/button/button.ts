@@ -62,7 +62,13 @@ export class Button {
   /** Apariencia de Material que corresponde a la variante. */
   protected readonly appearance = computed(() => APPEARANCES[this.variant()]);
 
-  /** Emite `pressed` si el botón está habilitado; con `disabledInteractive` el clic llega igual y se descarta acá. */
+  /**
+   * Emite `pressed` si el botón está habilitado.
+   *
+   * Porqué se filtra acá: con `disabledInteractive` el clic llega al botón deshabilitado (para que el teclado y el lector
+   * de pantalla lleguen a él), así que el átomo descarta el evento antes de emitirlo.
+   * Efectos: emite la salida `pressed`; no hace nada si `disabled` está activo.
+   */
   protected activate(): void {
     if (!this.disabled()) {
       this.pressed.emit();

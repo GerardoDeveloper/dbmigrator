@@ -120,7 +120,10 @@ export const PALETTES: Readonly<Record<PaletteName, TonalPalette>> = {
  * @param name - Paleta.
  * @param tone - Tono de 0 a 100.
  * @returns El color `#rrggbb`.
+ * Contrato: lee una tabla fija de tonos; no hay E/S ni estado. Por eso el error es de programación (un rol que pide un
+ * tono que no se cargó), no un resultado esperado que valga un `Result`.
  * @throws {RangeError} Si la paleta no trae ese tono: es un error del tema, no de los datos, y se corta en el arranque.
+ * Complejidad: O(1); la paleta tiene un tamaño fijo.
  */
 export function toneOf(name: PaletteName, tone: number): string {
   const color = PALETTES[name][tone];

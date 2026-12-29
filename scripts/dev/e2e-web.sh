@@ -80,9 +80,11 @@ require_free_port() {
   esac
 }
 
-# url_port: imprime el puerto de DBM_WEB_BASE_URL (el explícito o el del esquema). Errores: termina con 1 si la dirección
-# no es http(s)://host[:puerto][/…]. Por qué: el servidor tiene que escuchar donde las pruebas lo van a buscar; sin pasarle
-# el puerto, `ng serve` sigue en 4200 aunque la dirección diga otro.
+# url_port: sin parámetros. Imprime en stdout el puerto de DBM_WEB_BASE_URL: el explícito, o el del esquema (80 para http,
+# 443 para https) si la dirección no lo trae. Errores: termina con 1 (vía fail) si la dirección no es
+# http(s)://host[:puerto][/…]. No mira si el host se resuelve: eso lo revisa require_free_port con curl. Efectos: ninguno
+# fuera de stdout. Por qué: el servidor tiene que escuchar donde las pruebas lo van a buscar; sin pasarle el puerto,
+# `ng serve` sigue en 4200 aunque la dirección diga otro.
 url_port() {
   local re='^(https?)://([^/:?#]+|\[[^]/]+\])(:([0-9]+))?([/?#].*)?$'
   [[ $DBM_WEB_BASE_URL =~ $re ]] || fail "DBM_WEB_BASE_URL no es una dirección http(s)://host[:puerto]/: '$DBM_WEB_BASE_URL'"

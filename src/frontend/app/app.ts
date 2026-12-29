@@ -24,6 +24,16 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
   `,
 })
 export class App {
+  /**
+   * Mantiene el título de la ventana igual al texto de `app.title` en el idioma activo.
+   *
+   * Contrato: no recibe parámetros y solo puede correr en el contexto de inyección de Angular (la construcción del
+   * componente), porque usa `inject` para `Title` y `TranslocoService`.
+   * Efectos: se suscribe a `selectTranslate('app.title')` y fija el título de `document` cada vez que el texto cambia
+   * (al cargar el catálogo o al cambiar de idioma). La suscripción se corta sola al destruirse el componente.
+   * Porqué: el título sale del catálogo y no de un `<title>` fijo, para que la ventana y la pantalla digan lo mismo
+   * en cualquier idioma.
+   */
   constructor() {
     // El título de la ventana sigue al idioma activo, igual que el texto de la pantalla.
     const title = inject(Title);

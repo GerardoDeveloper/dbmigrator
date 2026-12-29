@@ -17,11 +17,16 @@ import { AVAILABLE_LANGS, CatalogLoader, DEFAULT_LANG } from './catalog-loader';
 import { IcuTranspiler } from './icu-transpiler';
 
 /**
- * Carga el catálogo por defecto antes del primer dibujo y mantiene `lang` de <html> igual al idioma activo, para que
+ * Carga el catálogo por defecto antes del primer dibujo y mantiene `lang` de `<html>` igual al idioma activo, para que
  * el lector de pantalla pronuncie con el idioma correcto (WCAG 3.1.1).
  *
+ * Porqué antes del primer dibujo: sin catálogo, la pantalla mostraría claves en vez de textos.
+ * Errores: si el catálogo por defecto no carga, la promesa se rechaza y el arranque falla; no se dibuja una pantalla
+ * sin textos.
+ * Efectos: se suscribe a `langChanges$` y copia cada idioma en `lang` del `<html>`. La suscripción se corta al destruirse
+ * la app.
+ *
  * @returns La promesa de la carga del catálogo por defecto.
- * Efectos: se suscribe a los cambios de idioma hasta que se destruye la app.
  */
 function startI18n(): Promise<unknown> {
   const transloco = inject(TranslocoService);
@@ -35,9 +40,12 @@ function startI18n(): Promise<unknown> {
 /**
  * Proveedores de i18n para `bootstrapApplication`.
  *
- * Con el idioma activo sin una clave, se muestra la de `es-AR` (`fallbackLang`): el inglés puede quedar incompleto en
- * v1 sin dejar la pantalla vacía. En desarrollo, una clave faltante en todos los catálogos se avisa en la consola, y
- * la prueba web la ve.
+ * Contrato: `es-AR` es el idioma por defecto y el de respaldo. Con el idioma activo sin una clave, se muestra la de
+ * `es-AR` (`fallbackLang`): el inglés puede quedar incompleto en v1 sin dejar la pantalla vacía.
+ * Porqué el mismo idioma de respaldo: NC-010.2 fija el español como idioma base del producto.
+ * Efectos: registra el cargador de catálogos, el transpilador ICU y el inicializador de `startI18n`. En desarrollo,
+ * Transloco avisa en la consola de una clave que falta en el idioma activo y en el de respaldo; la prueba web corre en
+ * desarrollo y falla con ese aviso.
  *
  * @returns Los proveedores.
  */

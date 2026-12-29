@@ -49,11 +49,14 @@ const STATE_LAYERS: readonly [string, string][] = [
 /**
  * Resuelve un rol de color a su valor `#rrggbb` en un esquema.
  *
+ * Contrato: el resultado sale siempre de una paleta fija, así que no depende de datos del usuario. Se usa en las
+ * pruebas de contraste y en `colorProperties`, que arman `light-dark()` con los dos valores.
+ *
  * @param roles - Tabla de roles.
  * @param role - Rol, sin prefijo.
  * @param scheme - Esquema.
  * @returns El color.
- * @throws {RangeError} Si el rol no existe o su paleta no trae el tono.
+ * @throws {RangeError} Si el rol no existe o su paleta no trae el tono: es un error de la tabla, y se corta en el arranque.
  */
 export function resolveColor(roles: ColorRoles, role: string, scheme: ColorScheme): string {
   const rule = roles[role];
@@ -68,7 +71,11 @@ export function resolveColor(roles: ColorRoles, role: string, scheme: ColorSchem
  *
  * @param prefix - Prefijo de la propiedad (`--dbm-color-` o `--mat-sys-`).
  * @param roles - Tabla de roles.
+ * Cuando los dos esquemas dan el mismo color, se escribe el color plano y no `light-dark()`: el valor queda más corto y
+ * no depende del esquema.
+ *
  * @returns Pares nombre de propiedad → valor.
+ * @throws {RangeError} Si un rol apunta a un tono que su paleta no tiene (lo lanza `resolveColor`).
  * Complejidad: O(r); r = roles de la tabla.
  */
 function colorProperties(prefix: string, roles: ColorRoles): [string, string][] {
@@ -82,6 +89,9 @@ function colorProperties(prefix: string, roles: ColorRoles): [string, string][] 
 /**
  * Propiedades de una escala con nombre: `<prefijo><paso>` → valor.
  *
+ * Contrato: el paso va tal cual en el nombre, así que los nombres de cada escala son parte de la API de estilos. Si se
+ * renombra un paso, cambian las hojas de estilo que lo leen.
+ *
  * @param prefix - Prefijo de la propiedad.
  * @param scale - Escala.
  * @returns Pares nombre de propiedad → valor.
@@ -92,6 +102,9 @@ function scaleProperties(prefix: string, scale: Readonly<Record<string, string>>
 
 /**
  * Todas las propiedades CSS del tema: tokens propios y sistema de Material.
+ *
+ * Porqué un `Map`: el resultado no tiene nombres repetidos. Si dos familias usan el mismo nombre, gana el último valor sin
+ * aviso; por eso cada familia tiene su prefijo (`--dbm-*` y `--mat-sys-*`), y no hay que repetir un nombre entre ellas.
  *
  * @returns Mapa nombre de propiedad → valor, sin repetidos.
  * @throws {RangeError} Si un rol o una escala apunta a un valor que no existe.
@@ -116,8 +129,12 @@ export function themeProperties(): ReadonlyMap<string, string> {
 /**
  * Aplica el tema sobre un destino.
  *
- * @param target - El `style` de <html> (o un doble en las pruebas).
- * Efectos: fija cada propiedad del tema en el destino; aplicarlo dos veces deja el mismo resultado.
+ * Porqué por CSSOM: `setProperty` no pasa por el atributo `style` del HTML, así que la CSP sin `unsafe-inline` no lo
+ * bloquea (ver la cabecera de este archivo).
+ *
+ * @param target - El `style` de `<html>` (o un doble en las pruebas).
+ * Efectos: fija cada propiedad del tema en el destino; aplicarlo dos veces deja el mismo resultado. No toca otras
+ * propiedades del destino.
  * Complejidad: O(t); t = tokens del tema.
  */
 export function applyTheme(target: ThemeTarget): void {
@@ -127,7 +144,12 @@ export function applyTheme(target: ThemeTarget): void {
 }
 
 /**
- * Proveedor del tema para `bootstrapApplication`: lo aplica sobre <html> antes del primer dibujo de la app.
+ * Proveedor del tema para `bootstrapApplication`: lo aplica sobre `<html>` antes del primer dibujo de la app.
+ *
+ * Contrato: va en `appConfig` (`app.config.ts`), la configuración que comparten `main.ts` y las pruebas. Porqué antes
+ * del primer dibujo: sin tema, los componentes se verían sin colores un instante.
+ * Efectos: un inicializador de la app llama a `applyTheme` sobre `document.documentElement.style`. Si `applyTheme`
+ * lanza (un rol roto), el arranque queda rechazado en vez de dibujar sin tema.
  *
  * @returns El proveedor de arranque.
  */

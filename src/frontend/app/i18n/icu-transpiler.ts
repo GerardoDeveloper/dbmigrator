@@ -58,8 +58,15 @@ export class IcuTranspiler implements TranslocoTranspiler {
   /**
    * Formatea un valor del catálogo.
    *
+   * Contrato: un valor que no es texto (un objeto de claves anidadas) vuelve sin cambios.
+   * Porqué se unen las partes: con valores primitivos, todas las partes son texto y el resultado es el mensaje sin
+   * conversiones forzadas.
+   *
    * @param transpileParams - Valor y parámetros que pasa Transloco.
    * @returns El texto formateado, o el valor original si no es texto.
+   * @throws {Error} Si el mensaje está mal escrito (lo lanza `formatterFor`) o si falta un parámetro del mensaje. No
+   *   se traga el error: un mensaje roto falla a la vista, en vez de mostrar texto a medias.
+   * Complejidad: O(m + p); m = largo del mensaje, p = parámetros.
    */
   transpile({ value, params }: TranspileParams): unknown {
     if (typeof value !== 'string') {
@@ -73,6 +80,10 @@ export class IcuTranspiler implements TranslocoTranspiler {
   /**
    * Cambia el idioma de formato y vacía la caché.
    *
+   * Porqué vaciar: cada formateador guarda el idioma con el que se creó. Sin vaciar, un mensaje en caché daría el
+   * formato del idioma viejo (por ejemplo, separadores de miles).
+   * Efectos: cambia `locale` y borra la caché; el próximo `transpile` crea los formateadores de nuevo.
+   *
    * @param lang - Idioma nuevo (etiqueta BCP 47, como `es-AR`).
    */
   onLangChanged(lang: string): void {
@@ -83,8 +94,15 @@ export class IcuTranspiler implements TranslocoTranspiler {
   /**
    * Devuelve el formateador de un mensaje, creándolo la primera vez.
    *
+   * Porqué caché: crear el formateador analiza el mensaje, y la pantalla lo pide en cada dibujo. La clave es
+   * el texto del mensaje, así que el tope es la cantidad de mensajes distintos del catálogo, no de llamadas.
+   * Efectos: escribe en la caché si el mensaje es nuevo. No hace E/S.
+   *
    * @param message - Mensaje ICU.
    * @returns El formateador para el idioma activo.
+   * @throws {Error} Si el mensaje ICU está mal escrito: `intl-messageformat` lo rechaza al crear el formateador, y no se
+   *   guarda en la caché.
+   * Complejidad: O(1) promedio por búsqueda; memoria O(m); m = mensajes distintos usados del catálogo.
    */
   private formatterFor(message: string): IntlMessageFormat {
     let formatter = this.cache.get(message);
