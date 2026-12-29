@@ -2,8 +2,8 @@
 # Control de documentación de `make verify` (015 T008, NC-015.9). Corre en la raíz del repo, después de que verify.sh
 # instaló las dependencias con npm ci (no instala de nuevo: una sola instalación por corrida).
 # Uso: check-docs.sh [--npm-failed]   (--npm-failed: npm ci falló en esta corrida; no se corre con dependencias viejas)
-#   1. Siempre revisa que ningún workflow de .github/workflows mencione SKIP_DOCS ni pise o borre CI o GITHUB_ACTIONS:
-#      así no se puede evadir desde un workflow la regla del punto 3.
+#   1. Siempre revisa que ningún archivo de .github/ (workflows, acciones compuestas, configuración; no los .md) mencione
+#      SKIP_DOCS ni pise o borre CI o GITHUB_ACTIONS: así no se puede evadir desde CI la regla del punto 3.
 #   2. SKIP_DOCS vacío o sin definir: corre `npm run check:docs`. Exactamente `1`: lo omite con un AVISO. Cualquier otro
 #      valor es un error (no se adivina qué quiso decir).
 #   3. En CI (CI con valor distinto de vacío, `false` y `0`, o GITHUB_ACTIONS=true, que GitHub define y no deja pisar con
@@ -25,16 +25,18 @@ in_ci() {
   [ "${GITHUB_ACTIONS:-}" = true ]
 }
 
-# workflows_guard: falla si algún workflow menciona SKIP_DOCS, asigna CI o GITHUB_ACTIONS (`CI:`, `CI=`) o los borra
-# (`unset CI`, `env -u CI`). Es texto plano de configuración, no código fuente: alcanza con grep (L-010).
-# Complejidad: O(l) en una sola pasada de grep; l = líneas de los workflows.
+# workflows_guard: falla si algún archivo de .github/ que no sea .md menciona SKIP_DOCS, asigna CI o GITHUB_ACTIONS
+# (`CI:`, `CI=`) o los borra (`unset CI`, `env -u CI`). Por qué todo .github/ y no solo workflows/: una acción compuesta
+# (.github/actions/*/action.yml) corre dentro del job igual que un paso. Los .md (plantilla de PR) no se ejecutan.
+# Es texto plano de configuración, no código fuente: alcanza con grep (L-010).
+# Complejidad: O(l) en una sola pasada de grep; l = líneas de los archivos de .github/.
 workflows_guard() {
-  local dir=.github/workflows hits
+  local dir=.github hits
   [ -d "$dir" ] || return 0
-  hits=$(grep -rnE '(^|[^A-Za-z0-9_])SKIP_DOCS([^A-Za-z0-9_]|$)|(^|[^A-Za-z0-9_.-])(CI|GITHUB_ACTIONS)[[:space:]]*[:=]|(unset|-u)[[:space:]]+(CI|GITHUB_ACTIONS)([^A-Za-z0-9_]|$)' "$dir" || true)
+  hits=$(grep -rnE --exclude='*.md' '(^|[^A-Za-z0-9_])SKIP_DOCS([^A-Za-z0-9_]|$)|(^|[^A-Za-z0-9_.-])(CI|GITHUB_ACTIONS)[[:space:]]*[:=]|(unset|-u)[[:space:]]+(CI|GITHUB_ACTIONS)([^A-Za-z0-9_]|$)' "$dir" || true)
   [ -z "$hits" ] && return 0
   printf '%s\n' "$hits" >&2
-  fail "un workflow menciona SKIP_DOCS o pisa CI/GITHUB_ACTIONS (líneas arriba): en CI check:docs no se puede omitir (NC-015.9)"
+  fail "un workflow menciona SKIP_DOCS o pisa CI/GITHUB_ACTIONS (en .github/, líneas arriba): en CI check:docs no se puede omitir (NC-015.9)"
 }
 
 # has_docs_script: 0 si package.json define el script check:docs. Errores: 1 si el JSON no se puede leer.

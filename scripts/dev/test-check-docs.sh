@@ -114,6 +114,17 @@ for line in '      SKIP_DOCS: "1"' '      - run: SKIP_DOCS=1 make verify' '     
   check "workflow-$i" "el mensaje no explica la falla ('$line')" grep -q 'un workflow menciona SKIP_DOCS' "$tmp/workflow-$i.out"
 done
 
+# Acción compuesta: corre dentro del job como un paso, así que la guarda también lee .github/actions/.
+cp -R "$tmp/ok" "$tmp/action" && mkdir -p "$tmp/action/.github/actions/verify"
+printf 'runs:\n  using: composite\n  steps:\n    - shell: bash\n      run: env -u GITHUB_ACTIONS SKIP_DOCS=1 make verify\n' \
+  > "$tmp/action/.github/actions/verify/action.yml"
+expect composite 1 action
+check composite "corrió check:docs con una acción compuesta que evade el control" test ! -e "$tmp/composite.mark"
+# Control positivo: un .md de .github/ (la plantilla de PR) puede explicar SKIP_DOCS sin que la guarda lo marque.
+cp -R "$tmp/ok" "$tmp/prmd" && echo 'No uses SKIP_DOCS=1 en CI.' > "$tmp/prmd/.github/pull_request_template.md"
+expect prtemplate 0 prmd
+check prtemplate "no corrió check:docs con un .md que solo nombra SKIP_DOCS" test -e "$tmp/prtemplate.mark"
+
 # Control positivo sobre los workflows reales del repo: hoy no evaden nada.
 mkdir -p "$tmp/real" && cp -R "$here/../../.github" "$tmp/real/"
 expect realworkflows 0 real
