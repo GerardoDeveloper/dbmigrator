@@ -81,13 +81,20 @@ function runByVitest(relativePath: string): boolean {
   );
 }
 
+// El cuerpo de un caso: una función escrita en la llamada o una pasada por nombre («it('x', addsTheHeader)»), que no
+// sea el nombre del caso (el primer argumento) ni `undefined`.
+function isCaseBody(arg: ts.Expression, index: number): boolean {
+  const byName = index > 0 && ts.isIdentifier(arg) && arg.text !== 'undefined';
+  return byName || ts.isArrowFunction(arg) || ts.isFunctionExpression(arg);
+}
+
 /**
- * Indica si un nodo es un caso de prueba: una llamada con un callback cuya cadena empieza en una API de Vitest que
- * no es de agrupación («it(…, fn)», «test.each(rows)(…, fn)»).
+ * Indica si un nodo es un caso de prueba: una llamada con un callback, escrito en la llamada o pasado por nombre,
+ * cuya cadena empieza en una API de Vitest que no es de agrupación («it(…, fn)», «test.each(rows)(…, fn)»).
  *
  * @param node - Nodo del árbol del archivo de prueba, de cualquier tipo.
  * @param apis - Nombres locales de las APIs de prueba del archivo (ver `codeContextOf`).
- * @returns `true` si el nodo es esa llamada con un callback como argumento.
+ * @returns `true` si el nodo es esa llamada con un callback como argumento (ver `isCaseBody`).
  */
 function isTestCase(node: ts.Node, apis: ReadonlySet<string>): boolean {
   if (!ts.isCallExpression(node)) {
@@ -95,7 +102,7 @@ function isTestCase(node: ts.Node, apis: ReadonlySet<string>): boolean {
   }
   const root = rootIdentifier(node.expression);
   const api = root !== undefined && apis.has(root) && !NOT_CASES.has(root);
-  return api && node.arguments.some((arg) => ts.isArrowFunction(arg) || ts.isFunctionExpression(arg));
+  return api && node.arguments.some(isCaseBody);
 }
 
 /**
