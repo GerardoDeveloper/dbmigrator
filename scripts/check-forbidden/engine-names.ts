@@ -1,4 +1,5 @@
-// Nombres de motores que no pueden aparecer en src/ fuera de src/backend/plugins y src/backend/drivers (T007, Art. II).
+// Nombres de motores que no pueden aparecer en src/ fuera de src/backend/plugins y src/backend/drivers (T007, Art. II),
+// ni dentro de las carpetas lib de ningún lenguaje (015 T033(e)).
 // Se excluyen a propósito «access» y «excel»: son palabras comunes en identificadores («accessToken») y en castellano
 // («excelente»); detectarlos daría falsos positivos en todo el código. Sus plugins viven igual en plugins/ y drivers/.
 // «pg» (el paquete de PostgreSQL) es demasiado corto para buscarlo dentro de un texto: solo cuenta como identificador
@@ -155,6 +156,14 @@ export function namesPg(text: string): boolean {
 
 // Donde los nombres de motores están permitidos (T007; 015 T033(e) se alinea).
 const ALLOWED_PREFIXES: readonly string[] = ['src/backend/plugins/', 'src/backend/drivers/'];
+// Carpetas lib de los cuatro lenguajes (015 FR-042, T033(e)): ganan sobre ALLOWED_PREFIXES, porque las de Go y Java
+// viven dentro de src/backend/drivers/ y un módulo genérico no nombra motores.
+const LIB_PREFIXES: readonly string[] = [
+  'src/backend/lib/',
+  'src/backend/drivers/go/internal/lib/',
+  'src/backend/drivers/jvm/lib/',
+  'src/backend/shell/crates/',
+];
 
 // El almacén propio de la app es SQLite (§5, feature 002, T042): solo ese nombre y solo en esas dos carpetas.
 const APP_STORE_PREFIXES: readonly string[] = [
@@ -168,12 +177,17 @@ const APP_STORE_ENGINES: ReadonlySet<string> = new Set(['sqlite']);
  *
  * @param relativePath - Ruta del archivo desde la raíz, con barras «/».
  * @returns Los nombres tolerados (solo SQLite en el almacén de la app), vacío si el archivo no puede usar
- * ninguno, o `undefined` si la regla de motores no aplica: fuera de `src/`, o en plugins y drivers.
+ * ninguno (también en las carpetas lib, aunque estén dentro de drivers), o `undefined` si la regla de motores no
+ * aplica: fuera de `src/`, o en plugins y drivers fuera de sus carpetas lib.
  *
- * Por qué: Art. II reserva los nombres de motor para plugins y drivers; el almacén propio de la app es SQLite.
+ * Por qué: Art. II reserva los nombres de motor para plugins y drivers; el almacén propio de la app es SQLite; un
+ * módulo genérico de lib no nombra motores en ningún lenguaje (FR-042).
  * Complejidad: O(1) (listas fijas de prefijos).
  */
 export function ignoredEngines(relativePath: string): ReadonlySet<string> | undefined {
+  if (LIB_PREFIXES.some((prefix) => relativePath.startsWith(prefix))) {
+    return NO_NAMES;
+  }
   const inSrc = relativePath.startsWith('src/');
   if (!inSrc || ALLOWED_PREFIXES.some((prefix) => relativePath.startsWith(prefix))) {
     return undefined;
