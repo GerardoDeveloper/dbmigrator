@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# Prueba web en Chromium (015 T022, FR-030): levanta `npm run dev:web` (Angular con el IPC simulado), espera a que responda,
+# corre `npm run test:e2e:web` y siempre baja el servidor. Corre en el perfil test-e2e (`make test-e2e-web`), cuya imagen
+# trae Chromium fijado en DBM_CHROMIUM. No reemplaza a `make test-e2e` (tauri-driver, 015 T011): Chromium no es el WebView.
+# Uso: e2e-web.sh   (en el directorio de package.json)
+# Entorno (opcional):
+#   DBM_DEV_WEB_URL      URL que tiene que responder (por defecto http://127.0.0.1:4200/); se exporta a las pruebas.
+#   DBM_DEV_WEB_TIMEOUT  segundos máximos de espera al servidor (por defecto 180: la primera compilación de Angular).
+#   DBM_DEV_WEB_GRACE    segundos entre SIGTERM y SIGKILL al bajar el servidor (por defecto 10).
+# Efectos: npm ci (scripts/dev/npm-run.sh); log del servidor en reports/dev-web/server.log.
+# Salida: el código de `npm run test:e2e:web`; 1 si falta Chromium, si falla npm ci o si el servidor muere o no responde
+# a tiempo (en esos casos las pruebas no corren).
+set -euo pipefail
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+export DBM_DEV_WEB_URL=${DBM_DEV_WEB_URL:-http://127.0.0.1:4200/}
+timeout_s=${DBM_DEV_WEB_TIMEOUT:-180}
+grace_s=${DBM_DEV_WEB_GRACE:-10}
+log_dir=reports/dev-web
+poll_s=0.25
+server_pid=""
+
+# fail <mensaje>: imprime el mensaje con el prefijo del script y termina con 1 (el trap baja el servidor).
+fail() {
+  echo "e2e-web: $1" >&2
+  exit 1
+}
+
+# group_alive: 0 si queda algún proceso del grupo del servidor (npm, sh, ng y sus hijos).
+group_alive() {
+  kill -0 -- "-$server_pid" 2>/dev/null
+}
+
+# stop_server: baja el grupo entero del servidor: SIGTERM, espera hasta DBM_DEV_WEB_GRACE y, si sigue vivo, SIGKILL. Por qué
+# el grupo y no el PID: `npm run` lanza sh y ng como hijos, que sobrevivirían al padre. Corre en el trap EXIT.
+stop_server() {
+  [ -n "$server_pid" ] || return 0
+  kill -TERM -- "-$server_pid" 2>/dev/null || return 0
+  local deadline=$((SECONDS + grace_s))
+  while group_alive && [ "$SECONDS" -lt "$deadline" ]; do sleep "$poll_s"; done
+  if group_alive; then
+    echo "e2e-web: el servidor no terminó con SIGTERM en ${grace_s}s; se fuerza con SIGKILL" >&2
+    kill -KILL -- "-$server_pid" 2>/dev/null || true
+  fi
+  wait "$server_pid" 2>/dev/null || true
+}
+
+# wait_ready: espera hasta que DBM_DEV_WEB_URL responda 2xx, con tope de DBM_DEV_WEB_TIMEOUT. Sin espera fija: sondea y
+# corta apenas responde, o apenas el servidor muere (no tiene sentido esperar el tope). Errores: termina con 1.
+wait_ready() {
+  local deadline=$((SECONDS + timeout_s))
+  while [ "$SECONDS" -lt "$deadline" ]; do
+    kill -0 "$server_pid" 2>/dev/null \
+      || fail "el servidor (npm run dev:web) terminó antes de responder; últimas líneas de $log_dir/server.log:$(printf '\n'; tail -n 20 "$log_dir/server.log")"
+    if curl -fsS -o /dev/null --max-time 2 --noproxy 127.0.0.1,localhost,::1 "$DBM_DEV_WEB_URL" 2>/dev/null; then
+      echo "e2e-web: el servidor responde en $DBM_DEV_WEB_URL"
+      return 0
+    fi
+    sleep "$poll_s"
+  done
+  fail "el servidor no respondió en $DBM_DEV_WEB_URL en ${timeout_s}s (ver $log_dir/server.log)"
+}
+
+[ -n "${DBM_CHROMIUM:-}" ] && [ -x "$DBM_CHROMIUM" ] \
+  || fail "falta Chromium (DBM_CHROMIUM='${DBM_CHROMIUM:-}'): corré esto en el perfil test-e2e con \`make test-e2e-web\`"
+bash "$here/npm-run.sh"
+mkdir -p "$log_dir"
+trap stop_server EXIT
+# Con un trap de señal, bash sale por `exit` y corre el trap EXIT: así Ctrl-C o un `docker stop` también bajan el servidor.
+trap 'exit 130' INT
+trap 'exit 143' TERM
+# setsid: el servidor encabeza su propio grupo de procesos (su PID es el PGID), para bajarlo entero en stop_server.
+setsid npm run dev:web > "$log_dir/server.log" 2>&1 &
+server_pid=$!
+wait_ready
+# Último comando: su código es el de salida del script (con set -e, también si falla) y después corre el trap EXIT.
+npm run test:e2e:web

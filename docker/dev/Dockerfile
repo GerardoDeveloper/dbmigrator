@@ -55,7 +55,9 @@ RUN --mount=type=secret,id=extra_ca,required=false --mount=type=cache,target=/ro
 RUN --mount=type=secret,id=extra_ca,required=false --mount=type=cache,target=/root/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     with-ca.sh install-tool.sh actionlint
 
-FROM base AS dev
+# Entorno completo de desarrollo. La imagen `dev` (última etapa, la que se construye por defecto) es esta misma; la etapa
+# `e2e` la extiende con Chromium.
+FROM base AS devenv
 RUN --mount=type=secret,id=extra_ca,required=false with-ca.sh install-tool.sh node && with-ca.sh install-tool.sh npm && node --version && npm --version
 RUN --mount=type=secret,id=extra_ca,required=false with-ca.sh install-tool.sh jdk && /opt/jdk/bin/java -version
 ENV RUSTUP_HOME=/opt/rustup CARGO_HOME=/opt/cargo
@@ -85,3 +87,22 @@ ENV DBM_IN_CONTAINER=1 \
 USER 1000:1000
 WORKDIR /work
 CMD ["bash"]
+
+# Imagen del perfil test-e2e (015 T022, FR-030): `dev` más Chromium (Chrome for Testing) fijado en tools.lock. Va en una imagen
+# aparte, y no en `dev`, porque son ~600 MB y decenas de bibliotecas que `make verify` no usa: así ni engordan cada verify
+# ni suman superficie al escaneo de Trivy de la imagen dev. Dependencias de ejecución: las de su deb.deps que Ubuntu 22.04
+# no trae ya por WebKitGTK (nss, nspr, alsa, gbm, vulkan, cups, fuentes Liberation); wget no, porque Chromium no lo necesita.
+# Sandbox: Chromium corre sin el suyo (--no-sandbox, que Playwright pasa por defecto) porque con cap_drop ALL,
+# no-new-privileges y el seccomp por defecto de Docker no puede crear espacios de nombres de usuario ni usar el SUID. La
+# excepción vale solo acá: el contenedor es el aislamiento y solo carga la app local con el IPC simulado (127.0.0.1:4200).
+FROM devenv AS e2e
+USER root
+RUN --mount=type=secret,id=extra_ca,required=false with-ca.sh sh -c 'apt-get update && apt-get install -y --no-install-recommends \
+      libnss3 libnspr4 libasound2 libgbm1 libvulkan1 libcups2 libxkbcommon0 libxcomposite1 libxdamage1 libxrandr2 \
+      libatk-bridge2.0-0 fonts-liberation' && rm -rf /var/lib/apt/lists/*
+RUN --mount=type=secret,id=extra_ca,required=false with-ca.sh install-tool.sh chromium
+ENV DBM_CHROMIUM=/opt/chromium/chrome
+USER 1000:1000
+
+# Imagen de desarrollo por defecto (la de `make verify`, compose y .devcontainer): sin Chromium.
+FROM devenv AS dev

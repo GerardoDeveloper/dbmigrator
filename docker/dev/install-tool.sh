@@ -1,15 +1,15 @@
 #!/bin/sh
 # Instala un toolchain de tools.lock verificando su SHA-256 (015 FR-014).
-# Uso: install-tool.sh <node|npm|rust|go|jdk|actionlint|terraform|shellcheck|golangci-lint|gitleaks|uv|specify>
-# Entorno: TARGETARCH (amd64 o arm64; lo define BuildKit). Efectos: escribe en /usr/local y /opt; actionlint, terraform,
-# golangci-lint y gitleaks se compilan con el Go de `install-tool.sh go` y van a $DBM_TOOLS_OUT.
+# Uso: install-tool.sh <node|npm|rust|go|jdk|actionlint|terraform|shellcheck|golangci-lint|gitleaks|uv|specify|chromium>
+# Entorno: TARGETARCH (amd64 o arm64; lo define BuildKit). Efectos: escribe en /usr/local y /opt (chromium: /opt/chromium);
+# actionlint, terraform, golangci-lint y gitleaks se compilan con el Go de `install-tool.sh go` y van a $DBM_TOOLS_OUT.
 # Errores: sale distinto de cero si la arquitectura no se soporta o si el hash no coincide.
 set -eu
 . /usr/local/share/dbm/tools.lock
 : "${TARGETARCH:?Falta TARGETARCH: construí la imagen con BuildKit (docker buildx o docker compose build)}"
 case "$TARGETARCH" in
-  amd64) NODE_A=x64; RUST_A=x86_64; JDK_A=x64; GH_A=amd64; SC_A=x86_64 ;;
-  arm64) NODE_A=arm64; RUST_A=aarch64; JDK_A=aarch64; GH_A=arm64; SC_A=aarch64 ;;
+  amd64) NODE_A=x64; RUST_A=x86_64; JDK_A=x64; GH_A=amd64; SC_A=x86_64; CR_A=linux64 ;;
+  arm64) NODE_A=arm64; RUST_A=aarch64; JDK_A=aarch64; GH_A=arm64; SC_A=aarch64; CR_A=linux-arm64 ;;
   *) echo "Arquitectura no soportada: $TARGETARCH (solo amd64 y arm64)" >&2; exit 1 ;;
 esac
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
@@ -90,5 +90,14 @@ case "$1" in
     installed=$(/opt/specify/bin/python -c 'import importlib.metadata as m; print(m.version("specify-cli"))')
     [ "$installed" = "$SPECIFY_CLI_VERSION" ] || { echo "specify-cli $installed no coincide con tools.lock ($SPECIFY_CLI_VERSION)" >&2; exit 1; }
     ln -sf /opt/specify/bin/specify /usr/local/bin/specify ;;
+  chromium)
+    # Chrome for Testing de la versión que espera @playwright/test (015 T022). Se quita chrome_sandbox: el sandbox SUID no
+    # puede funcionar con no-new-privileges y un binario de más es superficie de más (ver la etapa e2e del Dockerfile).
+    fetch "https://storage.googleapis.com/chrome-for-testing-public/${CHROMIUM_VERSION}/${CR_A}/chrome-${CR_A}.zip" CHROMIUM
+    unzip -q "$pkg" -d "$tmp/chromium"
+    mv "$tmp/chromium/chrome-${CR_A}" /opt/chromium && rm -f /opt/chromium/chrome_sandbox
+    # El binario tiene que ser la versión fijada (no otra que el zip traiga por error).
+    /opt/chromium/chrome --version | grep -qF " ${CHROMIUM_VERSION}" \
+      || { echo "Chromium instalado no es ${CHROMIUM_VERSION}: $(/opt/chromium/chrome --version)" >&2; exit 1; } ;;
   *) echo "Herramienta desconocida: $1" >&2; exit 2 ;;
 esac

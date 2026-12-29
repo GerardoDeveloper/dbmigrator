@@ -70,3 +70,12 @@ SPECKIT_PYTHON_VERSION=3.13.18
 # GitHub Spec-kit (CLI `specify`, paquete oficial specify-cli de PyPI). Sus dependencias van fijadas por versión y hash en
 # docker/dev/specify-cli.lock. Para subir la versión: ver documentation/speckit.md.
 SPECIFY_CLI_VERSION=1.5.1
+
+# Chromium del perfil test-e2e (015 T022, FR-030): Chrome for Testing, el mismo build que trae @playwright/test 1.66.1
+# (playwright-core/browsers.json: chromium 161.0.8219.4, revisión 1260). Se baja de storage.googleapis.com/chrome-for-testing-public
+# (origen oficial de Google; cdn.playwright.dev no está en la lista del proxy). Hashes del 2026-12-29, calculados sobre la
+# descarga y contrastados con el MD5 que publica el bucket (x-goog-hash) de cada zip. Para subir @playwright/test: poné acá
+# la versión de su browsers.json y recalculá los dos hashes; scripts/dev/check-chromium-pin.py (make verify) falla si difieren.
+CHROMIUM_VERSION=161.0.8219.4
+CHROMIUM_SHA256_amd64=bab3d35844e4db61a3393fef2347fb6c8f41d2e8a5eaafb2aa87e4696684d859
+CHROMIUM_SHA256_arm64=bf01cb7c4e50570e919d53017cd5f546c65879fe7c68ff84698ef836b2944174

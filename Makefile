@@ -17,7 +17,7 @@ RUN_DEV = $(HOST_USER) $(COMPOSE) run --rm dev make $@ $(FORWARD_VARS)
 DB_SERVICES := postgres mysql mariadb sqlserver
 
 .DEFAULT_GOAL := help
-.PHONY: help verify speckit-init test-unit test-integration test-hardened test-e2e test-mutation test-tla test-aws aws-emulator-up dev dev-web bench db-up docs build-linux build-windows test-legacy-sqlserver
+.PHONY: help verify speckit-init test-unit test-integration test-hardened test-e2e test-e2e-web test-mutation test-tla test-aws aws-emulator-up dev dev-web bench db-up docs build-linux build-windows test-legacy-sqlserver
 
 help: ## Lista los targets
 	@printf 'Targets de DBMigrator (todo corre en Docker; ver docker/compose.yaml):\n\n'
@@ -28,13 +28,14 @@ help: ## Lista los targets
 	  test-unit 'Pruebas unitarias: npm ci y npm run test' \
 	  test-integration 'Pruebas de integración: npm ci y npm run test:integration; avisa si todavía no hay pruebas (job de CI: 001 T035)' \
 	  test-hardened 'Pruebas contra servidores endurecidos, ENGINE=<motor> (pendiente: 015 T012-T016)' \
-	  test-e2e 'E2E de Linux con xvfb y tauri-driver (pendiente: 015 T011/T022)' \
+	  test-e2e 'E2E de Linux con xvfb y tauri-driver (pendiente: 015 T011)' \
+	  test-e2e-web 'Pruebas web en Chromium fijado contra make dev-web, perfil test-e2e: npm run test:e2e:web (015 T022)' \
 	  test-mutation 'Pruebas de mutación (pendiente: 001 T034 y 015 T010)' \
 	  test-tla 'Modelos tla-ts de verificación formal (pendiente: 015 T034)' \
 	  test-aws 'Prueba de humo contra AWS Emulator, nunca AWS real (015 T021)' \
 	  aws-emulator-up 'Levanta AWS Emulator en 127.0.0.1:9297 (015 T021)' \
 	  dev 'App de escritorio con tauri dev y los sidecars core y engine (pendiente: 012 T001-T002, 015 T003/T028)' \
-	  dev-web 'Angular con IPC simulado en 127.0.0.1:4200 (pendiente: 015 T022)' \
+	  dev-web 'Angular con IPC simulado en 127.0.0.1:4200: npm ci y npm run dev:web (015 T022)' \
 	  bench 'Benchmarks: npm ci y npm run test:bench; avisa si todavía no hay benchmarks (los primeros: 007 T027)' \
 	  db-up 'Levanta PostgreSQL, MySQL, MariaDB y SQL Server 2022 de prueba' \
 	  docs 'Genera la documentación (pendiente: 015 T020)' \
@@ -54,6 +55,10 @@ verify speckit-init test-unit test-integration test-hardened test-mutation test-
 # El E2E necesita pantalla: corre en el servicio `test-e2e`, cuyo comando es `xvfb-run --auto-servernum make test-e2e`.
 test-e2e:
 	@$(HOST_USER) $(COMPOSE) --profile test-e2e run --rm test-e2e
+
+# Mismo servicio (imagen con Chromium fijado en DBM_CHROMIUM), sin pantalla: Chromium corre headless. Sin puertos publicados.
+test-e2e-web:
+	@$(HOST_USER) $(COMPOSE) --profile test-e2e run --rm test-e2e make $@
 
 # El servidor de Angular (127.0.0.1:4200) y, más adelante, noVNC de `make dev` publican sus puertos con --service-ports.
 dev dev-web:
@@ -96,15 +101,20 @@ test-integration:
 test-hardened:
 	@bash scripts/dev/pending.sh $@ "015 T012 a T016 (perfil endurecido por motor)"
 test-e2e:
-	@bash scripts/dev/pending.sh $@ "015 T011 y T022 (tauri-driver y Playwright en el perfil test-e2e)"
+	@bash scripts/dev/pending.sh $@ "015 T011 (tauri-driver en el perfil test-e2e; las pruebas web en Chromium ya corren con make test-e2e-web)"
+# Levanta dev:web, espera a que responda, corre npm run test:e2e:web y siempre baja el servidor (scripts/dev/e2e-web.sh).
+test-e2e-web:
+	@bash scripts/dev/e2e-web.sh
 test-mutation:
 	@bash scripts/dev/pending.sh $@ "001 T034 (umbral de mutation score por capa) y 015 T010 (mutación por lenguaje)"
 test-tla:
 	@bash scripts/dev/pending.sh $@ "015 T034 (tla-ts 0.0.22 y modelos en src/backend/tla-tsTest/)"
 dev:
 	@bash scripts/dev/pending.sh $@ "012 T001 y T002 (src/backend/shell/ y los sidecars core y engine) y 015 T003/T028 (noVNC)"
+# Servidor de Angular con el IPC simulado (015 T022). Escucha en 0.0.0.0:4200 dentro del contenedor; afuera se publica solo
+# en 127.0.0.1:4200 (servicio `dev` de docker/compose.yaml, con --service-ports).
 dev-web:
-	@bash scripts/dev/pending.sh $@ "015 T022 (pantalla mínima de Angular con IPC simulado)"
+	@bash scripts/dev/npm-run.sh dev:web
 bench:
 	@bash scripts/dev/npm-run.sh test:bench
 docs:
