@@ -1,0 +1,6 @@
+// ESLint (projectService) revisa cada archivo con el tsconfig.json más cercano. Sin este, el renderer se revisaba con el
+// de la raíz, que no trae los tipos del DOM; así usa la misma configuración que el build (tsconfig.web.json).
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "extends": "../../tsconfig.web.json"
+}
