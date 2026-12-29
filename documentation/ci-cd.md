@@ -75,7 +75,20 @@ Son variables (no secretos) en Settings → Secrets and variables → Actions �
 
 ### Cadena de suministro de npm
 
-Las dependencias se instalan con `npm ci --ignore-scripts`: ningún paquete corre código al instalarse. `make verify` y `make test-unit` pasan por `scripts/dev/npm-run.sh`, que exige el lock exacto y solo ejecuta los scripts de instalación de los paquetes listados en `scripts/dev/npm-install-scripts.allow`, con `npm rebuild`. Un paquete con scripts que no está en esa lista genera un aviso y queda instalado sin correrlos. Hoy la lista está vacía. Agregar un paquete exige que sin su script no funcione, y va en el mismo commit que lo suma a `package.json`, con su porqué en un comentario del archivo.
+Las dependencias se instalan con `npm ci --ignore-scripts`: ningún paquete corre código al instalarse.
+Lo hace `scripts/dev/npm-run.sh`, que usan `make verify` y `make test-unit` dentro de Docker, y también el
+CI (su paso corre `make verify` en el contenedor `dev`). El script exige el lock exacto y solo ejecuta los
+scripts de instalación de los paquetes listados en `scripts/dev/npm-install-scripts.allow`, con `npm rebuild`.
+Un paquete con scripts que no está en esa lista genera un aviso y queda instalado sin correrlos. Hoy la lista
+está vacía. Agregar un paquete exige que sin su script no funcione, y va en el mismo commit que lo suma a
+`package.json`, con su porqué en un comentario del archivo.
+
+En el host, un `npm ci` común sí corre los scripts de instalación y el `prepare` de `package.json` (`husky`,
+que instala los hooks de git). Por eso se recomienda usar `make`, que pasa por el script.
+
+`npm run test:inventory` corre dentro de `make verify` y reescribe `documentation/TEST_MATRIX.md` entre sus
+marcas. Cuando cambien las pruebas, regenerá la matriz y commitéala junto con el cambio: el CI no compara la
+tabla con lo generado, así que una matriz vieja pasa si no faltan pruebas ni excepciones.
 
 ## Puesta en marcha (la hace una persona)
 

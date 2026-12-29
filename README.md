@@ -4,7 +4,7 @@ Aplicación de escritorio para migrar bases de datos entre motores, con trazabil
 
 ## Estado
 
-Etapa 1 en curso en Linux x64 (ver [`documentation/ROADMAP.md`](documentation/ROADMAP.md)). La preparación (Fase 1 de la 001) está hecha: entorno Docker, controles de `make verify`, `npm run verify` y el proyecto de pruebas unitarias. Todavía no hay app para abrir. Las brechas abiertas por plataforma están en [`documentation/ANALISIS-DE-BRECHAS.md`](documentation/ANALISIS-DE-BRECHAS.md).
+Etapa 1 en curso en Linux x64 (ver [`documentation/ROADMAP.md`](documentation/ROADMAP.md)). La preparación (Fase 1 de la 001) está en curso: ya hay entorno Docker, controles de `make verify`, `npm run verify` y el proyecto de pruebas unitarias. Sus tareas T001 a T009 siguen sin marcar en `documentation/specs/001-fundacion-plataforma/tasks.md`. Todavía no hay app para abrir. Las brechas abiertas por plataforma están en [`documentation/ANALISIS-DE-BRECHAS.md`](documentation/ANALISIS-DE-BRECHAS.md).
 
 ## Requisitos
 

@@ -46,7 +46,8 @@ function checkLine(scan: LineScan, text: string, line: number): void {
  * @param scan - Motores tolerados y destino de los hallazgos.
  *
  * Por qué: se parte el texto sin armar una lista de líneas, así la memoria no crece con el archivo.
- * Complejidad: O(c), c = caracteres del archivo; memoria O(l), l = largo de la línea más larga.
+ * Complejidad: O(c), c = caracteres del archivo. Memoria adicional O(l), l = largo de la línea más larga;
+ * el texto del archivo ya lo tiene en memoria quien llama.
  */
 export function scanLines(text: string, scan: LineScan): void {
   let start = 0;

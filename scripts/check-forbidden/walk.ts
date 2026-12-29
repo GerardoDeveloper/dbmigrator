@@ -161,8 +161,10 @@ function* rootEntry(context: WalkContext, entry: Dirent): Generator<string> {
  * @param report - Destino de las violaciones de enlaces (roto o fuera del repositorio).
  * @returns Un generador de rutas absolutas. Es perezoso: no recorre más de lo que se consume.
  *
- * Efectos: lee el árbol y resuelve enlaces. Complejidad: O(f), f = entradas de las carpetas recorridas (cada
- * una con un realpath si es carpeta o enlace); memoria O(p), p = profundidad del árbol.
+ * Efectos: lee el árbol y resuelve enlaces. Complejidad: O(f log e), f = entradas de las carpetas recorridas
+ * y e = entradas de la carpeta más grande, porque cada carpeta se ordena antes de recorrerla. Cada entrada
+ * suma un realpath si es carpeta o enlace. Memoria O(e·p), p = profundidad del árbol: cada nivel abierto
+ * guarda su lista ordenada.
  */
 export function* repositoryFiles(root: string, report: Report): Generator<string> {
   const context: WalkContext = { root, realRoot: realpathSync(root), report, branch: new Set() };
