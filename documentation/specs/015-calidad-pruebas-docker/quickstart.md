@@ -25,3 +25,22 @@
 14. **Modelos fijados**: `grep '^model:' .claude/agents/*.md` muestra `claude-fable-5-1` en `orchestrator` y `code-reviewer`, y `claude-opus-5-5` en los 8 `expert-*` y en `test-breaker`.
 15. **Un ciclo completo**: arrancar `claude --agent orchestrator` y pedirle una tarea chica con un fallo sembrado. Mientras corre, `git worktree list` muestra un árbol en `.claude/worktrees/` con su rama `agent/<tarea>-<experto>`. Tiene que haber al menos una devolución con hallazgos numerados, la fusión `--no-ff` y `make verify` en verde. El experto puede usar `make verify SKIP_DOCS=1` en su árbol; sobre lo integrado se corre sin eso y la documentación entra en la misma fusión (NC-015.9).
 16. **Registro**: la entrada de `documentation/PROGRESS.md` lista el commit base, los encargos, el modelo con el que corrió cada agente y las rondas de devolución. `git diff --stat <base> <commit del experto>` muestra solo archivos de su encargo.
+
+## Probar la app en Docker, en la PC y en el servidor (FR-016)
+
+Requiere 015 T003: hasta entonces `make dev` todavía no abre la app. Usá solo bases de prueba, sin datos reales.
+
+17. **En la PC**: comprobá con `docker version` que el Docker Engine sea 28 o posterior (vale también para el servidor) y corré `make dev`. Abrí `http://127.0.0.1:6080` y entrá con la contraseña que muestra la terminal. Cambia en cada arranque. La app pide además la contraseña maestra.
+18. **En el servidor** (opcional, Linux x64): entrá por SSH y corré `make dev` dentro de `tmux` (`tmux new -s dbm`), para que siga si se corta la conexión; volvés con `tmux attach -t dbm`. No abras el 6080 en el firewall.
+19. **Desde la PC**: abrí el túnel, dejalo corriendo y entrá a `http://127.0.0.1:6081`. Usa el 6081 para no chocar con un `make dev` local.
+
+    ```sh
+    ssh -N -o ExitOnForwardFailure=yes -L 6081:127.0.0.1:6080 <usuario>@<servidor>
+    ```
+
+20. **Comprobar**: desde otro equipo, `http://<servidor>:6080` no responde. Después de recrear el contenedor, los datos de la app siguen.
+21. **Al terminar en el servidor**: con la app detenida, borrá el volumen de datos, porque guarda conexiones y trazas. **Es irreversible.** El nombre del volumen lo fija 015 T003.
+
+    ```sh
+    docker volume rm <volumen>
+    ```

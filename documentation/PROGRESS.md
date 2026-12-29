@@ -322,3 +322,14 @@
   verify: todos los controles que corresponden a esta etapa pasaron (ver los AVISO de lo omitido)
   ```
 - Sin correr: build en arm64.
+
+### 2026-12-29 · 015 (especificación) · Probar la app en Docker, en la PC y en un servidor (NC-015.10)
+- Pedido de Gerardo, solo para desarrollo; eligió «PC y servidor, por túnel SSH». Solo documentación: no hay código ni casillas marcadas.
+- Redactó: `doc-writer-arquitectura` (Sonnet). Revisó: `code-reviewer` (aprobado con correcciones; aplicadas las importantes y casi todas las menores). Registros y un ajuste de una frase en FR-016: agente principal (Opus 5.6).
+- Comandos: `check-frozen.sh`, `check-lessons.py` y `check-speckit.sh`. Código de salida: 0 en los tres.
+  ```
+  Archivos congelados intactos: 51
+  check-lessons: 13 lección(es) en CLAUDE.md, formato y límites correctos
+  check-speckit: Spec-kit 1.5.1 instalado y adaptado a documentation/specs/
+  ```
+- Sin correr: `make verify` completo en local (no cambió código). Sin medir: que WebKitGTK abra con `cap_drop: [ALL]` (015 T003).

@@ -42,6 +42,8 @@ Makefile                        # verify, test-* (incl. test-aws y test-tla), de
 src/backend/tla-tsTest/         # modelos tla-ts (<tema>.tla.ts), README.md y fixtures; única carpeta con modelos (FR-043, T034)
 ```
 
+Para correr la app en Docker (FR-016, T003), `compose.yaml` suma un servicio propio de la app con noVNC, el puerto 6080 solo en `127.0.0.1` y un volumen con nombre para sus datos; noVNC y el servidor VNC van fijados en `docker/dev/tools.lock`.
+
 ## Verificación formal (FR-043, ADR-0026)
 
 ```mermaid
