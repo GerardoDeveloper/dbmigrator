@@ -19,7 +19,12 @@ QUOTES = ("'", '"')
 
 
 def unquote(value):
-    """Quita un par de comillas simples o dobles que encierran el valor entero, como hace el shell en una asignación."""
+    """Quita un par de comillas (simples o dobles) que encierra todo el valor; sin ese par, devuelve el valor tal cual.
+
+    Parámetros: value, el texto a la derecha de `=`, sin espacios en los extremos. Retorno: str. No lanza ni escribe nada.
+    Límite: no interpreta comillas concatenadas (`'a'b'`) ni escapes, que el shell sí interpreta. Por qué alcanza: el pin es
+    un número de versión y no necesita la gramática completa del shell.
+    """
     if len(value) >= 2 and value[0] in QUOTES and value[-1] == value[0]:
         return value[1:-1]
     return value
@@ -28,7 +33,10 @@ def unquote(value):
 def pinned_version(lock_path):
     """Devuelve el valor de CHROMIUM_VERSION en tools.lock, o None si no está. Recorre el archivo en streaming.
 
-    Errores: ValueError si un nombre se asigna más de una vez (cualquiera, no solo el pin de Chromium).
+    Parámetros: lock_path, ruta de tools.lock. Retorno: str sin comillas, o None. Efectos: solo lectura.
+    Errores: ValueError si un nombre se asigna más de una vez (cualquiera, no solo el pin de Chromium), porque el shell usa
+    la última asignación y quien lee el archivo ve la primera. OSError si el archivo no se puede leer.
+    Complejidad: O(l) tiempo y O(k) memoria; l = líneas de tools.lock, k = nombres asignados.
     """
     seen = set()
     pinned = None

@@ -66,7 +66,16 @@ def read_required(path):
 
 
 def check(settings_path, required_path):
-    """Devuelve la lista de problemas encontrados (vacía si todo se cumple)."""
+    """Compara la lista de comandos requeridos con los permisos de Claude Code y devuelve los problemas.
+
+    Parámetros: settings_path, ruta del settings.json; required_path, ruta de la lista de comandos.
+    Retorno: list[str] con una línea por falla; vacía si todo se cumple. Efectos: solo lectura.
+    Errores: un settings.json que no se lee o no es JSON válido se informa como falla, no como excepción. La lista de
+    comandos sí lanza OSError o ValueError si no se lee o si una línea tiene formato inválido; `main` los convierte en falla.
+    Por qué devolver las fallas en vez de cortar: así se listan todas juntas. Una lista sin publicación, sin firma o sin
+    control positivo no comprueba nada, y por eso también es falla.
+    Complejidad: O(c·r) tiempo y O(r) memoria; c = comandos de la lista, r = reglas del archivo.
+    """
     try:
         with open(settings_path, encoding="utf-8") as fh:
             perms = json.load(fh).get("permissions", {})

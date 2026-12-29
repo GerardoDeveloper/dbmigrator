@@ -48,15 +48,21 @@ stop_server() {
   wait "$server_pid" 2>/dev/null || true
 }
 
-# probe_url: pide DBM_WEB_BASE_URL una vez, sin proxy; devuelve el código de curl (0 si respondió 2xx).
+# probe_url: hace un GET a DBM_WEB_BASE_URL con tope de 2 s y sin proxy. Sin parámetros: lee DBM_WEB_BASE_URL.
+# Retorno: el código de salida de curl; 0 si respondió 2xx. Otros valores: 7 si nadie escucha (el único que prueba que el
+# puerto está libre), 22 si respondió 4xx o 5xx (curl -f) y 28 si venció el tope. Efectos: una petición HTTP; no escribe
+# nada ni reintenta. Por qué sin proxy: un proxy podría contestar por el puerto y tapar si el servidor local está arriba.
 probe_url() {
   curl -fsS -o /dev/null --max-time 2 --noproxy 127.0.0.1,localhost,::1 "$DBM_WEB_BASE_URL" 2>/dev/null
 }
 
-# require_free_port: termina con 1 si algo ya acepta conexiones en DBM_WEB_BASE_URL. Por qué: si otro servidor (un
-# `make dev-web` olvidado, otro proyecto) ocupa el puerto, `ng serve` no puede escuchar y wait_ready vería responder al
-# ajeno; las pruebas correrían contra un renderer que no es este. Cualquier resultado de curl que no sea «no se pudo
-# conectar» cuenta como ocupado: ante la duda, no se prueba.
+# require_free_port: sin parámetros. Si algo ya acepta conexiones en DBM_WEB_BASE_URL, termina con 1 (vía fail, que deja
+# que el trap EXIT corra); si el puerto está libre, vuelve con 0. Efectos: una petición con probe_url; no levanta ni
+# baja procesos. Por qué: si otro servidor (un `make dev-web` olvidado, otro proyecto) ocupa el puerto, `ng serve` no puede
+# escuchar y wait_ready vería responder al ajeno; las pruebas correrían contra un renderer que no es este. Cualquier
+# resultado de curl que no sea «no se pudo conectar» cuenta como ocupado: ante la duda, no se prueba. Límite: la revisión
+# no es atómica. Otro proceso puede tomar el puerto entre esta revisión y el arranque; en ese caso el servidor propio
+# muere y wait_ready lo informa.
 require_free_port() {
   local rc=0
   probe_url || rc=$?
