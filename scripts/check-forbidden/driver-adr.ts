@@ -1,7 +1,7 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { Violation } from './types.ts';
+import type { Report, Violation } from './types.ts';
 
 const DRIVERS_DIR = 'src/backend/drivers';
 const ADR_DIR = 'documentation/adr/drivers';
@@ -51,23 +51,25 @@ function unknownLanguage(language: string): Violation {
   };
 }
 
-// Complejidad: O(d), d = carpetas directas de src/backend/drivers/ y de cada lenguaje.
-export function checkDriverAdrs(root: string): Violation[] {
-  const violations: Violation[] = [];
-  for (const language of childDirectories(join(root, DRIVERS_DIR))) {
-    const support = SUPPORT_DIRS.get(language);
-    if (support === undefined) {
-      if (!SHARED_DIRS.has(language)) {
-        violations.push(unknownLanguage(language));
-      }
-      continue;
+function checkLanguage(root: string, language: string, report: Report): void {
+  const support = SUPPORT_DIRS.get(language);
+  if (support === undefined) {
+    if (!SHARED_DIRS.has(language)) {
+      report(unknownLanguage(language));
     }
-    for (const engine of childDirectories(join(root, DRIVERS_DIR, language))) {
-      const violation = support.has(engine) ? undefined : missingAdr(root, language, engine);
-      if (violation !== undefined) {
-        violations.push(violation);
-      }
+    return;
+  }
+  for (const engine of childDirectories(join(root, DRIVERS_DIR, language))) {
+    const violation = support.has(engine) ? undefined : missingAdr(root, language, engine);
+    if (violation !== undefined) {
+      report(violation);
     }
   }
-  return violations;
+}
+
+// Complejidad: O(d), d = carpetas directas de src/backend/drivers/ y de cada lenguaje.
+export function checkDriverAdrs(root: string, report: Report): void {
+  for (const language of childDirectories(join(root, DRIVERS_DIR))) {
+    checkLanguage(root, language, report);
+  }
 }

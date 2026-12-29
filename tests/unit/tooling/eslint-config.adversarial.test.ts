@@ -6,9 +6,9 @@ import { join } from 'node:path';
 
 import { ESLint } from 'eslint';
 import tseslint from 'typescript-eslint';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
-import { REPO_ROOT } from './fixture-tree.ts';
+import { makeTree, removeTrees, REPO_ROOT, runNode } from './fixture-tree.ts';
 
 const eslint = new ESLint({ cwd: REPO_ROOT, overrideConfig: [tseslint.configs.disableTypeChecked] });
 
@@ -97,16 +97,29 @@ describe('ESLint accepts Spanish comments', () => {
 
 describe('ESLint inline configuration cannot switch rules off', () => {
   // «/* eslint regla: off */» apaga la regla igual que una directiva de desactivación, sin pasar por la exigencia de
-  // justificación de check:forbidden (T007) ni por reportUnusedDisableDirectives.
+  // justificación de check:forbidden (T007) ni por reportUnusedDisableDirectives. ESLint no puede prohibirla sin
+  // apagar también las desactivaciones justificadas (noInlineConfig), así que el control es check:forbidden: tiene que
+  // rechazar el mismo código que ESLint dejaría pasar.
   const INLINE = '/* eslint max-params: "\u006Fff" */\n';
 
-  it('keeps max-params active despite an inline configuration comment', async () => {
-    expect(await ruleIds(FILE, `${INLINE}${params(4)}`)).toContain('max-params');
+  afterEach(removeTrees);
+
+  const forbidden = (file: string, code: string): { status: number | null; stderr: string } =>
+    runNode('scripts/check-forbidden.ts', ['--root', makeTree({ [file]: code })]);
+
+  it('keeps max-params active despite an inline configuration comment (check:forbidden rejects it)', () => {
+    const result = forbidden(FILE, `${INLINE}${params(4)}`);
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(`${FILE}:1: [inline-lint-config]`);
   });
 
-  it('keeps no-console active despite an inline configuration comment', async () => {
+  it('keeps no-console active despite an inline configuration comment (check:forbidden rejects it)', () => {
     const code = '/* eslint no-console: 0 */\nconsole.error("x");\n';
 
-    expect(await ruleIds('src/backend/main/a.ts', code)).toContain('no-console');
+    const result = forbidden('src/backend/main/a.ts', code);
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('src/backend/main/a.ts:1: [inline-lint-config]');
   });
 });
