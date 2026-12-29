@@ -108,34 +108,40 @@ test('el servidor de desarrollo acepta la cabecera Host local y rechaza otro nom
   expect(await statusWithHost(base, `dbm-rebinding.example:${base.port}`)).toBe(HTTP_FORBIDDEN);
 });
 
-test('el renderer abre en Chromium con consola limpia, red sin fallos y sin violaciones de axe', async ({
-  page,
-  baseURL,
-}, testInfo) => {
-  expect(baseURL, 'Definí DBM_WEB_BASE_URL con la dirección de `make dev-web`').toBeTruthy();
-  const record = watch(page);
+// Esquemas del sistema que se prueban (010 T004: el tema sigue a prefers-color-scheme).
+const COLOR_SCHEMES = ['light', 'dark'] as const;
 
-  await page.goto('/', { waitUntil: 'load' });
-  await expect(page.getByRole('main').getByRole('heading', { level: 1, name: 'DBMigrator' })).toBeVisible();
-  await expect(page).toHaveTitle('DBMigrator');
-  await expect(page.locator('html')).toHaveAttribute('lang', 'es-AR');
-  await page.waitForTimeout(CONSOLE_OBSERVATION_MS);
+for (const colorScheme of COLOR_SCHEMES) {
+  test(`el renderer abre en Chromium con consola limpia, red sin fallos y sin violaciones de axe (${colorScheme})`, async ({
+    page,
+    baseURL,
+  }, testInfo) => {
+    expect(baseURL, 'Definí DBM_WEB_BASE_URL con la dirección de `make dev-web`').toBeTruthy();
+    await page.emulateMedia({ colorScheme });
+    const record = watch(page);
 
-  const axe = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
-  const screenshot = testInfo.outputPath('screenshot.png');
-  await page.screenshot({ path: screenshot, fullPage: true });
-  await testInfo.attach('screenshot.png', { path: screenshot, contentType: 'image/png' });
-  await saveJson(testInfo, 'console.json', record.console);
-  await saveJson(testInfo, 'network.json', record.network);
-  await saveJson(testInfo, 'axe.json', axe.violations);
+    await page.goto('/', { waitUntil: 'load' });
+    await expect(page.getByRole('main').getByRole('heading', { level: 1, name: 'DBMigrator' })).toBeVisible();
+    await expect(page).toHaveTitle('DBMigrator');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'es-AR');
+    await page.waitForTimeout(CONSOLE_OBSERVATION_MS);
 
-  const noisy = record.console.filter((entry) => NOISY_CONSOLE_TYPES.has(entry.type));
-  expect.soft(noisy, 'errores o advertencias en la consola').toEqual([]);
-  const failed = record.network.filter((entry) => entry.failure !== null || (entry.status ?? 0) >= FIRST_HTTP_ERROR);
-  expect.soft(failed, 'peticiones fallidas').toEqual([]);
-  const blocking = axe.violations.filter((violation) => BLOCKING_IMPACTS.has(violation.impact ?? ''));
-  expect(
-    blocking.map((violation) => violation.id),
-    'violaciones bloqueantes de axe-core',
-  ).toEqual([]);
-});
+    const axe = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+    const screenshot = testInfo.outputPath('screenshot.png');
+    await page.screenshot({ path: screenshot, fullPage: true });
+    await testInfo.attach('screenshot.png', { path: screenshot, contentType: 'image/png' });
+    await saveJson(testInfo, 'console.json', record.console);
+    await saveJson(testInfo, 'network.json', record.network);
+    await saveJson(testInfo, 'axe.json', axe.violations);
+
+    const noisy = record.console.filter((entry) => NOISY_CONSOLE_TYPES.has(entry.type));
+    expect.soft(noisy, 'errores o advertencias en la consola').toEqual([]);
+    const failed = record.network.filter((entry) => entry.failure !== null || (entry.status ?? 0) >= FIRST_HTTP_ERROR);
+    expect.soft(failed, 'peticiones fallidas').toEqual([]);
+    const blocking = axe.violations.filter((violation) => BLOCKING_IMPACTS.has(violation.impact ?? ''));
+    expect(
+      blocking.map((violation) => violation.id),
+      'violaciones bloqueantes de axe-core',
+    ).toEqual([]);
+  });
+}

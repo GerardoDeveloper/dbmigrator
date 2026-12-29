@@ -26,6 +26,12 @@
                 "input": "src/frontend/assets",
                 "output": "assets"
               }
+            ],
+            "styles": [
+              "@fontsource/inter/400.css",
+              "@fontsource/inter/500.css",
+              "@fontsource/inter/600.css",
+              "src/frontend/styles.css"
             ]
           },
           "configurations": {

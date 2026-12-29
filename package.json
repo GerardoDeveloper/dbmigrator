@@ -38,9 +38,13 @@
     "dist:linux": "bash scripts/dev/pending.sh build-linux \"la feature 012 (shell Tauri en src/backend/shell/)\""
   },
   "dependencies": {
+    "@angular/cdk": "22.3.5",
     "@angular/common": "22.3.4",
     "@angular/core": "22.3.4",
+    "@angular/forms": "22.3.4",
+    "@angular/material": "22.3.5",
     "@angular/platform-browser": "22.3.4",
+    "@fontsource/inter": "6.0.1",
     "@jsverse/transloco": "8.4.1",
     "intl-messageformat": "13.1.0",
     "rxjs": "7.8.2",
@@ -59,6 +63,7 @@
     "@types/node": "24.19.5",
     "@vitest/coverage-v8": "5.1.2",
     "@vitest/eslint-plugin": "1.6.28",
+    "axe-core": "4.14.1",
     "dependency-cruiser": "18.9.1",
     "eslint": "10.17.0",
     "eslint-plugin-jsdoc": "65.11.0",

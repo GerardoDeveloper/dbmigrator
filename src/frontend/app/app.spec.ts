@@ -42,4 +42,8 @@ describe('App (componente raíz)', () => {
 
     expect(document.title).toBe('DBMigrator');
   });
+
+  it('aplica el tema sobre <html> al arrancar', () => {
+    expect(document.documentElement.style.getPropertyValue('--dbm-color-background')).toContain('light-dark(');
+  });
 });
