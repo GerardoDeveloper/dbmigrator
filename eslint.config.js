@@ -10,6 +10,8 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 import sonarjs from 'eslint-plugin-sonarjs';
 import tseslint from 'typescript-eslint';
 
+import { RESTRICTED_SYNTAX } from './scripts/eslint/restricted-syntax.ts';
+
 // TypeScript en todas sus extensiones: .mts y .cts son TS válido (Node 24 los corre con type stripping).
 const TS_EXT = '{ts,mts,cts}';
 const TS_FILES = [`**/*.${TS_EXT}`];
@@ -104,6 +106,21 @@ const NODE_ACCESS = [
   },
 ];
 
+// Carpetas que ningún control de ESLint revisa. La comparte eslint.docs.config.js (check:docs).
+export const BASE_IGNORES = [
+  '**/node_modules/',
+  '**/dist/',
+  'reports/',
+  'coverage/',
+  '.claude/',
+  '.specify/',
+  'documentation/',
+  'spikes/',
+  'infra/',
+  'docker/',
+  '.github/',
+];
+
 const CLEAN_CODE = {
   'sonarjs/cognitive-complexity': ['error', 15],
   complexity: ['error', 10],
@@ -117,6 +134,9 @@ const CLEAN_CODE = {
   // («revisa todo el lote»). La reemplaza la regla pending-marker de check:forbidden (T007), que solo marca el
   // marcador en mayúsculas y corre en verify y en CI.
   'sonarjs/todo-tag': 'off',
+  // FR-005 (identificadores en ASCII) y T036a (a) (spread, concat y shift acumulativos, FR-045). Va solo acá: un bloque
+  // posterior que nombre esta regla reemplazaría la lista entera en sus archivos.
+  'no-restricted-syntax': ['error', ...RESTRICTED_SYNTAX],
 };
 
 /**
@@ -126,19 +146,7 @@ const CLEAN_CODE = {
  * opciones de la regla y no las suma; por eso los bloques de capas van de lo general a lo particular.
  */
 export default defineConfig([
-  globalIgnores([
-    '**/node_modules/',
-    '**/dist/',
-    'reports/',
-    'coverage/',
-    '.claude/',
-    '.specify/',
-    'documentation/',
-    'spikes/',
-    'infra/',
-    'docker/',
-    '.github/',
-  ]),
+  globalIgnores(BASE_IGNORES),
   { linterOptions: { reportUnusedDisableDirectives: 'error' } },
   js.configs.recommended,
   sonarjs.configs.recommended,
