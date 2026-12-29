@@ -9,7 +9,12 @@
 Lo que está entre las marcas lo escribe `npm run test:inventory` (pendiente: 001 T007 y T008). No se edita a mano.
 
 <!-- inventario:inicio -->
+Generado por `npm run test:inventory` (§16.7); no editar a mano entre las marcas.
 
+Símbolos: 0 · con prueba: 0 · excepciones: 0 · sin prueba: 0
+
+| Símbolo | Declaración | Pruebas que lo referencian |
+|---|---|---|
 <!-- inventario:fin -->
 
 ## Matriz por motor
