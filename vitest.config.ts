@@ -27,8 +27,8 @@ export default defineConfig({
     })),
     coverage: {
       provider: 'v8',
-      include: ['src/**/*.ts'],
-      exclude: ['src/**/*.d.ts', 'src/**/*.spec.ts'],
+      include: ['src/**/*.{ts,mts,cts}'],
+      exclude: ['src/**/*.d.{ts,mts,cts}', 'src/**/*.spec.ts'],
       reportsDirectory: 'reports/coverage',
       reporter: ['text-summary', 'json-summary'],
       thresholds: coverageThresholds,

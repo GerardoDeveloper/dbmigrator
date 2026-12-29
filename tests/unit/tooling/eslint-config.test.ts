@@ -34,6 +34,9 @@ describe('ESLint layer imports', () => {
     ['src/frontend/app/a.ts', "import '@domain/x';\n"],
     ['src/frontend/app/a.ts', "import 'node:fs';\n"],
     ['src/frontend/app/tauri-bridge.ts', "import 'node:fs';\n"],
+    ['src/backend/main/a.ts', "import 'node:sqlite';\n"],
+    ['src/backend/engine-host/a.mts', "import 'node:sqlite';\n"],
+    ['src/backend/main/a.cts', "import 'better-sqlite3';\n"],
   ])('rejects %s importing %s', async (file, code) => {
     expect(await ruleIds(file, code)).toContain('no-restricted-imports');
   });
@@ -42,6 +45,8 @@ describe('ESLint layer imports', () => {
     ['src/backend/domain/a.ts', "import './b.ts';\nimport '@domain/c.ts';\n"],
     ['src/backend/plugins/pg/a.ts', "import 'pg';\nimport 'better-sqlite3';\n"],
     ['src/backend/infrastructure/a.ts', "import 'better-sqlite3';\nimport 'node:fs';\n"],
+    ['src/backend/infrastructure/trace-store/a.ts', "import 'node:sqlite';\n"],
+    ['src/backend/plugins/sqlite/a.mts', "import 'node:sqlite';\n"],
     ['src/frontend/app/tauri-bridge.ts', "import '@tauri-apps/api';\nimport '@shared/x';\n"],
     ['src/frontend/app/a.ts', "import '@shared/contracts/ipc';\n"],
     ['tests/integration/a.test.ts', "import 'pg';\n"],

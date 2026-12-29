@@ -41,13 +41,15 @@ export function renderMatrix(rows: readonly MatrixRow[]): string {
 const SKELETON = `# Matriz de pruebas\n\n${START_MARKER}\n${END_MARKER}\n`;
 
 // Reemplaza solo el bloque entre las marcas y conserva el resto del archivo. Si el archivo no existe, lo crea con
-// las marcas. Errores: lanza si faltan las marcas o están en orden inverso (no pisa un archivo que no reconoce).
+// las marcas. Errores: lanza si faltan las marcas, si se repiten o si están en orden inverso (no pisa un archivo que no reconoce).
 export function writeMatrix(filePath: string, block: string): void {
   const current = existsSync(filePath) ? readFileSync(filePath, 'utf8') : SKELETON;
   const start = current.indexOf(START_MARKER);
   const end = current.indexOf(END_MARKER);
-  if (start === -1 || end === -1 || end < start) {
-    throw new Error(`${filePath} no tiene las marcas ${START_MARKER} y ${END_MARKER} en orden`);
+  // Una marca repetida dejaría un segundo bloque viejo que parece vigente: se exige exactamente una de cada una.
+  const repeated = current.includes(START_MARKER, start + 1) || current.includes(END_MARKER, end + 1);
+  if (start === -1 || end === -1 || end < start || repeated) {
+    throw new Error(`${filePath} no tiene las marcas ${START_MARKER} y ${END_MARKER} una sola vez y en orden`);
   }
   const before = current.slice(0, start + START_MARKER.length);
   const after = current.slice(end);

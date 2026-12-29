@@ -69,3 +69,47 @@ describe('mutation-score CLI', () => {
     expect(good.stdout).toContain('AVISO: application sin mutantes todavía');
   });
 });
+
+describe('mutation-score CLI on layers without valid mutants', () => {
+  const run = (files: Readonly<Record<string, string>>): { status: number | null; stdout: string } => {
+    const root = makeTree(files);
+    return runNode('scripts/mutation-score.ts', [join(root, 'report.json')], root);
+  };
+
+  it('warns and passes when the reported files of a layer have no mutants (only types)', () => {
+    const result = run({
+      'src/backend/application/ports/clock.ts': 'export interface Clock { now(): bigint }\n',
+      'src/backend/application/ports/types.d.ts': 'export {};\n',
+      'report.json': report({ 'src/backend/application/ports/clock.ts': mutants() }),
+    });
+
+    expect(result.stdout).toContain('AVISO: application sin mutantes todavía');
+    expect(result.status).toBe(0);
+  });
+
+  it('fails when a source file of the layer is missing from the report, but not for .d.ts or specs', () => {
+    const result = run({
+      'src/backend/domain/a.mts': 'export const a = (): number => 1;\n',
+      'src/backend/infrastructure/b.d.ts': 'export {};\n',
+      'src/backend/infrastructure/b.spec.ts': 'export {};\n',
+      'report.json': report({}),
+    });
+
+    expect(result.stdout).toContain('FALLA: domain tiene 1 archivo(s) fuera del reporte de Stryker');
+    expect(result.stdout).toContain('AVISO: infrastructure sin mutantes todavía');
+    expect(result.status).toBe(1);
+  });
+
+  it('fails when a layer only has errored mutants, even if other layers pass', () => {
+    const result = run({
+      'report.json': report({
+        'src/backend/domain/a.ts': mutants('Killed'),
+        'src/backend/plugins/x/b.ts': mutants('RuntimeError'),
+      }),
+    });
+
+    expect(result.stdout).toContain('ok: domain 100.00 %');
+    expect(result.stdout).toContain('FALLA: plugins con 1 mutantes con error y ninguno válido');
+    expect(result.status).toBe(1);
+  });
+});

@@ -5,5 +5,12 @@
     "lib": ["ES2024", "DOM", "DOM.Iterable"],
     "types": []
   },
-  "include": ["src/frontend/**/*.ts", "src/backend/shared/**/*.ts"]
+  "include": [
+    "src/frontend/**/*.ts",
+    "src/frontend/**/*.mts",
+    "src/frontend/**/*.cts",
+    "src/backend/shared/**/*.ts",
+    "src/backend/shared/**/*.mts",
+    "src/backend/shared/**/*.cts"
+  ]
 }

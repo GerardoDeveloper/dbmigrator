@@ -1,8 +1,11 @@
 // Envoltorios de typecheck y de los proyectos de Vitest: avisan en una línea cuando todavía no hay entradas y se
 // activan solos con el primer archivo (decisión 2 del encargo: nunca un salto silencioso).
+import { copyFileSync, symlinkSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { makeTree, removeTrees, runNode } from './fixture-tree.ts';
+import { makeTree, removeTrees, REPO_ROOT, runNode } from './fixture-tree.ts';
 
 const TYPECHECK = 'scripts/typecheck.ts';
 const VITEST_PROJECT = 'scripts/vitest-project.ts';
@@ -31,6 +34,21 @@ describe('typecheck wrapper', () => {
     expect(run.status).toBe(1);
     expect(run.stdout).toContain('TS2322');
     expect(run.stdout).not.toContain('AVISO');
+  });
+
+  // Las configuraciones del repositorio incluyen .mts y .cts: el error de tipos de un .cts (CommonJS) sale con su
+  // archivo y su código, no como «sin archivos». El árbol temporal enlaza node_modules del repositorio por @types/node.
+  it('type-checks a .cts file of src/backend with the repository configuration', () => {
+    const root = makeTree({ 'src/backend/domain/clock.cts': "const now: number = 'ayer';\nmodule.exports = now;\n" });
+    copyFileSync(join(REPO_ROOT, 'tsconfig.base.json'), join(root, 'tsconfig.base.json'));
+    copyFileSync(join(REPO_ROOT, 'tsconfig.node.json'), join(root, 'tsconfig.node.json'));
+    symlinkSync(join(REPO_ROOT, 'node_modules'), join(root, 'node_modules'));
+
+    const run = runNode(TYPECHECK, ['tsconfig.node.json'], root);
+
+    expect(run.stdout).not.toContain('AVISO');
+    expect(run.stdout).toContain('src/backend/domain/clock.cts(1,7): error TS2322');
+    expect(run.status).toBe(1);
   });
 
   it('passes on a correct file', () => {

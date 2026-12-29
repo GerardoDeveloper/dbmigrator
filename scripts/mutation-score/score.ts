@@ -2,6 +2,8 @@ import type { LayerThreshold } from '../quality-thresholds.ts';
 
 const DETECTED: ReadonlySet<string> = new Set(['Killed', 'Timeout']);
 const UNDETECTED: ReadonlySet<string> = new Set(['Survived', 'NoCoverage']);
+// Mutantes que Stryker no pudo evaluar: si una capa solo tiene estos, la corrida está rota, no vacía.
+const ERRORED: ReadonlySet<string> = new Set(['CompileError', 'RuntimeError']);
 const PERCENT = 100;
 
 export interface LayerScore {
@@ -9,11 +11,14 @@ export interface LayerScore {
   readonly minimum: number;
   // undefined = la capa todavía no tiene mutantes válidos.
   readonly score: number | undefined;
+  // Mutantes con error de compilación o de ejecución (no cuentan para el score).
+  readonly errors: number;
 }
 
 interface Tally {
   detected: number;
   undetected: number;
+  errors: number;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -38,8 +43,13 @@ export function parseReport(json: string): Map<string, string[]> {
   return new Map(Object.entries(files).map(([file, entry]) => [file.replaceAll('\\', '/'), statusesOf(entry)]));
 }
 
+// Carpeta de la capa («src/backend/domain/») a partir de su glob de §16.8.
+export function layerPrefix(threshold: LayerThreshold): string {
+  return threshold.glob.replace('**', '');
+}
+
 function layerOf(file: string, thresholds: readonly LayerThreshold[]): string | undefined {
-  return thresholds.find((threshold) => file.startsWith(threshold.glob.replace('**', '')))?.layer;
+  return thresholds.find((threshold) => file.startsWith(layerPrefix(threshold)))?.layer;
 }
 
 function tally(statusesByFile: ReadonlyMap<string, readonly string[]>, thresholds: readonly LayerThreshold[]) {
@@ -49,10 +59,11 @@ function tally(statusesByFile: ReadonlyMap<string, readonly string[]>, threshold
     if (layer === undefined) {
       continue;
     }
-    const current = tallies.get(layer) ?? { detected: 0, undetected: 0 };
+    const current = tallies.get(layer) ?? { detected: 0, undetected: 0, errors: 0 };
     for (const status of statuses) {
       current.detected += DETECTED.has(status) ? 1 : 0;
       current.undetected += UNDETECTED.has(status) ? 1 : 0;
+      current.errors += ERRORED.has(status) ? 1 : 0;
     }
     tallies.set(layer, current);
   }
@@ -73,6 +84,11 @@ export function scoreLayers(
     const counts = tallies.get(layer);
     const total = counts === undefined ? 0 : counts.detected + counts.undetected;
     const score = counts === undefined || total === 0 ? undefined : (counts.detected / total) * PERCENT;
-    return [{ layer, minimum: mutation, score }];
+    return [{ layer, minimum: mutation, score, errors: counts?.errors ?? 0 }];
   });
+}
+
+// Archivo que Stryker muta según stryker.config.mjs: TypeScript en cualquier extensión, sin declaraciones ni specs.
+export function isMutatedSource(file: string): boolean {
+  return /\.[mc]?ts$/.test(file) && !/\.d\.[mc]?ts$/.test(file) && !file.endsWith('.spec.ts');
 }

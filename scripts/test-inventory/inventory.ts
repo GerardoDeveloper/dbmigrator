@@ -8,7 +8,8 @@ import type { MatrixRow } from './matrix.ts';
 import { collectReferences } from './references.ts';
 import { collectSymbols } from './symbols.ts';
 
-const SOURCE_GLOBS = ['src/**/*.ts', '!src/**/*.d.ts', '!src/**/*.spec.ts'];
+// Todas las extensiones de TypeScript: un .mts o .cts exporta comportamiento igual que un .ts.
+const SOURCE_GLOBS = ['src/**/*.{ts,mts,cts}', '!src/**/*.d.{ts,mts,cts}', '!src/**/*.spec.ts'];
 // Pruebas de tests/ y, para los componentes de Angular (NC-001.12), los .spec.ts junto al código.
 const TEST_GLOBS = ['tests/**/*.test.ts', 'tests/**/*.spec.ts', 'src/**/*.spec.ts'];
 
