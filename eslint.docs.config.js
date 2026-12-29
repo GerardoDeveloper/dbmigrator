@@ -1,5 +1,5 @@
 // check:docs, parte TS (011 T010, 015 T008, documentation-standard.md): exige documentación TSDoc en toda función,
-// método, constructor, función flecha con nombre y clase de src/, scripts/ y los .js/.cjs/.mjs de la raíz, también
+// método, constructor, función flecha con nombre y clase de src/, scripts/ y los .ts/.js de la raíz, también
 // privados y anidados. Corre aparte de `lint` (eslint.config.js) para que el árbol de un experto pase lint sin la
 // documentación, que escribe después doc-writer (NC-015.9). Solo trae las reglas de documentación: el resto lo revisa
 // `lint`, así este comando no repite sus avisos.
@@ -20,9 +20,10 @@ import { createThrowsTypeProcessor } from './scripts/eslint/throws-type-processo
 const TS_FILES = ['**/*.{ts,mts,cts}'];
 const ALL_FILES = ['**/*.{ts,mts,cts,js,mjs,cjs}'];
 
-// Fuera del alcance: las pruebas (sus nombres y comentarios no son documentación, NC-015.9), los modelos de tla-ts
-// (FR-043: su propio estilo y su README) y los .ts de la raíz, que son configuración de herramientas.
-const DOCS_IGNORES = ['tests/', 'src/**/*.spec.ts', 'src/backend/tla-tsTest/', '*.{ts,mts,cts}'];
+// Fuera del alcance: las pruebas (sus nombres y comentarios no son documentación, NC-015.9) y los modelos de tla-ts
+// (FR-043: su propio estilo y su README). Los .ts de la raíz (vitest.config.ts, playwright.config.ts) sí entran, como
+// los .js de la raíz.
+const DOCS_IGNORES = ['tests/', 'src/**/*.spec.ts', 'src/backend/tla-tsTest/'];
 
 const REQUIRE = {
   FunctionDeclaration: true,

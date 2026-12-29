@@ -153,19 +153,25 @@ describe('check:docs checks the tags against the signature', () => {
 });
 
 describe('check:docs scope', () => {
-  it.each(['scripts/a.ts', 'scripts/a/b.mts', 'src/backend/lib/a.cts', 'a.config.js', 'a.config.mjs', 'a.cjs'])(
-    'checks %s',
-    async (file) => {
-      expect(await docRules('function f() { return 1; }\nglobalThis.f = f;\n', file)).toContain('jsdoc/require-jsdoc');
-    },
-  );
+  it.each([
+    'scripts/a.ts',
+    'scripts/a/b.mts',
+    'src/backend/lib/a.cts',
+    'a.config.js',
+    'a.config.mjs',
+    'a.cjs',
+    'vitest.config.ts',
+    'playwright.config.ts',
+    'a.config.mts',
+  ])('checks %s', async (file) => {
+    expect(await docRules('function f() { return 1; }\nglobalThis.f = f;\n', file)).toContain('jsdoc/require-jsdoc');
+  });
 
   it.each([
     'tests/unit/a.test.ts',
     'tests/support/a.ts',
     'src/frontend/app/a.spec.ts',
     'src/backend/tla-tsTest/run.tla.ts',
-    'vitest.config.ts',
   ])('leaves %s out', async (file) => {
     expect(await eslint.isPathIgnored(join(REPO_ROOT, file))).toBe(true);
   });

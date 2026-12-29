@@ -173,13 +173,13 @@ describe('check:forbidden symlinks', () => {
 describe('check:forbidden is linear in the size of the input', () => {
   // Escala sin reloj (015 FR-045): con N y 10·N violaciones, el total informado es exactamente N y 10·N.
   it.each([1000, 10_000])('reports exactly %i violations of a file with that many lines', (count) => {
-    const result = checkFiles({ 'src/backend/lib/gen.ts': `// ${FIX} x\n`.repeat(count) });
+    const result = checkFiles({ 'src/backend/domain/gen.ts': `// ${FIX} x\n`.repeat(count) });
 
     expect(result.stderr).toContain(`check:forbidden: ${String(count)} violación(es)\n`);
   });
 
   it('lists the first violations and summarizes the rest', () => {
-    const result = checkFiles({ 'src/backend/lib/gen.ts': `// ${FIX} x\n`.repeat(1500) });
+    const result = checkFiles({ 'src/backend/domain/gen.ts': `// ${FIX} x\n`.repeat(1500) });
 
     expect(result.stderr.split('\n').filter((line) => line.startsWith('src/'))).toHaveLength(1000);
     expect(result.stderr).toContain('500 violación(es) más sin listar');
