@@ -13,7 +13,7 @@ const TRANSPILE_OPTIONS: ts.CompilerOptions = {
 };
 
 /**
- * Indica si una sentencia del JS transpilado es el «export {}» vacío que TypeScript deja en un módulo.
+ * Indica si una sentencia del JS transpilado es el `export {}` vacío que TypeScript deja en un módulo.
  *
  * @param statement - Sentencia de primer nivel de la salida transpilada.
  * @returns `true` si es una exportación sin origen y sin nombres. `false` en cualquier otro caso.
@@ -61,7 +61,7 @@ const emitsNothing = (statement: ts.Statement): boolean => isEmptyModuleMarker(s
  *
  * @param fileName - Nombre del archivo, con su extensión. La transpilación lo usa para elegir cómo leer el texto.
  * @param text - Contenido completo del archivo.
- * @returns `true` si queda al menos una sentencia además del «export {}» de módulo y de las directivas. `false`
+ * @returns `true` si queda al menos una sentencia además del `export {}` de módulo y de las directivas. `false`
  * para un archivo de solo tipos, como un puerto.
  *
  * Efectos: ninguno; la transpilación corre en memoria. No lanza por errores de tipos, así que un archivo con

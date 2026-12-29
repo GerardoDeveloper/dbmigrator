@@ -39,13 +39,20 @@ const MESSAGES: Readonly<Record<LibRule, string>> = {
 
 /**
  * Arma una violación de este control, con la línea 1 como los demás hallazgos de ruta.
+ *
+ * @param file - Ruta relativa a la raíz del archivo o de la carpeta que incumple.
+ * @param rule - Regla incumplida. Su mensaje sale de `MESSAGES`.
+ * @returns La violación lista para el informe.
  */
 function violation(file: string, rule: LibRule): Violation {
   return { file, line: 1, rule, message: MESSAGES[rule] };
 }
 
 /**
- * Entradas visibles de un directorio, ordenadas por nombre. Vacío si no existe.
+ * Entradas visibles de un directorio, ordenadas por nombre.
+ *
+ * @param dir - Ruta del directorio a leer.
+ * @returns Las entradas que no empiezan con punto. Vacío si el directorio no existe o no se puede leer.
  */
 function visibleEntries(dir: string): Dirent[] {
   let entries: Dirent[];
@@ -61,6 +68,9 @@ function visibleEntries(dir: string): Dirent[] {
 /**
  * Indica si algún proyecto de Vitest en modo «run» corre el archivo.
  *
+ * @param relativePath - Ruta del archivo con «/», relativa a la raíz.
+ * @returns `true` si un proyecto de modo «run» lo incluye y no lo excluye.
+ *
  * Complejidad: O(g), g = patrones de los proyectos (fijos).
  */
 function runByVitest(relativePath: string): boolean {
@@ -74,6 +84,10 @@ function runByVitest(relativePath: string): boolean {
 /**
  * Indica si un nodo es un caso de prueba: una llamada con un callback cuya cadena empieza en una API de Vitest que
  * no es de agrupación («it(…, fn)», «test.each(rows)(…, fn)»).
+ *
+ * @param node - Nodo del árbol del archivo de prueba, de cualquier tipo.
+ * @param apis - Nombres locales de las APIs de prueba del archivo (ver `codeContextOf`).
+ * @returns `true` si el nodo es esa llamada con un callback como argumento.
  */
 function isTestCase(node: ts.Node, apis: ReadonlySet<string>): boolean {
   if (!ts.isCallExpression(node)) {
@@ -86,6 +100,10 @@ function isTestCase(node: ts.Node, apis: ReadonlySet<string>): boolean {
 
 /**
  * Indica si un archivo de prueba declara al menos un caso, en cualquier nivel de anidamiento.
+ *
+ * @param relativePath - Ruta del archivo, con la que se lo parsea.
+ * @param text - Contenido completo del archivo.
+ * @returns `true` si hay al menos un caso de prueba. `false` si el archivo no declara ninguno.
  *
  * Complejidad: O(c), c = nodos del árbol; corta en el primer caso. Pila explícita, sin recursión.
  */
@@ -110,6 +128,8 @@ function hasTestCase(relativePath: string, text: string): boolean {
  * @param path - Ruta relativa a la raíz, con «/».
  * @param absolutePath - Ruta absoluta, para leerlo.
  * @param tested - Módulos ya probados: si el del archivo está, no se vuelve a parsear.
+ * @returns El nombre del módulo, o `undefined` si el archivo no es una prueba de módulo que Vitest corra, no tiene
+ * casos o el módulo ya figura en `tested`.
  */
 function moduleTestedBy(path: string, absolutePath: string, tested: ReadonlySet<string>): string | undefined {
   const moduleName = MODULE_TEST.exec(path)?.[1];
@@ -122,7 +142,10 @@ function moduleTestedBy(path: string, absolutePath: string, tested: ReadonlySet<
 /**
  * Módulos de lib que tienen al menos una prueba propia con un caso que Vitest corre.
  *
- * Efectos: lee solo tests/<proyecto>/lib/. Complejidad: O(f + c), f = archivos bajo esas carpetas y c = nodos de
+ * @param root - Raíz absoluta del repositorio.
+ * @returns Conjunto con el nombre de cada módulo que tiene una prueba propia.
+ *
+ * Efectos: lee solo `tests/<proyecto>/lib/`. Complejidad: O(f + c), f = archivos bajo esas carpetas y c = nodos de
  * las pruebas parseadas; un módulo ya probado no vuelve a parsear sus demás archivos.
  */
 function testedModules(root: string): ReadonlySet<string> {
@@ -140,6 +163,9 @@ function testedModules(root: string): ReadonlySet<string> {
 
 /**
  * Indica si el módulo tiene un README.md que es un archivo con algo más que espacios.
+ *
+ * @param moduleDir - Carpeta del módulo, bajo `src/backend/lib/`.
+ * @returns `true` si `README.md` existe, es un archivo y tiene texto fuera de los espacios.
  */
 function hasReadme(moduleDir: string): boolean {
   const readme = join(moduleDir, README);

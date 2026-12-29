@@ -49,4 +49,16 @@ const SHIFT: RestrictedSyntax = {
   message: 'shift() en un bucle mueve todo el arreglo en cada vuelta (015 FR-045): usá un índice o una cola circular.',
 };
 
+/**
+ * Selectores de `no-restricted-syntax` que `eslint.config.js` aplica a todo el código del repositorio.
+ *
+ * Por qué: FR-005 pide identificadores en inglés y en ASCII, y FR-045 (Art. XIII) prohíbe copiar lo acumulado en cada
+ * vuelta de un bucle. La lista va en un solo bloque, porque en la configuración plana un bloque posterior que nombre la
+ * misma regla reemplaza sus opciones.
+ *
+ * Límites: sin tipos no se sabe qué es un arreglo. Un spread o un `concat` se marca solo si su valor se asigna con `=`
+ * dentro de un bucle o de un callback de `forEach`, `map`, `flatMap`, `reduce` o `reduceRight`, o si es lo que
+ * devuelve el callback de `reduce`. Con `+=`, o en una función que el bucle llama, no se marca. `shift()` se marca
+ * solo sin argumentos, dentro de un bucle o de un callback de iteración.
+ */
 export const RESTRICTED_SYNTAX: readonly RestrictedSyntax[] = [...IDENTIFIERS, ...ACCUMULATING, SHIFT];

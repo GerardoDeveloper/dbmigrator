@@ -22,7 +22,7 @@ type Wrapper = ts.ParenthesizedExpression | ts.AsExpression | ts.SatisfiesExpres
  * Indica si un nodo es una expresión envolvente.
  *
  * @param node - Nodo a revisar.
- * @returns `true` para «(x)», «x as T», «x satisfies T» y «<T>x».
+ * @returns `true` para «(x)», «x as T», «x satisfies T» y `<T>x`.
  */
 function isWrapper(node: ts.Node): node is Wrapper {
   return (
