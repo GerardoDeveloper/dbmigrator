@@ -31,7 +31,8 @@ describe('test:inventory sees every exported behaviour', () => {
   });
 
   it('still inventories concrete methods of an abstract class and static methods', () => {
-    const source = 'export abstract class Base {\n  abstract area(): number;\n  describe(): string { return "b"; }\n  static of(): number { return 1; }\n}\n';
+    const source =
+      'export abstract class Base {\n  abstract area(): number;\n  describe(): string { return "b"; }\n  static of(): number { return 1; }\n}\n';
 
     expect(idsOf(makeTree({ [FILE]: source }))).toEqual(['Base.describe', 'Base.of']);
   });
@@ -59,9 +60,12 @@ describe('test:inventory counts only real references', () => {
 
   it('follows export * and export default through an index', () => {
     const root = makeTree({
-      [FILE]: 'export function area(): number { return 1; }\nexport default function perimeter(): number { return 2; }\n',
-      'src/backend/lib/shapes/index.ts': "export * from './shapes.ts';\nexport { default as perimeter } from './shapes.ts';\n",
-      'tests/unit/shapes.test.ts': "import { area, perimeter } from '../../src/backend/lib/shapes/index.ts';\narea(); perimeter();\n",
+      [FILE]:
+        'export function area(): number { return 1; }\nexport default function perimeter(): number { return 2; }\n',
+      'src/backend/lib/shapes/index.ts':
+        "export * from './shapes.ts';\nexport { default as perimeter } from './shapes.ts';\n",
+      'tests/unit/shapes.test.ts':
+        "import { area, perimeter } from '../../src/backend/lib/shapes/index.ts';\narea(); perimeter();\n",
     });
 
     expect(missingOf(root)).toEqual([]);
@@ -108,7 +112,9 @@ describe('test:inventory is linear and order independent', () => {
   it('returns the same rows whatever the order of creation', () => {
     const names = ['zeta', 'alfa', 'Mu', 'beta_2', 'beta-1'];
     const files = (order: readonly string[]): Record<string, string> =>
-      Object.fromEntries(order.map((n) => [`src/backend/lib/${n}/m.ts`, `export function ${n.replace('-', '_')}(): void {}\n`]));
+      Object.fromEntries(
+        order.map((n) => [`src/backend/lib/${n}/m.ts`, `export function ${n.replace('-', '_')}(): void {}\n`]),
+      );
 
     expect(idsOf(makeTree(files(names)))).toEqual(idsOf(makeTree(files([...names].reverse()))));
   });
@@ -116,7 +122,10 @@ describe('test:inventory is linear and order independent', () => {
   // Escala (015 FR-045) sin reloj: con 10·N archivos salen exactamente 10·N símbolos.
   it.each([10, 100])('inventories exactly one symbol per file with %i files', (count) => {
     const files = Object.fromEntries(
-      Array.from({ length: count }, (_, i) => [`src/backend/lib/m${String(i)}.ts`, `export function f${String(i)}(): void {}\n`]),
+      Array.from({ length: count }, (_, i) => [
+        `src/backend/lib/m${String(i)}.ts`,
+        `export function f${String(i)}(): void {}\n`,
+      ]),
     );
 
     expect(runInventory(makeTree(files), []).rows).toHaveLength(count);

@@ -87,12 +87,9 @@ describe('ESLint accepts Spanish comments', () => {
     '// sobre todo, sin cargar la tabla entera\n',
     '// todo, menos la tabla de control\n',
     '// Todo el código de la app vive en src/\n',
-  ])(
-    'does not flag the word «todo» in %s',
-    async (comment) => {
-      expect(await ruleIds(FILE, comment + 'export const a = 1;\n')).toEqual([]);
-    },
-  );
+  ])('does not flag the word «todo» in %s', async (comment) => {
+    expect(await ruleIds(FILE, comment + 'export const a = 1;\n')).toEqual([]);
+  });
 });
 
 describe('ESLint inline configuration cannot switch rules off', () => {

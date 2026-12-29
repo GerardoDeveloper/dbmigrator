@@ -29,17 +29,49 @@ const TARGET = 'export const target = 1;\nexport interface Target { readonly x: 
 // Casos: archivo → contenido → regla que tiene que saltar (undefined = tiene que pasar sin violaciones).
 const CASES: readonly (readonly [string, string, string | undefined])[] = [
   // Formas de importar.
-  ['src/backend/application/dyn.ts', "export const f = () => import('../infrastructure/x/target.ts');\n", 'application-only-domain-shared-lib'],
-  ['src/backend/domain/type-only.ts', "import type { Target } from '../application/target.ts';\nexport type T = Target;\n", 'domain-imports-nothing'],
-  ['src/backend/application/reexport.ts', "export * from '../infrastructure/x/target.ts';\n", 'application-only-domain-shared-lib'],
-  ['src/backend/application/named-reexport.ts', "export { target } from '../infrastructure/x/target.ts';\n", 'application-only-domain-shared-lib'],
+  [
+    'src/backend/application/dyn.ts',
+    "export const f = () => import('../infrastructure/x/target.ts');\n",
+    'application-only-domain-shared-lib',
+  ],
+  [
+    'src/backend/domain/type-only.ts',
+    "import type { Target } from '../application/target.ts';\nexport type T = Target;\n",
+    'domain-imports-nothing',
+  ],
+  [
+    'src/backend/application/reexport.ts',
+    "export * from '../infrastructure/x/target.ts';\n",
+    'application-only-domain-shared-lib',
+  ],
+  [
+    'src/backend/application/named-reexport.ts',
+    "export { target } from '../infrastructure/x/target.ts';\n",
+    'application-only-domain-shared-lib',
+  ],
   ['src/backend/domain/module.mts', "import '../application/target.ts';\n", 'domain-imports-nothing'],
-  ['src/backend/domain/common.cts', "const x = require('../application/target.ts');\nmodule.exports = x;\n", 'domain-imports-nothing'],
+  [
+    'src/backend/domain/common.cts',
+    "const x = require('../application/target.ts');\nmodule.exports = x;\n",
+    'domain-imports-nothing',
+  ],
   ['src/backend/application/bare-crypto.ts', "import 'crypto';\n", 'application-only-domain-shared-lib'],
-  ['src/backend/application/node-fs.ts', "import { readFileSync } from 'node:fs';\nexport const r = readFileSync;\n", 'application-only-domain-shared-lib'],
+  [
+    'src/backend/application/node-fs.ts',
+    "import { readFileSync } from 'node:fs';\nexport const r = readFileSync;\n",
+    'application-only-domain-shared-lib',
+  ],
   // Alias y rutas que dan la vuelta.
-  ['src/backend/engine-host/alias-vault.ts', "import '@infrastructure/vault/target.ts';\n", 'engine-host-closed-infrastructure'],
-  ['src/backend/engine-host/dotdot.ts', "import '../infrastructure/crypto/../vault/target.ts';\n", 'engine-host-closed-infrastructure'],
+  [
+    'src/backend/engine-host/alias-vault.ts',
+    "import '@infrastructure/vault/target.ts';\n",
+    'engine-host-closed-infrastructure',
+  ],
+  [
+    'src/backend/engine-host/dotdot.ts',
+    "import '../infrastructure/crypto/../vault/target.ts';\n",
+    'engine-host-closed-infrastructure',
+  ],
   ['src/backend/engine-host/barrel.ts', "import '../infrastructure/index.ts';\n", 'engine-host-closed-infrastructure'],
   ['src/backend/plugins/alpha/alias-beta.ts', "import '@plugins/beta/target.ts';\n", 'plugins-not-each-other'],
   ['src/backend/plugins/alpha/prefix.ts', "import '../alpha-two/target.ts';\n", 'plugins-not-each-other'],

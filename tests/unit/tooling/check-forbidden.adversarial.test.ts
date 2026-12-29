@@ -78,7 +78,8 @@ describe('check:forbidden blocks legitimate code of the next tasks', () => {
   // obligatorio del paquete no puede hacer fallar check:forbidden.
   it('allows importing better-sqlite3 in infrastructure', () => {
     const files = {
-      'src/backend/infrastructure/trace-store/open.ts': "import Database from 'better-sqlite3';\nexport const D = Database;\n",
+      'src/backend/infrastructure/trace-store/open.ts':
+        "import Database from 'better-sqlite3';\nexport const D = Database;\n",
     };
 
     const result = check(makeTree(files));

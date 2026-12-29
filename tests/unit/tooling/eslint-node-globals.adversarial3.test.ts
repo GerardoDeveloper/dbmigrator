@@ -20,9 +20,15 @@ describe('ESLint on legitimate names that match a Node global', () => {
   it.each([
     ['src/backend/domain/a.ts', 'export const load = (module: string): string => module.trim();\n'],
     ['src/backend/domain/a.ts', 'export function step(process: { id: string }): string {\n  return process.id;\n}\n'],
-    ['src/backend/domain/a.ts', 'export class Run {\n  readonly process = 1;\n  read(): number {\n    return this.process;\n  }\n}\n'],
+    [
+      'src/backend/domain/a.ts',
+      'export class Run {\n  readonly process = 1;\n  read(): number {\n    return this.process;\n  }\n}\n',
+    ],
     ['src/backend/application/a.ts', 'export const pick = ({ exports }: { exports: number }): number => exports;\n'],
-    ['src/backend/shared/a.ts', "export const scope = { global: true, module: 'x' };\nexport const g = scope.global;\n"],
+    [
+      'src/backend/shared/a.ts',
+      "export const scope = { global: true, module: 'x' };\nexport const g = scope.global;\n",
+    ],
     ['src/backend/shared/a.ts', 'export type Flags = { process: boolean; Buffer: number };\n'],
     ['src/frontend/app/a.ts', 'export const width = (): number => window.innerWidth + self.devicePixelRatio;\n'],
   ])('accepts %s with %j', async (file, code) => {

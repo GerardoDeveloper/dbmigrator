@@ -72,7 +72,11 @@ const TESTS: Readonly<Record<string, string>> = {
 let root = '';
 
 function vitest(args: readonly string[]): { status: number | null; output: string } {
-  const result = spawnSync(process.execPath, [VITEST, ...args], { cwd: root, encoding: 'utf8', timeout: RUN_TIMEOUT_MS });
+  const result = spawnSync(process.execPath, [VITEST, ...args], {
+    cwd: root,
+    encoding: 'utf8',
+    timeout: RUN_TIMEOUT_MS,
+  });
   return { status: result.status, output: `${result.stdout}\n${result.stderr}` };
 }
 
@@ -135,11 +139,7 @@ describe('the skipped-tests reporter on skip forms not covered before', () => {
 });
 
 describe('the skipped-tests reporter on legitimate runs', () => {
-  it.each([
-    ['outer > runs'],
-    ['^outer > runs$'],
-    ['runs$'],
-  ])(
+  it.each([['outer > runs'], ['^outer > runs$'], ['runs$']])(
     'passes when -t %j leaves out a sibling inside a nested describe',
     (pattern) => {
       const run = unit(['tests/unit/nested-plain.test.ts', '-t', pattern]);
