@@ -3,9 +3,10 @@
 // tests/<proyecto>/lib/<módulo>/ (como el resto de las pruebas, que replican src/backend/<capa>/) y cuentan solo si
 // algún proyecto de Vitest en modo «run» las corre (vitest-projects.ts): un .test.ts junto al módulo, en src/, Vitest
 // no lo corre y no cuenta. Un archivo suelto en src/backend/lib/ no tiene módulo y es una violación. Las carpetas lib
-// de Go, Java y Rust traen este control con su primer manifiesto (hallazgo 10).
+// de Go, Java y Rust traen este control con su primer manifiesto (hallazgo 10). Una prueba cuenta además solo si importa
+// algo de su módulo (hallazgo 9): un caso que nunca toca el módulo no lo prueba.
 import { readdirSync, readFileSync, statSync, type Dirent } from 'node:fs';
-import { join, matchesGlob } from 'node:path';
+import { join, matchesGlob, posix } from 'node:path';
 
 import ts from 'typescript';
 
@@ -24,6 +25,8 @@ const RUN_PROJECTS = VITEST_PROJECTS.filter((project) => project.mode === 'run')
 const MODULE_TEST = /^tests\/[^/]+\/lib\/([^/]+)\//u;
 // APIs de Vitest que agrupan o miden pero no son un caso: un describe vacío no prueba nada.
 const NOT_CASES: ReadonlySet<string> = new Set(['describe', 'suite', 'bench']);
+// Alias de los módulos de lib en tsconfig.base.json («@lib/*» → src/backend/lib/*).
+const LIB_ALIAS = '@lib';
 
 /** Identificador de cada regla de este control. */
 type LibRule = 'lib-file-outside-module' | 'lib-module-without-tests' | 'lib-module-without-readme';
@@ -32,8 +35,8 @@ const MESSAGES: Readonly<Record<LibRule, string>> = {
   'lib-file-outside-module':
     'archivo suelto en src/backend/lib/: todo va dentro de un módulo, src/backend/lib/<módulo>/ (FR-042)',
   'lib-module-without-tests':
-    'módulo de lib sin pruebas propias: falta un tests/<proyecto>/lib/<módulo>/*.test.ts con al menos un caso ' +
-    'que corra Vitest (FR-042)',
+    'módulo de lib sin pruebas propias: falta un tests/<proyecto>/lib/<módulo>/*.test.ts que corra Vitest, ' +
+    'importe el módulo y tenga al menos un caso (FR-042)',
   'lib-module-without-readme': 'módulo de lib sin README.md o con un README.md vacío (FR-042, FR-039)',
 };
 
@@ -106,48 +109,87 @@ function isTestCase(node: ts.Node, apis: ReadonlySet<string>): boolean {
 }
 
 /**
- * Indica si un archivo de prueba declara al menos un caso, en cualquier nivel de anidamiento.
+ * Especificador de un import de valor del nodo: `import … from 'x'` o `import 'x'`, `export … from 'x'` o
+ * `import('x')`. Un `import type` o `export type` de toda la declaración no carga el módulo y no cuenta; un import con
+ * especificadores `type` sueltos sí, por simplicidad.
  *
- * @param relativePath - Ruta del archivo, con la que se lo parsea.
- * @param text - Contenido completo del archivo.
- * @returns `true` si hay al menos un caso de prueba. `false` si el archivo no declara ninguno.
- *
- * Complejidad: O(c), c = nodos del árbol; corta en el primer caso. Pila explícita, sin recursión.
+ * @param node - Nodo del árbol del archivo de prueba, de cualquier tipo.
+ * @returns El texto del especificador, o `undefined` si el nodo no es un import de valor con un literal.
  */
-function hasTestCase(relativePath: string, text: string): boolean {
+function valueImportOf(node: ts.Node): string | undefined {
+  let specifier: ts.Expression | undefined;
+  if (ts.isImportDeclaration(node) && node.importClause?.phaseModifier !== ts.SyntaxKind.TypeKeyword) {
+    specifier = node.moduleSpecifier;
+  } else if (ts.isExportDeclaration(node) && !node.isTypeOnly) {
+    specifier = node.moduleSpecifier;
+  } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+    specifier = node.arguments[0];
+  }
+  return specifier !== undefined && ts.isStringLiteralLike(specifier) ? specifier.text : undefined;
+}
+
+/**
+ * Indica si un especificador apunta al módulo: el alias `@lib/<módulo>` o `@lib/<módulo>/…`, o una ruta relativa
+ * que, resuelta desde la carpeta del archivo, cae en `src/backend/lib/<módulo>` o debajo.
+ *
+ * @param specifier - Texto del especificador del import.
+ * @param fromPath - Ruta del archivo de prueba, relativa a la raíz y con «/».
+ * @param moduleName - Nombre del módulo de lib.
+ * @returns `true` si el import es del módulo. Un paquete u otro alias no lo es.
+ */
+function importsModule(specifier: string, fromPath: string, moduleName: string): boolean {
+  const target = specifier.startsWith('.') ? posix.join(posix.dirname(fromPath), specifier) : specifier;
+  const base = specifier.startsWith('.') ? `${LIB_DIR}/${moduleName}` : `${LIB_ALIAS}/${moduleName}`;
+  return target === base || target.startsWith(`${base}/`);
+}
+
+/**
+ * Indica si un archivo de prueba importa algo de su módulo y declara al menos un caso, en cualquier anidamiento.
+ *
+ * @param relativePath - Ruta del archivo, con la que se lo parsea y desde la que se resuelven los imports relativos.
+ * @param text - Contenido completo del archivo.
+ * @param moduleName - Módulo de lib al que pertenece la prueba.
+ * @returns `true` si hay un import de valor del módulo (ver `valueImportOf`) y un caso de prueba.
+ *
+ * Complejidad: O(c), c = nodos del árbol; un solo recorrido que corta cuando encontró las dos cosas. Pila
+ * explícita, sin recursión.
+ */
+function testsModule(relativePath: string, text: string, moduleName: string): boolean {
   const file = ts.createSourceFile(relativePath, text, ts.ScriptTarget.Latest, false, ts.ScriptKind.TS);
   const apis = codeContextOf(file).testApis;
+  let hasCase = false;
+  let hasImport = false;
   const pending: ts.Node[] = [file];
-  for (let node = pending.pop(); node !== undefined; node = pending.pop()) {
-    if (isTestCase(node, apis)) {
-      return true;
-    }
+  for (let node = pending.pop(); node !== undefined && !(hasCase && hasImport); node = pending.pop()) {
+    hasCase ||= isTestCase(node, apis);
+    const specifier = valueImportOf(node);
+    hasImport ||= specifier !== undefined && importsModule(specifier, relativePath, moduleName);
     ts.forEachChild(node, (child) => {
       pending.push(child);
     });
   }
-  return false;
+  return hasCase && hasImport;
 }
 
 /**
- * Módulo de lib que prueba un archivo, o `undefined` si no es una prueba propia de un módulo con algún caso.
+ * Módulo de lib que prueba un archivo, o `undefined` si no es una prueba propia que importa su módulo y tiene un caso.
  *
  * @param path - Ruta relativa a la raíz, con «/».
  * @param absolutePath - Ruta absoluta, para leerlo.
  * @param tested - Módulos ya probados: si el del archivo está, no se vuelve a parsear.
  * @returns El nombre del módulo, o `undefined` si el archivo no es una prueba de módulo que Vitest corra, no tiene
- * casos o el módulo ya figura en `tested`.
+ * casos, no importa el módulo o el módulo ya figura en `tested`.
  */
 function moduleTestedBy(path: string, absolutePath: string, tested: ReadonlySet<string>): string | undefined {
   const moduleName = MODULE_TEST.exec(path)?.[1];
   if (moduleName === undefined || tested.has(moduleName) || !runByVitest(path)) {
     return undefined;
   }
-  return hasTestCase(path, readFileSync(absolutePath, 'utf8')) ? moduleName : undefined;
+  return testsModule(path, readFileSync(absolutePath, 'utf8'), moduleName) ? moduleName : undefined;
 }
 
 /**
- * Módulos de lib que tienen al menos una prueba propia con un caso que Vitest corre.
+ * Módulos de lib que tienen al menos una prueba propia que Vitest corre, que importa el módulo y tiene un caso.
  *
  * @param root - Raíz absoluta del repositorio.
  * @returns Conjunto con el nombre de cada módulo que tiene una prueba propia.
