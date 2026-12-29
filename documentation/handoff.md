@@ -2,7 +2,7 @@
 
 > Ayuda memoria para el próximo agente. Leelo **antes** que cualquier otro archivo y actualizalo **al terminar** cada sesión: reescribí las secciones con el estado nuevo (no agregues historia; la historia va en `documentation/REVISION.md` y `documentation/PROGRESS.md`). Mantenelo en una pantalla.
 
-**Última actualización**: 2026-12-29 (Gerardo habilitó la Etapa 1 en Linux x64) · **Fase del proyecto**: lista para empezar la Etapa 1 en Linux x64 (la Etapa 0 sigue abierta en otras plataformas); entorno Docker y spikes hechos en Linux x64, todavía sin código de producto.
+**Última actualización**: 2026-12-29 (001 Fase 1 cerrada en Linux x64) · **Fase del proyecto**: Etapa 1 en curso en Linux x64 (la Etapa 0 sigue abierta en otras plataformas). Está la base del repositorio y sus controles; todavía no hay código de la app.
 
 ## Objetivo
 
@@ -18,7 +18,8 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 
 - Especificación cerrada y reauditada (constitución 1.12.2, ADR-0031). Rama de trabajo: **`gerardo`** (regla en `CLAUDE.md`, «Git y flujo de ramas»).
 - **Entorno (015 T001, T002, T005)**: contenedor `dev` (Ubuntu 22.04, toolchains con hash en `docker/dev/tools.lock`), `docker/compose.yaml` con sus siete perfiles, `Makefile` con todos los targets de T002 (los que necesitan código todavía fallan a propósito diciendo qué tarea los habilita) y `documentation/docker-excepciones.md` con el sustituto local de cada excepción (FR-036).
-- **`make verify` en Docker**: pasa completo en el CI de GitHub (job `make verify` de `ci.yml`, commit `6f4122b`; evidencia en `PROGRESS.md`). TS, Go, Rust y Java se saltean con aviso hasta que existan sus manifiestos. En el contenedor del agente no corre (sin Docker o sin proxy, L-001).
+- **001 Fase 1 (T001 a T009) hecha y aprobada**: esqueleto de `src/` y `tests/`, `package.json` con lock, TypeScript, ESLint, dependency-cruiser, Vitest, Stryker, Playwright, knip, `check:forbidden` y `test:inventory`. Guía de los controles: `scripts/README.md`. Evidencia en `PROGRESS.md`.
+- **`make verify` en Docker**: ya corre `npm run verify` (587 pruebas de los controles). Go, Rust y Java se saltean con aviso hasta que existan sus manifiestos. En el contenedor del agente hace falta red del anfitrión y un espejo local de Terraform (L-001).
 - **Spikes hechos en Linux x64**: 012 S1–S6 (ADR-0005 a 0010; S7 = sección «Validación por spikes» en ADR-0002), 011 T001/T003/T024 (ADR-0011 a 0013), 014 T002/T003 (ADR-0014, 0015). Aceptados para Linux x64 (Gerardo, 2026-12-29); faltan las corridas de Windows, ARM64 y SQL Server 2008 R2 (scripts listos en cada `spikes/*/README.md`).
 - **Carpetas (2026-12-19, pedido de Gerardo)**: toda la documentación vive en `documentation/` (antes `docs/`, `specs/` y los registros de la raíz). El código de producto, cuando se cree, va en `src/frontend/` (Angular) y `src/backend/` (capas TS, `drivers/{proto,go,jvm}/`, `shell/` en Rust): 001 FR-007a. Gerardo confirmó que el shell y los drivers van dentro de `src/backend/`. Las rutas de los archivos congelados se traducen con `supersede.md`.
 - **AWS Emulator**: Dockerfile y servicio listos, pero el RPM no está fijado (este entorno no llega a `downloads.aws.com`). El job `test-aws` de CI queda apagado hasta fijarlo.
@@ -45,14 +46,13 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 
 ## Qué cambió (última sesión)
 
-- **Segundo Analyze, correcciones y revisión independiente (2026-12-29, pedidos de Gerardo)**: 48 hallazgos corregidos (informe: https://claude.ai/artifact/Pj2La3rHFdkypdDvVgKr5U) y después otra revisión por agentes que no escribieron el texto. Resumen en ADR-0031. Lo principal:
-  - Rollback: siempre con confirmación tipada; `drop_and_create` guarda el DDL completo antes del `DROP` (NC-007.25).
-  - Lote incierto: sonda del ledger con `LedgerProbe` antes de darlo por no confirmado (NC-007.12, 011 `driver-protocol.md`).
-  - *Triggers* y restricciones desactivados: registro, aviso al arrancar y botón «reactivar» (`run:restoreDisabled`, NC-007.20).
-  - Cadena incremental: posición por tabla, orden de un delta, base permitida y cierre (NC-017.13 a 017.15, 017 FR-011).
-  - Gerardo ratificó 18 NC, tres ajustes y ADR-0031, y habilitó la Etapa 1 en Linux x64 con las brechas N0 abiertas (`documentation/ANALISIS-DE-BRECHAS.md`).
-  - `make verify SKIP_DOCS=1` **todavía no existe** (015 T008).
-- Lo anterior (primer Analyze y ADR-0030, equipo de agentes, eficiencia algorítmica, `tla-ts`, auditorías, features 016 a 019 y constituciones 1.7 a 1.12.1) está en `documentation/REVISION.md`, `documentation/PROGRESS.md` y sus ADR.
+- **001 Fase 1** (ver arriba). Lo que hay que saber para seguir:
+  - Una carpeta de `src/` con `.ts` activa sola su parte de lint, tipos, capas, cobertura y mutación. Hoy esos controles dicen AVISO porque no hay código.
+  - Toda prueba lleva al menos un `expect`. Una propiedad de fast-check se escribe `expect(() => fc.assert(p)).not.toThrow()`.
+  - Al agregar pruebas o símbolos, commiteá `documentation/TEST_MATRIX.md` regenerada: el CI falla si quedó vieja.
+  - knip marca como falla un puerto que nadie usa: entregá el puerto junto con su primer uso.
+  - Un paquete npm que necesite su script de instalación (`better-sqlite3`) va en `scripts/dev/npm-install-scripts.allow` con su porqué.
+- Lo anterior (los dos Analyze, ADR-0030 y ADR-0031, equipo de agentes, `tla-ts` y features 016 a 019) está en `documentation/REVISION.md`, `documentation/PROGRESS.md` y sus ADR.
 
 ## Qué falló y por qué
 
@@ -60,6 +60,11 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 
 | Sección del proyecto | Archivo o carpeta | Qué falló | Por qué | Qué hacer |
 |---|---|---|---|---|
+| 001 T007 | `scripts/check-forbidden/` | La primera versión se evadía con alias, saltos de línea y comentarios, y marcaba código legítimo | Buscaba con expresiones regulares línea por línea | Rehecho sobre el parser de TypeScript (L-010) |
+| 001 T005 | `.dependency-cruiser.cjs` | La prohibición de drivers no veía un paquete instalado | La regla se probó con el paquete ausente; instalado, la ruta es `node_modules/pg/…` | Corregido (L-011) |
+| 001 T006 | `vitest.config.ts`, `scripts/vitest-project.ts` | Los benchmarks no corrían o fallaban por no usar `expect` | En Vitest 5 el proyecto de benchmarks se llama `<nombre> (bench)` y `bench` sale del contexto de la prueba | Corregido y con prueba (L-012) |
+| 001 T007 | `tests/unit/tooling/` | Una prueba de los controles iba a fallar con la tarea siguiente | Dependía del estado real del repositorio (que no existiera cierta carpeta) | Las pruebas de herramientas usan un árbol temporal |
+| Dependencias de desarrollo | `package-lock.json` | `npm audit`: 3 avisos moderados de `minimatch` por Stryker | No hay versión corregida | Solo desarrollo; revisar al actualizar Stryker |
 | CI: Trivy sobre la imagen `dev` | `docker/dev/tools.lock` | 112 hallazgos HIGH/CRITICAL con parche publicado en herramientas de desarrollo: gitleaks 8.30.1 (43, uno CRITICAL), paquetes npm (29), actionlint 1.7.12 (28), golangci-lint y terraform (5 cada uno), Python y Ubuntu (1 cada uno) | Los binarios fijados se compilaron con un Go o librerías viejos; el paso no llegaba a correr porque antes fallaba el del token | Pendiente: subir versiones o recompilar con el Go fijado; si no hay versión corregida, la excepción la decide Gerardo. No afecta al producto |
 | CI: Trivy | `.gitleaks.toml` | CRITICAL `github-pat` sobre un token inventado | La lista de permitidos tenía el token literal entero y otro escáner lo leyó como real | Escribir los patrones de tokens de prueba de forma que el archivo no contenga el literal |
 | Especificación (007, 017, 019) | `documentation/specs/` | Las correcciones de los dos Analyze metieron errores nuevos (triggers perdidos en un intercambio, cadena trabada por una FK) | Se escribió la regla del caso normal sin simular corte, reanudación y rollback | Al cambiar una regla de integridad, simular esos tres casos y hacer auditar el diff por un agente que no lo escribió |
@@ -85,9 +90,9 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 
 ## Siguientes pasos
 
-1. **Agente**: empezar la Etapa 1 con `claude --agent orchestrator`, en el orden de `documentation/ROADMAP.md`: 001 Fase 1 (T001–T009), después los controles de 015 (T006, T008 parte TS, 011 T010, T033a, T036a) y recién ahí código TS de producto.
+1. **Agente**: seguir la Etapa 1 con `claude --agent orchestrator`, en el orden de `documentation/ROADMAP.md`: 015 T006, T008 (parte TS), 011 T010, 015 T033a y T036a (a) y (b); recién ahí código TS de producto. **Antes de 001 T010 y T015**, fijar con `/speckit-clarify` el alcance de la regla de nombres de motores (fila «Abierto» en `documentation/DECISIONS.md`). 015 T030 (README) ya tiene su contenido: falta cerrarla en su tarea.
 2. **Gerardo (persona), antes de la tarea indicada**: `Channel` frente a eventos globales core→UI (antes de 012 T004); formato Linux del updater y PAC/proxy autenticado (antes de 012 T021 y 001 T037).
-3. **Gerardo (persona), sin frenar la Etapa 1 en Linux**: correr los scripts de Windows, ARM64 y SQL Server 2008 R2 de `spikes/*/README.md`; fijar el RPM de AWS Emulator; revisión legal de JCC, Teradata y ojdbc; claves GPG y del updater; PC con Hyper-V; ratificar las 106 NC pendientes (lista en `documentation/DECISIONS.md`) y las «Contradicciones encontradas» de 016 a 018.
+3. **Gerardo (persona), sin frenar la Etapa 1 en Linux**: correr los scripts de Windows, ARM64 y SQL Server 2008 R2 de `spikes/*/README.md`; fijar el RPM de AWS Emulator; revisión legal de JCC, Teradata y ojdbc; claves GPG y del updater; PC con Hyper-V; ratificar las dos decisiones de 001 Fase 1 (SQLite y licencias de desarrollo) y las 106 NC pendientes (lista en `documentation/DECISIONS.md`) y las «Contradicciones encontradas» de 016 a 018.
 4. **Agente, resto de la Etapa 0**: actualizar las herramientas de la imagen `dev` que marca Trivy (si Gerardo lo pide); 015 T021 completa, T024 y T028; `code-reviewer` sobre `docker/`, `Makefile` y `scripts/dev/`; zizmor dentro de `dev`. 015 T003 y T004 van después de 012 T001.
 
 ## Recordatorios para agentes
