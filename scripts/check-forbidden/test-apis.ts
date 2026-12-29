@@ -53,13 +53,48 @@ function addVitestAliases(statement: ts.ImportDeclaration, apis: Set<string>): v
   }
 }
 
+/**
+ * Indica si un nodo es el texto del módulo 'vitest', como el argumento de un import o de un `require`.
+ *
+ * @param node - Nodo a evaluar, o `undefined` si la llamada no trae argumento.
+ * @returns `true` solo para un literal de texto igual a 'vitest', con o sin sustituciones de plantilla. `false` para
+ * cualquier otra expresión.
+ *
+ * Por qué: una expresión calculada no se puede asociar a Vitest sin ejecutar el código, así que no cuenta.
+ */
 const isVitestSpecifier = (node: ts.Node | undefined): boolean =>
   node !== undefined && ts.isStringLiteralLike(node) && node.text === VITEST_MODULE;
 
+/**
+ * Indica si una llamada carga un módulo en tiempo de ejecución: un import dinámico o una llamada a `require`.
+ *
+ * @param call - Llamada a evaluar.
+ * @returns `true` para `import(...)` y para cualquier llamada a un identificador llamado `require`.
+ *
+ * Efectos: ninguno.
+ *
+ * Por qué: un import dinámico o un `require` pueden traer 'vitest' sin una sentencia `import`. El nombre `require` no
+ * se resuelve por alcance: un `require` propio también cuenta. Es la opción conservadora, porque un falso positivo
+ * solo agrega nombres de prueba.
+ * Complejidad: O(1).
+ */
 const loadsModule = (call: ts.CallExpression): boolean =>
   call.expression.kind === ts.SyntaxKind.ImportKeyword ||
   (ts.isIdentifier(call.expression) && call.expression.text === 'require');
 
+/**
+ * Indica si el archivo carga 'vitest' en tiempo de ejecución, con un import dinámico o con `require`.
+ *
+ * @param file - Árbol del archivo, ya parseado.
+ * @returns `true` si alguna llamada carga el módulo 'vitest' por su texto. Se detiene en la primera que lo cumple.
+ *
+ * Efectos: ninguno. Memoria: O(c) en el peor caso, por la pila de nodos pendientes. No usa recursión, así que un
+ * archivo muy anidado no agota la pila de llamadas.
+ *
+ * Por qué: en «const { it } = await import('vitest')» no hay sentencia `import` que delate los nombres. Sin esta
+ * búsqueda, un `it.skip` de ese archivo no se reconocería como prueba salteada.
+ * Complejidad: O(c); n = c, nodos del árbol. En el peor caso recorre todo el archivo.
+ */
 function loadsVitestAtRuntime(file: ts.SourceFile): boolean {
   const pending: ts.Node[] = [file];
   for (let node = pending.pop(); node !== undefined; node = pending.pop()) {
@@ -78,6 +113,10 @@ function loadsVitestAtRuntime(file: ts.SourceFile): boolean {
  *
  * @param file - Árbol del archivo, ya parseado. Su `fileName` es la ruta relativa a la raíz, con «/».
  * @returns Un conjunto nuevo en cada llamada.
+ *
+ * Por qué: en un archivo de prueba (bajo `tests/` o con sufijo `.test`, `.spec` o `.bench`) los nombres de siempre
+ * valen aunque no haya import. En el resto solo cuentan los importados de 'vitest' y los de una carga dinámica de
+ * 'vitest'. Así un `plan.skip` de dominio no se toma por una prueba salteada.
  *
  * Complejidad: O(s + i) en un archivo de prueba; O(c) en el resto, por la búsqueda de un import dinámico; n = s + i
  * o c, con s sentencias de primer nivel, i nombres importados de 'vitest' y c nodos del árbol.

@@ -31,9 +31,29 @@ function isEmptyModuleMarker(statement: ts.Statement): boolean {
 
 // Un archivo que no es módulo (sin import ni export) sale con la directiva «"use strict";» aunque no tenga código: una
 // sentencia que es solo un string no hace nada al ejecutarse.
+/**
+ * Indica si una sentencia es un texto suelto, como la directiva «"use strict";» que TypeScript deja al transpilar.
+ *
+ * @param statement - Sentencia de primer nivel de la salida transpilada.
+ * @returns `true` si la sentencia es una expresión formada solo por un literal de texto.
+ *
+ * Por qué: un texto suelto no hace nada al ejecutarse, así que no es código de ejecución. Se acepta cualquier texto y
+ * no solo «use strict», porque el efecto en ejecución es el mismo.
+ * Complejidad: O(1).
+ */
 const isDirective = (statement: ts.Statement): boolean =>
   ts.isExpressionStatement(statement) && ts.isStringLiteral(statement.expression);
 
+/**
+ * Indica si una sentencia transpilada no deja código de ejecución: el marcador de módulo vacío o una directiva.
+ *
+ * @param statement - Sentencia de primer nivel de la salida transpilada.
+ * @returns `true` si `isEmptyModuleMarker` o `isDirective` la aceptan. `false` en cualquier otro caso.
+ *
+ * Por qué: `hasRuntimeCode` tiene que descartar las dos sentencias que TypeScript agrega sin código. Si no se
+ * descartan, un archivo de solo tipos pasaría por tener código.
+ * Complejidad: O(1).
+ */
 const emitsNothing = (statement: ts.Statement): boolean => isEmptyModuleMarker(statement) || isDirective(statement);
 
 /**

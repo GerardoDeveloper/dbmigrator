@@ -130,6 +130,19 @@ export class SkippedTestsReporter implements Reporter {
     process.exitCode = 1;
   }
 
+  /**
+   * Agrega a `offenders` las suites pendientes y las pruebas salteadas o pendientes por su código, de un archivo.
+   *
+   * @param testModule - Archivo de prueba ya terminado, con sus suites y pruebas.
+   * @param offenders - Lista de la corrida. Se modifica en el lugar: agrega una línea por cada hallazgo.
+   *
+   * Efectos: solo agrega texto a `offenders`. Lee los filtros del archivo a través de `#isSkippedOnPurpose`.
+   *
+   * Por qué: las suites se revisan aparte. Una suite pendiente puede no tener pruebas adentro, y entonces
+   * ninguna prueba la delata.
+   * Complejidad: O(s + t); n = s + t, suites y pruebas del archivo. Cada recorrido del árbol pasa una vez. Cada prueba
+   * salteada suma el costo de su búsqueda de patrón (ver `#isSkippedOnPurpose`).
+   */
   #collectOffenders(testModule: TestModule, offenders: string[]): void {
     // Una suite pendiente («describe('x', { todo: true })») puede no tener pruebas adentro, y entonces ninguna prueba la
     // delata. Ningún filtro de la corrida deja una suite en «todo».

@@ -138,6 +138,18 @@ function readsStderrMethod(reference: ts.Node): boolean {
   return name !== undefined && STDERR_METHODS.has(name);
 }
 
+/**
+ * Sube desde una mención por los envoltorios que no cambian el objeto, hasta el nodo que lo usa.
+ *
+ * @param node - Mención o expresión desde la que se sube. Debe tener `parent` armado.
+ * @returns El nodo más externo de la cadena de envoltorios transparentes. Si el padre directo no es un envoltorio,
+ * devuelve el mismo nodo.
+ *
+ * Efectos: ninguno. Complejidad: O(d); n = d, envoltorios transparentes sobre el nodo.
+ *
+ * Por qué: en «(console as Console).error» el padre directo de `console` es el `as`, no el acceso. Sin subir por los
+ * envoltorios, `readsStderrMethod` y `bindsStderrMethod` no verían qué método se le pide a la consola.
+ */
 function outermostWrapper(node: ts.Node): ts.Node {
   let outer = node;
   while (TRANSPARENT.has(outer.parent.kind)) {
@@ -146,12 +158,37 @@ function outermostWrapper(node: ts.Node): ts.Node {
   return outer;
 }
 
+/**
+ * Indica si un nodo es un acceso a miembro, con punto («a.b») o con corchetes («a['b']»).
+ *
+ * @param node - Nodo a evaluar.
+ * @returns `true` para un acceso con punto y para un acceso con corchetes. Es además una guarda de tipo: después de
+ * un `true`, el nodo tiene `expression` y se puede leer su nombre con `memberName`.
+ *
+ * Por qué: las dos formas leen un miembro y `memberName` las trata igual. Con una sola guarda, el llamador no repite
+ * las dos comprobaciones.
+ * Complejidad: O(1).
+ */
 const isMemberAccess = (node: ts.Node): node is MemberAccess =>
   ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node);
 
 // Métodos de Function que fijan el receptor: «console.error.bind(console)» solo le pasa a error su propio objeto.
 const RECEIVER_BINDERS: ReadonlySet<string> = new Set(['bind', 'call', 'apply']);
 
+/**
+ * Indica si una mención de `console` es el receptor fijado a un método de stderr con bind, call o apply.
+ *
+ * @param reference - Mención de `console`. Se suben los envoltorios con `outermostWrapper`.
+ * @returns `true` solo si la mención es el primer argumento de una llamada a `bind`, `call` o `apply` cuyo objeto es
+ * `console.error`, `console.warn`, `console.trace` o `console.assert`, con `console` global. `false` en cualquier otro
+ * caso, también si `console` va en otro argumento.
+ *
+ * Efectos: ninguno. Complejidad: O(d); n = d, envoltorios sobre la mención.
+ *
+ * Por qué: «console.error.bind(console)» le pasa a `error` su propio objeto y no escribe nada distinto. Sin esta
+ * excepción, la regla marcaría ese receptor. Solo el primer argumento cuenta: en «console.error.bind(globalThis,
+ * console)», el `console` del medio es un dato.
+ */
 function bindsStderrMethod(reference: ts.Node): boolean {
   const outer = outermostWrapper(reference);
   const call = outer.parent;
@@ -171,6 +208,17 @@ function bindsStderrMethod(reference: ts.Node): boolean {
   return name !== undefined && STDERR_METHODS.has(name) && isConsole(withoutParentheses(method.expression));
 }
 
+/**
+ * Indica si una mención de `console` está dentro de un tipo `typeof`, como «typeof console» o «typeof console.log».
+ *
+ * @param reference - Identificador de la mención. Se suben los nombres calificados que lo contienen.
+ * @returns `true` si el nombre, con sus partes calificadas, es el operando de un `typeof` en un tipo. `false` para
+ * una referencia en código que se ejecuta.
+ *
+ * Efectos: ninguno. Complejidad: O(q); n = q, niveles de nombre calificado sobre la mención.
+ *
+ * Por qué: `typeof console` en un tipo solo existe al compilar. No se ejecuta, así que no escribe en stdout.
+ */
 function inTypeQuery(reference: ts.Node): boolean {
   let outer = reference;
   while (ts.isQualifiedName(outer.parent)) {
