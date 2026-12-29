@@ -41,6 +41,8 @@
     "@angular/common": "22.3.4",
     "@angular/core": "22.3.4",
     "@angular/platform-browser": "22.3.4",
+    "@jsverse/transloco": "8.4.1",
+    "intl-messageformat": "13.1.0",
     "rxjs": "7.8.2",
     "tslib": "2.9.1"
   },

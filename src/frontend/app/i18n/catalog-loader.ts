@@ -1,0 +1,40 @@
+// Cargador de catálogos de Transloco (010 T002, NC-010.4). Los catálogos viven en `src/backend/shared/i18n/`, la fuente
+// única de textos que comparten la UI, los reportes y la ayuda. Se importan como módulos: el empaquetador los incluye
+// en la app (cada idioma en su propio trozo), así no hay peticiones a otros orígenes y la app funciona sin conexión.
+import { Injectable } from '@angular/core';
+import type { Translation, TranslocoLoader } from '@jsverse/transloco';
+
+/** Idioma por defecto de la interfaz (NC-010.2). */
+export const DEFAULT_LANG = 'es-AR';
+
+/** Idiomas con catálogo. El inglés está preparado: su catálogo existe, sin traducciones todavía (FR-003). */
+export const AVAILABLE_LANGS: readonly string[] = [DEFAULT_LANG, 'en'];
+
+// Idioma → importación de su catálogo. Cada `import()` es un trozo aparte que se pide solo si se usa ese idioma.
+const CATALOGS: ReadonlyMap<string, () => Promise<Translation>> = new Map([
+  [DEFAULT_LANG, async (): Promise<Translation> => (await import('@shared/i18n/es-AR.json')).default],
+  ['en', async (): Promise<Translation> => (await import('@shared/i18n/en.json')).default],
+]);
+
+/**
+ * Cargador de Transloco que lee los catálogos empaquetados.
+ *
+ * Patrón: ninguno más que el puerto `TranslocoLoader` de Transloco, que ya coincide con lo que hace falta.
+ */
+@Injectable()
+export class CatalogLoader implements TranslocoLoader {
+  /**
+   * Devuelve el catálogo de un idioma.
+   *
+   * @param lang - Idioma pedido.
+   * @returns El catálogo.
+   * @throws {RangeError} (como rechazo) Si el idioma no tiene catálogo.
+   */
+  getTranslation(lang: string): Promise<Translation> {
+    const load = CATALOGS.get(lang);
+    if (load === undefined) {
+      return Promise.reject(new RangeError(`El idioma ${lang} no tiene catálogo`));
+    }
+    return load();
+  }
+}
