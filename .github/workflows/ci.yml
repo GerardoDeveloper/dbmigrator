@@ -137,6 +137,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      # GITHUB_ACTIONS llega al contenedor por docker/compose.yaml: con él check:docs no se puede omitir (015 T008).
+      # El control falla si un workflow nombra la variable de omisión o pisa CI o GITHUB_ACTIONS (scripts/dev/check-docs.sh).
       - name: make verify dentro del contenedor de desarrollo
         run: DBM_UID="$(id -u)" DBM_GID="$(id -g)" docker compose -f docker/compose.yaml run --rm dev make verify
       # make verify corre `npm run test:inventory`, que reescribe documentation/TEST_MATRIX.md en el checkout (compose monta

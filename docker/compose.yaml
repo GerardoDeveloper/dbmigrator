@@ -44,6 +44,14 @@ x-dev-base: &dev-base
     AWS_ACCESS_KEY_ID: dbm-emulator
     AWS_SECRET_ACCESS_KEY: dbm-emulator
     AWS_REGION: us-east-1
+    # Sin valor a propósito: se toman del anfitrión solo si están definidas y, si no, no existen en el contenedor.
+    # GITHUB_ACTIONS (lo define GitHub y un workflow no lo puede pisar) hace que check:docs rechace SKIP_DOCS=1 (015 T008,
+    # NC-015.9); Vitest también lo lee como CI (std-env) y entonces no escribe instantáneas nuevas. SKIP_DOCS llega así
+    # desde `make verify SKIP_DOCS=1`, desde el entorno o desde `docker compose run dev make verify`.
+    # CI todavía no se pasa: con CI=true typescript-eslint infiere «single run» y las pruebas que usan la API de ESLint
+    # (tests/unit/tooling/eslint-assertions y eslint-config) fallan; se suma cuando esas pruebas lo soporten.
+    GITHUB_ACTIONS:
+    SKIP_DOCS:
   networks: [dbm-test]
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]
