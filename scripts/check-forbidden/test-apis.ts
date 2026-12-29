@@ -4,6 +4,8 @@
 // los nombres de siempre aunque no se importen: ahí `it`, `test` o `bench` son siempre la API.
 import ts from 'typescript';
 
+import { chainReads, memberName, rootIdentifier, withoutParentheses } from './member-chain.ts';
+
 // APIs de prueba que exporta 'vitest' en la versión 5: un import de cualquiera de ellas, con o sin alias, cuenta.
 const VITEST_EXPORTS: ReadonlySet<string> = new Set(['it', 'test', 'describe', 'suite']);
 // Nombres que cuentan sin import en un archivo de prueba: los exportados más `bench`, que Vitest 5 pasa por el contexto
@@ -20,8 +22,13 @@ const TEST_FILE_SUFFIX = /\.(?:test|spec|bench)\.[cm]?[jt]sx?$/u;
  * qué nombres locales vienen de Vitest, y eso solo se sabe al leer los imports del archivo.
  */
 export interface CodeContext {
-  /** Nombres locales que apuntan a una API de prueba de Vitest. */
+  /**
+   * Nombres locales que apuntan a una API de prueba de Vitest: los importados, los de siempre en un archivo de prueba,
+   * los armados con `.extend(...)` sobre otra API y el contexto que recibe el callback de una prueba («(ctx) => …»).
+   */
   readonly testApis: ReadonlySet<string>;
+  /** Nombres locales de la `skip` desestructurada del contexto de una prueba («({ skip }) => …»). */
+  readonly contextSkips: ReadonlySet<string>;
 }
 
 /**
@@ -82,44 +89,125 @@ const loadsModule = (call: ts.CallExpression): boolean =>
   call.expression.kind === ts.SyntaxKind.ImportKeyword ||
   (ts.isIdentifier(call.expression) && call.expression.text === 'require');
 
-/**
- * Indica si el archivo carga 'vitest' en tiempo de ejecución, con un import dinámico o con `require`.
- *
- * @param file - Árbol del archivo, ya parseado.
- * @returns `true` si alguna llamada carga el módulo 'vitest' por su texto. Se detiene en la primera que lo cumple.
- *
- * Efectos: ninguno. Memoria: O(c) en el peor caso, por la pila de nodos pendientes. No usa recursión, así que un
- * archivo muy anidado no agota la pila de llamadas.
- *
- * Por qué: en «const { it } = await import('vitest')» no hay sentencia `import` que delate los nombres. Sin esta
- * búsqueda, un `it.skip` de ese archivo no se reconocería como prueba salteada.
- * Complejidad: O(c); n = c, nodos del árbol. En el peor caso recorre todo el archivo.
- */
-function loadsVitestAtRuntime(file: ts.SourceFile): boolean {
-  const pending: ts.Node[] = [file];
-  for (let node = pending.pop(); node !== undefined; node = pending.pop()) {
-    if (ts.isCallExpression(node) && loadsModule(node) && isVitestSpecifier(node.arguments[0])) {
-      return true;
-    }
-    ts.forEachChild(node, (child) => {
-      pending.push(child);
-    });
+// Miembro de una API de prueba que devuelve otra API completa, con only y skip («test.extend({ … })»).
+const EXTEND = 'extend';
+// Función del contexto de una prueba que la saltea al ejecutar («ctx.skip()»).
+const CONTEXT_SKIP = 'skip';
+// Variantes por filas: su callback recibe primero la fila de datos, no el contexto.
+const DATA_ROWS: ReadonlySet<string> = new Set(['each', 'for']);
+
+/** Una declaración «const name = root….extend(...)»: `name` es API si `root` lo es. */
+interface Extension {
+  readonly name: string;
+  readonly root: string;
+}
+
+/** El primer parámetro del callback de una llamada que empieza en `root`: es el contexto si `root` es una API. */
+interface Callback {
+  readonly root: string;
+  readonly context: ts.BindingName;
+}
+
+/** Lo que junta el recorrido del archivo, en orden de aparición, para resolverlo cuando se conocen todas las APIs. */
+interface Findings {
+  runtimeVitest: boolean;
+  readonly extensions: Extension[];
+  readonly callbacks: Callback[];
+}
+
+function extensionOf(declaration: ts.VariableDeclaration): Extension | undefined {
+  const init = declaration.initializer === undefined ? undefined : withoutParentheses(declaration.initializer);
+  if (init === undefined || !ts.isIdentifier(declaration.name) || !ts.isCallExpression(init)) {
+    return undefined;
   }
-  return false;
+  const callee = withoutParentheses(init.expression);
+  if (!ts.isPropertyAccessExpression(callee) && !ts.isElementAccessExpression(callee)) {
+    return undefined;
+  }
+  const root = memberName(callee) === EXTEND ? rootIdentifier(callee.expression) : undefined;
+  return root === undefined ? undefined : { name: declaration.name.text, root };
+}
+
+function callbackOf(call: ts.CallExpression): Callback | undefined {
+  const callback = call.arguments.find(
+    (argument): argument is ts.ArrowFunction | ts.FunctionExpression =>
+      ts.isArrowFunction(argument) || ts.isFunctionExpression(argument),
+  );
+  const context = callback?.parameters[0]?.name;
+  if (context === undefined || chainReads(call.expression, DATA_ROWS)) {
+    return undefined;
+  }
+  const root = rootIdentifier(call.expression);
+  return root === undefined ? undefined : { root, context };
+}
+
+function visit(node: ts.Node, findings: Findings): void {
+  if (ts.isVariableDeclaration(node)) {
+    const extension = extensionOf(node);
+    if (extension !== undefined) {
+      findings.extensions.push(extension);
+    }
+    return;
+  }
+  if (!ts.isCallExpression(node)) {
+    return;
+  }
+  if (loadsModule(node) && isVitestSpecifier(node.arguments[0])) {
+    findings.runtimeVitest = true;
+  }
+  const callback = callbackOf(node);
+  if (callback !== undefined) {
+    findings.callbacks.push(callback);
+  }
+}
+
+function collect(file: ts.SourceFile): Findings {
+  const findings: Findings = { runtimeVitest: false, extensions: [], callbacks: [] };
+  const pending: ts.Node[] = [file];
+  const children: ts.Node[] = [];
+  for (let node = pending.pop(); node !== undefined; node = pending.pop()) {
+    visit(node, findings);
+    ts.forEachChild(node, (child) => {
+      children.push(child);
+    });
+    // Los hijos se apilan al revés para recorrer en orden de aparición: «const t2 = t1.extend()» va después de t1.
+    for (let child = children.pop(); child !== undefined; child = children.pop()) {
+      pending.push(child);
+    }
+  }
+  return findings;
+}
+
+function addContext(binding: ts.BindingName, apis: Set<string>, skips: Set<string>): void {
+  if (ts.isIdentifier(binding)) {
+    apis.add(binding.text);
+    return;
+  }
+  if (!ts.isObjectBindingPattern(binding)) {
+    return;
+  }
+  for (const element of binding.elements) {
+    const key = element.propertyName ?? element.name;
+    if (ts.isIdentifier(key) && key.text === CONTEXT_SKIP && ts.isIdentifier(element.name)) {
+      skips.add(element.name.text);
+    }
+  }
 }
 
 /**
- * Arma el contexto de las reglas de código de un archivo: los nombres locales de las APIs de prueba de Vitest.
+ * Arma el contexto de las reglas de código de un archivo: los nombres locales de las APIs de prueba de Vitest y de la
+ * `skip` tomada del contexto de una prueba.
  *
  * @param file - Árbol del archivo, ya parseado. Su `fileName` es la ruta relativa a la raíz, con «/».
- * @returns Un conjunto nuevo en cada llamada.
+ * @returns Conjuntos nuevos en cada llamada.
  *
  * Por qué: en un archivo de prueba (bajo `tests/` o con sufijo `.test`, `.spec` o `.bench`) los nombres de siempre
  * valen aunque no haya import. En el resto solo cuentan los importados de 'vitest' y los de una carga dinámica de
- * 'vitest'. Así un `plan.skip` de dominio no se toma por una prueba salteada.
+ * 'vitest'. Sobre esos se suman las APIs armadas con `.extend(...)`, en orden de aparición, y el primer parámetro del
+ * callback de una llamada que empieza en una API (salvo `each` y `for`, que reciben la fila). No se resuelven alcances:
+ * una API extendida que se importa de otro archivo no se reconoce. Así un `plan.skip` de dominio no se marca.
  *
- * Complejidad: O(s + i) en un archivo de prueba; O(c) en el resto, por la búsqueda de un import dinámico; n = s + i
- * o c, con s sentencias de primer nivel, i nombres importados de 'vitest' y c nodos del árbol.
+ * Complejidad: O(c · k); n = c, nodos del árbol, y k, largo de las cadenas de llamadas (en la práctica, constante).
  */
 export function codeContextOf(file: ts.SourceFile): CodeContext {
   const testFile = file.fileName.startsWith('tests/') || TEST_FILE_SUFFIX.test(file.fileName);
@@ -129,12 +217,28 @@ export function codeContextOf(file: ts.SourceFile): CodeContext {
       addVitestAliases(statement, apis);
     }
   }
+  const findings = collect(file);
   // Un import dinámico o un require de 'vitest' deja los nombres en variables propias («const { it } = await
   // import('vitest')»): ahí se cuentan los de siempre, como en un archivo de prueba.
-  if (!testFile && loadsVitestAtRuntime(file)) {
-    for (const name of TEST_FILE_APIS) {
+  for (const name of findings.runtimeVitest ? TEST_FILE_APIS : []) {
+    apis.add(name);
+  }
+  return { testApis: apis, contextSkips: addDerived(findings, apis) };
+}
+
+function addDerived(findings: Findings, apis: Set<string>): ReadonlySet<string> {
+  for (const { name, root } of findings.extensions) {
+    if (apis.has(root)) {
       apis.add(name);
     }
   }
-  return { testApis: apis };
+  // Los contextos se resuelven al final: no son una API desde la que se arme otra API ni otro contexto.
+  const roots = new Set(apis);
+  const contextSkips = new Set<string>();
+  for (const { root, context } of findings.callbacks) {
+    if (roots.has(root)) {
+      addContext(context, apis, contextSkips);
+    }
+  }
+  return contextSkips;
 }

@@ -7,6 +7,7 @@
 // API de Vitest (ver test-apis.ts): `plan.skip.has(t)` es dominio.
 import ts from 'typescript';
 
+import { memberName, rootIdentifier, withoutParentheses, type MemberAccess } from './member-chain.ts';
 import type { RuleId } from './rules.ts';
 import type { CodeContext } from './test-apis.ts';
 
@@ -16,45 +17,10 @@ const STDERR_METHODS: ReadonlySet<string> = new Set(['error', 'warn', 'trace', '
 
 // Modificadores de Vitest que enfocan, saltean o dejan pendiente una prueba.
 const FOCUS_MEMBERS: ReadonlySet<string> = new Set(['only', 'skip', 'skipIf', 'runIf', 'todo']);
-type MemberAccess = ts.PropertyAccessExpression | ts.ElementAccessExpression;
-
-/**
- * Quita los paréntesis que envuelven una expresión, sin tocar lo que hay adentro.
- *
- * @param node - Expresión, con o sin paréntesis alrededor.
- * @returns La primera expresión que no es un paréntesis. Nunca es `undefined`.
- *
- * Por qué: «(console).log» y «console.log» son el mismo acceso; sin esto la regla dejaría pasar el primero.
- */
-function withoutParentheses(node: ts.Expression): ts.Expression {
-  let current = node;
-  while (ts.isParenthesizedExpression(current)) {
-    current = current.expression;
-  }
-  return current;
-}
 
 const CONSOLE = 'console';
 // Nombres del objeto global en Node y en el navegador.
 const GLOBAL_OBJECTS: ReadonlySet<string> = new Set(['globalThis', 'window', 'self', 'global']);
-
-/**
- * Devuelve el nombre del miembro que lee un acceso con punto o con corchetes.
- *
- * @param access - Acceso a propiedad («a.b») o a índice («a['b']»).
- * @returns El nombre, o `undefined` si el índice no es un literal de texto («a[x]»). Sin ejecutar el código no
- * se sabe qué vale ese índice.
- *
- * Por qué: sin el nombre no se puede decidir si el acceso lee un método de stderr o uno de stdout. Por eso
- * readsStderrMethod no lo toma como stderr, y `console[x]` queda marcado como salida a stdout.
- */
-function memberName(access: MemberAccess): string | undefined {
-  if (ts.isPropertyAccessExpression(access)) {
-    return access.name.text;
-  }
-  const argument = withoutParentheses(access.argumentExpression);
-  return ts.isStringLiteralLike(argument) ? argument.text : undefined;
-}
 
 // Nodos que envuelven una expresión sin cambiar a qué apunta: «(console)», «console as Console», «console!».
 const TRANSPARENT: ReadonlySet<ts.SyntaxKind> = new Set([
@@ -228,25 +194,6 @@ function inTypeQuery(reference: ts.Node): boolean {
 }
 
 /**
- * Encuentra el identificador inicial de una cadena de accesos y llamadas («describe.skip.each» → `describe`).
- *
- * @param node - Expresión de la cadena.
- * @returns El nombre del identificador inicial, o `undefined` si la cadena no empieza en uno (por ejemplo,
- * `this` o un literal). Complejidad: O(k), k = largo de la cadena.
- */
-function rootIdentifier(node: ts.Expression): string | undefined {
-  let current = withoutParentheses(node);
-  while (
-    ts.isPropertyAccessExpression(current) ||
-    ts.isElementAccessExpression(current) ||
-    ts.isCallExpression(current)
-  ) {
-    current = withoutParentheses(current.expression);
-  }
-  return ts.isIdentifier(current) ? current.text : undefined;
-}
-
-/**
  * Decide si un acceso a propiedad o a índice usa un modificador de Vitest que enfoca, saltea o deja pendiente.
  *
  * @param access - Acceso a revisar («it.skip», «describe["only"]»…).
@@ -274,7 +221,8 @@ function accessRule(access: MemberAccess, context: CodeContext): RuleId | undefi
  * porque las reglas suben por el árbol.
  * @param context - Nombres de las APIs de prueba del archivo (ver `codeContextOf`).
  * @returns `console-log` si el nodo menciona `console` y no es el objeto directo de un método de stderr;
- * `focused-or-skipped-test` si es un acceso con un modificador de Vitest; `undefined` si el nodo está bien.
+ * `focused-or-skipped-test` si es un acceso con un modificador de Vitest o una llamada a la `skip` tomada del contexto
+ * de una prueba; `undefined` si el nodo está bien.
  * Comentarios y strings no entran acá: los revisa script-scan.ts.
  *
  * Por qué: se mira toda mención de `console`, también una hoja suelta, para que un alias («const out = console»),
@@ -290,6 +238,11 @@ export function codeRule(node: ts.Node, context: CodeContext): RuleId | undefine
   }
   if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) {
     return accessRule(node, context);
+  }
+  // «({ skip }) => skip()»: la función skip que la prueba tomó de su contexto.
+  if (ts.isCallExpression(node)) {
+    const callee = withoutParentheses(node.expression);
+    return ts.isIdentifier(callee) && context.contextSkips.has(callee.text) ? 'focused-or-skipped-test' : undefined;
   }
   return undefined;
 }
