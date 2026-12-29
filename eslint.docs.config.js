@@ -15,6 +15,7 @@ import tsdoc from 'eslint-plugin-tsdoc';
 import tseslint from 'typescript-eslint';
 
 import { BASE_IGNORES } from './eslint.config.js';
+import { withAsyncThrows } from './scripts/eslint/async-throws.ts';
 import { createThrowsTypeProcessor } from './scripts/eslint/throws-type-processor.ts';
 
 const TS_FILES = ['**/*.{ts,mts,cts}'];
@@ -34,11 +35,18 @@ const REQUIRE = {
   ClassExpression: true,
 };
 
+// Lo que el plugin no ve con `require`: los métodos abstractos (el estándar dice «todo método») y una flecha o una
+// expresión de función con nombre envuelta en un `as` o un `satisfies`, que no cambian el valor.
+const NAMED_HOLDER = ':matches(VariableDeclarator, PropertyDefinition, Property, AssignmentExpression)';
+const WRAPPED_FUNCTION = `${NAMED_HOLDER} > :matches(TSAsExpression, TSSatisfiesExpression) > :function`;
+const EXTRA_CONTEXTS = ['TSAbstractMethodDefinition', WRAPPED_FUNCTION];
+
 // El estándar pide documentar también los constructores sin parámetros y las funciones vacías: el plugin los exime
 // por defecto.
 const REQUIRE_JSDOC = {
   publicOnly: false,
   require: REQUIRE,
+  contexts: EXTRA_CONTEXTS,
   checkConstructors: true,
   checkGetters: true,
   checkSetters: true,
@@ -47,21 +55,58 @@ const REQUIRE_JSDOC = {
 };
 
 // Etiquetas de TSDoc que eslint-plugin-jsdoc no conoce. La sintaxis completa la revisa tsdoc/syntax.
-const TSDOC_TAGS = ['remarks', 'privateRemarks', 'typeParam', 'defaultValue', 'packageDocumentation', 'label'];
+const TSDOC_TAGS = [
+  'remarks',
+  'privateRemarks',
+  'typeParam',
+  'defaultValue',
+  'packageDocumentation',
+  'label',
+  'virtual',
+];
+
+// `{@inheritDoc Puerto.metodo}` copia el contrato entero (TSDoc): ese bloque no repite parámetros, retorno ni errores.
+// Las reglas de etiquetas se aplican a las mismas funciones que por defecto, más las abstractas, salvo a ese bloque.
+const NOT_INHERITED = 'JsdocBlock:not(:has(JsdocInlineTag[tag="inheritDoc"]))';
+const FUNCTIONS = [
+  'ArrowFunctionExpression',
+  'FunctionDeclaration',
+  'FunctionExpression',
+  'TSDeclareFunction',
+  'TSEmptyBodyFunctionExpression',
+];
+const CONTRACT_CONTEXTS = FUNCTIONS.map((context) => ({ context, comment: NOT_INHERITED }));
+const CONTRACT = { contexts: CONTRACT_CONTEXTS };
 
 // TSDoc no admite nombres con punto (`@param options.limit`): un parámetro desestructurado se documenta por su raíz.
-const DESTRUCTURED = { checkDestructured: false };
+// Un setter recibe su valor como parámetro y lo documenta como cualquier otro.
+const PARAMS = { ...CONTRACT, checkDestructured: false, checkSetters: true };
+
+// Una etiqueta suelta (`@override`, `@implements`, `@ignore`) no reemplaza la documentación: el contrato heredado se
+// escribe con `{@inheritDoc}`.
+// `@virtual` es el modificador de TSDoc («se puede sobrescribir»), no el sinónimo de `@abstract` de JSDoc.
+const JSDOC_SETTINGS = {
+  mode: 'typescript',
+  tagNamePreference: { virtual: 'virtual' },
+  overrideReplacesDocs: false,
+  implementsReplacesDocs: false,
+  augmentsExtendsReplacesDocs: false,
+  ignoreReplacesDocs: false,
+};
 
 const DOC_RULES = {
   'jsdoc/require-jsdoc': ['error', REQUIRE_JSDOC],
   'jsdoc/require-description': 'error',
-  'jsdoc/require-param': ['error', DESTRUCTURED],
+  'jsdoc/require-param': ['error', PARAMS],
   'jsdoc/require-param-description': 'error',
   'jsdoc/require-param-name': 'error',
-  'jsdoc/check-param-names': ['error', DESTRUCTURED],
-  'jsdoc/require-returns': 'error',
+  'jsdoc/check-param-names': ['error', { checkDestructured: false }],
+  'jsdoc/require-returns': ['error', CONTRACT],
   'jsdoc/require-returns-description': 'error',
-  'jsdoc/require-throws': 'error',
+  // Decorada para que también revise las funciones async (scripts/eslint/async-throws.ts).
+  'jsdoc/require-throws': ['error', CONTRACT],
+  // Un generador documenta lo que produce con @yields; tsdoc.json la define para tsdoc/syntax.
+  'jsdoc/require-yields': ['error', CONTRACT],
   'jsdoc/check-tag-names': ['error', { definedTags: TSDOC_TAGS }],
   'tsdoc/syntax': 'error',
 };
@@ -76,9 +121,9 @@ export default defineConfig([
   { plugins: { vitest } },
   {
     files: ALL_FILES,
-    plugins: { jsdoc, tsdoc },
+    plugins: { jsdoc: withAsyncThrows(jsdoc), tsdoc },
     processor: createThrowsTypeProcessor(),
-    settings: { jsdoc: { mode: 'typescript' } },
+    settings: { jsdoc: JSDOC_SETTINGS },
     rules: DOC_RULES,
   },
   { files: TS_FILES, rules: { 'jsdoc/no-types': 'error' } },
