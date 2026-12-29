@@ -2,7 +2,7 @@
 
 > Ayuda memoria para el próximo agente. Leelo **antes** que cualquier otro archivo y actualizalo **al terminar** cada sesión: reescribí las secciones con el estado nuevo (no agregues historia; la historia va en `documentation/REVISION.md` y `documentation/PROGRESS.md`). Mantenelo en una pantalla.
 
-**Última actualización**: 2026-12-29 (001 Fase 1 cerrada en Linux x64) · **Fase del proyecto**: Etapa 1 en curso en Linux x64 (la Etapa 0 sigue abierta en otras plataformas). Está la base del repositorio y sus controles; todavía no hay código de la app.
+**Última actualización**: 2026-12-29 (controles de la 015 para TypeScript, listos) · **Fase del proyecto**: Etapa 1 en curso en Linux x64 (la Etapa 0 sigue abierta en otras plataformas). Está la base del repositorio y sus controles; todavía no hay código de la app.
 
 ## Objetivo
 
@@ -19,7 +19,8 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 - Especificación cerrada y reauditada (constitución 1.12.2, ADR-0032: tercer Analyze; faltan TA-15, TA-23, TA-24 y TA-25). Rama de trabajo: **`gerardo`** (regla en `CLAUDE.md`, «Git y flujo de ramas»).
 - **Entorno (015 T001, T002, T005)**: contenedor `dev` (Ubuntu 22.04, toolchains con hash en `docker/dev/tools.lock`), `docker/compose.yaml` con sus siete perfiles, `Makefile` con todos los targets de T002 (los que necesitan código todavía fallan a propósito diciendo qué tarea los habilita) y `documentation/docker-excepciones.md` con el sustituto local de cada excepción (FR-036).
 - **001 Fase 1 (T001 a T009) hecha y aprobada**: esqueleto de `src/` y `tests/`, `package.json` con lock, TypeScript, ESLint, dependency-cruiser, Vitest, Stryker, Playwright, knip, `check:forbidden` y `test:inventory`. Guía de los controles: `scripts/README.md`. Evidencia en `PROGRESS.md`.
-- **`make verify` en Docker**: ya corre `npm run verify` (587 pruebas de los controles). Go, Rust y Java se saltean con aviso hasta que existan sus manifiestos. En el contenedor del agente hace falta red del anfitrión y un espejo local de Terraform (L-001).
+- **Controles de la 015 para TypeScript, hechos** (paso 2 del ROADMAP): 015 T006, T008, T033a y T036a (a) y (b), y 011 T010. `check:docs` exige TSDoc; ESLint marca copias acumuladas y `shift()` en bucle; `check:forbidden` y dependency-cruiser cuidan `src/backend/lib/`; `tests/support/scale.ts` mide la escala. T006, T008, T033 y T036 siguen abiertas por Go, Java y Rust.
+- **`make verify` en Docker**: ya corre `npm run verify` y `check:docs` (1000 pruebas de los controles). Go, Rust y Java se saltean con aviso hasta que existan sus manifiestos. En el contenedor del agente hace falta red del anfitrión y un espejo local de Terraform (L-001).
 - **Spikes hechos en Linux x64**: 012 S1–S6 (ADR-0005 a 0010; S7 = sección «Validación por spikes» en ADR-0002), 011 T001/T003/T024 (ADR-0011 a 0013), 014 T002/T003 (ADR-0014, 0015). Aceptados para Linux x64 (Gerardo, 2026-12-29); faltan las corridas de Windows, ARM64 y SQL Server 2008 R2 (scripts listos en cada `spikes/*/README.md`).
 - **Carpetas (2026-12-19, pedido de Gerardo)**: toda la documentación vive en `documentation/` (antes `docs/`, `specs/` y los registros de la raíz). El código de producto, cuando se cree, va en `src/frontend/` (Angular) y `src/backend/` (capas TS, `drivers/{proto,go,jvm}/`, `shell/` en Rust): 001 FR-007a. Gerardo confirmó que el shell y los drivers van dentro de `src/backend/`. Las rutas de los archivos congelados se traducen con `supersede.md`.
 - **AWS Emulator**: Dockerfile y servicio listos, pero el RPM no está fijado (este entorno no llega a `downloads.aws.com`). El job `test-aws` de CI queda apagado hasta fijarlo.
@@ -52,6 +53,11 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
   - Al agregar pruebas o símbolos, commiteá `documentation/TEST_MATRIX.md` regenerada: el CI falla si quedó vieja.
   - knip marca como falla un puerto que nadie usa: entregá el puerto junto con su primer uso.
   - Un paquete npm que necesite su script de instalación (`better-sqlite3`) va en `scripts/dev/npm-install-scripts.allow` con su porqué.
+- **Controles de la 015** (ver `scripts/README.md` y `documentation/pruebas.md`):
+  - Experto: `make verify SKIP_DOCS=1` en su árbol. En el integrado y en CI, sin esa opción. `SKIP_DOCS=1` solo se frena solo en CI con `GITHUB_ACTIONS`: otra plataforma de CI tendría que sumar su variable en `docker/compose.yaml`.
+  - Un módulo de `src/backend/lib/<m>/` necesita `README.md` y una prueba en `tests/<proyecto>/lib/<m>/` que lo importe.
+  - Un generador lleva `@yields`, una función async que lanza lleva `@throws` y un parámetro de tipo, `@typeParam`.
+  - `eslint-plugin-sonarjs` ya no está (Gerardo): nadie mide la complejidad cognitiva; la mira `code-reviewer`. Tampoco hay control estático de SQL armado con textos ni de `rejectUnauthorized: false`: lo cubren pruebas y revisión.
 - Lo anterior (los dos Analyze, ADR-0030 y ADR-0031, equipo de agentes, `tla-ts` y features 016 a 019) está en `documentation/REVISION.md`, `documentation/PROGRESS.md` y sus ADR.
 
 ## Qué falló y por qué
@@ -64,6 +70,7 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 | 001 T005 | `.dependency-cruiser.cjs` | La prohibición de drivers no veía un paquete instalado | La regla se probó con el paquete ausente; instalado, la ruta es `node_modules/pg/…` | Corregido (L-011) |
 | 001 T006 | `vitest.config.ts`, `scripts/vitest-project.ts` | Los benchmarks no corrían o fallaban por no usar `expect` | En Vitest 5 el proyecto de benchmarks se llama `<nombre> (bench)` y `bench` sale del contexto de la prueba | Corregido y con prueba (L-012) |
 | 001 T007 | `tests/unit/tooling/` | Una prueba de los controles iba a fallar con la tarea siguiente | Dependía del estado real del repositorio (que no existiera cierta carpeta) | Las pruebas de herramientas usan un árbol temporal |
+| 015 T036a | `scripts/eslint/restricted-syntax.ts` | La regla de copias acumuladas marcaba el idioma normal de Angular; al corregirla dejó pasar una lista que crece dentro de un objeto | Se probó con ejemplos sueltos, no con el código que la app va a escribir | Corregido con casos de los dos lados (L-014) |
 | Dependencias de desarrollo | `package-lock.json` | `npm audit`: 3 avisos moderados de `minimatch` por Stryker | No hay versión corregida | Solo desarrollo; revisar al actualizar Stryker |
 | CI: Trivy sobre la imagen `dev` | `docker/dev/` | 112 hallazgos HIGH/CRITICAL en herramientas de desarrollo | Los binarios oficiales, aun en su última versión, llevan un Go o librerías viejas (L-013) | Corregido el 2026-12-29: gitleaks, actionlint, golangci-lint y terraform se compilan con el Go fijado, npm 11.21.3 y base de Ubuntu al día. Quedan 21 CVE de la `tar` 7 que npm trae adentro, exceptuadas por Gerardo hasta el 2027-03-31 (`.trivyignore.yaml`): al salir un npm con tar 8, subirlo y borrar la excepción |
 | CI: Trivy | `.gitleaks.toml` | CRITICAL `github-pat` sobre un token inventado | La lista de permitidos tenía el token literal entero y otro escáner lo leyó como real | Escribir los patrones de tokens de prueba de forma que el archivo no contenga el literal |
@@ -90,9 +97,9 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 
 ## Siguientes pasos
 
-1. **Agente**: seguir la Etapa 1 con `claude --agent orchestrator`, en el orden de `documentation/ROADMAP.md`: 015 T006, T008 (parte TS), 011 T010, 015 T033a y T036a (a) y (b); recién ahí código TS de producto. **Antes de 001 T010 y T015**, fijar con `/speckit-clarify` el alcance de la regla de nombres de motores (fila «Abierto» en `documentation/DECISIONS.md`). 015 T030 (README) ya tiene su contenido: falta cerrarla en su tarea.
+1. **Agente**: seguir la Etapa 1 con `claude --agent orchestrator`, en el orden de `documentation/ROADMAP.md`: 015 T022 y 010 T002 y T004, y 001 Fase 2 (T010 a T015 y T059). **Antes de 001 T010 y T015**, fijar con `/speckit-clarify` el alcance de la regla de nombres de motores (fila «Abierto» en `documentation/DECISIONS.md`). 015 T030 (README) ya tiene su contenido: falta cerrarla en su tarea.
 2. **Gerardo (persona), antes de la tarea indicada**: `Channel` frente a eventos globales core→UI (antes de 012 T004); formato Linux del updater y PAC/proxy autenticado (antes de 012 T021 y 001 T037).
-3. **Gerardo (persona), sin frenar la Etapa 1 en Linux**: correr los scripts de Windows, ARM64 y SQL Server 2008 R2 de `spikes/*/README.md`; fijar el RPM de AWS Emulator; revisión legal de JCC, Teradata y ojdbc; claves GPG y del updater; PC con Hyper-V; ratificar la excepción de SQLite de 001 Fase 1 (`documentation/DECISIONS.md`) y las 114 NC pendientes (primero las 8 de ADR-0032) (lista en `documentation/DECISIONS.md`) y las «Contradicciones encontradas» de 016 a 018.
+3. **Gerardo (persona), sin frenar la Etapa 1 en Linux**: correr los scripts de Windows, ARM64 y SQL Server 2008 R2 de `spikes/*/README.md`; fijar el RPM de AWS Emulator; revisión legal de JCC, Teradata y ojdbc; claves GPG y del updater; PC con Hyper-V; ratificar las 114 NC pendientes (primero las 8 de ADR-0032) (lista en `documentation/DECISIONS.md`) y las «Contradicciones encontradas» de 016 a 018.
 4. **Agente, resto de la Etapa 0**: actualizar las herramientas de la imagen `dev` que marca Trivy (si Gerardo lo pide); 015 T021 completa, T024 y T028; `code-reviewer` sobre `docker/`, `Makefile` y `scripts/dev/`; zizmor dentro de `dev`. 015 T003 y T004 van después de 012 T001. T003 suma lo de NC-015.10 (app en Docker con noVNC, en la PC o en un servidor por túnel SSH) y tiene que medir si WebKitGTK abre con `cap_drop: [ALL]`.
 
 ## Recordatorios para agentes

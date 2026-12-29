@@ -2,7 +2,7 @@
 
 > Bitácora de trabajo. Una entrada por tarea cerrada, con la **salida real** de `make verify` (no un resumen). Nunca se declara «hecho» algo que no se ejecutó (constitución, Art. VIII). La etapa actual sale de `documentation/ROADMAP.md`.
 
-**Etapa actual**: 1 en Linux x64 (001 Fase 1 cerrada; siguen los controles de 015). La Etapa 0 sigue abierta en otras plataformas: faltan las corridas de Windows, ARM64 y SQL Server 2008 R2, el RPM de AWS Emulator y las compras (las hace una persona).
+**Etapa actual**: 1 en Linux x64 (001 Fase 1 y los controles de 015 para TypeScript cerrados; sigue el primer código). La Etapa 0 sigue abierta en otras plataformas: faltan las corridas de Windows, ARM64 y SQL Server 2008 R2, el RPM de AWS Emulator y las compras (las hace una persona).
 
 ## Plantilla de entrada
 
@@ -355,3 +355,32 @@
   ```
 - `actionlint` 1.7.12 (código 0) y `zizmor` 1.33.1 sin conexión («No findings to report»). `make verify` local no se corrió (sin Docker): lo corre CI.
 - Pendientes: TA-15 y TA-23 (código de `package.json` y de los controles), TA-24, TA-25 y dos frases de 015 T033, cuando se integre lo que está en curso en la 015.
+
+### 2026-12-29 · 015/T006, T008, T033a y T036a (a) y (b), y 011/T010 · Controles de TypeScript
+- Etapa: 1 (Linux x64), paso 2 del ROADMAP
+- Agente: expert-core-ts y expert-platform-ops · Revisó: code-reviewer (dos pasadas: «cambios», con un bloqueante chico en cada una) · Rompió: test-breaker (2 rondas)
+- Documentó: doc-writer (Haiku): TSDoc, `scripts/README.md`, `documentation/pruebas.md`, `ci-cd.md`, `supersede.md`, README y las marcas de `tasks.md`
+- Equipo (FR-044): core-ts en `agent/015-controles-core-ts` y `agent/015-controles-lib-ts` (ESLint, `check:forbidden`, dependency-cruiser, `tests/support/scale.ts`) · platform-ops en `agent/015-controles-platform-ops` (`scripts/dev/`, compose, `ci.yml`). Modelos, según la configuración de cada agente: expertos y test-breaker Opus 5.5, code-reviewer Fable 5.1, doc-writer Haiku. **Desvío**: orquestó Opus 5.6, no Fable 5.1; no escribió código de producto ni pruebas. Rondas de devolución: 4 (2 de test-breaker y 2 de la revisión)
+- Qué se hizo: `check:docs` con TSDoc obligatorio, `SKIP_DOCS=1` para el árbol de un experto (en CI falla), reglas de copia acumulada y de `shift()` en bucle, identificadores en ASCII, módulos genéricos de `lib` con prueba y README, y prueba de escala sin reloj.
+- Hallazgos de test-breaker: 13 en la primera ronda (2 altos) y 3 en la segunda (1 alto). Todos corregidos en el código.
+- Pruebas ajustadas, con autorización del orquestador: 5 fixtures cambiaron de carpeta, porque un archivo suelto en `lib/` ahora es una falta; los fixtures de `check-forbidden.lib*` suman el import de su módulo; los casos de sonarjs salieron con el plugin.
+- Decisiones: filas del 2026-12-29 en `DECISIONS.md` (sonarjs reemplazado y SQLite ratificada por Gerardo; copias acumuladas).
+- Comando: `bash scripts/dev/verify.sh` en la imagen `dev` reconstruida con las herramientas nuevas, sin `SKIP_DOCS`, con la red del anfitrión y espejo de Terraform (L-001)
+- Código de salida: 0
+- Intentos del ciclo de autocorrección: ninguna falla pasó de 2
+- Reescritura: no
+- Salida:
+  ```
+  check:forbidden: sin violaciones
+   Test Files  46 passed (46)
+        Tests  1000 passed (1000)
+     ok: TypeScript/Angular (npm run verify) en .
+     ok: documentación (check:docs, 015 T008)
+     ok: gitleaks
+     ok: lecciones aprendidas (CLAUDE.md)
+     ok: prueba del control de documentación (scripts/dev/check-docs.sh)
+     ok: archivos congelados intactos (documentation/frozen-files.sha256)
+  verify: todos los controles que corresponden a esta etapa pasaron (ver los AVISO de lo omitido)
+  ```
+- La última corrección de la segunda pasada (copia dentro de una propiedad) la comprobaron las pruebas y el orquestador; code-reviewer había dejado escrito el arreglo.
+- Sin correr: Windows y ARM64. Go, Java y Rust: sus controles llegan con su primer código (T006, T008, T033 y T036 siguen abiertas).
