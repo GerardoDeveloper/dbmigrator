@@ -6,7 +6,7 @@ description: "Lista de tareas de la feature 009 — Migraciones sobre bases prod
 
 **Prerrequisitos**: 003, 006, 007, 008. **Origen**: §22 y reglas cruzadas de §11.6. Pruebas primero (deben fallar).
 **Rutas**: según §5; lo que no figura en §5 está marcado «(propuesto)».
-**Etapa del ROADMAP**: la 5 (integridad y producción segura), entera. Antes de T011 van, en la misma etapa, el catálogo y el servicio de 010 T018, sin la pantalla de ayuda (ajustado 2026-12-28, Analyze, AN-32).
+**Etapa del ROADMAP**: la 5 (integridad y producción segura), entera. El catálogo y el servicio de 010 T018 ya existen desde la Etapa 1; T011 solo suma ahí el atajo de parada (ajustado 2026-12-29, tercer Analyze, TA-26).
 
 ## Fase 1: Preparación
 - [ ] T001 [P] NC-009.1 y NC-009.2 **ya incorporadas en `spec.md`; sin trabajo propio** (009.3–009.5 son duplicadas de NC-006.3, NC-004.7 y NC-003.1). Su prueba: NC-009.1 en T010 y los marcadores de cambio del origen de NC-009.2 (conteos L0 y marcador por motor al empezar y al terminar el Run) se implementan y prueban en T014
@@ -31,7 +31,7 @@ description: "Lista de tareas de la feature 009 — Migraciones sobre bases prod
 
 ## Fase 4: Historia 3 — Parada de emergencia (P1)
 - [ ] T010 [P] [US3] Test de caos: parada < 10 s, también con un lote en `commit_uncertain` (NC-009.1; presupuesto de tiempo en NC-009.6, tareas T021–T022). Cubre además la parada durante `validating` y durante `resuming` (`→ cancelling` o `→ commit_uncertain`, 007 NC-007.1) y que, con una tabla en `manual_intervention_required`, la parada en la validación sigue esas mismas transiciones (sin la parada, el Run termina `validating → manual_intervention_required`). La transición `commit_uncertain → cancelled` (007 NC-007.1) es solo del Run delta de una cadena `cancelled`: acá se prueba que la parada de un Run suelto con un lote incierto queda `commit_uncertain` y no la toma; la prueba con cadena va en 017 T010 (ajustado 2026-12-29, tercer Analyze, TA-04)
-- [ ] T011 [US3] Botón siempre visible con un solo clic de confirmación; atajo en ventana y atajo global donde el SO lo permita (§22.6), que registra el shell del lado Rust y no el WebView (012 FR-001, H-28). Tecla por defecto `Ctrl+Shift+F12` (H-25) y registro en el catálogo de atajos de 010 FR-012, que se adelanta con el servicio de 010 T018 (H-29). Depende de 010 T018 (catálogo y servicio)
+- [ ] T011 [US3] Botón siempre visible con un solo clic de confirmación; atajo en ventana y atajo global donde el SO lo permita (§22.6), que registra el shell del lado Rust y no el WebView (012 FR-001, H-28). Tecla por defecto `Ctrl+Shift+F12` (H-25) y registro en el catálogo de atajos de 010 FR-012, cuyo servicio ya entregó 010 T018 en la Etapa 1 (H-29) (ajustado 2026-12-29, tercer Analyze, TA-26). Depende de 010 T018 (catálogo y servicio)
 - [ ] T012 [US3] Cablear `emergencyStop` (`MigrationEngine`, §9.1) y el comando `EmergencyStop` del protocolo (§12.2); auditar en `security_event`. Pasa por `OperationAuthorizer`; **depende de 001 T059**
 
 **Salida**: SC-001 demostrado (parada < 10 s en el test de caos) y FR-009 cubierto, con NC-009.1 verificada (aborta lo no confirmado; sin reintento automático).

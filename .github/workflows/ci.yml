@@ -32,7 +32,8 @@ jobs:
       contents: read
     outputs:
       has-code: ${{ steps.check.outputs.has-code }}
-      has-app: ${{ steps.check.outputs.has-app }}
+      has-hardened: ${{ steps.check.outputs.has-hardened }}
+      has-e2e: ${{ steps.check.outputs.has-e2e }}
       has-windows: ${{ steps.check.outputs.has-windows }}
       has-aws: ${{ steps.check.outputs.has-aws }}
     steps:
@@ -42,10 +43,15 @@ jobs:
       - id: check
         run: |
           flag() { if "$@"; then echo true; else echo false; fi; }
+          # Un target del Makefile está listo cuando alguna de sus reglas propias existe y ninguna es un aviso de pending.sh.
+          ready() { awk -v t="$1:" '/^[^\t]/ { on = ($1 == t) } on && $1 == t { seen = 1 } on && /pending\.sh/ { bad = 1 } END { exit !(seen && !bad) }' Makefile; }
+          app() { test -f package.json && test -f src/backend/shell/Cargo.toml && ready "$1"; }
           {
             echo "has-code=$(flag test -f Makefile -a -f docker/compose.yaml)"
-            echo "has-app=$(flag test -f Makefile -a -f package.json -a -f src/backend/shell/Cargo.toml)"
-            echo "has-windows=$(flag test -f .nvmrc -a -f src/backend/drivers/go/go.mod -a -f src/backend/shell/rust-toolchain.toml -a -f scripts/ci/verify-windows.ps1)"
+            # Cada job espera su propio target: con la app creada pero el target pendiente, fallaría siempre (TA-16).
+            echo "has-hardened=$(flag app test-hardened)"
+            echo "has-e2e=$(flag app test-e2e)"
+            echo "has-windows=$(flag test -f .nvmrc -a -f src/backend/shell/rust-toolchain.toml -a -f scripts/ci/verify-windows.ps1)"
             # test-aws se activa cuando existe el target y el RPM de AWS Emulator ya está fijado (sin el marcador
             # pendiente.invalid en docker/aws-emulator/Dockerfile); fijarlo es tarea de una persona (015 T021).
             echo "has-aws=$(flag sh -c "grep -q '^test-aws:' Makefile && ! grep -Eq '^ARG AWS_EMULATOR_RPM_URL_[A-Z0-9_]+=.*pendiente\\.invalid' docker/aws-emulator/Dockerfile")"
@@ -153,7 +159,7 @@ jobs:
     name: Integración contra servidores endurecidos
     needs: [detect, verify]
     # Pesado: no corre en cada push a gerardo (el PR gerardo → develop lo cubre).
-    if: needs.detect.outputs.has-app == 'true' && !(github.event_name == 'push' && github.ref == 'refs/heads/gerardo')
+    if: needs.detect.outputs.has-hardened == 'true' && !(github.event_name == 'push' && github.ref == 'refs/heads/gerardo')
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     permissions:
@@ -187,7 +193,7 @@ jobs:
   e2e-linux:
     name: E2E Linux (xvfb + tauri-driver, Docker)
     needs: [detect, verify]
-    if: needs.detect.outputs.has-app == 'true' && !(github.event_name == 'push' && github.ref == 'refs/heads/gerardo')
+    if: needs.detect.outputs.has-e2e == 'true' && !(github.event_name == 'push' && github.ref == 'refs/heads/gerardo')
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
@@ -220,7 +226,9 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      # El go.mod llega en la Etapa 3 (011 T015); hasta entonces el script corre sin Go (TA-17).
+      - if: hashFiles('src/backend/drivers/go/go.mod') != ''
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: src/backend/drivers/go/go.mod
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0

@@ -45,11 +45,11 @@ Features **001** (plataforma), **012** (shell Tauri y sidecars Node), **015** (c
 
 1. 001 Fase 1 (T001–T009).
 2. 015 T006, la parte TS de T008, 011 T010 (con 015 T008), T033a y T036a (a) y (b) (con el esqueleto de `documentation/pruebas.md`): los controles van antes de cualquier código TS de producto.
-3. 015 T022 (autocorrección y `make dev-web`), antes de 010 T004; después 010 T002 y T004, y 001 Fase 2 (T010–T015 y T059, el `OperationAuthorizer`). 015 T035, la corrida de prueba del equipo, va con la primera tarea de código de producto.
+3. 015 T022 (autocorrección y `make dev-web`; crea también la pantalla mínima de Angular), antes de 010 T004; después 001 T036 y la parte de cobertura de T034, 010 T002 y T004 (ajustado 2026-12-29, tercer Analyze, TA-14 y TA-15), y 001 Fase 2 (T010–T015 y T059, el `OperationAuthorizer`). 015 T035, la corrida de prueba del equipo, va con la primera tarea de código de producto.
 4. 001 T029 y T031 (`ipc.ts`), y 001 T024 y T025 (a) (`protocol.ts`, que 012 T003 extiende).
 5. 015 T033d y T036d, antes del primer código Rust; después 012 Fase 1 (que crea los puntos de entrada de `core` y `engine`), 011 T011 y la parte Rust de 011 T012 y T013, y T032. Después de 012 T001, 015 T003 (noVNC) y T004 (NSIS experimental), porque necesitan la app (ajustado 2026-12-29, decisión de Gerardo: la Etapa 1 arranca en Linux x64). Los E2E de 012 FR-004 se cierran con 001 T028 y T030, no en la salida de la Fase 1.
 6. Resto de la 015, con T034 (`tla-ts` y `src/backend/tla-tsTest/`, FR-043) y 012 T018a (modelo del ciclo de vida de procesos).
-7. Resto de 010 Fases 1–2 (T001, T003, T005), con T016 y T019 (organismo `dbm-tabs`): de ellas dependen las tareas de UI de 002, 003, 006, 007 y 009.
+7. Resto de 010 Fases 1–2 (T001, T003, T005), con T016, las pruebas de unidad de T017 (a), el catálogo y servicio de atajos de T018 (sin la pantalla de ayuda) y, después de ellos, T019 (organismo `dbm-tabs`) (ajustado 2026-12-29, tercer Analyze, TA-26): de ellas dependen las tareas de UI de 002, 003, 006, 007 y 009.
 8. 001 Fases 3 a 9 (de T033, solo la parte (a): contract con dobles), T053, T054 (`tests/golden/`) y T060, 012 Fases 2–3, 012 T021 (updater con clave de prueba, antes de 001 T044; la clave real la custodia una persona) y 012 T022 (aviso por WebView viejo o pantalla en blanco).
 
 De 015 T033 la Etapa 1 exige solo **T033a** y **T033d**; **T033b** (Go) se cumple en la Etapa 3 y **T033c** (Java) con 014 T004 (Etapa 8). De 015 T036 van **T036a**, sin la prueba de heap, y **T036d**. `theme.ts` lo crean 001 T014 y 010 T004: **010 T004 es su dueña**; 001 T014 solo agrega layout base, textos y el manejador de errores, y consume ese tema. Los demás modelos `tla-ts` se entregan en la etapa de su feature: 007 T040 (Etapa 4), 009 T025 (Etapa 5), 016 T074 y 017 T042 (Etapa 12). De la 012, T017, T018b, T019 y T020 van en la Etapa 2.
@@ -92,7 +92,7 @@ De 015 T033 la Etapa 1 exige solo **T033a** y **T033d**; **T033b** (Go) se cumpl
 - **007** T021 y T022 (rollback por estrategia, NC-007.25, y backup verificado por digest), T044 (casos de uso de Resultados) y las partes de Etapa 5 de T030 (evidencia por conteo y digest, depende de 008 T010), T033, T036, T037 y T048 (puerta del `cutover` con L1/L2, NC-007.21, más NC-007.22 y la re-migración única).
 - **004** T024 (b) (`BackupProvider` en todos los motores núcleo).
 - **005** T015 (b) (L0 a L7 y aprobación de cada fila) y T009 (b) (*snapshot* ante `rolled_back` y `rerunFailedTables`, con 007 T022 y T044).
-- **010**: el catálogo y el servicio de T018 (sin la pantalla de ayuda), con las pruebas de unidad de T017 (a), antes de 009 T011.
+- **010**: solo el atajo de parada de 009 T011, sobre el catálogo y servicio de T018 que ya entregó la Etapa 1 (ajustado 2026-12-29, tercer Analyze, TA-26).
 - **009** (producción segura: bloqueo del destino, backup, parada de emergencia, ventanas de mantenimiento, runbook de corte).
 
 **Salida**: verificación de integridad en todos los pares de motores (L1 y L2 sin diferencias: cierra 004 SC-003); las pruebas de `test-hardened` cubren cortes, caídas de red y `commit_uncertain`.

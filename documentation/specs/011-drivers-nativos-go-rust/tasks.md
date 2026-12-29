@@ -25,7 +25,7 @@ En Linux x64 no frena el resto: ADR-0011 a 0013 están aceptados con lo medido (
 - [ ] T005 Definir `src/backend/drivers/proto/driver.proto` (mensajes de `contracts/driver-protocol.md`) con documentación de cada campo.
 - [ ] T006 Confirmar Protobuf como formato (NC-011.4, resuelta) con el spike de esta tarea y activar el verificador de rupturas (`buf breaking`) en CI.
 - [ ] T007 Cliente `src/backend/infrastructure/driver-ipc/` + puerto `DriverTransport` (NC-011.3, resuelta) con supervisión (§15.4).
-- [ ] T008 Suite `tests/conformance/` caja negra: vectores dorados de tipos, memoria acotada, cancelación, corte de red, secretos fuera de `argv`/entorno/`stderr`.
+- [ ] T008 Suite `tests/conformance/` caja negra: vectores dorados de tipos, memoria acotada, cancelación, corte de red, secretos fuera de `argv`/entorno/`stderr`. Crea también el proyecto `conformance` en `scripts/vitest-projects.ts`, porque hoy `tests/conformance` no tiene proyecto (ajustado 2026-12-29, tercer Analyze, TA-27).
 - [ ] T009 Enmendar la matriz de §4.2 y `depcruise` con la arista `DriverTransport` (NC-011.3, resuelta).
 
 **Salida**: FR-001 y FR-005 demostrados; SC-001 con la suite de conformidad pasando contra el sidecar Go de prueba y contra el driver TS; el sidecar muere al cerrarse `stdin` (criterio de la Etapa 3).

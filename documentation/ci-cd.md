@@ -152,8 +152,12 @@ Los jobs se activan solos cuando aparece cada entrada (ver «Activación por job
 | `src/backend/shell/rust-toolchain.toml` | 012 | Rust: `cargo clippy`, `cargo test`, `cargo audit` |
 | `documentation/docker-excepciones.md` | 015 T005 | Verificación de excepciones de Docker |
 | `scripts/ci/build-release.sh` | Etapa 1 (release; 001 T038) | Build firmado de `release.yml` |
-| `scripts/ci/verify-windows.ps1` | Etapa 1 | Pruebas en Windows de `ci.yml` |
-| `scripts/ci/legacy-sqlserver.ps1` | Etapa 1 | SQL Server 2008–2016 en `nightly.yml` |
-| `scripts/ci/make-updater-manifest.mjs` | Etapa 1 | Manifiesto del updater en `release.yml`; `publish-aws.sh` lo exige y lo corre **antes** de subir nada (si falta, falla sin subir) |
+| `scripts/ci/verify-windows.ps1` | 015 T011 (su parte Windows, cuando haya un PC o runner Windows) | Pruebas en Windows de `ci.yml`; se activa con `.nvmrc`, `rust-toolchain.toml` y este script |
+| `scripts/ci/legacy-sqlserver.ps1` | 015 T028 | SQL Server 2008–2016 en `nightly.yml` |
+| `scripts/ci/make-updater-manifest.mjs` | 012 T021 | Manifiesto del updater en `release.yml`; `publish-aws.sh` lo exige y lo corre **antes** de subir nada (si falta, falla sin subir) |
+| `make test-hardened` deja de ser un aviso de `pending.sh`, y existe `src/backend/shell/Cargo.toml` | 015 T012 a T016 (target) y 012 T001 (`Cargo.toml`) | Integración contra servidores endurecidos |
+| `make test-e2e` deja de ser un aviso de `pending.sh`, y existe `src/backend/shell/Cargo.toml` | 015 T011 y T022 (target) y 012 T001 (`Cargo.toml`) | E2E Linux |
+
+El job de Windows ya no necesita `src/backend/drivers/go/go.mod`, que es de la Etapa 3. Go se instala ahí solo si ese `go.mod` existe (ajustado 2026-12-29, tercer Analyze, TA-16 y TA-17).
 
 Ya existen `scripts/ci/publish-aws.sh`, `scripts/ci/smoke-release.sh`, `scripts/ci/aws-guard.sh` y sus pruebas `scripts/ci/test-aws-guard.sh`.
