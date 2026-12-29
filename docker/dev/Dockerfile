@@ -6,7 +6,7 @@
 # Versiones y hashes de los toolchains: docker/dev/tools.lock (amd64 y arm64, según TARGETARCH).
 # La CA del proxy entra solo como secreto de build opcional (`--secret id=extra_ca,src=<ca.crt>`) y nunca queda en la imagen;
 # sin el secreto (CI) el build funciona igual.
-FROM ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb
+FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
 
 # bash con pipefail para todo RUN: así `herramienta -version | sed -n 1p` falla si falla la herramienta. Se usa `sed -n 1p` y
 # no `head -1`: head cierra la tubería antes y, con pipefail, un SIGPIPE del escritor rompería el build.
