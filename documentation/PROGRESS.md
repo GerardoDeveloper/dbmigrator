@@ -260,3 +260,6 @@
   - `bash scripts/dev/check-speckit.sh` · salida 0 · check-speckit: Spec-kit 1.5.1 instalado y adaptado a documentation/specs/
 - Pendiente: que Gerardo decida las 7 NC que cambiaron de fondo y si la Etapa 1 arranca con brechas N0 abiertas.
 - CI de `eb4f6e0` (run 52439661662): `make verify` · salida 0; Trivy sobre el repositorio pasa; Trivy sobre la imagen `dev` · salida 1, 112 HIGH/CRITICAL en herramientas de desarrollo (detalle en `documentation/handoff.md`).
+
+### 2026-12-29 · Etapa 1 habilitada en Linux x64
+- Decisiones de Gerardo por tarjeta: arrancar en Linux con las brechas N0 abiertas y aprobar las 7 NC que cambiaron de fondo. Solo documentación y registros; `make verify` corre en el CI al empujar.

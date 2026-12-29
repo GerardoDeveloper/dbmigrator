@@ -1,6 +1,6 @@
 # ADR-0015: Spike T003 — dos versiones de `ojdbc` en cargadores de clases aislados
 
-**Estado**: Propuesto (probado en Linux x64 el 2026-12-13, con y sin base real) · **Decisor**: pendiente de confirmación del agente principal · **Relacionado**: ADR-0003, feature 014 (T003, FR-003, NC-014.3), `spikes/014-java/`.
+**Estado**: Aceptado para Linux x64 (Gerardo, 2026-12-29). Probado el 2026-12-13, con y sin base real. **Pendiente de persona**: repetir en las demás plataformas. La aceptación no decide la revisión legal de `ojdbc` (ADR-0014): sigue abierta. · **Decisor**: Gerardo · **Relacionado**: ADR-0003, feature 014 (T003, FR-003, NC-014.3), `spikes/014-java/`.
 
 ## Contexto
 FR-003 exige un cargador de clases aislado por driver para que dos perfiles Oracle que necesitan versiones distintas de `ojdbc` convivan en el mismo Run. Había que comprobar que dos versiones cargadas en el mismo proceso se registran sin pisarse, conectan, no se filtran clases entre cargadores y no chocan con `DriverManager`.

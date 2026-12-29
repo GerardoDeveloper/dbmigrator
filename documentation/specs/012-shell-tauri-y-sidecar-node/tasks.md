@@ -2,7 +2,9 @@
 
 Formato: `[ID] [P?] [Historia] descripción`. Cada tarea trae sus tests y su documentación (Art. VIII, IX). Orden dentro de la Etapa 1: el de la tabla de `documentation/ROADMAP.md`. La 012 Fase 1 va después de 001 Fases 1–2, de 001 T031 (`ipc.ts`), de 001 T024 y T025 (a) y de 015 T033d y T036d; las Fases 2–3 y T021, después de 001 (T021 antes de 001 T044) (ajustado 2026-12-28, Analyze, AN-30).
 
-## Fase 0: Spikes (bloquean la reescritura de 001; resultados a `documentation/PROGRESS.md`) — Etapa 0
+## Fase 0: Spikes (resultados a `documentation/PROGRESS.md`) — Etapa 0
+En Linux x64 ya no frenan la Fase 1: sus ADR (0005 a 0010) están aceptados (Gerardo, 2026-12-29). En las otras plataformas siguen pendientes de persona. Ninguna tarea se marca hecha en una plataforma sin medirla ahí.
+
 - [ ] S1 [US1] *(parcial: Linux x64 medido, ADR-0005; faltan Windows, ARM64, Debian y Fedora — ver PROGRESS 2026-12-13)* «Hola mundo»: Tauri 2 + Angular 22 + Material con un sidecar Node que emite latidos. Probar en Windows 10 22H2, Windows 11 x64/ARM64, Windows Server 2019, Ubuntu 22.04/24.04, Debian 12/13 y Fedora vigente. Medir arranque en frío; registrar versión de WebKitGTK y problemas de render; fijar el mínimo de WebKitGTK/WebView2 que cumple el conjunto de navegadores de Angular 22 (NC-012.8). Confirmar que el bundler produce los formatos de §3.4.
 - [ ] S2 [P] [US3] *(parcial: Linux x64 medido, ADR-0006; faltan Windows x64/ARM64, Linux ARM64 y la reinstalación NSIS — ver PROGRESS 2026-12-13)* Empaquetar Node 24.21.0 oficial + `better-sqlite3` en las 4 plataformas con `externalBin`; medir tamaño; confirmar `better-sqlite3` en Windows ARM64; reinstalación NSIS sobre una versión previa.
 - [ ] S3 [P] [US1] *(parcial: 100 ciclos en Linux x64, ADR-0008; falta Windows x64/ARM64 — ver PROGRESS 2026-12-13)* Procesos huérfanos: matar el shell y comprobar que `core`, `engine` y un driver Go mueren (regla de cierre de `stdin`, *job object*, `PR_SET_PDEATHSIG`). Incluir nietos (driver lanzado por `engine`). 100 ciclos. La misma prueba se repite con el sidecar Java en la Etapa 8 (se agrega a 014 T016).
@@ -13,7 +15,7 @@ Formato: `[ID] [P?] [Historia] descripción`. Cada tarea trae sus tests y su doc
 
 **Salida**: un ADR por spike en `documentation/DECISIONS.md` con la salida real en `documentation/PROGRESS.md`; SC-001 medido en S1, SC-002 en S3 y SC-005 y NC-012.8 fijados con el mínimo de WebKitGTK/WebView2; ADR-0002 registrado (S7).
 
-## Fase 1: Esqueleto (tras S1–S7) — Etapa 1
+## Fase 1: Esqueleto (tras S1–S7; en Linux x64 alcanza con lo medido) — Etapa 1
 Depende de 001 Fases 1–2, de 001 T031 (`ipc.ts`) y de 001 T024 y T025 (a) (`protocol.ts`). 015 T033d y T036d van antes del primer código Rust de T001 (AN-30).
 - [ ] T001 [US1] Crear `src/backend/shell/` (shell mínimo documentado) y configurar en `angular.json` el renderer (el archivo lo crea 001 Fase 1); retirar `electron-vite` (ajustado 2026-12-29, segundo Analyze, ER-37).
 - [ ] T002 [US1] Crear los puntos de entrada `src/backend/main/` (core) y `src/backend/engine-host/main.ts` (engine) como sidecars; latido cada 2 s. 001 T018, T019 y T021 los extienden (ajustado 2026-12-29, segundo Analyze, ER-37).
@@ -47,7 +49,7 @@ Depende de 001 Fases 1–2, de 001 T031 (`ipc.ts`) y de 001 T024 y T025 (a) (`pr
 
 - [ ] T017 **Etapa 2** (con 003 T011, el canal de la clave; H-30; depende de T019) Límites de secretos del shell (NC-012.9): test de canarios que escribe un secreto de prueba en el campo de la UI y comprueba que (a) llega a `core` una sola vez, (b) no aparece en `argv`, entorno, `stderr`, logs ni trazas del shell, (c) ninguna respuesta ni evento hacia el WebView lo contiene, y (d) el búfer de la clave maestra queda en cero tras entregarla (`zeroize`, test en Rust). Mismo caso con la contraseña maestra de respaldo.
 
-**Salida**: la persona responsable confirma por escrito que tiene las claves y el procedimiento (ROADMAP, Etapa 0); FR-017 probado con proxy de inspección TLS.
+**Salida**: la persona responsable confirma por escrito que tiene las claves y el procedimiento (ROADMAP, Etapa 0); FR-017 probado con proxy de inspección TLS. Las claves y compras de T015 frenan solo la firma y la publicación, no el arranque de la Etapa 1 (Gerardo, 2026-12-29).
 
 ## Verificación formal del ciclo de vida (FR-018, NC-012.10; pedido de Gerardo, 2026-12-20)
 T018 se partió en dos para no atar la Etapa 1 a la entrega de la clave (ajustado 2026-12-28, Analyze).
@@ -64,4 +66,4 @@ Los *spikes* S5 y S6 no son producto. Estas tareas sí.
 - [ ] T022 **Etapa 1**. Aviso de motor web viejo y pantalla en blanco (SC-005, NC-012.8 y caso límite de WebKitGTK; ER-36), en `src/backend/shell/`: (a) al arrancar, si WebKitGTK o WebView2 es menor que el mínimo fijado en S1, la app lo dice y explica cómo actualizar; (b) ante una pantalla en blanco, reintenta **una sola vez** con `WEBKIT_DISABLE_DMABUF_RENDERER=1` y avisa. Depende de S1 (mínimo de NC-012.8) y de T001. **Salida**: tests con una versión simulada por debajo del mínimo (se ve el mensaje) y con una pantalla en blanco simulada (un solo reintento con la variable; si sigue en blanco, avisa y no reintenta de nuevo).
 
 ## Dependencias
-S1–S7 → Fase 1 → Fase 2 → Fase 3. T022 va en la Etapa 1, después de T001. Fase 1 espera a 001 Fases 1–2, 001 T031, T024 y T025 (a), y 015 T033d y T036d. T018a espera a T005 y 015 T034; T019 → T017 → T018b (Etapa 2); T020 va con 002 T023 y T021 antes de 001 T044. S2–S6 son paralelos entre sí. Si S1 muestra que una distribución no alcanza el mínimo de NC-012.8 aun actualizada, se retira de la lista en vez de cambiar de shell.
+S1–S7 → Fase 1 → Fase 2 → Fase 3 (en Linux x64, S1–S6 medidos y aceptados alcanzan para arrancar la Fase 1 aunque su casilla siga abierta). T022 va en la Etapa 1, después de T001. Fase 1 espera a 001 Fases 1–2, 001 T031, T024 y T025 (a), y 015 T033d y T036d. T018a espera a T005 y 015 T034; T019 → T017 → T018b (Etapa 2); T020 va con 002 T023 y T021 antes de 001 T044. S2–S6 son paralelos entre sí. Si S1 muestra que una distribución no alcanza el mínimo de NC-012.8 aun actualizada, se retira de la lista en vez de cambiar de shell.

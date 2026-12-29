@@ -1,6 +1,6 @@
 # ADR-0009: Spike S5 — maquetador PDF en Rust: `krilla` como proceso hijo `--render-pdf`
 
-**Estado**: Propuesto, **cerrado en Linux x64** (2026-12-13); falta repetir la medición en Windows (pendiente de persona, mismo código). · **Feature**: 012, tarea S5 (NC-012.3, FR-015, NC-011.6) · **Evidencia**: `spikes/012-shell/results/s5-bench.txt`, `s5-isolation.txt`, `s5-validation.txt`.
+**Estado**: Aceptado para Linux x64 (Gerardo, 2026-12-29). Medido el 2026-12-13. **Pendiente de persona**: repetir la medición en Windows (mismo código) y mirar el PDF en un visor. · **Feature**: 012, tarea S5 (NC-012.3, FR-015, NC-011.6) · **Evidencia**: `spikes/012-shell/results/s5-bench.txt`, `s5-isolation.txt`, `s5-validation.txt`.
 
 ## Contexto
 NC-012.3: el PDF se genera en Rust, dentro del binario del shell, como proceso hijo (`--render-pdf`) con tiempo y memoria limitados (FR-015). Había que elegir la crate y comprobar A4, paginación, tablas largas, tipografías incrustadas y texto en español (tildes, ñ, «», ¿¡).

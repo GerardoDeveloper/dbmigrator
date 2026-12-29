@@ -1,6 +1,6 @@
 # ADR-0011: Spike TLS legacy con SQL Server (go-mssqldb vs. tedious)
 
-**Estado**: Propuesto (2026-12-13) · **Decisor**: una persona, después de correr el script contra la VM SQL Server 2008 R2 · **Tarea**: T001 de la feature 011 (responde R-1).
+**Estado**: Aceptado para Linux x64 (Gerardo, 2026-12-29), con lo medido el 2026-12-13 en Docker (SQL Server 2017 a 2025). **Pendiente de persona**: la corrida contra SQL Server 2008–2016 real; si falla, este ADR se revisa. · **Decisor**: Gerardo · **Tarea**: T001 de la feature 011 (responde R-1).
 
 ## Contexto
 SQL Server 2008 a 2014 sin la actualización de TLS 1.2 solo habla TLS 1.0/1.1 con suites de intercambio de clave RSA. Hay que saber si el driver Go (`go-mssqldb`, binario del sidecar) y el driver TS (`tedious`, dentro del Node oficial 24.21.0) pueden conectar, y con qué ajustes. **No hay un SQL Server 2008 R2 en este entorno**: lo medido es contra las imágenes Docker 2017/2019/2022/2025, con las de 2017 forzadas a TLS 1.0 o 1.1 (`mssql.conf`: `tlsprotocols`, `tlsciphers = AES128-SHA`). Eso prueba la **pila TLS de cada cliente**, no el motor 2008 R2 ni schannel.

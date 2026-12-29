@@ -1,6 +1,6 @@
 # ADR-0008: Spike S3 — procesos huérfanos: cierre de `stdin` + `PR_SET_PDEATHSIG` (Linux) y *job object* (Windows)
 
-**Estado**: Propuesto, **parcial** (2026-12-13). Linux x64 medido (100 ciclos por variante); Windows (x64/ARM64) **pendiente de persona** con código y script listos. · **Feature**: 012, tarea S3 (SC-002, FR-008) · **Evidencia**: `spikes/012-shell/results/s3-orphans-linux.txt` y `results/s3-cycles/*.jsonl` (una línea por ciclo con el conteo de huérfanos).
+**Estado**: Aceptado para Linux x64 (Gerardo, 2026-12-29). Medido el 2026-12-13 (100 ciclos por variante). **Pendiente de persona**: Windows (x64/ARM64), con código y script listos, y Linux ARM64. · **Feature**: 012, tarea S3 (SC-002, FR-008) · **Evidencia**: `spikes/012-shell/results/s3-orphans-linux.txt` y `results/s3-cycles/*.jsonl` (una línea por ciclo con el conteo de huérfanos).
 
 ## Contexto
 FR-008 exige que ningún `core`, `engine` ni driver siga vivo ≤ 5 s después de matar el shell. La regla común es «cuando se cierra su `stdin`, el proceso termina»; Linux suma `PR_SET_PDEATHSIG` solo en `core` (Node no puede fijarlo para sus hijos) y Windows un *job object* con `KILL_ON_JOB_CLOSE`. Había que comprobar que alcanza, incluido el **nieto** (driver Go lanzado por `engine`).

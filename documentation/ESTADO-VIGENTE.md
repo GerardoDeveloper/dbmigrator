@@ -6,6 +6,10 @@
 
 Aplicación de escritorio para migrar bases de datos entre motores con trazabilidad completa, verificación de integridad y protecciones para producción. Interfaz en español de Argentina (`es-AR`, con voseo). Plataformas: Windows 10 1809+/11 y Server 2016+ (x64 y ARM64) y Linux con WebKitGTK 4.1 (x64 y ARM64).
 
+## Arranque de la Etapa 1 (2026-12-29)
+
+La Etapa 1 arranca en Linux x64 con las brechas N0 abiertas (decisión de Gerardo). Los ADR-0005 a ADR-0015 están aceptados para Linux x64. Lo que falta medir frena solo las tareas que lo usan y ninguna se marca hecha en una plataforma sin medirla ahí (tabla en `documentation/ANALISIS-DE-BRECHAS.md`). Las compras y las claves frenan solo la firma y la publicación. Siguen sin decidir: el formato de Linux del updater (`deb`/`rpm` o AppImage), `Channel` en lugar de eventos globales, PAC y proxy autenticado, y la revisión legal de `ojdbc`.
+
 ## Procesos
 
 | Proceso | Lenguaje | Qué hace |
@@ -33,7 +37,7 @@ Las NC citadas están pendientes de ratificación por Gerardo.
 
 ## Correcciones del segundo Analyze (2026-12-29, ADR-0031, aceptado)
 
-Gerardo aceptó el ADR el 2026-12-29, salvo su sección «Revisión independiente». Esa sección y NC-007.12, 007.20, 007.25, 007.26, 017.13, 017.14 y 017.15 esperan su decisión. Las demás NC del ADR quedaron ratificadas.
+Gerardo aceptó el ADR entero el 2026-12-29. Sus NC quedaron ratificadas, incluidas 007.12, 007.20, 007.25, 007.26, 017.13, 017.14 y 017.15.
 
 - **Recuperación** (NC-007.20): una tabla es «creada por el Run» solo con la intención **y** su resultado confirmado. Con intención y sin resultado, se mira la base: si el objeto no existe, se repite; un auxiliar con el sufijo del Run es suyo; una tabla con el nombre definitivo queda en `manual_intervention_required`. Índices, objetos programáticos, `DROP` y renombrados tienen su regla por caso. Un `DROP` cortado en un rollback deja el Run `rollback_failed` y el reintento vuelve a contar y a confirmar.
 - **Rollback** (NC-007.25): depende de la estrategia. `append` sobre una tabla preexistente es siempre «no reversible». Si la tabla no existía antes del Run, se borra la que creó el Run. Todo rollback que descarta o reemplaza una tabla pide **siempre** confirmación tipada y avisa que se pierde todo lo escrito desde el backup o el intercambio, con su hora. El aviso suma si el conteo cambió o falta. `drop_and_create` guarda el DDL completo antes del `DROP` y el rollback recrea la tabla con él; sin DDL exportable es «no reversible» y en producción se bloquea. `captureBeforeImages` no se ofrece.

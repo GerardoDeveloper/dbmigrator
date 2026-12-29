@@ -25,7 +25,7 @@ Opción 1. El shell no contiene lógica de negocio. Rust se limita a lo que Taur
 Reabrir si S1 muestra que Angular no es viable en las distros mínimas aceptables, o si S2 muestra que empaquetar Node es inviable en alguna plataforma objetivo.
 
 ## Validación por spikes (Etapa 0, 2026-12-13)
-Los seis spikes se midieron en Linux x64 dentro de Docker (Ubuntu 22.04 y 24.04). Todos los ADR de spikes figuran como «Propuesto» y la mayoría como «parcial»: lo que sigue es lo medido, no lo aceptado de forma definitiva.
+Los seis spikes se midieron en Linux x64 dentro de Docker (Ubuntu 22.04 y 24.04). Gerardo aceptó sus ADR (0005 a 0010) para Linux x64 el 2026-12-29. En las demás plataformas siguen pendientes de una persona.
 
 | Spike | Resultado en Linux x64 | Pendiente (Windows/ARM64/distros) | ADR |
 |---|---|---|---|
@@ -39,7 +39,7 @@ Los seis spikes se midieron en Linux x64 dentro de Docker (Ubuntu 22.04 y 24.04)
 **¿Se dispara la condición de revisión?** No, con lo medido. La condición tiene dos partes y ninguna se cumple. S1 no mostró que Angular sea inviable: pasa en Ubuntu 22.04 (WebKitGTK 2.50.4 con actualizaciones) y 24.04 (2.52.6). Ojo con el matiz: Ubuntu 22.04 sin actualizaciones (WebKitGTK 2.36) queda fuera del mínimo propuesto (≥ 2.42), algo que NC-012.1 ya preveía y que no equivale a «inviable». S2 no mostró que empaquetar Node sea inviable: en Linux x64 funciona. La salvedad es que la condición habla de «alguna plataforma objetivo» y Windows x64/ARM64 y Linux ARM64 **no se midieron**. La condición queda sin disparar pero sin cerrar: hay que volver a evaluarla cuando lleguen los resultados de S1 y S2 en esas plataformas, y también las distros mínimas (Debian y Fedora) que S1 no pudo probar.
 
 ### Consecuencias nuevas que los spikes agregan al diseño
-Todas son propuestas de los ADR de spikes; se confirman cuando se cierren los pendientes.
+Salen de los ADR de spikes. Valen para Linux x64 (Gerardo, 2026-12-29); en las demás plataformas se confirman cuando se cierren los pendientes. La aceptación no decide el formato de Linux del updater (`deb`/`rpm` o AppImage), `Channel` en lugar de eventos globales, PAC ni el proxy autenticado.
 - **Compilación de Linux en Ubuntu 22.04**, la distribución soportada más vieja, por el `glibc` del compilador (el binario hecho en 24.04 exige `GLIBC_2.39` y no arranca en 22.04). Vale también para su equivalente ARM64 (ADR-0005).
 - **`deb`/`rpm` como formato principal y AppImage secundaria**, porque la AppImage lleva WebKitGTK adentro y queda sin las actualizaciones de seguridad de la distro. Sus herramientas de empaquetado se bajan sin hash fijo y hay que fijarlas por hash en CI (ADR-0005). Para el updater, ADR-0010 propone AppImage por defecto (no pide privilegios) y `deb`/`rpm` con confirmación explícita, porque piden administrador.
 - **`externalBin` llamado `dbm-node`**, nunca `node`, para no pisar el Node del sistema en `/usr/bin`; un archivo por *target triple*; Node oficial sin `strip` (ADR-0006). `better-sqlite3` 13 trae sus binarios y deja de compilar en el `npm install`.

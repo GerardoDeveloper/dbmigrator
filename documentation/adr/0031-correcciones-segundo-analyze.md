@@ -2,10 +2,10 @@
 
 > Para quién: quien necesite saber qué cambió después del segundo Analyze (2026-12-29) en recuperación, *rollback*, validación e incremental, y por qué. Supone haber leído `.specify/memory/constitution.md` (Arts. I, IV y VII), `.specify/memory/supersede.md` y ADR-0030.
 
-**Estado**: Aceptado (Gerardo, 2026-12-29), **salvo** la sección «Revisión independiente», que espera su decisión · **Decisor**: Gerardo: «Si, aplica las correcciones necesarias y recomendadas». Constitución: pasa de 1.12.1 a **1.12.2** (parche).
+**Estado**: Aceptado entero (Gerardo, 2026-12-29) · **Decisor**: Gerardo: «Si, aplica las correcciones necesarias y recomendadas». Constitución: pasa de 1.12.1 a **1.12.2** (parche).
 
 - **Ratificadas ese día**: NC-006.10, 007.21, 007.23, 007.24, 007.27, 008.11, 016.19, 016.20, 017.12, 017.16, 018.12 y 019.15, y los ajustes de 017.11 y 019.11.
-- **Pendientes, porque su fondo cambió**: NC-007.12, 007.20, 007.25, 007.26, 017.13, 017.14 y 017.15. Se deciden junto con la sección «Revisión independiente».
+- **Aprobadas después, el mismo día**: NC-007.12, 007.20, 007.25, 007.26, 017.13, 017.14 y 017.15. Se habían dejado aparte porque su fondo cambió.
 
 ## Contexto
 

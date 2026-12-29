@@ -1,6 +1,6 @@
 # ADR-0014: Spike T002 — runtime `jlink` del sidecar Java: tamaño, arranque y memoria
 
-**Estado**: Propuesto (Linux x64 medido el 2026-12-13; Linux ARM64, Windows x64 y Windows ARM64 pendientes de una persona) · **Decisor**: pendiente de confirmación del agente principal · **Relacionado**: ADR-0003, feature 014 (T002, NC-014.1, R-1), `spikes/014-java/`.
+**Estado**: Aceptado para Linux x64 (Gerardo, 2026-12-29). Medido el 2026-12-13. **Pendiente de persona**: Linux ARM64, Windows x64 y Windows ARM64. La aceptación no decide la revisión legal para redistribuir los *jars* (`ojdbc8`, `jcc`, `terajdbc`): sigue abierta. · **Decisor**: Gerardo · **Relacionado**: ADR-0003, feature 014 (T002, NC-014.1, R-1), `spikes/014-java/`.
 
 ## Contexto
 La feature 014 mete un runtime de Java dentro del instalador (NC-014.1) y se comprometió a medir su costo antes de seguir (R-1: arranque y memoria de la JVM). Hay que saber cuánto pesa un runtime `jlink` con los módulos que necesitan los drivers, cuánto tarda en arrancar con y sin la caché AOT de Java 25 (JEP 483, 514 y 515) y cuánta memoria ocupa en reposo. Si el tamaño fuera un problema, NC-014.1 prevé un instalador liviano sin JVM.

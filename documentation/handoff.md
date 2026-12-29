@@ -2,7 +2,7 @@
 
 > Ayuda memoria para el próximo agente. Leelo **antes** que cualquier otro archivo y actualizalo **al terminar** cada sesión: reescribí las secciones con el estado nuevo (no agregues historia; la historia va en `documentation/REVISION.md` y `documentation/PROGRESS.md`). Mantenelo en una pantalla.
 
-**Última actualización**: 2026-12-29 (revisión independiente de ADR-0031 y ratificación) · **Fase del proyecto**: Etapa 0 en curso; entorno Docker y spikes hechos en Linux x64, todavía sin código de producto.
+**Última actualización**: 2026-12-29 (Gerardo habilitó la Etapa 1 en Linux x64) · **Fase del proyecto**: lista para empezar la Etapa 1 en Linux x64 (la Etapa 0 sigue abierta en otras plataformas); entorno Docker y spikes hechos en Linux x64, todavía sin código de producto.
 
 ## Objetivo
 
@@ -19,7 +19,7 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 - Especificación cerrada y reauditada (constitución 1.12.2, ADR-0031). Rama de trabajo: **`gerardo`** (regla en `CLAUDE.md`, «Git y flujo de ramas»).
 - **Entorno (015 T001, T002, T005)**: contenedor `dev` (Ubuntu 22.04, toolchains con hash en `docker/dev/tools.lock`), `docker/compose.yaml` con sus siete perfiles, `Makefile` con todos los targets de T002 (los que necesitan código todavía fallan a propósito diciendo qué tarea los habilita) y `documentation/docker-excepciones.md` con el sustituto local de cada excepción (FR-036).
 - **`make verify` en Docker**: pasa completo en el CI de GitHub (job `make verify` de `ci.yml`, commit `6f4122b`; evidencia en `PROGRESS.md`). TS, Go, Rust y Java se saltean con aviso hasta que existan sus manifiestos. En el contenedor del agente no corre (sin Docker o sin proxy, L-001).
-- **Spikes hechos en Linux x64**: 012 S1–S6 (ADR-0005 a 0010; S7 = sección «Validación por spikes» en ADR-0002), 011 T001/T003/T024 (ADR-0011 a 0013), 014 T002/T003 (ADR-0014, 0015). Todos «Propuesto»: falta que Gerardo los acepte y las corridas de Windows, ARM64 y SQL Server 2008 R2 (scripts listos en cada `spikes/*/README.md`).
+- **Spikes hechos en Linux x64**: 012 S1–S6 (ADR-0005 a 0010; S7 = sección «Validación por spikes» en ADR-0002), 011 T001/T003/T024 (ADR-0011 a 0013), 014 T002/T003 (ADR-0014, 0015). Aceptados para Linux x64 (Gerardo, 2026-12-29); faltan las corridas de Windows, ARM64 y SQL Server 2008 R2 (scripts listos en cada `spikes/*/README.md`).
 - **Carpetas (2026-12-19, pedido de Gerardo)**: toda la documentación vive en `documentation/` (antes `docs/`, `specs/` y los registros de la raíz). El código de producto, cuando se cree, va en `src/frontend/` (Angular) y `src/backend/` (capas TS, `drivers/{proto,go,jvm}/`, `shell/` en Rust): 001 FR-007a. Gerardo confirmó que el shell y los drivers van dentro de `src/backend/`. Las rutas de los archivos congelados se traducen con `supersede.md`.
 - **AWS Emulator**: Dockerfile y servicio listos, pero el RPM no está fijado (este entorno no llega a `downloads.aws.com`). El job `test-aws` de CI queda apagado hasta fijarlo.
 
@@ -50,7 +50,7 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
   - Lote incierto: sonda del ledger con `LedgerProbe` antes de darlo por no confirmado (NC-007.12, 011 `driver-protocol.md`).
   - *Triggers* y restricciones desactivados: registro, aviso al arrancar y botón «reactivar» (`run:restoreDisabled`, NC-007.20).
   - Cadena incremental: posición por tabla, orden de un delta, base permitida y cierre (NC-017.13 a 017.15, 017 FR-011).
-  - Gerardo ratificó 12 NC, dos ajustes y ADR-0031; 7 NC cambiaron de fondo y esperan su decisión.
+  - Gerardo ratificó 18 NC, tres ajustes y ADR-0031, y habilitó la Etapa 1 en Linux x64 con las brechas N0 abiertas (`documentation/ANALISIS-DE-BRECHAS.md`).
   - `make verify SKIP_DOCS=1` **todavía no existe** (015 T008).
 - Lo anterior (primer Analyze y ADR-0030, equipo de agentes, eficiencia algorítmica, `tla-ts`, auditorías, features 016 a 019 y constituciones 1.7 a 1.12.1) está en `documentation/REVISION.md`, `documentation/PROGRESS.md` y sus ADR.
 
@@ -85,11 +85,10 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 
 ## Siguientes pasos
 
-0. **Gerardo (persona)**: decidir si la Etapa 1 arranca en Linux con las brechas N0 abiertas; revisar las 7 NC que cambiaron de fondo (NC-007.12, 007.20, 007.25, 007.26, 017.13, 017.14 y 017.15: no frenan la Etapa 1); ratificar el resto de las pendientes (lista en `documentation/DECISIONS.md`: ADR-0020 a 0022, 0025, 0027, 0029 y 0030) y las tensiones de «Contradicciones encontradas» de 016 a 018.
-1. **Gerardo (persona)**: revisar y aceptar o corregir los ADR-0005 a 0015 y las decisiones abiertas de `documentation/DECISIONS.md` (formato Linux del updater, `Channel` core→UI, cargador de `ojdbc`, PAC del updater); fijar el RPM de AWS Emulator; correr los scripts de Windows, ARM64 y SQL Server 2008 R2 de `spikes/*/README.md`; revisión legal de JCC, Teradata y ojdbc; claves GPG y del updater; PC con Hyper-V.
-2. **Agente, resto de la Etapa 0**: 015 T003 (noVNC), T004 (NSIS con `cargo-xwin`), T021 completa (fidelidad de publish/rollback/terraform contra el emulador), T024 (prueba de `verify-runner` con falla sembrada) y T028; `code-reviewer` sobre `docker/`, `Makefile` y `scripts/dev/`; zizmor dentro de `dev`.
-3. Cerrar los ADR con los resultados que devuelva Gerardo y pasar la Etapa 0 a «cerrada» en `documentation/PROGRESS.md`.
-4. Después, la Etapa 1 de `documentation/ROADMAP.md` (orden en ese archivo: empieza por 001 Fase 1 y sigue con los controles de 015, antes de cualquier código TS de producto).
+1. **Agente**: empezar la Etapa 1 con `claude --agent orchestrator`, en el orden de `documentation/ROADMAP.md`: 001 Fase 1 (T001–T009), después los controles de 015 (T006, T008 parte TS, 011 T010, T033a, T036a) y recién ahí código TS de producto.
+2. **Gerardo (persona), antes de la tarea indicada**: `Channel` frente a eventos globales core→UI (antes de 012 T004); formato Linux del updater y PAC/proxy autenticado (antes de 012 T021 y 001 T037).
+3. **Gerardo (persona), sin frenar la Etapa 1 en Linux**: correr los scripts de Windows, ARM64 y SQL Server 2008 R2 de `spikes/*/README.md`; fijar el RPM de AWS Emulator; revisión legal de JCC, Teradata y ojdbc; claves GPG y del updater; PC con Hyper-V; ratificar las 106 NC pendientes (lista en `documentation/DECISIONS.md`) y las «Contradicciones encontradas» de 016 a 018.
+4. **Agente, resto de la Etapa 0**: actualizar las herramientas de la imagen `dev` que marca Trivy (si Gerardo lo pide); 015 T021 completa, T024 y T028; `code-reviewer` sobre `docker/`, `Makefile` y `scripts/dev/`; zizmor dentro de `dev`. 015 T003 y T004 van después de 012 T001.
 
 ## Recordatorios para agentes
 

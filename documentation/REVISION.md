@@ -341,12 +341,12 @@ La lista consolidada está en `README.md`.
 ## 2026-12-29 — Segundo Analyze de Spec-kit: 48 hallazgos (enmienda 1.12.2)
 
 - Pedido de Gerardo: «Si, aplica las correcciones necesarias y recomendadas». Es SDD sobre varias features.
-- Constitución 1.12.2 (parche): `check:docs` es parte de `make verify` y las NC-011.x figuran resueltas. ADR-0031 (Aceptado por Gerardo ese día, salvo «Revisión independiente»).
+- Constitución 1.12.2 (parche): `check:docs` es parte de `make verify` y las NC-011.x figuran resueltas. ADR-0031 (Aceptado entero por Gerardo ese día).
 - Integridad (007, 008, 011): recuperación solo con autoría probada; rollback por estrategia con control de conteo; nombres auxiliares por Run; estado por tabla y transiciones nuevas; `generation` por *chunk*; validación por lote; `ledger_write` y `pre_write` en el protocolo, con borrado aparte si no hay ledger.
 - Incremental, comparador y destino existente (017, 018, 019): límite superior por tipo de marca, estados de la cadena, rollback de cadena, delta a medias, `appendOnly` en orden, estimador sin historia «sin medir» y reproceso tras `TARGET_ROWS_CHANGED`.
 - Conexiones, plan, producción y CLI (001 a 006, 009, 016): identidad de origen y destino en la confirmación, ciclo del *database snapshot*, programación separada de la ocurrencia, modo de solo lectura y aprobación que un rechazo no consume.
 - Etapas y dueños (001 a 016): tareas sin dueño creadas y varias partidas por etapa; detalle en `documentation/ROADMAP.md`.
-- 6 NC nuevas (007.25, 007.26, 007.27, 008.11, 016.20 y 017.16; opción recomendada, pendientes de ratificación) y 10 tareas nuevas (001 T060, 002 T037 y T038, 003 T024 y T025, 004 T024, 006 T022, 007 T049, 008 T031 y 012 T022). Ningún archivo congelado se tocó.
+- 6 NC nuevas (007.25, 007.26, 007.27, 008.11, 016.20 y 017.16; opción recomendada, ratificadas por Gerardo ese día) y 10 tareas nuevas (001 T060, 002 T037 y T038, 003 T024 y T025, 004 T024, 006 T022, 007 T049, 008 T031 y 012 T022). Ningún archivo congelado se tocó.
 - Una auditoría independiente del diff encontró 42 observaciones, corregidas en la misma entrega.
 
 ## 2026-12-29 — Revisión independiente posterior a `6f4122b` (RI-1 a RI-19)
@@ -359,3 +359,12 @@ La lista consolidada está en `README.md`.
 - Restricciones que no validan: tablas `failed`; frenan el delta, no una base nueva que las recargue.
 - Reenvío con clave duplicada: se revierte entero y se vuelve a consultar el ledger.
 - Cadena cancelada: pendientes descartados, delta sin reanudar y «reactivar» siempre; el rollback de la cadena suma las restricciones.
+
+## 2026-12-29 — La Etapa 1 arranca en Linux x64 con N0 abierto
+
+- Decisión de Gerardo. ADR-0005 a 0015 aceptados para Linux x64; lo no medido queda «pendiente de persona».
+- Windows, ARM64, Debian, Fedora, SQL Server 2008 R2, el RPM de AWS Emulator e Hyper-V frenan solo lo que los usa. Ninguna tarea se marca hecha en una plataforma sin medirla ahí.
+- Sin decidir: formato Linux del updater, `Channel`, PAC y proxy autenticado, y revisión legal de `ojdbc`.
+- Tocados: ADR-0002 y 0005 a 0015, ROADMAP, ESTADO-VIGENTE, ANALISIS-DE-BRECHAS, 011 `tasks.md` y 012 `plan.md`, `tasks.md` y `quickstart.md`. Sin IDs nuevos, casillas ni congelados.
+- Gerardo aprobó las 7 NC que esperaban su decisión (007.12, 007.20, 007.25, 007.26, 017.13, 017.14 y 017.15). ADR-0031 queda Aceptado entero.
+- 015: T001, T002 y T005 van antes que cualquier código; T003 y T004, en la Etapa 1 después de 012 T001.

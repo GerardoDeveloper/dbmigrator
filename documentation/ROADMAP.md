@@ -18,19 +18,26 @@
 
 ## Etapa 0: spikes, entorno y compras
 
-Resuelve lo que hoy es incierto antes de escribir código de producto.
+Resuelve lo que hoy es incierto.
+
+**La Etapa 1 arranca en Linux x64 con esta etapa abierta** (decisión de Gerardo, 2026-12-29). Los ADR-0005 a ADR-0015 están aceptados para Linux x64. Reglas:
+
+- Las pruebas de Windows, el RPM de AWS Emulator e Hyper-V con sus VM frenan solo las tareas que las usan. Lo mismo vale para ARM64, Debian, Fedora y SQL Server 2008 R2 real (tabla en `documentation/ANALISIS-DE-BRECHAS.md`).
+- Una tarea no se marca hecha en una plataforma sin medirla ahí.
+- Una etapa no se cierra con una plataforma suya sin medir. Las tareas siguientes que no la usan pueden arrancar en Linux x64.
+- Las compras y las claves siguen siendo de una persona y frenan solo la firma y la publicación.
 
 | Bloque | Tareas |
 |---|---|
 | Shell y empaquetado | 012 S1–S7 (Tauri + Angular, Node empaquetado, procesos huérfanos, CSP, PDF en Rust, almacén de claves y updater) |
 | Drivers Go | 011 T001 (TLS con SQL Server 2008 R2), T003 (mínimos de `go-mssqldb`), T024 (bombeo mixto frente a directo) |
 | Sidecar Java | 014 T002 (runtime `jlink`), T003 (dos `ojdbc` en cargadores aislados) |
-| Docker y CI | 015 T001–T005 (contenedor `dev`, `compose.yaml`, `Makefile`, noVNC, NSIS experimental, excepciones), 015 T021 (AWS Emulator para las pruebas que tocan AWS) y activación de `.github/workflows/` |
+| Docker y CI | 015 T001, T002 y T005 (contenedor `dev`, `compose.yaml`, `Makefile`, excepciones; T003 y T004 van en la Etapa 1) (ajustado 2026-12-29, decisión de Gerardo: la Etapa 1 arranca en Linux x64), 015 T021 (AWS Emulator para las pruebas que tocan AWS) y activación de `.github/workflows/` |
 | Cuentas y equipos (**sin costo; los hace una persona**) | Claves GPG para Linux y del updater (`gpg`, `tauri signer`, gratuitas; NC-011.6). Runners `hyperv` y `bench` (NC-007.9) en PC propios: Windows 11 Pro trae Hyper-V; el de benchmarks necesita dos equipos en red de 1 Gbps. SQL Server Express 2008, 2008 R2 y 2012, y Developer 2014 y 2016, en VM, con ISOs de evaluación de Windows Server (180 días, recreadas desde scripts) y sin suscripción de Visual Studio. Windows ARM64 usa runners ARM64 alojados por GitHub cuando haga falta. Cuentas de nube con créditos gratuitos (Etapa 7). Runners solo para `nightly.yml`. *Jars* de licencia que aporta el usuario (SAP ASE, Db2 Connect) en la Etapa 8 |
 
 > **Antes del primer release público** (no bloquea ninguna etapa): el certificado Authenticode (SSL.com OV/IV con firma en la nube eSigner, ≈ USD 309/año; Azure Artifact Signing no está disponible en Argentina) y la cuenta de AWS de `infra/aws/`. Hasta entonces los builds son sin firmar, válidos para pruebas.
 
-**Salida**: ADR de cada spike en `documentation/DECISIONS.md`; `make verify` corre en el contenedor `dev` aunque no haya producto; los jobs de CI se activan **por job según sus propias entradas** (`hashFiles`, ver `documentation/ci-cd.md`): al cerrar la etapa `detect` informa `has-code=true` y están en verde los jobs cuyas entradas ya existen (`workflows-lint` y `verify` en el contenedor `dev`); el resto se activa cuando aparecen sus archivos; `actionlint` y `terraform validate` corridos dentro del contenedor `dev` sin hallazgos; `make test-aws` contra AWS Emulator en verde (015 T021); la persona responsable confirma que están creadas las claves GPG y del updater, que los PC propios están registrados como runners y que `make test-aws` funciona. Además, `make dev` muestra la ventana de la app (cuando exista 012 S1) y el `Makefile` tiene los targets de 015 FR-036.
+**Salida** (cierra la Etapa 0; no es requisito para empezar la Etapa 1 en Linux x64): ADR de cada spike en `documentation/DECISIONS.md`; `make verify` corre en el contenedor `dev` aunque no haya producto; los jobs de CI se activan **por job según sus propias entradas** (`hashFiles`, ver `documentation/ci-cd.md`): al cerrar la etapa `detect` informa `has-code=true` y están en verde los jobs cuyas entradas ya existen (`workflows-lint` y `verify` en el contenedor `dev`); el resto se activa cuando aparecen sus archivos; `actionlint` y `terraform validate` corridos dentro del contenedor `dev` sin hallazgos; `make test-aws` contra AWS Emulator en verde (015 T021); la persona responsable confirma que están creadas las claves GPG y del updater, que los PC propios están registrados como runners y que `make test-aws` funciona. Además, `make dev` muestra la ventana de la app (cuando exista 012 S1) y el `Makefile` tiene los targets de 015 FR-036.
 
 ## Etapa 1: fundación
 
@@ -40,7 +47,7 @@ Features **001** (plataforma), **012** (shell Tauri y sidecars Node), **015** (c
 2. 015 T006, la parte TS de T008, 011 T010 (con 015 T008), T033a y T036a (a) y (b) (con el esqueleto de `documentation/pruebas.md`): los controles van antes de cualquier código TS de producto.
 3. 015 T022 (autocorrección y `make dev-web`), antes de 010 T004; después 010 T002 y T004, y 001 Fase 2 (T010–T015 y T059, el `OperationAuthorizer`). 015 T035, la corrida de prueba del equipo, va con la primera tarea de código de producto.
 4. 001 T029 y T031 (`ipc.ts`), y 001 T024 y T025 (a) (`protocol.ts`, que 012 T003 extiende).
-5. 015 T033d y T036d, antes del primer código Rust; después 012 Fase 1 (que crea los puntos de entrada de `core` y `engine`), 011 T011 y la parte Rust de 011 T012 y T013, y T032. Los E2E de 012 FR-004 se cierran con 001 T028 y T030, no en la salida de la Fase 1.
+5. 015 T033d y T036d, antes del primer código Rust; después 012 Fase 1 (que crea los puntos de entrada de `core` y `engine`), 011 T011 y la parte Rust de 011 T012 y T013, y T032. Después de 012 T001, 015 T003 (noVNC) y T004 (NSIS experimental), porque necesitan la app (ajustado 2026-12-29, decisión de Gerardo: la Etapa 1 arranca en Linux x64). Los E2E de 012 FR-004 se cierran con 001 T028 y T030, no en la salida de la Fase 1.
 6. Resto de la 015, con T034 (`tla-ts` y `src/backend/tla-tsTest/`, FR-043) y 012 T018a (modelo del ciclo de vida de procesos).
 7. Resto de 010 Fases 1–2 (T001, T003, T005), con T016 y T019 (organismo `dbm-tabs`): de ellas dependen las tareas de UI de 002, 003, 006, 007 y 009.
 8. 001 Fases 3 a 9 (de T033, solo la parte (a): contract con dobles), T053, T054 (`tests/golden/`) y T060, 012 Fases 2–3, 012 T021 (updater con clave de prueba, antes de 001 T044; la clave real la custodia una persona) y 012 T022 (aviso por WebView viejo o pantalla en blanco).
@@ -163,6 +170,8 @@ Campaña final de la 001 (T047–T052, que solo corre con 002–010 **y 016–01
 **Salida**: cero hallazgos críticos o altos abiertos; publicación en el canal estable aprobada por la persona responsable.
 
 ## Dependencias entre etapas
+
+La flecha `0 → 1` no frena el arranque de la Etapa 1 en Linux x64 (ver Etapa 0).
 
 ```
 0 → 1 → 2 → 3 → 4 → 5 → 6 → 7

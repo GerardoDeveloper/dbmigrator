@@ -4,7 +4,7 @@
 **Depende de**: nada para los spikes. La Fase 1 depende de 001 Fases 1–2 y de 001 T031 (`ipc.ts`) (ajustado 2026-12-28, Analyze, AN-30). **Reemplaza** la Fase 0/1 de la feature 001 donde esta usa Electron (ver `.specify/memory/supersede.md`). Debe estar resuelta antes de implementar 001 Fases 3–5 (hasta el hardening del WebView), Fase 7 (empaquetado, firma y release) y Fase 10 (cierre), según la numeración de `documentation/specs/001-fundacion-plataforma/tasks.md`, y antes de las partes de 002 (PDF) y 003 (vault) que dependían de Electron.
 
 ## Resumen
-Un shell Rust mínimo (Tauri 2) aloja el Angular en el WebView del SO y supervisa un sidecar Node (`core`) que contiene lo que era el proceso `main`. `core` lanza el sidecar `engine` (Node, con `worker_threads`) y, según los motores del Run, los sidecars de drivers Go (feature 011) y Java (feature 014). Se verifica primero con **spikes** y recién después se reescriben los documentos de 001.
+Un shell Rust mínimo (Tauri 2) aloja el Angular en el WebView del SO y supervisa un sidecar Node (`core`) que contiene lo que era el proceso `main`. `core` lanza el sidecar `engine` (Node, con `worker_threads`) y, según los motores del Run, los sidecars de drivers Go (feature 011) y Java (feature 014). Se verifica primero con **spikes** y recién después se reescriben los documentos de 001. En Linux x64 los spikes ya están medidos y sus ADR aceptados (Gerardo, 2026-12-29): la Fase 1 puede arrancar ahí.
 
 ## Modelo de procesos (reemplaza §4.6)
 
@@ -63,7 +63,7 @@ Arts. I a XX (ajustado 2026-12-29, segundo Analyze).
 |---|---|---|
 | II. Arquitectura limpia | ✅ con ajuste | Matriz ajustada arriba; NC-012.5 resuelta (comandos tipados generados) |
 | II. Módulos genéricos y agnósticos (1.10.0, ADR-0023) | ✅ | Lo que el shell puede hacer sin conocer el dominio (supervisor de procesos hijos, maquetación de tablas del PDF) va en un crate de `src/backend/shell/crates/<módulo>/` (y lo propio de la app en `shell/app-crates/`); la API de Tauri solo la toca el shell y `tauri-bridge`, y `core` habla con el shell por el puerto `ShellChannel` (1.10.1); en TypeScript, el protocolo enmarcado y las utilidades genéricas de `core` y `engine` van en `src/backend/lib/` |
-| V. Seguridad por defecto | ✅ con verificación en Etapa 0 | FR-004 y FR-006 quedan demostrados por los spikes S3–S4 (ROADMAP, Etapa 0); hasta entonces cada fila de FR-004 figura «a verificar» |
+| V. Seguridad por defecto | ✅ con verificación en Etapa 0 | Los spikes S3–S4 midieron FR-004 y FR-006 en Linux x64 (ADR-0007 y 0008, aceptados para esa plataforma); en Windows siguen pendientes de persona. Cada fila de FR-004 figura «a verificar» hasta su test E2E |
 | IX. Clean Code + documentación | ✅ | Aplica a Rust |
 | X. Alcance exacto | ✅ | Solo se reemplaza lo listado en `.specify/memory/supersede.md` |
 | XII. Drivers políglotas | ✅ | El shell Rust y su maquetador PDF (proceso hijo del mismo binario) no son sidecars de drivers; mantenidos por agentes con guía y gates (NC-011.6) |
