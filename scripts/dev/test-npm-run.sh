@@ -24,6 +24,13 @@ make_dep() {
   (cd "$tmp" && npm pack --silent "./src-$1" >/dev/null)
 }
 
+# make_failing_dep <nombre>: empaqueta en $tmp/<nombre>-1.0.0.tgz un paquete cuyo script `install` falla con 7.
+make_failing_dep() {
+  mkdir -p "$tmp/src-$1"
+  printf '{"name":"%s","version":"1.0.0","scripts":{"install":"exit 7"}}\n' "$1" > "$tmp/src-$1/package.json"
+  (cd "$tmp" && npm pack --silent "./src-$1" >/dev/null)
+}
+
 # make_project <dir> <deps JSON>: crea un proyecto con esas dependencias, su package-lock.json y un script `verify` que
 # crea $DBM_TEST_MARKS/verify.
 make_project() {
@@ -52,7 +59,14 @@ check() {
 
 make_dep dep-a
 make_dep dep-b
+make_dep dep.c
+make_failing_dep dep-bad
 make_project ok '{"dep-a":"file:../dep-a-1.0.0.tgz"}'
+make_project rebuildfails '{"dep-bad":"file:../dep-bad-1.0.0.tgz"}'
+make_project dotted '{"dep.c":"file:../dep.c-1.0.0.tgz"}'
+echo 'dep-bad' > "$tmp/allow-dep-bad"
+echo 'dep-ab' > "$tmp/allow-dep-ab"
+echo 'depxc' > "$tmp/allow-depxc"
 
 # Lock sincronizado: instala, no corre el script de instalación de dep-a (no está permitido), lo avisa y corre verify.
 expect ok 0 ok verify
@@ -72,6 +86,25 @@ check allowed "no corrió el script de instalación de dep-a permitido" test -e 
 # Permitido pero no instalado: avisa y sigue.
 DBM_NPM_ALLOW_SCRIPTS="$tmp/allow-missing" expect allowmissing 0 ok
 check allowmissing "no avisó del permitido que no está instalado" grep -q 'AVISO: no-instalado' "$tmp/allowmissing.out"
+
+# Un rebuild permitido que falla: npm-run.sh falla con su mensaje y NO corre verify (no se ignora el fallo).
+DBM_NPM_ALLOW_SCRIPTS="$tmp/allow-dep-bad" expect rebuildfails 1 rebuildfails verify
+check rebuildfails "corrió npm run verify tras un rebuild fallido" test ! -e "$tmp/marks-rebuildfails/verify"
+check rebuildfails "el mensaje no explica la falla" grep -q 'falló npm rebuild dep-bad' "$tmp/rebuildfails.out"
+
+# La lista blanca compara el nombre entero y literal: dep-a no queda permitido por dep-ab (subcadena) ni dep.c por
+# depxc (el punto como comodín de una expresión regular).
+DBM_NPM_ALLOW_SCRIPTS="$tmp/allow-dep-ab" expect substring 0 ok
+check substring "permitió dep-a porque es parte de dep-ab" grep -q 'AVISO: dep-a trae scripts' "$tmp/substring.out"
+check substring "corrió el script de dep-a sin permiso" test ! -e "$tmp/marks-substring/dep-a"
+DBM_NPM_ALLOW_SCRIPTS="$tmp/allow-depxc" expect regex 0 dotted
+check regex "permitió dep.c porque el punto coincide con depxc" grep -q 'AVISO: dep.c trae scripts' "$tmp/regex.out"
+check regex "corrió el script de dep.c sin permiso" test ! -e "$tmp/marks-regex/dep.c"
+
+# Lock con BOM UTF-8 (npm lo acepta): se lee igual y se sigue avisando del paquete con scripts.
+cp -R "$tmp/ok" "$tmp/bom" && printf '\xef\xbb\xbf' | cat - "$tmp/ok/package-lock.json" > "$tmp/bom/package-lock.json"
+expect bom 0 bom
+check bom "no avisó del paquete con scripts en un lock con BOM" grep -q 'AVISO: dep-a trae scripts' "$tmp/bom.out"
 
 # Lista de permitidos inexistente: falla.
 DBM_NPM_ALLOW_SCRIPTS="$tmp/no-existe" expect noallowfile 1 ok
@@ -96,13 +129,24 @@ expect nopackage 1 empty verify
 cp -R "$tmp/ok" "$tmp/badscript"
 expect badscript 1 badscript no-existe-este-script
 
-# Casos de permisos (otro uid creó la caché o node_modules). Como root todo es escribible: se omiten.
+# Casos de permisos (otro uid creó la caché o node_modules). Se prueba si los permisos rigen de verdad: con root y
+# CAP_DAC_OVERRIDE todo es escribible y se omiten; root sin capacidades (el contenedor con --cap-drop ALL) los respeta.
+mkdir -p "$tmp/probe" && chmod 555 "$tmp/probe"
+perms_enforced=true
+[ -w "$tmp/probe" ] && perms_enforced=false
+chmod 755 "$tmp/probe"
+if ! $perms_enforced; then echo "test-npm-run: AVISO: los permisos no rigen para este uid; se omiten los casos de permisos"; fi
 # Caché no escribible: usa una caché temporal y lo avisa.
-if [ "$(id -u)" -ne 0 ]; then
+if $perms_enforced; then
   mkdir -p "$tmp/ro-cache/_cacache" && chmod 555 "$tmp/ro-cache/_cacache"
   npm_config_cache="$tmp/ro-cache" expect rocache 0 ok
   check rocache "no avisó de la caché no escribible" grep -q 'AVISO: la caché de npm' "$tmp/rocache.out"
   chmod 755 "$tmp/ro-cache/_cacache"
+  # Caché con un directorio ajeno tres niveles adentro (como deja npm: _cacache/index-v5/<xx>): también se detecta.
+  mkdir -p "$tmp/deep-cache/_cacache/index-v5/aa" && chmod 555 "$tmp/deep-cache/_cacache/index-v5/aa"
+  npm_config_cache="$tmp/deep-cache" expect deepcache 0 ok
+  check deepcache "no avisó de la caché con un directorio ajeno a tres niveles" grep -q 'AVISO: la caché de npm' "$tmp/deepcache.out"
+  chmod 755 "$tmp/deep-cache/_cacache/index-v5/aa"
   # node_modules instalado por otro uid (simulado con un directorio sin escritura): falla con mensaje y no corre verify.
   cp -R "$tmp/ok" "$tmp/foreign" && chmod 555 "$tmp/foreign/node_modules/dep-a"
   expect foreign 1 foreign verify

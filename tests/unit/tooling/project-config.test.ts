@@ -72,10 +72,17 @@ describe('structure (T001)', () => {
     },
   );
 
-  it('does not create the shell nor the Go and Java driver folders before their tasks', () => {
-    for (const folder of ['src/backend/shell', 'src/backend/drivers/go', 'src/backend/drivers/jvm']) {
-      expect(existsSync(join(REPO_ROOT, folder))).toBe(false);
-    }
+  // T001 no crea el shell ni las carpetas de drivers: las crea su tarea, con su manifiesto. La prueba no se rompe cuando
+  // esa tarea llega; sí falla si alguien crea la carpeta vacía o sin manifiesto (el esqueleto que T001 no tiene que dejar).
+  it.each([
+    ['src/backend/shell', ['Cargo.toml']],
+    ['src/backend/drivers/go', ['go.mod']],
+    ['src/backend/drivers/jvm', ['build.gradle', 'build.gradle.kts', 'settings.gradle', 'settings.gradle.kts']],
+  ])('creates %s only together with its manifest', (folder, manifests) => {
+    const path = join(REPO_ROOT, folder);
+    const hasManifest = manifests.some((manifest) => existsSync(join(path, manifest)));
+
+    expect(!existsSync(path) || hasManifest).toBe(true);
   });
 });
 

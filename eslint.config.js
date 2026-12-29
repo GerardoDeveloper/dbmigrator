@@ -69,6 +69,35 @@ const LAYER_IMPORTS = [
   layerImports(['src/frontend/app/tauri-bridge.ts'], [DRIVERS, SQLITE, NODE, FRONTEND_LAYERS]),
 ];
 
+// Node sin import (§4.2): un global de Node o un módulo tomado con process.getBuiltinModule no pasa por ningún import,
+// así que no lo ven no-restricted-imports ni dependency-cruiser. getBuiltinModule se prohíbe en todo src/ (en las capas
+// que pueden usar Node, el módulo se importa); los globales de Node, en las capas que no usan Node.
+const NO_NODE = 'Esta capa no usa APIs de Node (§4.2): falta un puerto.';
+const BUILTIN_MODULE = {
+  object: 'process',
+  property: 'getBuiltinModule',
+  message:
+    'Un módulo de Node sin import escapa de las reglas de capas (§4.2): importalo, en una capa que pueda usarlo.',
+};
+const NODE_GLOBALS = ['process', 'Buffer', 'require', 'module', 'exports', '__dirname', '__filename', 'global'];
+const NODE_TIMERS = ['setImmediate', 'clearImmediate'];
+const GLOBAL_OBJECTS = ['globalThis', 'window', 'self', 'global'];
+const NODE_GLOBAL_NAMES = [...NODE_GLOBALS, ...NODE_TIMERS].map((name) => ({ name, message: NO_NODE }));
+const NODE_GLOBAL_PROPERTIES = GLOBAL_OBJECTS.flatMap((object) =>
+  ['process', 'Buffer', 'require'].map((property) => ({ object, property, message: NO_NODE })),
+);
+const NODE_FREE_LAYERS = ['src/backend/domain', 'src/backend/application', 'src/backend/shared', 'src/frontend'];
+const NODE_ACCESS = [
+  { files: [inLayer('src')], rules: { 'no-restricted-properties': ['error', BUILTIN_MODULE] } },
+  {
+    files: NODE_FREE_LAYERS.map(inLayer),
+    rules: {
+      'no-restricted-globals': ['error', ...NODE_GLOBAL_NAMES],
+      'no-restricted-properties': ['error', BUILTIN_MODULE, ...NODE_GLOBAL_PROPERTIES],
+    },
+  },
+];
+
 const CLEAN_CODE = {
   'sonarjs/cognitive-complexity': ['error', 15],
   complexity: ['error', 10],
@@ -120,6 +149,7 @@ export default defineConfig([
   { files: ['**/*.cjs'], languageOptions: { sourceType: 'commonjs', globals: { module: 'writable' } } },
   { rules: CLEAN_CODE },
   ...LAYER_IMPORTS,
+  ...NODE_ACCESS,
   {
     files: TEST_FILES,
     plugins: { vitest },
