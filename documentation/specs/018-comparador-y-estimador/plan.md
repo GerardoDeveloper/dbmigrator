@@ -3,7 +3,7 @@
 **Feature**: `018-comparador-y-estimador` · **Spec**: `spec.md` · **ADR**: [ADR-0022](../../adr/0022-comparador-y-estimador.md)
 
 ## Resumen
-Dos capacidades de solo lectura que reutilizan lo que ya existe. El **comparador** es el motor de integridad de 008 (digests, Merkle, `LocateDivergentRows`) aplicado a dos bases que no pasaron por un Run. El **estimador** combina las estadísticas del motor, `plan:measureSpeed` de 007 y las ventanas de 009, y se corrige con corridas anteriores. No se agrega ningún proceso, almacén ni lenguaje nuevo.
+Dos capacidades de solo lectura que reutilizan lo que ya existe. El **comparador** es el motor de integridad de 008 (digests, Merkle, `LocateDivergentRows`) aplicado a dos bases que no pasaron por un Run. El **estimador** combina las estadísticas del motor, la parte de lectura de `plan:measureSpeed` de 007, la velocidad de escritura del historial (sin historia, «sin medir»; NC-018.12) y las ventanas de 009, y se corrige con corridas anteriores. No se agrega ningún proceso, almacén ni lenguaje nuevo.
 
 ## Contexto técnico
 - **Decisiones en TS** (`domain` y `application`): clasificación de diferencias, orquestación por niveles, cálculo del rango, fecha de fin con ventanas, calibración. Es la parte nueva.
@@ -47,7 +47,7 @@ flowchart TD
 ```
 
 ## Verificación de la constitución
-Versión de referencia: constitución **1.10.1**. Se verifican el Art. II (módulos genéricos en `lib`) y el Art. XVIII (patrones).
+Versión de referencia: constitución **1.12.2** (Arts. I a XX). Se detallan los Arts. II (módulos genéricos en `lib`), XIII (eficiencia), XVIII (patrones) y XX (equipo).
 
 | Artículo / regla | Estado | Nota |
 |---|---|---|
@@ -62,6 +62,8 @@ Versión de referencia: constitución **1.10.1**. Se verifican el Art. II (módu
 | Hexagonal (§4.2) | ✅ | Reglas en `domain`/`application`; E/S por puertos; sin imports cruzados entre `infrastructure` y `plugins` |
 | XVIII. Patrones | ✅ | Strategy + Pipeline, sin `switch` por motor |
 | XIX. SDD/ODD | ✅ | Funcionalidad nueva: SDD |
+| XIII. Eficiencia algorítmica | ✅ | Dependen de N: diff de esquema, O(objetos + columnas) con `Map`; digests y diff de datos, O(filas) con memoria de un chunk o de un cubo (NC-008.9); estimación, O(tablas); calibración, tamaño fijo (últimas 20 corridas) |
+| XX. Equipo (015 FR-044) | ✅ | `expert-migration` (comparador y estimador); `expert-plugins-ts` (`StatisticsProvider`); `expert-drivers-go` y `expert-drivers-java` (digest de rango); `expert-frontend-angular` (pantallas) |
 | Todo gratis y en local (015 FR-036) | ✅ | Sin servicios externos |
 | Pruebas | ✅ | `test-hardened` para las pruebas de migración y comparación; propiedades y canarios (tasks.md) |
 

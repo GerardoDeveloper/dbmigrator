@@ -1,6 +1,6 @@
 # ADR-0007: Spike S4 — Seguridad del WebView en Tauri 2 (capacidades, CSP, navegación, instancia única, DevTools) y `node --permission`
 
-**Estado**: Propuesto, **parcial** (2026-12-13). Los 9 controles de FR-004 se probaron con WebDriver (`tauri-driver` 2.2.0 + `WebKitWebDriver` 2.52.6/2.50.4 bajo Xvfb) en Linux x64 y pasan; Windows (WebView2) queda **pendiente de persona**. · **Feature**: 012, tarea S4 · **Evidencia**: `spikes/012-shell/results/s4-*.{txt,json}`.
+**Estado**: Aceptado para Linux x64 (Gerardo, 2026-12-29). Los 9 controles de FR-004 pasaron el 2026-12-13 con WebDriver (`tauri-driver` 2.2.0 + `WebKitWebDriver` 2.52.6/2.50.4 bajo Xvfb). **Pendiente de persona**: Windows (WebView2). La aceptación no decide `Channel` en lugar de eventos globales: FR-013 de la 012 no cambió y sigue abierto. · **Feature**: 012, tarea S4 · **Evidencia**: `spikes/012-shell/results/s4-*.{txt,json}`.
 
 ## Contexto
 FR-004 reemplaza el hardening de Electron (§10.1) por controles de Tauri, cada uno con test E2E (SC-003). S4 debía comprobarlos en la app **release** construida, aclarar NC-001.7 (CSP sin `'unsafe-inline'` con Angular Material/CDK y `CSP_NONCE`) y evaluar `node --permission` para `engine`.

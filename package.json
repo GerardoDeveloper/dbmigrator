@@ -1,0 +1,63 @@
+{
+  "name": "dbmigrator",
+  "version": "0.0.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "engines": {
+    "node": "24.21.0"
+  },
+  "scripts": {
+    "prepare": "husky",
+    "ng": "ng",
+    "dev": "bash scripts/dev/pending.sh dev \"012 T001 y T002 (shell Tauri y sidecars core y engine) y 015 T003/T028\"",
+    "build": "bash scripts/dev/pending.sh build \"012 T001 (shell Tauri) y la primera tarea de UI de la feature 010 (src/frontend/main.ts)\"",
+    "typecheck": "node scripts/typecheck.ts tsconfig.node.json tsconfig.web.json tsconfig.tooling.json",
+    "lint": "eslint . --max-warnings=0",
+    "format": "prettier --write .",
+    "test": "node scripts/vitest-project.ts unit",
+    "test:coverage": "node scripts/vitest-project.ts unit --coverage",
+    "test:native": "node scripts/vitest-project.ts native",
+    "test:integration": "node scripts/vitest-project.ts integration",
+    "test:contract": "node scripts/vitest-project.ts contract",
+    "test:chaos": "node scripts/vitest-project.ts chaos",
+    "test:e2e": "bash scripts/dev/pending.sh test-e2e \"015 T011 y T022 (tauri-driver y Playwright en el perfil test-e2e) sobre la app de la feature 012\"",
+    "test:bench": "node scripts/vitest-project.ts bench",
+    "test:mutation": "stryker run && node scripts/mutation-score.ts",
+    "test:inventory": "node scripts/test-inventory.ts",
+    "test:all": "npm run test && npm run test:native && npm run test:contract && npm run test:integration && npm run test:chaos && npm run test:e2e",
+    "depcruise": "depcruise src --config .dependency-cruiser.cjs",
+    "knip": "knip",
+    "check:forbidden": "node scripts/check-forbidden.ts",
+    "verify": "npm run lint && npm run typecheck && npm run depcruise && npm run knip && npm run check:forbidden && npm run test && npm run test:native && npm run test:inventory",
+    "dist:win": "bash scripts/dev/pending.sh build-windows \"015 T004 y T028 (instalador NSIS) sobre el shell de la feature 012\"",
+    "dist:linux": "bash scripts/dev/pending.sh build-linux \"la feature 012 (shell Tauri en src/backend/shell/)\""
+  },
+  "devDependencies": {
+    "@angular/build": "22.3.2",
+    "@angular/cli": "22.3.2",
+    "@angular/compiler": "22.3.4",
+    "@angular/compiler-cli": "22.3.4",
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.66.1",
+    "@stryker-mutator/core": "10.2.0",
+    "@stryker-mutator/vitest-runner": "10.2.0",
+    "@types/node": "24.19.5",
+    "@vitest/coverage-v8": "5.1.2",
+    "@vitest/eslint-plugin": "1.6.28",
+    "dependency-cruiser": "18.9.1",
+    "eslint": "10.17.0",
+    "eslint-plugin-sonarjs": "4.2.3",
+    "husky": "9.1.7",
+    "knip": "6.57.0",
+    "lint-staged": "17.7.1",
+    "prettier": "3.10.3",
+    "ts-morph": "29.1.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.77.0",
+    "vitest": "5.1.2"
+  },
+  "overrides": {
+    "qs": "6.17.2"
+  }
+}

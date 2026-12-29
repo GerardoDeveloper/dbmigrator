@@ -5,7 +5,7 @@
 
 ## Resumen
 
-Implementar el motor en el proceso `engine-host`: máquina de estados del Run, planificador de chunks *keyset*, pipeline con *backpressure*, estrategias de escritura (staging-swap por defecto), idempotencia y recuperación, gobernadores de carga y memoria, robustez/contingencias, rollback y la pantalla de ejecución.
+Implementar el motor en el proceso `engine-host`: máquina de estados del Run, orquestador de fases (T042), planificador de chunks *keyset*, pipeline con *backpressure*, estrategias de escritura (staging-swap por defecto), idempotencia y recuperación, gobernadores de carga y memoria, robustez/contingencias, rollback y la pantalla de ejecución.
 
 ## Contexto técnico
 
@@ -17,11 +17,13 @@ Implementar el motor en el proceso `engine-host`: máquina de estados del Run, p
 
 | Principio | Estado |
 |---|---|
-| Constitución 1.10.1 | ✅ Se verifica contra la versión 1.10.1 (reauditoría 2026-12-19, hallazgo 36) |
+| Constitución 1.12.2 (Arts. I a XX) | ✅ Se verifica contra la versión 1.12.2 (Analyze de Spec-kit 2026-12-28, AN-41; segundo Analyze 2026-12-29) |
+| XIII. Eficiencia algorítmica | ✅ Dependen de N: planificador de chunks y pipeline, O(filas) con memoria O(1); orden de carga por FK, O(tablas + FK); huella de esquema, O(columnas log columnas); reconciliación, O(lotes) con búsqueda por clave; `listRejects`, paginado; `rerunFailedTables` y `dropOldTables`, O(tablas). Nada cuadrático |
+| XX. Equipo (015 FR-044) | ✅ `expert-migration` (motor, recuperación, `tla-ts`); `expert-drivers-go` (011 T038) y `expert-drivers-java` (bombeo en Java); `expert-frontend-angular` (pantalla de ejecución) |
 | II. Capas y módulos genéricos (`lib`) | ✅ Del pipeline van a `lib` solo las partes que no conocen el dominio: la cola acotada con *backpressure* y créditos en `src/backend/lib/pipeline/`, y el *token bucket* en `src/backend/lib/rate-limit/` (el Load Governor la usa para limitar). `application/pipeline/` las compone con el chunker keyset, la conversión y el escritor, que sí conocen motores y planes. El reloj, el logger y los límites entran por parámetros |
 | IV. Memoria O(1) | ✅ |
 | VI. Trazabilidad | ✅ NC-002.3 resuelta: `batch` obligatorio con columnas de recuperación |
-| VII. Producción | ✅ NC-007.5 resuelta: reglas de staging-swap en `spec.md` |
+| VII. Producción | ✅ NC-007.5 resuelta: reglas de staging-swap en `spec.md`. El *staging* se valida antes del intercambio (NC-007.21). En la recuperación, en tablas que el Run no creó no se trunca ni se borra por rango, salvo con `truncate_and_load` (NC-007.20). El rollback sigue una tabla por estrategia (NC-007.25) y los objetos auxiliares llevan sufijo por Run (NC-007.26) |
 | XVIII. Patrones de diseño (1.8.1) | ✅ Es la feature con más variantes intercambiables: Strategy para la **carga** (INSERT, COPY, *bulk*), la **consistencia de lectura**, la política del Load Governor y la estrategia de rollback, cada una con la misma suite de *contract tests*; Pipeline lectura → conversión → escritura con memoria O(1); Unit of Work por chunk. Sin `if`/`switch` por motor |
 | XIX. SDD/ODD (1.8.1) | ✅ Se construye por SDD; un defecto local contra esta spec va por ODD, y cambiar el protocolo de chunks o el esquema de trazas corta a SDD |
 
@@ -46,7 +48,7 @@ documentation/specs/007-motor-de-migracion/
 ```text
 src/backend/domain/run/                              # RunStatus, RunStateMachine (§5)
 src/backend/domain/chunk/                            # (§5)
-src/backend/application/use-cases/execution/         # StartRun, PauseRun, ResumeRun, CancelRun, RollbackRun (§5)
+src/backend/application/use-cases/execution/         # StartRun, PauseRun, CancelRun, ListRuns/GetRun/ListResumable (T049), ResumeRun, RollbackRun (§5)
 src/backend/application/pipeline/                    # (§5) compone lib/pipeline y lib/rate-limit
 src/backend/lib/pipeline/                            # cola acotada con backpressure y créditos (genérico, Art. II)
 src/backend/lib/rate-limit/                          # token bucket (genérico, Art. II)

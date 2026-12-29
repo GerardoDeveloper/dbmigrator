@@ -17,6 +17,8 @@ camino feliz · valores límite (0, 1, máximo, máximo+1, vacío) · entradas i
 
 Además: una prueba basada en propiedades por cada invariante, *fuzzing* de todo parser o deserializador, y revisá qué mutantes sobreviven.
 
+**Eficiencia** (015 FR-045, ADR-0029): atacá la complejidad declarada con entradas grandes y el peor caso (claves todas iguales, datos ya ordenados o invertidos, miles de tablas, columnas y claves foráneas). La prueba de escala cuenta operaciones con dobles instrumentados entre N y 10·N; nunca mide tiempo de reloj. En Node.js buscá además lo que crece en el heap o en `Buffer` con el volumen, y los bucles que bloquean el hilo de eventos.
+
 ## Entrega
 Para cada fallo: nombre de la prueba, **entrada mínima** que lo reproduce, resultado esperado, resultado obtenido y la categoría. Se lo entregás a `orchestrator`, que se lo devuelve al experto que escribió el código (015 FR-044); ese experto corre el ciclo de autocorrección (`/autocorregir`, 015 FR-029) sobre esos fallos. Repetí hasta una ronda completa sin fallos nuevos.
 

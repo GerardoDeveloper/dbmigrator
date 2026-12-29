@@ -20,13 +20,15 @@ Implementar el `TraceStore` (puerto + adaptador SQLite + adaptador SQL genérico
 
 | Principio | Estado | Nota |
 |---|---|---|
-| Constitución 1.10.1 | ✅ | Se verifica contra la versión 1.10.1 (reauditoría 2026-12-19, hallazgo 36) |
+| Constitución 1.12.2 (Arts. I a XX) | ✅ | Se verifica contra la versión 1.12.2 (Analyze, AN-41) |
+| XIII. Eficiencia algorítmica | ✅ | Verificar la cadena HMAC, reimportar el *journal*, purgar y exportar trazas son O(n), n = eventos, en *streaming*. `BuildReport` es O(n), n = tablas, chunks y eventos, con lecturas paginadas y sin N+1 |
+| XX. Equipo (015 FR-044) | ✅ | `expert-core-ts` (TraceStore, reportes, IPC), `expert-shell-rust` (PDF), `expert-frontend-angular` (Resultados e Historial) |
 | II. Capas y módulos genéricos (`lib`) | ✅ | El HMAC y la cadena de eventos *append-only* genéricos pueden ir en `lib/` (sin conocer Runs ni motores); `infrastructure/trace-store/` y `infrastructure/crypto/` los adaptan. Los errores de `lib` se traducen a `Result` en la capa que los usa |
 | V. Seguridad | ✅ | Redacción y cifrado de PK sensibles; las claves por instalación y por Run son distintas (NC-008.6) |
 | VI. Trazabilidad | ✅ | Intención previa, `Ack` crítico |
 | VII. Producción | ✅ | NC-002.3 resuelta: `batch` es obligatorio en todos los niveles, con las columnas que necesita la recuperación de commits inciertos |
 | VIII. Pruebas | ✅ | Tests de triggers, cadena HMAC, journal, canarios |
-| XVIII. Patrones de diseño | ✅ | Strategy por **formato de reporte** (HTML, PDF, JSON: variantes intercambiables con los mismos *contract tests*); Repository para el TraceStore con escritor único en main. Sin Singleton global ni E/S en `domain`. Verificada contra la constitución 1.10.1 |
+| XVIII. Patrones de diseño | ✅ | Strategy por **formato de reporte** (HTML, PDF, JSON: variantes intercambiables con los mismos *contract tests*); Repository para el TraceStore con escritor único en main. Sin Singleton global ni E/S en `domain` |
 | XIX. SDD/ODD | ✅ | Se construye por SDD; un defecto del esquema de `trace.db` o del reporte cambia un contrato y corta a SDD |
 
 ## Estructura de la documentación
@@ -55,7 +57,7 @@ src/frontend/features/{results,history}/
 ## Decisiones de diseño relevantes
 
 - Catálogos sembrados desde constantes (`RUN_STATUSES`, etc.) con test de coincidencia.
-- Triggers `trg_security_no_update/no_delete` y `trg_transition_no_update` (SQLite); en adaptadores externos, equivalentes por dialecto.
+- Triggers `trg_security_no_update/no_delete` y `trg_transition_no_update/no_delete` (SQLite); en adaptadores externos, equivalentes por dialecto.
 - Vistas de *read model* (CQRS liviano) para reportes e historial; los casos de uso de escritura no dependen de ellas.
 - Rotación firmada del archivo: el primer `security_event` del nuevo archivo referencia el último HMAC del anterior.
 

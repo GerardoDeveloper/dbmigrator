@@ -1,6 +1,6 @@
 # ADR-0012: Spike de mínimos reales de drivers Go (MySQL 5.x, MongoDB 4.0, go-mssqldb)
 
-**Estado**: Propuesto (2026-12-13) · **Tarea**: T003 de la feature 011.
+**Estado**: Aceptado para Linux x64 (Gerardo, 2026-12-29), con lo medido el 2026-12-13. **Pendiente de persona**: la corrida contra SQL Server 2008–2016 real. · **Tarea**: T003 de la feature 011.
 
 ## Contexto
 `research.md` §4–§5 declaraba mínimos de MySQL/MongoDB «sin verificar». Se corrió cada driver Go fijado contra imágenes Docker reales (Linux x64, Go 1.25.0). Salidas: `spikes/011-go/results/t003-*.jsonl` y `t001-docker*.jsonl`.

@@ -16,7 +16,9 @@ Agregar las políticas y controles de producción de §22 (clasificación de ent
 
 | Principio | Estado |
 |---|---|
-| Constitución 1.10.1 | ✅ Se verifica contra la versión 1.10.1 (reauditoría 2026-12-19, hallazgo 36) |
+| Constitución 1.12.2 (Arts. I a XX) | ✅ Se verifica contra la versión 1.12.2 (Analyze de Spec-kit 2026-12-28, AN-41; segundo Analyze 2026-12-29) |
+| XIII. Eficiencia algorítmica | ✅ Dependen de N: reglas de preflight y marcadores de cambio, O(tablas), sin N+1 donde el catálogo permite una sola consulta; parada de emergencia, O(lotes en vuelo), acotados por los *workers*; muestras del reporte de impacto, en *streaming* |
+| XX. Equipo (015 FR-044) | ✅ `expert-migration` (políticas, preflight, parada, `tla-ts`); `expert-plugins-ts` (sesiones y modos de consistencia); `expert-shell-rust` (atajo global); `expert-frontend-angular` (checklist y botón) |
 | II. Capas y módulos genéricos (`lib`) | ✅ Las políticas (`MaintenanceWindowPolicy`, parada de emergencia) dependen del dominio y quedan en `application/policies/`. La evaluación genérica de ventanas horarias con zona IANA (sin conocer corridas ni motores) puede ir en `lib/` y la política la compone con el reloj inyectado |
 | VII. Operación segura sobre producción | ✅ NC-009.1, NC-009.2 y NC-009.7 (resueltas; NC-009.7: `CommitState`, motores `none`, sin reanudación automática de estados inciertos) |
 | VI. Trazabilidad | ✅ |

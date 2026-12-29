@@ -1,6 +1,6 @@
 # ADR-0006: Spike S2 — Node 24.21.0 oficial + `better-sqlite3` como `externalBin`
 
-**Estado**: Propuesto, **parcial** (2026-12-13). Linux x64 medido; Windows x64/ARM64, Linux ARM64 y la reinstalación NSIS quedan **pendientes de persona** con scripts listos. · **Feature**: 012, tarea S2 · **Evidencia**: `spikes/012-shell/results/s2-*.txt`.
+**Estado**: Aceptado para Linux x64 (Gerardo, 2026-12-29). Medido el 2026-12-13. **Pendiente de persona**: Windows x64/ARM64, Linux ARM64 y la reinstalación NSIS, con scripts listos. · **Feature**: 012, tarea S2 · **Evidencia**: `spikes/012-shell/results/s2-*.txt`.
 
 ## Contexto
 FR-010/FR-011 piden empaquetar el binario oficial de Node 24.21.0 como sidecar (`bundle.externalBin`), con `better-sqlite3` como módulo nativo, en las 4 plataformas, y que una reinstalación reemplace los sidecars (issue de NSIS tauri#15134, R-3).

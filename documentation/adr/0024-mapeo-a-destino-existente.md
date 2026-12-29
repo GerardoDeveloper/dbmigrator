@@ -2,7 +2,7 @@
 
 > Para quién: quien implemente o revise la feature 019. Hace falta haber leído `documentation/specs/019-mapeo-a-destino-existente/spec.md` y la feature 006 (plan y mapeo).
 
-**Estado**: Propuesto (2026-12-19) · **Decisor**: pendiente de ratificar por Gerardo; la regla de tipos (NC-019.3) ya la eligió él el 2026-12-19 («Compatible y sin pérdida»). Redactado por el agente de documentación a partir del diseño del agente principal, por pedido de Gerardo (2026-12-19).
+**Estado**: Aceptado (2026-12-26) · **Decisor**: Gerardo. Eligió la regla de tipos (NC-019.3, «Compatible y sin pérdida») el 2026-12-19 y ratificó este ADR y NC-019.1, 019.2 y 019.4 a 019.11 con la opción recomendada el 2026-12-26. Redactado por el agente de documentación a partir del diseño del agente principal, por pedido de Gerardo (2026-12-19).
 
 ## Contexto
 Gerardo pidió poder elegir tablas y columnas **tanto en el origen como en el destino**, porque a veces el destino no tiene los mismos nombres (el sistema se migró a otra tecnología o se renombraron campos), con un check en la interfaz y un aviso de que las columnas emparejadas deben ser del mismo tipo. Hoy 006 calcula el destino a partir del origen y solo permite renombrar con texto libre. Cuatro tensiones marcan el diseño.
@@ -48,6 +48,11 @@ Gerardo pidió poder elegir tablas y columnas **tanto en el origen como en el de
 6. El par forma parte del plan: entra al `previewHash` con la huella del destino, al export JSON (`planSchemaVersion` + 1), a las plantillas de 016 (pares por nombre, revalidados al instanciar) y al reporte de 002. El preflight reintrospecciona el destino y rechaza con `PLAN_CHANGED` (motivo `target_schema_changed`); antes de cada tabla, `TARGET_SCHEMA_CHANGED`.
 7. La integridad de 008 compara por los pares y solo sobre lo que cargó el Run, con reglas por estrategia (NC-019.11): L0 usa el conjunto de claves leídas del origen con el filtro y el snapshot del Run, consultado en el destino por lista de claves en trozos y sin acumular en memoria (NC-019.13, NC-008.8; Ajuste 2026-12-21, H-08: el ledger no guarda claves por fila); con `truncate_and_load`, las escrituras congeladas hacen válido el conteo total.
 8. Arquitectura: compatibilidad como Strategy por familia canónica en `domain`, sin `if/switch` por motor; sugerencia por nombre como módulo genérico `lib/name-pairing/`; UI con Atomic Design; sin dependencias nuevas.
+
+### Addendum 2026-12-28: congelar y snapshot (NC-019.15, ADR-0030)
+Reemplaza dos puntos de la decisión de arriba, que queda como registro.
+- Punto 5: no hay «bloqueo de tabla». `TargetLock` es cooperativo y no frena a otro sistema. Se exige siempre la confirmación tipada de que el otro sistema está detenido. Si `rowsBefore` cambió antes de escribir, la tabla falla con `TARGET_ROWS_CHANGED` (NC-019.15).
+- Punto 7: no hay «snapshot del Run» ni «escrituras congeladas» garantizadas. L0 usa las claves tal como se leyeron en cada chunk (NC-019.13, NC-008.8). El conteo total con `truncate_and_load` vale por la confirmación de la persona.
 
 ## Consecuencias
 **Positivas**

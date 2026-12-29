@@ -2,7 +2,7 @@
 
 > Para quién: quien vaya a implementar una tarea con agentes, o a cambiar el equipo o sus modelos. Hace falta haber leído `.specify/memory/constitution.md` (Arts. XIII, XVII y XX) y «Delegación en subagentes» de `CLAUDE.md`.
 
-**Estado**: Aceptado (2026-12-26) · **Decisor**: Gerardo pidió el equipo. Los detalles los eligió el agente y esperan su ratificación (NC-015.2 a NC-015.5).
+**Estado**: Aceptado (2026-12-26) · **Decisor**: Gerardo pidió el equipo. Los detalles los eligió el agente y Gerardo los ratificó el 2026-12-26 (NC-015.2 a NC-015.5).
 
 ## Contexto
 Gerardo pidió (2026-12-26) un modelo orquestador, Fable 5.1, que haga las pruebas, junte el código de los demás agentes y les devuelva los resultados para que ajusten. Cada uno de esos agentes es experto en algo particular y usa Opus 5.5.

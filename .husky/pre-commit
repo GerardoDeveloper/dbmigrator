@@ -1,0 +1,2 @@
+# Pre-commit (§25.2): lint y formato de los archivos tocados y typecheck. En Docker no se instala (HUSKY=0).
+npx --no-install lint-staged

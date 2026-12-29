@@ -2,7 +2,7 @@
 
 > Para quién: quien escribe o revisa un diseño con concurrencia, fallas parciales o reanudación, y quien mantiene el contenedor `dev`. Hace falta conocer el Art. XIV de la constitución (pruebas) y `documentation/specs/015-calidad-pruebas-docker/spec.md` (FR-043). No hace falta saber TLA+.
 
-**Estado**: Propuesto (2026-12-20) · **Decisor**: Gerardo (pedido del 2026-12-20: usar `tla-ts` cuando sea necesario y útil, con todas sus pruebas en una carpeta `tla-tsTest`, y que los agentes evalúen y corrijan los resultados con las buenas prácticas de la herramienta). Pasa a Aceptado cuando Gerardo lo apruebe y T034 de la 015 corra en el contenedor `dev`.
+**Estado**: Aceptado (2026-12-26; Gerardo aprobó la opción recomendada y ratificó NC-015.1, NC-007.18, NC-009.8, NC-012.10, NC-016.17 y NC-017.11; la prueba con Node 24.21.0 en el contenedor `dev` sigue en 015 T034) · **Decisor**: Gerardo (pedido del 2026-12-20: usar `tla-ts` cuando sea necesario y útil, con todas sus pruebas en una carpeta `tla-tsTest`, y que los agentes evalúen y corrijan los resultados con las buenas prácticas de la herramienta).
 
 ## Contexto
 El proyecto tiene diseños donde lo difícil es el **orden** en que pasan las cosas, no el cálculo: el protocolo de lote con ledger y reanudación (007), la parada de emergencia (009), la muerte del shell con sus hijos (012), el bloqueo de instancia única con señales (016) y la marca de agua de las cadenas incrementales (017). Una prueba de ejemplo, una de propiedades o una de caos **muestrea** los intercalados; no los recorre todos. Un defecto de orden (un lote duplicado tras una caída justo después del `COMMIT`) puede pasar todas las pruebas y aparecer en producción, donde se pierde o duplica un dato migrado (prioridad 1 del proyecto: integridad).

@@ -11,4 +11,4 @@
 | `TableMapping` / `ColumnMapping` | Origen→destino con fidelidad | §6.2, §8 |
 | `SchemaObjectStatus` | Estado de objetos programáticos | §9.13 |
 
-Hay hechos pendientes: tabla `presets` (NC-006.5) y tabla de estado de objetos programáticos (NC-002.6).
+Las dos tablas que faltaban en el texto fuente ya están definidas: `preset` en la App DB (NC-006.5; 006 T011) y `schema_object_status` en el TraceStore (NC-002.6; 002 T002).

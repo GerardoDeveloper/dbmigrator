@@ -1,6 +1,6 @@
 # ADR-0013: Spike de bombeo SQL Server → PostgreSQL, ruta mixta vs. directa
 
-**Estado**: Propuesto (2026-12-13) · **Tarea**: T024 (alimenta T029 y el ADR de PostgreSQL).
+**Estado**: Aceptado para Linux x64 (Gerardo, 2026-12-29), con lo medido el 2026-12-13 (origen SQL Server 2019 en Docker). **Pendiente de persona**: repetir con SQL Server 2008 R2 real y red entre equipos. · **Tarea**: T024 (alimenta T029 y el ADR de PostgreSQL).
 
 ## Contexto
 Criterio de T029: PostgreSQL queda en TS salvo que el bombeo directo en Go logre **≥ 1,5× filas/s o ≤ 0,5× CPU** frente a la ruta mixta.

@@ -8,7 +8,7 @@ Un modo opcional del plan de 006: en vez de **calcular** el destino a partir del
 ## Contexto técnico
 - **Decisiones en TS** (`domain` y `application`): sugerencia por nombre, evaluación de compatibilidad de cada par, reglas de columnas sin pareja, estrategias permitidas, revalidación. Todo es lógica de plan, no de plano de datos.
 - **Plano de datos**: sin cambios de protocolo salvo lo que ya hace 007 al cargar. La escritura usa los mismos `BulkWriter`/`Upserter` con la lista de columnas **destino** de cada par. T017 verifica que el escritor acepte un nombre de columna destino distinto del de origen sin recalcularlo.
-- **Relación con `ObjectPair` (018 FR-002)**: 018 lo define para el comparador (objeto de origen, objeto de destino, renombrados de objeto y de columna). Es el mismo concepto que necesita el mapeo: un par de tablas con sus pares de columnas. **No se inventa otro tipo.** Se reutiliza con una única adición, `pairOrigin` (`suggested`/`confirmed`), que el comparador ignora. Como 018 va primero, T005 acuerda con 018 T004 que el tipo viva en un lugar neutral (`src/backend/domain/pairing/`) y que `domain/comparison/` lo importe de ahí. Así 018 puede comparar «desde un plan» usando los pares del plan sin conversiones.
+- **Relación con `ObjectPair` (018 FR-002)**: 018 lo define para el comparador (objeto de origen, objeto de destino, renombrados de objeto y de columna). Es el mismo concepto que necesita el mapeo: un par de tablas con sus pares de columnas. **No se inventa otro tipo.** Se reutiliza con una única adición, `pairOrigin` (`suggested`/`confirmed`), que el comparador ignora. Como 018 va primero, 018 T004 ya lo crea en un lugar neutral (`src/backend/domain/pairing/`) y `domain/comparison/` lo importa de ahí; T005 solo le agrega `pairOrigin`. Así 018 puede comparar «desde un plan» usando los pares del plan sin conversiones.
 - **Capabilities** (declarativas, sin `if/switch` por motor): `writableGeneratedColumns` (el motor permite insertar explícitamente en columnas *identity* o calculadas, por tipo de columna), y se reutilizan las de 004 para `RowCounter` y para la introspección.
 - **Puertos**: se reutiliza la introspección del plugin (004). Nuevo en `src/backend/application/ports/`: `ColumnCompatibility` (evalúa un par de columnas ya llevadas a canónico). Su implementación es de `domain` (función pura) y no necesita Adapter; el puerto existe para inyectarla en la aplicación y en los dobles de prueba.
 - **Módulo genérico** (`lib`, ADR-0023): `src/backend/lib/name-pairing/` empareja dos listas de nombres con una función de normalización recibida por parámetro. No importa capas ni `shared` y no conoce tablas, columnas ni motores. Se justifica porque se usa en tres lugares (esquemas, tablas, columnas) y es lógica pura. Trae pruebas y `README.md`.
@@ -56,11 +56,11 @@ flowchart TD
 ```
 
 ## Verificación de la constitución
-Versión de referencia: constitución **1.10.1**. Se verifican el Art. II (módulos genéricos en `lib`) y el Art. XVIII (patrones).
+Versión de referencia: constitución **1.12.2** (Arts. I a XX). Se detallan los Arts. II (módulos genéricos en `lib`), XIII (eficiencia), XVIII (patrones) y XX (equipo).
 
 | Artículo / regla | Estado | Nota |
 |---|---|---|
-| Estrategias destructivas | ✅ | `truncate_and_load` y `upsert` sobre tablas emparejadas exigen backup verificado, escrituras congeladas y, en producción, lo de 009 (NC-019.12); `append` no |
+| Estrategias destructivas | ✅ | `truncate_and_load` y `upsert` sobre tablas emparejadas exigen backup verificado, confirmación tipada de que el otro sistema está detenido (la app no puede impedir escrituras ajenas) y, en producción, lo de 009 (NC-019.12, NC-019.15); `append` no. El rollback restaura el backup y pide siempre confirmación tipada (007 NC-007.25) (RI-2) |
 | Origen siempre solo lectura | ✅ | Sin cambios; el destino se lee solo en catálogo hasta el Run |
 | Seguridad: secretos solo en `core` | ✅ | La introspección del destino usa las credenciales de 003 como cualquier otra lectura; ningún secreto va a la UI |
 | SQL: identificadores por `quoteIdent` sobre lista blanca | ✅ | La lista blanca suma el destino introspectado; la persona elige de una lista, no escribe nombres (FR-003) |
@@ -74,6 +74,8 @@ Versión de referencia: constitución **1.10.1**. Se verifican el Art. II (módu
 | Art. II 1.10.0 (módulos genéricos) | ✅ | `lib/name-pairing/` sin estado global, sin motores, con pruebas y README; no es especulativo (tres usos) |
 | XVIII. Patrones | ✅ | Strategy por familia de tipo; Atomic Design en la UI; sin `switch` por motor |
 | XIX. SDD/ODD | ✅ | Funcionalidad nueva y cambio de contrato del plan: SDD |
+| XIII. Eficiencia algorítmica | ✅ | Dependen de N: sugerencia por nombre, O(tablas + columnas) con `Map` por nombre normalizado; regla 1:1, `Set`; evaluación de pares, O(columnas); validación por pares, por trozos de claves |
+| XX. Equipo (015 FR-044) | ✅ | `expert-migration` (mapeo, compatibilidad, revalidación e integridad); `expert-plugins-ts` (*capability* y tipos introspeccionados); `expert-frontend-angular` (molécula, organismo y página) |
 | Todo gratis y en local (015 FR-036) | ✅ | Sin servicios externos ni dependencias nuevas |
 | Pruebas | ✅ | Tabla de pares, propiedades y pruebas de no-DDL en `test-hardened` (tasks.md) |
 
@@ -84,4 +86,4 @@ Versión de referencia: constitución **1.10.1**. Se verifican el Art. II (módu
 - **R-4**: 008 y 007 NC-007.12 asumen un destino creado por el Run. Mitigación: NC-019.11, NC-006.8 y NC-007.19 (enmiendas de T003, ya escritas).
 - **R-5**: Cargar en una tabla con *triggers*, FK o datos previos puede fallar o dar resultados inesperados. Mitigación: se respetan las restricciones del destino, la Revisión muestra el conteo previo y los errores de lote se clasifican como siempre (007).
 - **R-6**: La regla de tipos (NC-019.3) está ratificada por Gerardo (2026-12-19): `LOSSY` y `UNSUPPORTED` bloquean. Si alguna vez se cambia, la regla vive en una sola función de dominio (T009), así el cambio es local.
-- **R-7**: Pedir `ObjectPair` a 018 acopla el orden de entrega. Mitigación: 018 va primero en la Etapa 12 y T005 mueve el tipo sin cambiar su contrato.
+- **R-7**: Pedir `ObjectPair` a 018 acopla el orden de entrega. Mitigación: 018 va primero en la Etapa 12, 018 T004 ya crea el tipo en el lugar neutral y T005 solo le agrega `pairOrigin`, sin cambiar su contrato.

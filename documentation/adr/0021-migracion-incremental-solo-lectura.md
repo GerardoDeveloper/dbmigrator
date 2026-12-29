@@ -26,6 +26,13 @@ Gerardo pidió migrar con poca caída: carga completa y después solo los cambio
 - El corte exige confirmación tipada del congelamiento, último delta y validación L1/L2 completa antes de `completed`.
 - Los lectores de log por motor se ubican con la matriz de 011 y su ADR en `documentation/adr/drivers/<motor>.md`.
 
+### Addendum 2026-12-28: corte, deriva y estados (NC-017.12 a NC-017.15, ADR-0030)
+Suma a la decisión de arriba, que queda como registro.
+- Último delta del corte: `hi` es la hora del origen posterior al congelamiento, sin restar el margen (NC-017.12).
+- Deriva: clave HMAC por cadena y verificación antes de aplicar (NC-017.13).
+- `delta_apply` es destructiva. En producción exige backup verificado. Una tabla sin clave usa siempre `staging_swap`; si el destino no lo admite, queda fuera de la cadena (NC-017.14).
+- La cadena tiene una tabla de estados cerrada (NC-017.15).
+
 ## Consecuencias
 - El origen no cambia: se prueba con un usuario de solo lectura.
 - Hay motores sin modo `log` (PostgreSQL) y orígenes sin columna monótona que solo admiten recarga completa.

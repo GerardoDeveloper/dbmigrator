@@ -321,3 +321,50 @@ La lista consolidada está en `README.md`.
 
 - Pedido de Gerardo: un orquestador Fable 5.1 que reparta las tareas, pruebe y revise el código, devuelva los resultados a los agentes para que ajusten y junte lo que hacen; cada agente, experto en algo, con Opus 5.5.
 - Constitución 1.11.0 (menor): Art. XX. 015 FR-044, SC-014, NC-015.2 a 015.5, T035, plan, quickstart y lista de revisión; ADR-0028; `CLAUDE.md`, `supersede.md`, ROADMAP, ESTADO-VIGENTE y plantilla de PR, por `doc-writer-arquitectura` (Sonnet). Agentes nuevos en `.claude/agents/`: `orchestrator` y ocho `expert-*`; `test-breaker` y `code-reviewer` cambian de modelo.
+
+## 2026-12-26 — Enmienda 1.12.0: eficiencia algorítmica
+
+- Pedido de Gerardo: que los agentes desarrollen código eficiente, con la menor complejidad algorítmica posible, sobre todo en Node.js (heap) y también en los otros lenguajes.
+- Constitución 1.12.0 (menor): aclaración del Art. XIII, sin artículo nuevo. 015 FR-045, SC-015, NC-015.6 y 015.7 (pendientes de ratificación), T036, plan y lista de revisión; `documentation-standard.md` (punto «Efectos»); ADR-0029; `CLAUDE.md`, `supersede.md` (§9.5 y §25 ampliados), ROADMAP, ESTADO-VIGENTE, DECISIONS y plantilla de PR, por `doc-writer-arquitectura`. Ningún archivo congelado se tocó.
+
+## 2026-12-28 — Analyze de Spec-kit: 50 hallazgos (enmienda 1.12.1)
+
+- Pedido de Gerardo: «Aplica los fix recomendados a cada uno». Es SDD sobre varias features.
+- Constitución 1.12.1 (parche): la documentación va en la misma fusión que el código y se fija el alcance del Art. XVII (015 NC-015.9). ADR-0030.
+- Integridad (007, 008): sin truncar ni borrar por rango en tablas que el Run no creó; el rollback de `truncate_and_load` avisa las filas posteriores; *staging* validado antes del intercambio; pausa y reinicio; `generation` del lote; bombeo directo; cubos con tope; tipo canónico del plan.
+- Incremental, comparador y destino existente (017, 018, 019): último delta del corte, deriva, `delta_apply` destructiva, estados de la cadena, criterios del estimador, valores solo en el reporte cifrado y `TARGET_ROWS_CHANGED`.
+- Plataforma, conexiones y plan (001 a 006, 010): `OperationAuthorizer`, una sola derivación de claves, huella de certificado, filtro SQL sin subconsultas, `previewHash`, borradores y dueños únicos.
+- Shell, drivers, CLI y calidad (011 a 016): almacén de claves, PDF y updater; watchdog; Informix por JDBC; comandos sobre un Run vivo; planificador; umbrales de *mutation score*.
+- Etapas: controles de calidad antes del código que controlan y doble del registro de seguridad en la Etapa 2 (003 T012).
+- 23 NC nuevas (opción recomendada, pendientes de ratificación) y 22 tareas nuevas; además, 012 T018 se partió en T018a y T018b. Ningún archivo congelado se tocó.
+
+## 2026-12-29 — Segundo Analyze de Spec-kit: 48 hallazgos (enmienda 1.12.2)
+
+- Pedido de Gerardo: «Si, aplica las correcciones necesarias y recomendadas». Es SDD sobre varias features.
+- Constitución 1.12.2 (parche): `check:docs` es parte de `make verify` y las NC-011.x figuran resueltas. ADR-0031 (Aceptado entero por Gerardo ese día).
+- Integridad (007, 008, 011): recuperación solo con autoría probada; rollback por estrategia con control de conteo; nombres auxiliares por Run; estado por tabla y transiciones nuevas; `generation` por *chunk*; validación por lote; `ledger_write` y `pre_write` en el protocolo, con borrado aparte si no hay ledger.
+- Incremental, comparador y destino existente (017, 018, 019): límite superior por tipo de marca, estados de la cadena, rollback de cadena, delta a medias, `appendOnly` en orden, estimador sin historia «sin medir» y reproceso tras `TARGET_ROWS_CHANGED`.
+- Conexiones, plan, producción y CLI (001 a 006, 009, 016): identidad de origen y destino en la confirmación, ciclo del *database snapshot*, programación separada de la ocurrencia, modo de solo lectura y aprobación que un rechazo no consume.
+- Etapas y dueños (001 a 016): tareas sin dueño creadas y varias partidas por etapa; detalle en `documentation/ROADMAP.md`.
+- 6 NC nuevas (007.25, 007.26, 007.27, 008.11, 016.20 y 017.16; opción recomendada, ratificadas por Gerardo ese día) y 10 tareas nuevas (001 T060, 002 T037 y T038, 003 T024 y T025, 004 T024, 006 T022, 007 T049, 008 T031 y 012 T022). Ningún archivo congelado se tocó.
+- Una auditoría independiente del diff encontró 42 observaciones, corregidas en la misma entrega.
+
+## 2026-12-29 — Revisión independiente posterior a `6f4122b` (RI-1 a RI-19)
+
+- Integridad (007, 011, 017): avance de la cadena por tabla (RI-1), rollback siempre confirmado (RI-2), *triggers* en cadenas (RI-3), estrategias de la base (RI-4), cubos y comprobación antes de borrar (RI-5), sonda del ledger (RI-6), DDL antes del `DROP` (RI-7), orden del delta (RI-8), lote vacío (RI-9), partición de rangos (RI-10) y cadena cancelada con backup (RI-11).
+- CLI y estimador (016, 018): el 70 solo con `--plan` y 65 con `--schedule` (RI-12), datos de escritura en la calibración (RI-13) y etiquetas por cantidad de muestras (RI-14).
+- Orden y tareas (ROADMAP, 001, 015): 015 T022 antes de 010 T004 (RI-15), 011 T010 en el orden (RI-16), 001 T001 sin `src/backend/shell/` (RI-17), esqueleto de `pruebas.md` en 015 T036a (RI-18) y 001 T033 partida (RI-19).
+- Sin IDs nuevos. Ningún archivo congelado se tocó. ADR-0031, sección «Revisión independiente».
+- Rondas posteriores, *triggers* por motor: recreación en `staging_swap` y `drop_and_create`, nombre único por esquema y motores que no saben desactivarlos.
+- Restricciones que no validan: tablas `failed`; frenan el delta, no una base nueva que las recargue.
+- Reenvío con clave duplicada: se revierte entero y se vuelve a consultar el ledger.
+- Cadena cancelada: pendientes descartados, delta sin reanudar y «reactivar» siempre; el rollback de la cadena suma las restricciones.
+
+## 2026-12-29 — La Etapa 1 arranca en Linux x64 con N0 abierto
+
+- Decisión de Gerardo. ADR-0005 a 0015 aceptados para Linux x64; lo no medido queda «pendiente de persona».
+- Windows, ARM64, Debian, Fedora, SQL Server 2008 R2, el RPM de AWS Emulator e Hyper-V frenan solo lo que los usa. Ninguna tarea se marca hecha en una plataforma sin medirla ahí.
+- Sin decidir: formato Linux del updater, `Channel`, PAC y proxy autenticado, y revisión legal de `ojdbc`.
+- Tocados: ADR-0002 y 0005 a 0015, ROADMAP, ESTADO-VIGENTE, ANALISIS-DE-BRECHAS, 011 `tasks.md` y 012 `plan.md`, `tasks.md` y `quickstart.md`. Sin IDs nuevos, casillas ni congelados.
+- Gerardo aprobó las 7 NC que esperaban su decisión (007.12, 007.20, 007.25, 007.26, 017.13, 017.14 y 017.15). ADR-0031 queda Aceptado entero.
+- 015: T001, T002 y T005 van antes que cualquier código; T003 y T004, en la Etapa 1 después de 012 T001.

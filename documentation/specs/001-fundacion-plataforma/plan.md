@@ -23,17 +23,19 @@ Montar el esqueleto de la aplicación de escritorio DBMigrator: monolito modular
 
 ## Verificación de la constitución
 
-*PUERTA: verificada contra la constitución 1.10.1 (Arts. I–XIX). Re-verificar tras el diseño.*
+*PUERTA: verificada contra la constitución 1.12.2 (Arts. I a XX). Re-verificar tras el diseño.*
 
 | Principio | Estado | Nota |
 |---|---|---|
 | II. Arquitectura limpia/plugins | ✅ | Matriz de imports de §4.2 + dependency-cruiser |
 | II. Módulos genéricos y agnósticos (1.10.0, aclarado en 1.10.1, ADR-0023) | ✅ | `src/backend/lib/` (TS) no importa ninguna capa ni `shared`; lo importan `application`, `infrastructure`, `plugins`, `engine-host` y `main`, no `domain`, `renderer` ni `shared`; `Result<T,E>` queda en `shared` (T010) y el UUID v7 se genera en `lib/uuid` detrás del puerto `IdGenerator` (T011); alias `@lib/*` (T003); regla de `depcruise` en T005 y control de 015 T033 |
-| V. Seguridad por defecto | ✅ | Hardening §10.1, IPC validado |
+| V. Seguridad por defecto | ✅ | Hardening §10.1, IPC validado; puerto `OperationAuthorizer` con test de arquitectura (T059) |
 | VI. Trazabilidad | ✅ | Escritor único en main; `Ack` de persistencia |
 | VIII. Pruebas primero | ✅ | Proyectos de test y umbrales desde la Fase 0 |
 | IX. Clean Code | ✅ | Reglas de lint con `--max-warnings=0` |
-| X. Alcance exacto | ✅ | Las 13 aclaraciones NC-001.x están resueltas en spec.md; el stack está fijado |
+| X. Alcance exacto | ✅ | Las aclaraciones NC-001.x están resueltas en spec.md; el stack está fijado |
+| XIII. Eficiencia algorítmica | ✅ | Dependen de N: la redacción de logs (`lib/redaction`, O(n), n = tamaño del registro) y los scripts `test:inventory` y `check:forbidden` (O(n), n = archivos y símbolos). Ninguna función de esta feature toca filas migradas |
+| XX. Equipo (015 FR-044) | ✅ | `expert-core-ts` (capas TS, IPC, App DB, logging), `expert-shell-rust` (shell y hardening), `expert-frontend-angular` (UI base y `tauri-bridge`), `expert-platform-ops` (scripts, CI, empaquetado) |
 | XVIII. Patrones de diseño | ✅ | Se elige por problema, no por lista. Candidatos reales: puertos y plugins por motor (Strategy por registro, nunca `switch`), Repository para la App DB y el TraceStore, Pipeline para el motor. Sin Singleton global: la instancia única se crea en el *composition root* y se inyecta. La regla se hace cumplir con 015 T029 |
 | XIX. SDD para construir, ODD para corregir | ✅ | La feature se construye por SDD (spec → plan → tareas). Un defecto contra esta spec va por ODD; si toca más de un módulo o un contrato (puerto, IPC/Zod, esquema), corta a SDD |
 
@@ -67,7 +69,7 @@ La estructura es la de §5 (ver `implementation-details/estructura-del-repositor
 ```text
 dbmigrator/
 ├─ src/
-│  ├─ frontend/   Angular (capa renderer): app/, features/, shared-ui/, i18n/, assets/
+│  ├─ frontend/   Angular (capa renderer): app/, features/, shared-ui/, assets/ (los textos están en backend/shared/i18n/es-AR.json, NC-010.4)
 │  └─ backend/    shared/ · domain/ · application/ · infrastructure/ · plugins/ · engine-host/ · main/ (TS)
 │                 lib/ (TS: módulos genéricos y agnósticos; no importa ninguna capa; ADR-0023)
 │                 drivers/{proto,go,jvm}/ (Go y Java; con internal/lib/ en Go y lib/ en Java) · shell/ (Tauri 2 en Rust, con el PDF; con crates/)

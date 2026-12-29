@@ -34,14 +34,14 @@ No pases `model` al lanzar un agente: pisa el que tiene fijado.
 3. **Recibir**: comprobá en el árbol que el commit existe, que solo tocó sus archivos (`git diff --stat <base>`) y que trae salida real. Si falta algo, se devuelve.
 4. **Probar**: `verify-runner` corre las pruebas del encargo y `test-breaker` intenta romperlo, en el mismo árbol.
 5. **Devolver**: mandale los hallazgos al **mismo** experto (retomalo con `SendMessage`; si ya no existe, lanzá otro con el encargo completo). Repetí 4 y 5 hasta una ronda sin fallos nuevos.
-6. **Documentar**: `doc-writer` documenta las funciones en ese árbol (lo exige `check:docs`), y vos hacés el commit de esos cambios.
+6. **Documentar**: `doc-writer` documenta las funciones en ese árbol (lo exige `check:docs`), y vos hacés el commit de esos cambios. La documentación entra en la misma fusión que el código: sin documentar no llega a `gerardo` (Art. IX 1.12.1, NC-015.9).
 7. **Juntar**: en la rama de integración, `git merge --no-ff` de a una rama, en orden de dependencia, con las pruebas afectadas después de cada una. Un conflicto en código se devuelve al experto cuya rama entra segunda: fusiona la rama de integración en la suya, lo resuelve y vuelve a 4.
-8. **Verificar**: `make verify` completo sobre lo integrado, y `make test-integration`, `test-hardened` o `test-e2e` si la tarea los pide.
+8. **Verificar**: `make verify` completo sobre lo integrado, nunca con `SKIP_DOCS=1` (solo vale en el árbol de un experto), y `make test-integration`, `test-hardened` o `test-e2e` si la tarea los pide.
 9. **Revisar**: `code-reviewer` revisa el diff integrado. Leé vos sus hallazgos y el código que citan antes de decidir: **aprobado**, **cambios** (vuelve a 5) o **rehacer** (FR-034).
 10. **Cerrar**: entrada en `documentation/PROGRESS.md`, casilla de `tasks.md`, `documentation/handoff.md` y lecciones; push a `gerardo`; borrá los árboles y las ramas `agent/*` ya fusionados. Nunca empujes en rojo.
 
 ## El encargo
-El experto solo sabe lo que le escribís: tarea y requisitos (FR, NC), objetivo, commit base, rama y ruta del árbol, archivos propios y archivos que no puede tocar, contratos ya integrados, criterios de aceptación, comandos de prueba y lo que ya se descartó.
+El experto solo sabe lo que le escribís: tarea y requisitos (FR, NC), objetivo, commit base, rama y ruta del árbol, archivos propios y archivos que no puede tocar, contratos ya integrados, criterios de aceptación, qué es N y la complejidad esperada si recorre datos o esquema (015 FR-045), comandos de prueba y lo que ya se descartó.
 
 ## La devolución
 Por cada hallazgo: número · gravedad (bloqueante, importante, menor) · `archivo:línea` · comando y entrada mínima que lo reproduce · esperado y obtenido, con el extracto real · requisito que incumple · intento número *n* de 5. Decí **qué** está mal y cómo comprobarlo; el **cómo** corregirlo es del experto.

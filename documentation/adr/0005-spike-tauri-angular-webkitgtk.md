@@ -1,6 +1,6 @@
 # ADR-0005: Spike S1 — Tauri 2 + Angular 22 + Material sobre WebKitGTK, con sidecar Node
 
-**Estado**: Propuesto, **parcial** (2026-12-13). Linux x64 medido en Docker (Ubuntu 22.04 y 24.04); Windows, ARM64, Debian y Fedora quedan **pendientes de persona** con scripts listos. · **Feature**: 012, tarea S1 · **Evidencia**: `spikes/012-shell/results/`.
+**Estado**: Aceptado para Linux x64 (Gerardo, 2026-12-29). Medido el 2026-12-13 en Docker (Ubuntu 22.04 y 24.04). **Pendiente de persona**: Windows, ARM64, Debian y Fedora, con scripts listos. La aceptación no decide el formato de Linux del updater: acá se propone `deb`/`rpm` y en ADR-0010, AppImage; sigue abierto. · **Feature**: 012, tarea S1 · **Evidencia**: `spikes/012-shell/results/`.
 
 ## Contexto
 La feature 012 reemplaza Electron por Tauri 2 con la lógica TypeScript en un sidecar Node (ADR-0002). S1 debía comprobar que el «hola mundo» completo (Tauri 2 + Angular 22 + Material + sidecar con latido) compila, abre y entrega el latido a la UI; medir el arranque (SC-001 ≤ 3 s), registrar WebKitGTK, confirmar los formatos de bundle y fijar el mínimo de WebKitGTK/WebView2 según el conjunto de navegadores de Angular (NC-012.8).

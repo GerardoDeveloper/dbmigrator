@@ -1,9 +1,9 @@
 # Tareas: Motores ampliados
 
-**Entrada**: `spec.md`, `plan.md`, `research.md` · **Prerrequisitos** (según `documentation/ROADMAP.md`): la Etapa 7 (nube) requiere cerrada la Etapa 6; la Etapa 8 (Db2, Informix, SAP ASE, Oracle < 12.1) requiere la Etapa 3 y la feature 014; la Etapa 9 (Firebird, HANA, Teradata) requiere cerradas las Etapas 5 y 8; la Etapa 10 (formatos de escritorio y MongoDB) requiere la Etapa 9. Marco de decisión de la 011 vigente.
+**Entrada**: `spec.md`, `plan.md`, `research.md` · **Prerrequisitos** (según `documentation/ROADMAP.md`): la Etapa 7 (nube) requiere cerrada la Etapa 6; la Etapa 8 (Db2, Informix, SAP ASE, Oracle < 12.1) requiere la Etapa 4 y la feature 014 (ajustado 2026-12-28, Analyze, AN-32); la Etapa 9 (Firebird, HANA, Teradata) requiere cerradas las Etapas 5 y 8; la Etapa 10 (formatos de escritorio y MongoDB) requiere la Etapa 9. Marco de decisión de la 011 vigente.
 
 ## Fase 0: Decisiones — Etapa 0
-- [ ] T001 Registrar NC-013.1 a NC-013.7 (resueltas) en `documentation/DECISIONS.md`.
+- [ ] T001 Registrar NC-013.1 a NC-013.8 (resueltas) en `documentation/DECISIONS.md`.
 - [ ] T002 *(Retirada por NC-014.5: no hay binario Go nativo; el sidecar Java es la feature 014.)*
 
 ## Fase 1: Nube (v1.1, US1) — Etapa 7
@@ -15,7 +15,7 @@
 
 ## Fase 2: Db2, Informix y SAP ASE (v2.0, US2–US3) — Etapa 8
 - [ ] T006 ADR de driver de Db2/Informix con los gates de la 011 (hipótesis: Java JCC e Informix JDBC, feature 014).
-- [ ] T007 Plugins `db2` (LUW, z/OS, IBM i; licencia Db2 Connect, NC-013.5) e `informix`, con mapeo de tipos; plano de datos en el sidecar Java (014 T008–T009); perfil de servicio `aws-rds-db2`.
+- [ ] T007 Plugins `db2` (LUW, z/OS, IBM i; licencia Db2 Connect, NC-013.5) e `informix`, con mapeo de tipos; plano de datos en el sidecar Java (014 T008–T009); perfil de servicio `aws-rds-db2`. Depende del modelo `ServiceProfile` de T003 (ajustado 2026-12-29, segundo Analyze).
 - [ ] T008 ADR y plugin `sybase-ase` con jConnect (NC-013.1; 014 T010).
 
 **Salida**: historias 2 y 3 demostradas; SC-003 (la ausencia del *jar* del usuario o una falla de la JVM no impide usar otro motor); Db2 z/OS e IBM i probados en el runner propio (Etapa 8, hito v2.0). Oracle anterior a 12.1 lo cubre 014 T012 en esta misma etapa.
@@ -56,4 +56,4 @@
 **Salida**: SC-002 demostrado: ningún motor nuevo se declara soportado sin su ADR, su suite de contrato y su fila en la matriz.
 
 ## Dependencias
-Fase 0 → Fase 1 (puede entregarse sola, v1.1) → Fases 2, 3, 4 y 5 en el orden de NC-013.7 (Etapas 8, 9, 10). T016–T018 acompañan a cada motor.
+Fase 0 → Fase 1 (puede entregarse sola, v1.1) → Fases 2, 3, 4 y 5 en el orden de NC-013.7 (Etapas 8, 9, 10). La Fase 2 (Etapa 8) requiere la Etapa 4 y la feature 014. T016–T018 acompañan a cada motor.

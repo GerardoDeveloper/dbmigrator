@@ -1,6 +1,6 @@
 # Estándar de documentación de funciones (obligatorio)
 
-**Regla**: toda función, método, *closure* con nombre, constructor y *handler* que el agente cree o modifique lleva documentación en el mismo commit, **incluidas las privadas**, en TypeScript, Go, Java y Rust (Java en el sidecar de la feature 014; Rust en el shell y el PDF). Una función sin documentar no pasa `verify`.
+**Regla**: toda función, método, *closure* con nombre, constructor y *handler* que el agente cree o modifique lleva documentación en la misma fusión que el código (Art. IX, 1.12.1), **incluidas las privadas**, en TypeScript, Go, Java y Rust (Java en el sidecar de la feature 014; Rust en el shell y el PDF). Una función sin documentar no pasa el `make verify` completo ni llega a `gerardo`. Los comentarios de línea y los nombres y comentarios de las pruebas no son documentación: los escribe quien escribe el código (Art. XVII).
 
 Objetivo: que un desarrollador entienda **qué garantiza** la función, **qué le exige** al llamador, **cómo falla** y **por qué existe**, sin leer el cuerpo.
 
@@ -9,7 +9,7 @@ Objetivo: que un desarrollador entienda **qué garantiza** la función, **qué l
 1. **Resumen** de una frase en voz activa («Lee el siguiente lote de filas…»). No repite el nombre.
 2. **Contrato**: parámetros (unidades, rangos, si pueden ser vacíos/nulos), valor devuelto, y qué recibe el llamador si falla.
 3. **Errores**: cada error esperado (por código/tipo) y cuándo ocurre; si puede dejar un efecto parcial (`commit_uncertain`) debe decirlo.
-4. **Efectos**: E/S, tiempo, memoria (¿O(1)?), si es idempotente, si toca producción, si registra intención en la traza.
+4. **Efectos**: E/S, tiempo, memoria (¿O(1)?), si es idempotente, si toca producción, si registra intención en la traza. **Complejidad** (015 FR-045): si un bucle, una recursión o una operación sobre colecciones depende de N, se dice la complejidad temporal y espacial y qué es N (`Complejidad: O(n) tiempo, O(1) memoria; n = columnas`); si es O(n²) o peor, se justifica en una oración. No se exige en funciones triviales.
 5. **Invariantes y por qué**: la razón de una decisión no obvia (p. ej. «cadena y no número: evita perder precisión >2^53»). Cuando aplique, referencia a la sección del spec (`§9.6`) o al ADR.
 6. **Ejemplo** si el uso no es evidente. En TS y Rust, que sea compilable/testeable.
 

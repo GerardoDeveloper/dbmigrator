@@ -65,6 +65,9 @@ Se aplican los 64 hallazgos con la opción recomendada. Se agrupan así. Las NC 
 - `supersede.md`: `PhaseCode` de **12** valores. Constitución citada como 1.10.1 en los `plan.md`.
 - `DECISIONS.md`: ADR-0023 y ADR-0027 en el índice, tres filas que estaban fuera de la tabla movidas adentro y recuento de ratificaciones corregido (181 NC, 112 pendientes; método en ese archivo).
 
+### Addendum 2026-12-28: snapshot del Run (NC-008.8, NC-019.13, ADR-0030)
+Donde arriba dice «con el filtro y el snapshot del Run», vale «las claves tal como se leyeron en cada chunk, con el filtro del Run». En `per_chunk` no hay un snapshot único. El texto de arriba queda como registro.
+
 ## Consecuencias
 - Cuatro tareas nuevas (011 T036, 014 T023, 003 T023, 007 T041) y tres NC nuevas (NC-001.14, NC-005.5, NC-007.19) que mantener sincronizadas; cada decisión cita su NC o FR.
 - Costo: una segunda instancia de `dbm-driver-go` para los perfiles heredados (más memoria y un proceso más que supervisar) y un `GODEBUG` que solo existe en ese proceso.

@@ -1,0 +1,175 @@
+// ESLint (001 T004, §25.2, §28.3): typescript-eslint strict-type-checked, sonarjs y los límites de Clean Code, más
+// límites de imports por capa para el aviso temprano en el editor. La matriz completa de §4.2 la hace cumplir
+// dependency-cruiser (.dependency-cruiser.cjs); acá van las reglas que piden quickstart escenario 2 y §28.3 #17.
+// Excepciones de configuración (§25.2): en las pruebas no rige max-lines-per-function. Ninguna otra sin ADR.
+import { builtinModules } from 'node:module';
+
+import js from '@eslint/js';
+import vitest from '@vitest/eslint-plugin';
+import { defineConfig, globalIgnores } from 'eslint/config';
+import sonarjs from 'eslint-plugin-sonarjs';
+import tseslint from 'typescript-eslint';
+
+// TypeScript en todas sus extensiones: .mts y .cts son TS válido (Node 24 los corre con type stripping).
+const TS_EXT = '{ts,mts,cts}';
+const TS_FILES = [`**/*.${TS_EXT}`];
+const JS_FILES = ['**/*.js', '**/*.mjs', '**/*.cjs'];
+const TEST_FILES = [`tests/**/*.${TS_EXT}`, 'src/**/*.spec.ts'];
+// Llamadas que cuentan como aserción para vitest/expect-expect: expect (con sus variantes) y las de tipos. Solo van las
+// que también reconoce sonarjs/assertions-in-tests; las demás serían letra muerta, porque la prueba fallaría igual por
+// esa regla. sonarjs no reconoce fc.assert de fast-check, el bench de Vitest 5 ni el assert de Vitest (chai), así que la
+// convención (scripts/README.md) es envolverlos, `expect(() => fc.assert(p)).not.toThrow()`, y que el benchmark compare
+// su resultado con expect.
+const ASSERT_FUNCTIONS = ['expect', 'expectTypeOf', 'assertType'];
+
+// Paquetes de drivers de motores: solo en src/backend/plugins (Art. II). SQLite (better-sqlite3 y el node:sqlite de
+// Node 24) además en infrastructure (App DB y TraceStore, §14 y feature 002).
+const DRIVER_PACKAGES = ['pg', 'pg-*', 'postgres', 'mysql', 'mysql2', 'mariadb', 'mssql', 'tedious', 'oracledb'];
+const MORE_DRIVERS = ['mongodb', 'sqlite3', 'ibm_db', 'odbc'];
+const NATIVE_SQLITE = ['better-sqlite3', 'node:sqlite'];
+const NODE_BUILTINS = ['node:*', ...builtinModules];
+
+/**
+ * Arma un patrón de `no-restricted-imports` con su mensaje.
+ *
+ * @param group - Globs de paquetes prohibidos.
+ * @param message - Texto que ve el desarrollador al violar la regla.
+ * @returns El patrón listo para la opción `patterns`.
+ */
+const restrict = (group, message) => ({ group, message });
+const TAURI = restrict(['@tauri-apps/*'], 'La API de Tauri solo se usa en src/frontend/app/tauri-bridge.ts.');
+const DRIVERS = restrict([...DRIVER_PACKAGES, ...MORE_DRIVERS], 'Los drivers solo se importan en src/backend/plugins.');
+const SQLITE = restrict(NATIVE_SQLITE, 'SQLite solo en src/backend/infrastructure y src/backend/plugins.');
+const NODE = restrict(NODE_BUILTINS, 'Esta capa no usa APIs de Node (§4.2): falta un puerto.');
+const FRONTEND_LAYERS = {
+  regex: '^@(domain|application|infrastructure|plugins|engine-host|main|lib)/',
+  message: 'El renderer solo importa src/backend/shared (§4.2).',
+};
+// domain no importa nada (Art. II): solo rutas relativas dentro de la capa o el alias @domain/*.
+const DOMAIN_ONLY = { regex: String.raw`^(?!\.{1,2}/|@domain/)`, message: 'domain no importa nada externo (Art. II).' };
+
+// Un bloque por capa con la lista completa: en la configuración plana, el último bloque que coincide reemplaza las
+// opciones de la regla, no las suma. Por eso los bloques van de lo general a lo particular.
+/**
+ * Arma un bloque de configuración que aplica `no-restricted-imports` a un conjunto de archivos.
+ *
+ * @param files - Globs de archivos a los que aplica el bloque.
+ * @param patterns - Patrones prohibidos para esos archivos.
+ * @returns Un bloque de configuración plano de ESLint.
+ */
+const layerImports = (files, patterns) => ({ files, rules: { 'no-restricted-imports': ['error', { patterns }] } });
+/**
+ * Glob de los archivos TypeScript de una carpeta, en todas sus subcarpetas.
+ *
+ * @param dir - Carpeta relativa a la raíz.
+ * @returns El glob de esa carpeta y todo lo que tenga debajo, con las extensiones TypeScript.
+ */
+const inLayer = (dir) => `${dir}/**/*.${TS_EXT}`;
+const LAYER_IMPORTS = [
+  layerImports([inLayer('src')], [TAURI, DRIVERS, SQLITE]),
+  layerImports([inLayer('src/backend/infrastructure')], [TAURI, DRIVERS]),
+  layerImports([inLayer('src/backend/plugins')], [TAURI]),
+  layerImports([inLayer('src/backend/application'), inLayer('src/backend/shared')], [TAURI, DRIVERS, SQLITE, NODE]),
+  layerImports([inLayer('src/backend/domain')], [DOMAIN_ONLY]),
+  layerImports([inLayer('src/frontend')], [TAURI, DRIVERS, SQLITE, NODE, FRONTEND_LAYERS]),
+  layerImports(['src/frontend/app/tauri-bridge.ts'], [DRIVERS, SQLITE, NODE, FRONTEND_LAYERS]),
+];
+
+// Node sin import (§4.2): un global de Node o un módulo tomado con process.getBuiltinModule no pasa por ningún import,
+// así que no lo ven no-restricted-imports ni dependency-cruiser. getBuiltinModule se prohíbe en todo src/ (en las capas
+// que pueden usar Node, el módulo se importa); los globales de Node, en las capas que no usan Node.
+const NO_NODE = 'Esta capa no usa APIs de Node (§4.2): falta un puerto.';
+const BUILTIN_MODULE = {
+  object: 'process',
+  property: 'getBuiltinModule',
+  message:
+    'Un módulo de Node sin import escapa de las reglas de capas (§4.2): importalo, en una capa que pueda usarlo.',
+};
+const NODE_GLOBALS = ['process', 'Buffer', 'require', 'module', 'exports', '__dirname', '__filename', 'global'];
+const NODE_TIMERS = ['setImmediate', 'clearImmediate'];
+const GLOBAL_OBJECTS = ['globalThis', 'window', 'self', 'global'];
+const NODE_GLOBAL_NAMES = [...NODE_GLOBALS, ...NODE_TIMERS].map((name) => ({ name, message: NO_NODE }));
+const NODE_GLOBAL_PROPERTIES = GLOBAL_OBJECTS.flatMap((object) =>
+  ['process', 'Buffer', 'require'].map((property) => ({ object, property, message: NO_NODE })),
+);
+const NODE_FREE_LAYERS = ['src/backend/domain', 'src/backend/application', 'src/backend/shared', 'src/frontend'];
+const NODE_ACCESS = [
+  { files: [inLayer('src')], rules: { 'no-restricted-properties': ['error', BUILTIN_MODULE] } },
+  {
+    files: NODE_FREE_LAYERS.map(inLayer),
+    rules: {
+      'no-restricted-globals': ['error', ...NODE_GLOBAL_NAMES],
+      'no-restricted-properties': ['error', BUILTIN_MODULE, ...NODE_GLOBAL_PROPERTIES],
+    },
+  },
+];
+
+const CLEAN_CODE = {
+  'sonarjs/cognitive-complexity': ['error', 15],
+  complexity: ['error', 10],
+  'max-depth': ['error', 3],
+  'max-params': ['error', 3],
+  'max-lines-per-function': ['error', { max: 40, skipBlankLines: true, skipComments: true }],
+  'max-lines': ['error', { max: 300, skipBlankLines: true, skipComments: true }],
+  // stdout es del protocolo en core, engine y drivers (012 FR-005); las herramientas escriben con process.stdout.
+  'no-console': 'error',
+  // Apagada a propósito: marca la palabra «todo» en cualquier caja, y en los comentarios en es-AR es una palabra común
+  // («revisa todo el lote»). La reemplaza la regla pending-marker de check:forbidden (T007), que solo marca el
+  // marcador en mayúsculas y corre en verify y en CI.
+  'sonarjs/todo-tag': 'off',
+};
+
+/**
+ * Configuración plana de ESLint del repositorio. ESLint la lee desde la raíz.
+ *
+ * Por qué: el orden importa. En la configuración plana, el último bloque que casa con un archivo reemplaza las
+ * opciones de la regla y no las suma; por eso los bloques de capas van de lo general a lo particular.
+ */
+export default defineConfig([
+  globalIgnores([
+    '**/node_modules/',
+    '**/dist/',
+    'reports/',
+    'coverage/',
+    '.claude/',
+    '.specify/',
+    'documentation/',
+    'spikes/',
+    'infra/',
+    'docker/',
+    '.github/',
+  ]),
+  { linterOptions: { reportUnusedDisableDirectives: 'error' } },
+  js.configs.recommended,
+  sonarjs.configs.recommended,
+  {
+    files: TS_FILES,
+    extends: [tseslint.configs.strictTypeChecked],
+    languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } },
+  },
+  {
+    files: JS_FILES,
+    extends: [tseslint.configs.disableTypeChecked],
+    languageOptions: { globals: { process: 'readonly' } },
+  },
+  { files: ['**/*.cjs'], languageOptions: { sourceType: 'commonjs', globals: { module: 'writable' } } },
+  { rules: CLEAN_CODE },
+  ...LAYER_IMPORTS,
+  ...NODE_ACCESS,
+  {
+    files: TEST_FILES,
+    plugins: { vitest },
+    rules: {
+      ...vitest.configs.recommended.rules,
+      // Toda prueba necesita al menos una aserción: lo exigen en `make verify` (lint) esta regla y
+      // sonarjs/assertions-in-tests, que viene activa con sonarjs.configs.recommended. No se usa el
+      // `expect.requireAssertions` de Vitest porque cuenta solo `expect` en tiempo de ejecución y rompe las pruebas de
+      // tipos (expectTypeOf), que son legítimas sin `expect`. fast-check y bench se envuelven en expect (ver
+      // ASSERT_FUNCTIONS).
+      'vitest/expect-expect': ['error', { assertFunctionNames: ASSERT_FUNCTIONS }],
+      'vitest/no-focused-tests': 'error',
+      'vitest/no-disabled-tests': 'error',
+      'max-lines-per-function': 'off',
+    },
+  },
+]);

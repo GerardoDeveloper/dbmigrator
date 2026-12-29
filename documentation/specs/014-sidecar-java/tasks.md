@@ -26,7 +26,7 @@
 - [ ] T013 [P] **Etapa 10**. Access lectura y escritura (UCanAccess/Jackcess).
 - [ ] T014 [P] **Etapa 10**. Excel (Apache POI, NC-014.4).
 
-**Salida**: SC-001 por etapas: Db2 LUW, Informix y Oracle < 12.1 conectan sin clientes nativos en la Etapa 8; Teradata en la Etapa 9; Access y Excel en la Etapa 10. Cada driver con su ADR de lenguaje y su conformidad, integridad y `test-hardened`.
+**Salida**: SC-001 por etapas: Db2 LUW, Informix y Oracle < 12.1 conectan sin clientes nativos en la Etapa 8; Teradata en la Etapa 9; Access y Excel en la Etapa 10. Cada driver con su ADR de lenguaje y su conformidad, integridad y `test-hardened`. La parte de integridad se cierra después de la Etapa 5 (ajustado 2026-12-29, segundo Analyze).
 
 ## Fase 3: Empaquetado — Etapa 8
 - [ ] T015 Runtime `jlink` por plataforma en el bundle de Tauri y en el manifiesto de integridad (012 FR-014); `THIRD-PARTY-NOTICES` con las licencias Java (001 FR-027, NC-014.2).
@@ -35,10 +35,13 @@
 **Salida**: FR-005 y FR-006 demostrados; SC-003 (si la JVM falla, ningún motor que no la use se ve afectado); runtime firmado en el manifiesto de integridad.
 
 ## Reauditoría 2026-12-19 (NC-011.7)
-- [ ] T022 **Etapa 8**. Implementar en el sidecar Java la ejecución mecánica de `ledger_write` dentro de la transacción del lote y la emisión de `CommitState` al enviar el `COMMIT` y al recibir la respuesta (011 NC-011.7 y T033). Los casos «ledger y lote en la misma transacción» y «`CommitState`» de la suite de conformidad pasan contra Java con los mismos vectores que Go y el driver TS. El sidecar no decide nada: ejecuta la sentencia que arma `engine`. **Salida**: la suite de conformidad con los dos casos nuevos en verde contra Db2, Informix y Oracle < 12.1.
+- [ ] T022 **Etapa 8**. Implementar en el sidecar Java la ejecución mecánica de `pre_write` (antes de las filas; sirve igual a la re-migración y al borrado previo de `delta_apply`, solo 017 FR-011 (b); ajustado 2026-12-29, revisión independiente) y de `ledger_write` dentro de la transacción del lote y la emisión de `CommitState` al enviar el `COMMIT` y al recibir la respuesta (011 NC-011.7 y T033). Implementar también `LedgerProbe` (transacción que siempre se revierte, con tope; 011 NC-011.7) (RI-6). Los casos «ledger y lote en la misma transacción», «`CommitState`», «`pre_write` en la misma transacción», «lote vacío» (cero filas: corren `pre_write` y `ledger_write`, la fila queda con `row_count` = 0; RI-9) y «`LedgerProbe`» de la suite de conformidad pasan contra Java con los mismos vectores que Go y el driver TS. El sidecar no decide nada: ejecuta la sentencia que arma `engine`. **Salida**: la suite de conformidad con los cinco casos en verde contra Db2, Informix y Oracle < 12.1 (ajustado 2026-12-29, segundo Analyze, ER-31).
 
 ## Tercera auditoría 2026-12-21 (H-15)
 - [ ] T023 **Etapa 8**. `Probe`, túnel SSH y CA del almacén del SO en el sidecar Java (011 FR-014, 003 FR-005 y FR-013, 003 T022): el túnel SSH aplica la política de *host key* de `core` recibida en `Connect` (test con clave cambiada, como 011 T028); el `Probe` recorre DNS, TCP, TLS y autenticación con la misma pila TLS de la migración; la CA del almacén del SO entra a la JVM como *trust store* adicional sin tocar el de la JVM del sistema. Depende de T005 y T007. **Salida**: casos de `Probe` y de túnel de la suite de conformidad en verde contra Java.
 
+## Analyze de Spec-kit (2026-12-28, ADR-0030)
+- [ ] T024 **Etapa 8**. `CopyChunk` en Java (NC-007.24, FR-001; AN-14): leer, convertir, escribir, *digest* L1, ledger y contrapresión en *streaming*, en `src/backend/drivers/jvm/`. Un solo lote y una sola transacción; el sidecar completa `row_count` y `source_range_digest` de `ledger_write` antes del `COMMIT` y ejecuta `pre_write`, si viene, en la misma transacción antes de las filas (011 NC-011.7). `CommitState{committed}` lleva `row_count` y `digest`. Depende de T005, T006, T022 y 011 T038 (mismo contrato); la selección de la ruta es de 007 T045. **Salida**: la suite de conformidad compara ruta directa y ruta normal contra Java con los mismos casos que Go (incluidos «`CopyChunk` completa el ledger» y «lote vacío» de 011 T033, RI-9) y la prueba de memoria con 10× filas no supera el tope (ajustado 2026-12-29, segundo Analyze, ER-09).
+
 ## Dependencias
-Fase 0 → Fase 1 → Fase 2 (en el orden de entrega de NC-013.7 y de las etapas de arriba) → Fase 3. T006 depende del codificador de 008 (adelantado a la Etapa 3) y T016 del Load Governor de 007 (Etapa 4).
+Requiere la Etapa 4 (013, AN-32). Fase 0 → Fase 1 → Fase 2 (en el orden de entrega de NC-013.7 y de las etapas de arriba) → Fase 3. T006 depende del codificador de 008 (adelantado a la Etapa 3), T016 del Load Governor de 007 (Etapa 4) y T024 de 007 T045 y 011 T038 (Etapa 4).

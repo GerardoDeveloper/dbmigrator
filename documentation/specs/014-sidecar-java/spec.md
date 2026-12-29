@@ -31,7 +31,7 @@ Como operador quiero migrar Oracle anterior a 12.1 (por ejemplo 11.2) con el dri
 ## Requisitos *(obligatorio)*
 
 ### Requisitos funcionales
-- **FR-001**: Existe un sidecar `dbm-driver-jvm` (Java 25 LTS) que implementa el protocolo de la feature 011 (Protobuf) completo: conexión, lectura, escritura, `CopyChunk` (bombeo directo cuando ambos extremos están en Java), `Probe`, túnel SSH y *digest* L1 con la codificación canónica.
+- **FR-001**: Existe un sidecar `dbm-driver-jvm` (Java 25 LTS) que implementa el protocolo de la feature 011 (Protobuf) completo: conexión, lectura, escritura, `CopyChunk` (bombeo directo cuando la misma instancia del sidecar Java atiende los dos extremos y se cumple NC-007.24; ajustado 2026-12-28, Analyze, AN-14), `Probe`, túnel SSH y *digest* L1 con la codificación canónica.
 - **FR-002**: El sidecar Java **ejecuta**; no decide (como el de Go): las decisiones siguen en TypeScript.
 - **FR-003**: Cada driver JDBC se carga en un **cargador de clases aislado**, para que versiones distintas de un mismo driver (p. ej. dos `ojdbc`) convivan.
 - **FR-004**: Los *jars* que aporta el usuario (jConnect, licencia Db2 Connect) se guardan en el directorio de datos de la app, se muestran con su *hash* SHA-256 y versión, se usan solo tras confirmación y se vuelven a confirmar si cambian. Quedan registrados en la traza. Un *jar* nuevo o cambiado se aplica reiniciando el sidecar Java, nunca en caliente ni con un Run activo que lo use (se bloquea hasta que termine; ADR-0015, L-006).

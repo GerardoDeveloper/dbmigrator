@@ -1,6 +1,6 @@
 # ADR-0010: Spike S6 — almacén de claves del SO, contraseña maestra de respaldo y updater de Tauri (incluye T016)
 
-**Estado**: Propuesto, **parcial** (2026-12-13). Linux x64 medido (almacén con y sin Secret Service; updater con AppImage y deb; TLS con inspección). **Pendiente de persona**: Credential Manager en Windows, el updater con NSIS/MSI, el proxy de inspección en Windows con un equipo real, y `rpm -U` de punta a punta. · **Feature**: 012, tarea S6 y T016 (NC-012.2, NC-012.7, FR-007, FR-016, FR-017) · **Evidencia**: `spikes/012-shell/results/s6-keystore.txt`, `s6-updater-install.txt`, `s6-updater-tls.txt`.
+**Estado**: Aceptado para Linux x64 (Gerardo, 2026-12-29). Medido el 2026-12-13 (almacén con y sin Secret Service; updater con AppImage y deb; TLS con inspección). **Pendiente de persona**: Credential Manager en Windows, el updater con NSIS/MSI, el proxy de inspección en Windows con un equipo real, y `rpm -U` de punta a punta. La aceptación no decide el formato de Linux del updater (acá AppImage, en ADR-0005 `deb`/`rpm`), ni PAC, ni el proxy autenticado: siguen abiertos. · **Feature**: 012, tarea S6 y T016 (NC-012.2, NC-012.7, FR-007, FR-016, FR-017) · **Evidencia**: `spikes/012-shell/results/s6-keystore.txt`, `s6-updater-install.txt`, `s6-updater-tls.txt`.
 
 > **Clave de firma**: todo lo de este spike usó una clave de prueba generada en el momento con `tauri signer generate --ci` dentro de un contenedor efímero (`--rm`), y se descartó al terminar el script (`scripts/s6-build-updater.sh`). **Nunca** se tocó ni se generó la clave del updater del proyecto: esa la custodia **una persona** (012 T015) y ningún agente la genera, lee ni guarda. Ni la clave de prueba ni su contraseña quedan en el repositorio; solo la pública de prueba viajó dentro de los binarios de prueba.
 
@@ -31,6 +31,9 @@ Adoptar `keyring` 4 (solo las tiendas del SO) + respaldo Argon2id/XChaCha20-Poly
 
 ### Alcance de lo que el shell toca (2026-12-19, NC-012.9)
 Se **mantiene** esta decisión. El único secreto que el shell lee y escribe en el almacén del SO es la **clave maestra** del vault (la clave que cifra las claves). Se la pasa a `core` una sola vez por la tubería enmarcada, no la guarda en ningún otro lado, nunca la registra y pone en cero el búfer (`zeroize`). Las credenciales de conexión no pasan por el shell, salvo como bytes opacos cuando el usuario las tipea (UI → shell → `core`, una vez por IPC, sin persistencia ni registro). Lo mismo vale para la contraseña maestra de respaldo. **Ningún secreto vuelve hacia el WebView.** Esto precisa, sin cambiarla, la regla de `CLAUDE.md` «secretos solo en `core`». Condición de revisión: si algún día `core` pudiera hablar con el almacén del SO sin el shell, la clave maestra dejaría de pasar por Rust.
+
+### Addendum 2026-12-28: la derivación del producto (NC-003.6, ADR-0030)
+El respaldo **Argon2id + XChaCha20-Poly1305** fue del *spike* y **no va al producto**. Rige una sola derivación: **scrypt** (N=2^17, r=8, p=1, `maxmem` 256 MB) con **AES-256-GCM**, y deriva `core`. El shell solo pasa los bytes que tipeó la persona. Lo medido arriba sigue valiendo como registro. La regla «cualquier error del almacén del SO → contraseña maestra» no cambia.
 
 ## Parte 2: updater de Tauri (NC-012.7, FR-016)
 

@@ -3,8 +3,9 @@
 # Etapa 0 (sin src/): corre lo que existe y avisa en UNA línea por cada parte que omite porque falta su manifiesto: nada se
 # omite en silencio. Apenas existe src/backend/ o src/frontend/, un manifiesto esperado que falta es FALLA, no aviso
 # (ver require_manifests).
+# Con package.json, instala las dependencias con npm ci (scripts/dev/npm-run.sh) antes de `npm run verify`.
 # Siempre corre: actionlint, terraform (fmt, init sin backend, validate), shellcheck, el control de lecciones (FR-032),
-# la prueba de la guarda de AWS y el de Spec-kit (FR-040). gitleaks y zizmor corren si la imagen los trae; si falta el
+# la prueba de npm-run.sh, la prueba de la guarda de AWS y el de Spec-kit (FR-040). gitleaks y zizmor corren si la imagen los trae; si falta el
 # binario, avisan y se omiten.
 # No incluye `spikes/` (son exploraciones, no producto). No escribe en el repo: terraform trabaja sobre una copia temporal.
 # Salida: 0 si todo pasa, 1 si algún control falla (se listan al final); cada control corre aunque falle uno anterior.
@@ -135,7 +136,8 @@ shell_lint() {
 
 # Partes del producto: cada una corre solo si existe su manifiesto y, si no, avisa (o falla, con src/ ya creado).
 if product_started; then step "manifiestos esperados del producto" require_manifests; fi
-run_in_dirs "TypeScript/Angular (npm run verify)" package.json npm run verify
+# npm-run.sh instala con `npm ci --ignore-scripts` (lock exacto, sin hooks) y solo si instaló corre `npm run verify`.
+run_in_dirs "TypeScript/Angular (npm ci y npm run verify)" package.json bash "$PWD/scripts/dev/npm-run.sh" verify
 run_in_dirs "Go (vet, golangci-lint, test)" go.mod bash -c 'go vet ./... && golangci-lint run ./... && go test ./...'
 run_in_dirs "Rust (clippy, test)" Cargo.toml bash -c 'cargo clippy --all-targets -- -D warnings && cargo test'
 run_gradle_roots
@@ -149,6 +151,7 @@ optional_tool zizmor zizmor --min-severity medium .github/workflows
 step "prueba de la guarda de AWS (scripts/ci/aws-guard.sh)" bash scripts/ci/test-aws-guard.sh
 step "lecciones aprendidas (CLAUDE.md)" python3 scripts/dev/check-lessons.py CLAUDE.md
 step "prueba del control de lecciones" bash scripts/dev/test-check-lessons.sh
+step "prueba de la instalación npm reproducible (scripts/dev/npm-run.sh)" bash scripts/dev/test-npm-run.sh
 step "Spec-kit versionado y adaptado a documentation/specs/ (015 FR-040)" bash scripts/dev/check-speckit.sh
 step "archivos congelados intactos (documentation/frozen-files.sha256)" bash scripts/dev/check-frozen.sh
 

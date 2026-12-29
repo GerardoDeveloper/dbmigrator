@@ -21,7 +21,8 @@
 - Cada función documentada (contrato, errores, efectos, invariantes).
 - Escrita solo por los agentes `doc-writer` (Haiku) o `doc-writer-arquitectura` (Sonnet), nunca Opus ni Fable (declarado en el PR). Los registros de trabajo (`documentation/handoff.md`, lecciones, `PROGRESS.md`) están fuera de esta regla (Art. XVII, 1.6.1).
 
-- Si el cambio altera el estado, los requisitos, los comandos, la estructura o los enlaces que describe el `README.md` de la raíz (o el de un módulo), el README se actualiza en el mismo commit y sigue FR-039; si no, se rechaza.
+- Si el cambio altera el estado, los requisitos, los comandos, la estructura o los enlaces que describe el `README.md` de la raíz (o el de un módulo), el README se actualiza en la misma fusión y sigue FR-039; si no, se rechaza.
+- **Momento y alcance** (Arts. IX y XVII, 1.12.1, NC-015.9): los comentarios de documentación y los `.md` llegan en la misma fusión que el código. Los comentarios de línea y los de las pruebas los escribe quien escribe el código. `SKIP_DOCS=1` nunca aparece en la evidencia del árbol integrado ni en CI.
 
 ## 4. Errores
 - Errores esperados como `Result`/valores; nada de `catch` vacío; mensajes útiles sin secretos.
@@ -49,6 +50,13 @@
 
 ## 7. Rendimiento y memoria
 - Memoria acotada respecto del volumen (Art. IV); sin cargar tablas completas en memoria.
+- **Eficiencia algorítmica** (Art. XIII, FR-045, ADR-0029). Una complejidad peor que la posible sin justificación es **bloqueante**.
+  - ¿Cada función que depende de N declara su complejidad temporal y espacial y qué es N? ¿Coincide con el código?
+  - ¿Hay un algoritmo o una estructura de menor complejidad que cumpla la spec? Buscá recorridos anidados, `includes`/`find`/`indexOf` en bucle, *spread* o `concat` acumulativo, `shift()` como cola, N+1 y `OFFSET`.
+  - Un O(n²) o peor: ¿ningún algoritmo mejor sirve, o el tope de N es una constante con nombre? ¿Está justificado en una oración? Lo aceptás o lo rechazás (NC-015.6).
+  - En el camino caliente: ¿sin objetos, *closures* ni arrays intermedios por fila o por valor? ¿Las cachés y los `Map` de larga vida tienen tope?
+  - ¿Las funciones que lo exigen tienen su prueba de escala (N y 10·N, sin reloj)?
+  - ¿Una microoptimización que complica el código trae su medición?
 
 ## 9. Equipo (Art. XX, FR-044)
 - ¿Cada commit propio de un experto toca solo los archivos de su encargo? (La fusión de la rama de integración no cuenta.)

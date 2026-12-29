@@ -5,4 +5,6 @@
 3. Ejecutar introspección y una lectura *keyset* de una tabla con >1 M filas.
 4. Ejecutar el test estático: ningún SQL usa `OFFSET/FETCH`, `STRING_AGG`, `CONCAT`, `JSON_*` ni `TRY_CONVERT` en servidores anteriores a 2012.
 5. Leer una tabla `text`/`ntext` con valores de 10 MB y columnas `varchar` con `ñ`: sin truncamiento ni mojibake.
-6. Verificar la insignia de soporte para 2008, 2016 y 2022.
+6. Verificar la insignia de soporte para 2008, 2016, 2022 y 2025.
+7. Con un certificado SHA-1: confirmar la huella la primera vez (insignia «certificado heredado fijado» y `security_event`), cambiar el certificado del servidor y ver que la conexión se rechaza.
+8. Probar la autenticación integrada/Kerberos contra el dominio de pruebas.

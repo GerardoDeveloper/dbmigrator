@@ -17,12 +17,14 @@ Implementar el `SecretVault` (almacén de claves del SO + contraseña maestra; N
 
 ## Verificación de la constitución
 
-*Verificada contra la constitución 1.10.1 (Arts. I–XIX).*
+*Verificada contra la constitución 1.12.2 (Arts. I a XX).*
 
 | Principio | Estado |
 |---|---|
 | II. Arquitectura limpia y módulos genéricos (`lib`, 1.10.1) | ✅ El almacén de claves del SO vive en el shell Rust; `core` lo usa por el puerto `ShellChannel` implementado en `infrastructure` (Adapter donde corre la tecnología). Lo genérico que surja (p. ej. redacción de secretos) va en `src/backend/lib/` y no importa capas |
-| V. Seguridad por defecto | ✅ |
+| V. Seguridad por defecto | ✅ Una sola derivación de la contraseña maestra, en `core` (NC-003.6) |
+| XIII. Eficiencia algorítmica | ✅ Sin funciones que dependan del volumen o del esquema migrado; listar, exportar e importar perfiles es O(n), n = perfiles |
+| XX. Equipo (015 FR-044) | ✅ `expert-core-ts` (perfiles, vaults, IPC), `expert-shell-rust` (almacén de claves, 012), `expert-frontend-angular` (Paso 1), `expert-drivers-go` y `expert-drivers-java` (`Probe` y túnel en sus sidecars) |
 | VII. Producción | ✅ confirmación reforzada |
 | XI. UX segura | ✅ NC-003.1 resuelta: se escribe el nombre exacto de la base destino; en producción destructiva, además se mantiene 3 s (ver `spec.md`) |
 | XVIII. Patrones de diseño (1.8.1) | ✅ Adapter para el almacén de claves del SO (una implementación por plataforma, elegida en el *composition root*); Strategy para el método de autenticación solo si hay dos o más variantes con el mismo contrato. Sin Service Locator ni Singleton global |
@@ -43,9 +45,9 @@ documentation/specs/003-conexiones-y-credenciales/
 ```text
 src/backend/application/ports/SecretVault.ts                  # (§5)
 src/backend/application/use-cases/profiles/                   # SaveProfile, TestConnection, DeleteProfile (§5)
-src/backend/application/use-cases/planning/ConfirmPlan.ts     # (§5)
+src/backend/application/use-cases/planning/ConfirmPlan.ts     # (§5; dueña: 006 T013; acá solo la regla de confirmación tipada)
 src/backend/infrastructure/secrets/                           # ShellKeystoreVault (clave maestra que custodia el shell en el almacén de claves del SO y entrega a `core` una vez por sesión por la tubería shell⇄core, 012 FR-007), MasterPasswordVault (respaldo; reemplaza a `SafeStorageVault`, NC-012.2)
-src/backend/infrastructure/app-db/                            # perfiles, settings, drafts (§5)
+src/backend/infrastructure/app-db/                            # profiles, secrets, vault_meta (§5; settings y drafts son de 001 T042)
 src/backend/infrastructure/ssh-tunnel/                        # (propuesto)
 src/backend/main/ipc/controllers/                             # profiles:*, vault:* (§5, §12.1)
 src/frontend/features/connections/                    # (§5)
