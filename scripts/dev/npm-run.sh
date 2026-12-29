@@ -57,7 +57,7 @@ allowed_packages() {
 packages_with_install_scripts() {
   python3 -c '
 import json, sys
-lock = json.load(open("package-lock.json", encoding="utf-8"))
+lock = json.load(open("package-lock.json", encoding="utf-8-sig"))  # utf-8-sig: tolera un BOM, que npm acepta
 names = set()
 for path, meta in lock.get("packages", {}).items():
     if path and meta.get("hasInstallScript"):
@@ -70,7 +70,7 @@ print("\n".join(sorted(names)))'
 run_allowed_scripts() {
   local allowed with_scripts name
   allowed=$(allowed_packages)
-  with_scripts=$(packages_with_install_scripts)
+  with_scripts=$(packages_with_install_scripts) || fail "no se pudo leer package-lock.json para buscar scripts de instalación (ver el error arriba)"
   while IFS= read -r name; do
     [ -n "$name" ] || continue
     if grep -qxF "$name" <<< "$allowed"; then continue; fi

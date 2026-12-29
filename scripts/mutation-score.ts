@@ -1,11 +1,14 @@
 // Mutation score por capa (§16.8): lee el reporte JSON de Stryker y compara cada capa con su umbral de
 // scripts/quality-thresholds.ts. Una capa sin mutantes válidos solo se avisa (y no falla) si de verdad no tiene código:
-// si todos sus mutantes son errores de compilación o de ejecución, o si tiene archivos .ts que el reporte no incluye,
-// la corrida está rota y falla. Uso: node scripts/mutation-score.ts [reporte], desde la raíz del repositorio. Salida:
+// si todos sus mutantes son errores de compilación o de ejecución, o si tiene archivos .ts con código de ejecución que
+// el reporte no incluye y que Stryker no tuvo en su entrada (mutation-score/scope.ts), la corrida está rota y falla.
+// Un archivo de solo tipos (un puerto) no genera mutantes y Stryker 10.2 no lo lista: no cuenta (mutation-score/runtime.ts). Uso: node scripts/mutation-score.ts [reporte], desde la raíz del repositorio. Salida:
 // 0 si todas cumplen; 1 si alguna no llega, si la corrida está rota, o si el reporte falta o es inválido.
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 
+import { hasRuntimeCode } from './mutation-score/runtime.ts';
+import { inScope, scopeOf, type ReportScope } from './mutation-score/scope.ts';
 import { isMutatedSource, layerPrefix, parseReport, scoreLayers, type LayerScore } from './mutation-score/score.ts';
 import { LAYER_THRESHOLDS } from './quality-thresholds.ts';
 import { toPosixPath, walkFiles } from './tooling/files.ts';
@@ -18,6 +21,19 @@ interface Run {
   readonly root: string;
   /** Archivos del reporte, relativos a la raíz y con «/». */
   readonly reported: ReadonlySet<string>;
+  /** Archivos que Stryker tuvo en su entrada según el reporte (para los que no generaron mutantes). */
+  readonly scope: ReportScope;
+}
+
+// Indica si un archivo de la capa falta del reporte sin explicación: no está, tiene código de ejecución (un puerto de
+// solo tipos no genera mutantes) y Stryker no lo tuvo en su entrada (si lo tuvo y no está, no tenía nada que mutar).
+// Efectos: lee el archivo solo si falta del reporte. Complejidad: O(c + g), c = caracteres del archivo, g = globs.
+function isUnexplained(run: Run, file: string): boolean {
+  const path = toPosixPath(run.root, file);
+  if (!isMutatedSource(path) || run.reported.has(path) || !hasRuntimeCode(path, readFileSync(file, 'utf8'))) {
+    return false;
+  }
+  return !inScope(run.scope, { path, modifiedAtMs: statSync(file).mtimeMs });
 }
 
 /**
@@ -38,8 +54,7 @@ function unreportedSources(run: Run, score: LayerScore): number {
   }
   let missing = 0;
   for (const file of walkFiles(join(run.root, layerPrefix(threshold)))) {
-    const path = toPosixPath(run.root, file);
-    missing += isMutatedSource(path) && !run.reported.has(path) ? 1 : 0;
+    missing += isUnexplained(run, file) ? 1 : 0;
   }
   return missing;
 }
@@ -97,9 +112,10 @@ function reportScore(run: Run, score: LayerScore): boolean {
 function main(): void {
   const reportPath = process.argv[2] ?? DEFAULT_REPORT;
   const root = process.cwd();
-  const statuses = parseReport(readFileSync(reportPath, 'utf8'));
+  const json = readFileSync(reportPath, 'utf8');
+  const statuses = parseReport(json);
   const reported = new Set([...statuses.keys()].map((file) => (isAbsolute(file) ? toPosixPath(root, file) : file)));
-  const run: Run = { root, reported };
+  const run: Run = { root, reported, scope: scopeOf(json, root, statSync(reportPath).mtimeMs) };
   const failed = scoreLayers(statuses, LAYER_THRESHOLDS).filter((score) => !reportScore(run, score)).length;
   process.exitCode = failed === 0 ? 0 : 1;
 }

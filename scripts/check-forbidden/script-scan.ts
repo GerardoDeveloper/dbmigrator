@@ -3,7 +3,7 @@
 // «console.log» no es una llamada; el código que sigue a un comentario no lo justifica).
 import ts from 'typescript';
 
-import { codeRule } from './code-rules.ts';
+import { codeRule, codeContextOf, type CodeContext } from './code-rules.ts';
 import { commentRules } from './comment-rules.ts';
 import { findEngineMatch, namesPg } from './engine-names.ts';
 import type { Hit } from './rules.ts';
@@ -39,6 +39,7 @@ export interface ScriptSource {
 /** Estado compartido por las funciones de un mismo recorrido de archivo. */
 interface ScanState {
   readonly file: ts.SourceFile;
+  readonly code: CodeContext;
   readonly engines: ReadonlySet<string> | undefined;
   readonly hit: Hit;
 }
@@ -187,7 +188,7 @@ function scanLeaf(state: ScanState, node: ts.Node): void {
  * Efectos: informa con `state.hit` si el nodo rompe una regla de código.
  */
 function scanNode(state: ScanState, node: ts.Node): void {
-  const rule = codeRule(node);
+  const rule = codeRule(node, state.code);
   if (rule !== undefined) {
     state.hit(rule, lineOf(state, node.getStart(state.file)));
   }
@@ -210,15 +211,16 @@ export function scanScript(source: ScriptSource, hit: Hit): void {
   const kind = SCRIPT_KINDS.get(source.extension) ?? ts.ScriptKind.TS;
   const options = { languageVersion: ts.ScriptTarget.Latest, jsDocParsingMode: ts.JSDocParsingMode.ParseNone };
   const file = ts.createSourceFile(source.path, source.text, options, true, kind);
-  const state: ScanState = { file, engines: source.engines, hit };
+  const state: ScanState = { file, code: codeContextOf(file), engines: source.engines, hit };
   const pending: ts.Node[] = [file];
   for (let node = pending.pop(); node !== undefined; node = pending.pop()) {
+    // Las reglas de código miran también las hojas: un identificador `console` suelto es una hoja.
+    scanNode(state, node);
     const children = node.getChildren(file);
     if (children.length === 0) {
       scanLeaf(state, node);
       continue;
     }
-    scanNode(state, node);
     for (const child of children) {
       pending.push(child);
     }

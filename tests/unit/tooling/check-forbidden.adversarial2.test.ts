@@ -50,13 +50,9 @@ const LEGITIMATE: Readonly<Record<string, string>> = {
 };
 
 // Formas de saltear una prueba o escribir en stdout: archivo → contenido.
+// Los casos «todo-option» ({ todo: true }) y «context-skip» (skip del contexto) pasaron, con el mismo código, a
+// skipped-tests.test.ts: los atrapa el control en tiempo de ejecución, que corre Vitest de verdad (devolución 2, A3/M1).
 const BYPASSES: Readonly<Record<string, string>> = {
-  // Prueba pendiente por opciones: Vitest la informa como «todo» y la corrida termina en 0.
-  'tests/unit/todo-option.test.ts':
-    "import { expect, it } from 'vitest';\n\nit('copies', { todo: true }, () => {\n  expect(1 + 1).toBe(2);\n});\n",
-  // Prueba salteada en tiempo de ejecución con el skip del contexto desestructurado.
-  'tests/unit/context-skip.test.ts':
-    "import { expect, it } from 'vitest';\n\nit('copies', ({ skip }) => {\n  skip();\n  expect(1 + 1).toBe(2);\n});\n",
   // stdout de core por un alias de console.
   'src/backend/main/alias.ts': 'const out = console;\nout.log(1);\n',
   // stdout por una desestructuración en una asignación (no en una declaración).
