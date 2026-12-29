@@ -34,7 +34,7 @@ Los jobs de `ci.yml` no dependen de un interruptor global: cada uno se **activa 
 
 | Archivo | Cuándo corre | Qué hace |
 |---|---|---|
-| `ci.yml` | PR, push a `gerardo`, `develop` y `master`, cola de merge; también lo llama `release.yml` | `make verify` en Docker, integración contra servidores endurecidos por motor (la matriz corre `make db-up`; SQLite va sin servicio; Oracle queda afuera hasta que tenga servicio en Compose), E2E Linux (`make test-e2e` corre en el servicio `test-e2e` de Compose), pruebas en Windows (fuera de Docker; solo en `develop`, `master`, tags y a mano), búsqueda de secretos con gitleaks (`.gitleaks.toml`), revisión de dependencias y licencias, análisis de los workflows con zizmor 1.33.1 fijado por *hash*, Trivy sobre el repositorio **y sobre la imagen `dev` construida** |
+| `ci.yml` | PR, push a `gerardo`, `develop` y `master`, cola de merge; también lo llama `release.yml` | `make verify` en Docker y, después, una comprobación de que `documentation/TEST_MATRIX.md` quedó regenerado (si cambió, falla con el diff), integración contra servidores endurecidos por motor (la matriz corre `make db-up`; SQLite va sin servicio; Oracle queda afuera hasta que tenga servicio en Compose), E2E Linux (`make test-e2e` corre en el servicio `test-e2e` de Compose), pruebas en Windows (fuera de Docker; solo en `develop`, `master`, tags y a mano), búsqueda de secretos con gitleaks (`.gitleaks.toml`), revisión de dependencias y licencias, análisis de los workflows con zizmor 1.33.1 fijado por *hash*, Trivy sobre el repositorio **y sobre la imagen `dev` construida** |
 | `security.yml` | Push a `develop` y `master`, lunes 04:17 UTC, manual | CodeQL para Actions, TS, Go, Java y Rust; OSV-Scanner; OpenSSF Scorecard. CodeQL y la subida de SARIF corren solo si la variable `HAS_GHAS` es `true` o el repositorio es público; si no, quedan en *skipped* y Scorecard guarda su SARIF como artefacto |
 | `nightly.yml` | Domingos 03:41 UTC (semanal), manual | Mutación por lenguaje (la matriz se calcula a partir de los targets y manifiestos que existen), benchmarks en el hardware de referencia (runner `bench`) y SQL Server 2008–2016 en VMs Hyper-V (runner `hyperv`). Los jobs de `bench` y de `hyperv` se saltean hasta que una persona defina `HAS_BENCH_RUNNER=true` y `HAS_HYPERV_RUNNER=true` |
 | `release.yml` | Tag `vX.Y.Z` | Build (firmado cuando exista el certificado; hasta entonces, sin firmar), SBOM CycloneDX, procedencia, aprobación humana, publicación, prueba de humo, GitHub Release |
@@ -87,8 +87,8 @@ En el host, un `npm ci` común sí corre los scripts de instalación y el `prepa
 que instala los hooks de git). Por eso se recomienda usar `make`, que pasa por el script.
 
 `npm run test:inventory` corre dentro de `make verify` y reescribe `documentation/TEST_MATRIX.md` entre sus
-marcas. Cuando cambien las pruebas, regenerá la matriz y commitéala junto con el cambio: el CI no compara la
-tabla con lo generado, así que una matriz vieja pasa si no faltan pruebas ni excepciones.
+marcas. Cuando cambien las pruebas, regenerá la matriz y commitéala junto con el cambio. El job `verify` de `ci.yml`
+compara la tabla con lo generado y falla si quedó vieja.
 
 ## Puesta en marcha (la hace una persona)
 

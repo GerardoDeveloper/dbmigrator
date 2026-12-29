@@ -84,7 +84,7 @@ Un paquete npm corre sus scripts de instalación solo si está en `dev/npm-insta
 
 - El reporter de `vitest-reporters/` hace fallar la corrida si una prueba queda salteada o pendiente por su propio código. Las pruebas que deja afuera un filtro de la corrida (`-t`, o el que arma Stryker) no cuentan.
 - `check:forbidden` reconoce `test.extend(...)` y la `skip` que una prueba toma de su contexto (`({ skip }) => …`). Una API extendida que se importa de otro archivo no se reconoce: ahí la corrida la frena sola, con `allowOnly: false` en `vitest.config.ts` (una prueba enfocada hace fallar) y con el reporter (una salteada también).
-- Toda prueba lleva al menos una aserción. ESLint lo exige con dos reglas activas: `vitest/expect-expect` y `sonarjs/assertions-in-tests`. No se apagan. La segunda no reconoce fast-check ni `bench`, así que la convención es:
+- Toda prueba lleva al menos una aserción. ESLint lo exige con dos reglas activas: `vitest/expect-expect` y `sonarjs/assertions-in-tests`. No se apagan. La segunda no reconoce fast-check, `bench` ni el `assert` de Vitest, así que la convención es usar `expect`:
   - Una propiedad de fast-check se escribe `expect(() => fc.assert(propiedad)).not.toThrow()`. Si es asincrónica, `await expect(fc.assert(propiedad)).resolves.toBeUndefined()`.
   - Un benchmark compara su resultado con `expect`, por ejemplo contra su umbral.
 - Los benchmarks se corren con `npm run test:bench`. El script elige la variante `bench (bench)` que Vitest 5 crea para cada proyecto; `--project bench` no elige ninguna.

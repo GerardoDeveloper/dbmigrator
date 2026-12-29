@@ -4,7 +4,7 @@ Aplicación de escritorio para migrar bases de datos entre motores, con trazabil
 
 ## Estado
 
-Etapa 1 en curso en Linux x64 (ver [`documentation/ROADMAP.md`](documentation/ROADMAP.md)). La preparación (Fase 1 de la 001) está en curso: ya hay entorno Docker, controles de `make verify`, `npm run verify` y el proyecto de pruebas unitarias. Sus tareas T001 a T009 siguen sin marcar en `documentation/specs/001-fundacion-plataforma/tasks.md`. Todavía no hay app para abrir. Las brechas abiertas por plataforma están en [`documentation/ANALISIS-DE-BRECHAS.md`](documentation/ANALISIS-DE-BRECHAS.md).
+Etapa 1 en curso en Linux x64 (ver [`documentation/ROADMAP.md`](documentation/ROADMAP.md)). La preparación (Fase 1 de la 001) está hecha: hay entorno Docker, controles de `make verify`, `npm run verify` y el proyecto de pruebas unitarias. Todavía no hay app para abrir. Las brechas abiertas por plataforma están en [`documentation/ANALISIS-DE-BRECHAS.md`](documentation/ANALISIS-DE-BRECHAS.md).
 
 ## Requisitos
 
@@ -47,7 +47,7 @@ make db-up    # levanta PostgreSQL, MySQL, MariaDB y SQL Server 2022 de prueba (
 - `make verify` corre actionlint, terraform (fmt y validate), shellcheck, gitleaks (si la imagen lo trae), el control de lecciones de `CLAUDE.md`, el de Spec-kit y el de archivos congelados. Todo está en `scripts/dev/verify.sh`. Si hay `package.json`, también corre `npm run verify`.
 - `npm run verify` encadena lint, tipos, capas con dependency-cruiser, knip, `check:forbidden`, unitarias, nativas e inventario de pruebas.
 - `make test-unit` corre las pruebas unitarias (`npm run test`, con `npm ci` previo). Hoy son las de los controles de `scripts/`.
-- `make test-integration`, `make test-mutation` y `make bench` siguen pendientes de sus tareas. Los indica `make help`.
+- `make test-integration` y `make bench` ya corren; avisan si todavía no hay pruebas. `make test-mutation` sigue pendiente (001 T034 y 015 T010). Los indica `make help`.
 - Los controles de `scripts/` (`check:forbidden`, `test:inventory`, `typecheck`, `mutation-score`) y cómo sumar excepciones o motores: [`scripts/README.md`](scripts/README.md).
 - `check:docs` todavía no existe (pendiente: 015 T008).
 
