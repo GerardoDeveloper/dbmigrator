@@ -91,3 +91,11 @@ SPECIFY_CLI_VERSION=1.5.1
 CHROMIUM_VERSION=161.0.8219.4
 CHROMIUM_SHA256_amd64=bab3d35844e4db61a3393fef2347fb6c8f41d2e8a5eaafb2aa87e4696684d859
 CHROMIUM_SHA256_arm64=bf01cb7c4e50570e919d53017cd5f546c65879fe7c68ff84698ef836b2944174
+
+# tla-ts (015 T034, FR-043, ADR-0026): verificador de modelos de `make test-tla`. Es una dependencia de desarrollo de npm:
+# la instala `npm ci` desde package-lock.json, no install-tool.sh. El pin vive también acá para que subirlo sea un cambio
+# revisado (serie 0.0.x: la API puede cambiar entre parches). TLA_TS_INTEGRITY es el `dist.integrity` del registro npm
+# (2026-12-31); scripts/dev/check-tla-pin.py (make verify) falla si package.json o package-lock.json dicen otra cosa.
+# Licencias: tla-ts MIT; su dependencia @typescript/typescript6 6.0.2 y el typescript que esta arrastra, Apache-2.0.
+TLA_TS_VERSION=0.0.22
+TLA_TS_INTEGRITY=sha512-vQI5Rq1NevTZawb0SjLhdz3yWZxNWJpfVMTsxQWOlOrHgZXw0xZ8ojoxOPc7qtJDZUVbjtunZCVp+VNibn01eA==

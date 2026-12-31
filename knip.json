@@ -1,6 +1,7 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "ignoreExportsUsedInFile": { "interface": true, "type": true },
-  "entry": ["scripts/*.{ts,mts,cts}"],
+  "entry": ["scripts/*.{ts,mts,cts}", "src/backend/tla-tsTest/**/*.tla.ts"],
+  "ignoreDependencies": ["tla-ts"],
   "project": ["src/**/*.{ts,mts,cts}", "scripts/**/*.{ts,mts,cts}", "tests/**/*.{ts,mts,cts}", "*.config.{ts,js,mjs}"]
 }
