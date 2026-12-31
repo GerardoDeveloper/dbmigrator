@@ -100,6 +100,8 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 
 | Sección del proyecto | Archivo o carpeta | Qué falló | Por qué | Qué hacer |
 |---|---|---|---|---|
+| 010 T016 | `tests/e2e/support/static-build.ts` | El CI quedó en rojo por `knip` | Un arreglo entró después del `make verify` completo y solo se corrieron lint, tipos y E2E | Correr `make verify` entero sobre el commit que se empuja (L-023) |
+| 010 T005 | `shared-ui/atoms/button/` | El botón perdía clics legítimos | Se filtraba `detail > 1` y Chromium cuenta los clics por tiempo y lugar, no por elemento | No filtrar en el átomo; deshabilitar mientras la acción está en curso |
 | 001 T007 | `scripts/check-forbidden/` | La primera versión se evadía con alias, saltos de línea y comentarios, y marcaba código legítimo | Buscaba con expresiones regulares línea por línea | Rehecho sobre el parser de TypeScript (L-010) |
 | 001 T005 | `.dependency-cruiser.cjs` | La prohibición de drivers no veía un paquete instalado | La regla se probó con el paquete ausente; instalado, la ruta es `node_modules/pg/…` | Corregido (L-011) |
 | 001 T006 | `vitest.config.ts`, `scripts/vitest-project.ts` | Los benchmarks no corrían o fallaban por no usar `expect` | En Vitest 5 el proyecto de benchmarks se llama `<nombre> (bench)` y `bench` sale del contexto de la prueba | Corregido y con prueba (L-012) |
