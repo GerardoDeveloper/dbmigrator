@@ -1,6 +1,6 @@
 // Sistema de archivos de logs en memoria para las pruebas (001 T046): guarda el contenido por ruta y deja programar
 // fallas (carpeta sin permiso, disco lleno, escritura parcial, escritura que no termina). No entra en el producto.
-import type { LogFileHandle, LogFileSystem } from '@infrastructure/logging/LogFileSystem';
+import type { LogFileHandle, LogFileOpenMode, LogFileSystem } from '@infrastructure/logging/LogFileSystem';
 
 export interface MemoryFile {
   text: string;
@@ -25,7 +25,11 @@ export class MemoryLogFs implements LogFileSystem {
     return Promise.resolve();
   }
 
-  open(path: string): Promise<LogFileHandle> {
+  // `opens` cuenta las aperturas logradas: buscar un archivo que no existe no abre nada.
+  open(path: string, mode: LogFileOpenMode = 'create'): Promise<LogFileHandle> {
+    if (mode === 'existing' && !this.files.has(path)) {
+      return Promise.reject(Object.assign(new Error(`ENOENT ${path}`), { code: 'ENOENT' }));
+    }
     this.opens += 1;
     const file = this.files.get(path) ?? { text: '', mode: 0o100600 };
     this.files.set(path, file);

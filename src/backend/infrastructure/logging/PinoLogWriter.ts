@@ -1,5 +1,5 @@
 // Escritor JSON de los logs con pino (001 FR-018, §13): una línea por registro con `ts` (UTC, reloj inyectado),
-// `level`, `process`, `msg` y los campos ya copiados y redactados. La línea va al archivo del proceso y, si el registro
+// `level`, `process`, `msg` y los campos ya copiados y redactados, sin controles crudos. La línea va al archivo del proceso y, si el registro
 // es de un Run, también al archivo de ese Run. Patrón: Adapter, porque pino queda detrás de `write(record)`.
 import { pino, type Logger as Pino } from 'pino';
 
@@ -56,8 +56,9 @@ export class PinoLogWriter {
   constructor(parts: PinoLogWriterParts) {
     const fanout: LineSink = {
       write: (line) => {
-        parts.main.write(line);
-        this.#also?.write(line);
+        const safe = escapeControls(line);
+        parts.main.write(safe);
+        this.#also?.write(safe);
       },
     };
     this.#pino = pino(
@@ -87,6 +88,31 @@ export class PinoLogWriter {
       this.#also = undefined;
     }
   }
+}
+
+// DEL, controles C1 y marcas bidi (Bidi_Control de Unicode): JSON los deja crudos y una terminal o un visor los
+// interpretan. Los C0 ya los escapa la serialización JSON.
+const RAW_CONTROLS = /[\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu;
+// Ancho de los cuatro dígitos hexadecimales de `\uXXXX`.
+const UNICODE_ESCAPE_DIGITS = 4;
+const HEX = 16;
+
+/**
+ * Escapa como `\uXXXX` los controles que JSON deja crudos, para que la línea no los lleve.
+ *
+ * Porqué: la estructura de una línea JSON es ASCII, así que estos caracteres solo aparecen dentro de un texto, donde
+ * `\uXXXX` es la misma cadena para quien la lee con `JSON.parse`.
+ *
+ * Complejidad: O(m) tiempo y memoria; m = largo de la línea.
+ *
+ * @param line - Línea JSON completa.
+ * @returns La línea, sin esos caracteres crudos.
+ */
+function escapeControls(line: string): string {
+  return line.replace(
+    RAW_CONTROLS,
+    (char) => `\\u${(char.codePointAt(0) ?? 0).toString(HEX).padStart(UNICODE_ESCAPE_DIGITS, '0')}`,
+  );
 }
 
 /**

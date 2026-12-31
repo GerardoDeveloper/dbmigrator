@@ -35,8 +35,9 @@ export interface LogWriteParts {
 /**
  * Arma el handler de `log:write`.
  *
- * Contrato: responde siempre `{}`, también cuando descarta; el renderer no reintenta. La ventana se reinicia si pasó
- * `windowMs` o si el reloj retrocedió. Con un reloj inválido no se reinicia nunca: se descarta, que es lo seguro.
+ * Contrato: responde siempre `{}`, también cuando descarta; el renderer no reintenta. La ventana se reinicia cuando el
+ * reloj se alejó `windowMs` de su comienzo, hacia adelante o hacia atrás (un ajuste del reloj); un reloj que oscila
+ * menos que eso no la reinicia. Con un reloj inválido no se reinicia nunca: se descarta, que es lo seguro.
  *
  * Complejidad: O(1) tiempo y memoria por pedido.
  *
@@ -49,7 +50,7 @@ export function createLogWriteHandler(
   const window = { start: Number.NEGATIVE_INFINITY, count: 0, warned: false };
   return (entry) => {
     const now = parts.clock.now();
-    if (now < window.start || now - window.start >= parts.rate.windowMs) {
+    if (Math.abs(now - window.start) >= parts.rate.windowMs) {
       window.start = now;
       window.count = 0;
       window.warned = false;

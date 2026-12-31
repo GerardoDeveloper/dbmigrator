@@ -1,5 +1,6 @@
 // Handler de log:write (001 T046, §13): pasa el aviso validado al log del renderer, con un límite de tasa por ventana
-// fija; al pasarlo descarta y avisa una sola vez por ventana; la ventana se reinicia al vencer o si el reloj retrocede.
+// fija; al pasarlo descarta y avisa una sola vez por ventana; la ventana se reinicia cuando el reloj se aleja una ventana
+// de su comienzo, hacia adelante o hacia atrás, y no si oscila menos que eso.
 // Por el router, el contrato rechaza texto libre o claves de más antes de llegar al handler.
 import { describe, expect, it } from 'vitest';
 
@@ -53,6 +54,18 @@ describe('createLogWriteHandler', () => {
     await handle(ENTRY, SIGNAL);
 
     expect(written).toHaveLength(3);
+  });
+
+  it('does not reopen the window when the clock oscillates by less than the window', async () => {
+    let now = 5_000;
+    const { written, logger, handle } = handler({ now: () => now });
+    for (let index = 0; index < 10; index += 1) {
+      now = index % 2 === 0 ? 5_000 : 4_999;
+      await handle(ENTRY, SIGNAL);
+    }
+
+    expect(written).toHaveLength(2);
+    expect(logger.entries).toHaveLength(1);
   });
 
   it('never reopens the window with an invalid clock: drops past the limit', async () => {

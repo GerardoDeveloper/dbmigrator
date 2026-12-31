@@ -43,9 +43,14 @@ const GROUP_AND_OTHER_BITS = 0o077;
  * Archivo de log que rota por tamaño y por día UTC.
  *
  * Contrato: `write` encola una línea completa (con su `\n`) y vuelve enseguida; las líneas se escriben en orden, de a
- * un lote por vez, con `O_APPEND`. Antes de cada lote mira el tamaño real del archivo (otro proceso puede escribir el
- * mismo) y, si el lote no entra en `maxFileBytes`, pasa al índice siguiente; un lote siempre entra en un archivo vacío.
- * Al cambiar el día UTC vuelve al índice 0 del día nuevo.
+ * un lote por vez, con `O_APPEND`, y un solo trabajador toca el archivo, así que nunca hay dos escrituras en vuelo.
+ * Antes de cada lote mira el tamaño real del archivo (otro proceso puede escribir el mismo) y, si el lote no entra en
+ * `maxFileBytes`, pasa al índice siguiente; un lote siempre entra en un archivo vacío. Al abrir sigue en el último
+ * índice que ya existe, nunca en uno anterior con lugar: el índice no vuelve atrás mientras el nombre sea el mismo.
+ * Al cambiar el día UTC vuelve al índice 0 solo si el nombre cambia con el día (el archivo de un Run no lo lleva).
+ *
+ * Ciclo de vida: sin abrir → abierto → `release` (escribe lo encolado y suelta el archivo; una línea nueva lo vuelve
+ * a abrir, después de las anteriores) → `close` (igual, y no acepta más líneas).
  *
  * Fallas: una escritura que falla descarta su lote y cierra el archivo; el lote siguiente vuelve a abrirlo. Una
  * escritura parcial (disco lleno) deja una línea cortada: la escritura buena siguiente empieza con `\n` para que la
@@ -66,6 +71,7 @@ export class RotatingLogFile {
   #index = 0;
   #torn = false;
   #troubled = false;
+  #releaseWanted = false;
   #closed = false;
 
   /**
@@ -99,20 +105,33 @@ export class RotatingLogFile {
     while (this.#draining !== null) await this.#draining;
   }
 
+  /** Escribe lo que espera y suelta el archivo; una línea posterior lo vuelve a abrir. Nunca rechaza. */
+  async release(): Promise<void> {
+    this.#releaseWanted = true;
+    this.#draining ??= this.#drain();
+    await this.flush();
+  }
+
   /** Deja de aceptar líneas, escribe lo que espera y cierra el archivo. Nunca rechaza. */
   async close(): Promise<void> {
     this.#closed = true;
-    await this.flush();
-    await this.#release();
+    await this.release();
   }
 
-  /** Escribe los lotes en orden hasta vaciar la cola. Nunca rechaza. */
+  /** Único trabajador del archivo: escribe los lotes en orden y, con la cola vacía, suelta el archivo si se pidió. */
   async #drain(): Promise<void> {
-    while (this.#pending.length > 0) {
-      const batch = this.#pending.join('');
-      this.#pending = [];
-      this.#pendingBytes = 0;
-      await this.#writeBatch(batch);
+    for (;;) {
+      if (this.#pending.length > 0) {
+        const batch = this.#pending.join('');
+        this.#pending = [];
+        this.#pendingBytes = 0;
+        await this.#writeBatch(batch);
+      } else if (this.#releaseWanted) {
+        this.#releaseWanted = false;
+        await this.#release();
+      } else {
+        break;
+      }
     }
     this.#draining = null;
   }
@@ -149,31 +168,35 @@ export class RotatingLogFile {
    */
   async #target(incoming: number): Promise<LogFileHandle> {
     const day = this.#today();
-    if (this.#handle !== null && day === this.#day) {
+    const sameName = this.#day !== null && this.#parts.path(day, this.#index) === this.#parts.path(this.#day, this.#index);
+    if (!sameName) this.#index = 0;
+    if (this.#handle !== null && sameName) {
       const { size } = await this.#handle.stat();
-      if (fits(size, incoming, this.#parts.limits.maxFileBytes)) return this.#handle;
+      if (fits(size, incoming, this.#parts.limits.maxFileBytes)) {
+        this.#day = day;
+        return this.#handle;
+      }
       this.#index += 1;
-    } else if (day !== this.#day) {
-      this.#index = 0;
     }
     await this.#release();
     return this.#open(day, incoming);
   }
 
   /**
-   * Abre el primer archivo del día, desde el índice actual, donde entra el lote.
+   * Abre, desde el último archivo que ya existe, el primero donde entra el lote.
    *
-   * Complejidad: O(k) aperturas; k = archivos llenos del día que se saltean.
+   * Complejidad: O(k) aperturas; k = archivos que se agregaron o se saltean desde la apertura anterior. Como el índice
+   * nunca baja con el mismo nombre, el total en la vida del destino es O(índice final + aperturas), no O(k) por línea.
    *
    * @param day - Día UTC.
    * @param incoming - Bytes del lote.
    * @returns El archivo abierto.
    */
   async #open(day: string, incoming: number): Promise<LogFileHandle> {
+    await this.#parts.fs.mkdir(dirname(this.#parts.path(day, this.#index)));
+    await this.#skipToLast(day);
     for (; this.#index <= MAX_ROTATION_INDEX; this.#index += 1) {
-      const path = this.#parts.path(day, this.#index);
-      await this.#parts.fs.mkdir(dirname(path));
-      const handle = await this.#parts.fs.open(path);
+      const handle = await this.#parts.fs.open(this.#parts.path(day, this.#index), 'create');
       const { size, mode } = await handle.stat();
       if (fits(size, incoming, this.#parts.limits.maxFileBytes)) {
         // El modo de `open` vale solo al crear: un archivo que ya existía con más permisos se cierra al dueño.
@@ -185,6 +208,43 @@ export class RotatingLogFile {
       await handle.close();
     }
     throw new Error('rotation exhausted');
+  }
+
+  /**
+   * Avanza el índice hasta el último archivo que ya tiene líneas (lo pudo llenar este proceso antes de reiniciar u otro
+   * proceso que escribe el mismo archivo), sin crear ninguno. Un archivo vacío no tiene líneas que quedar desordenadas.
+   *
+   * Complejidad: O(k) aperturas; k = archivos con líneas después del índice actual.
+   *
+   * @param day - Día UTC.
+   */
+  async #skipToLast(day: string): Promise<void> {
+    while (this.#index < MAX_ROTATION_INDEX && (await this.#hasLines(this.#parts.path(day, this.#index + 1)))) {
+      this.#index += 1;
+    }
+  }
+
+  /**
+   * Dice si un archivo existe y tiene algo escrito, abriéndolo sin crearlo.
+   *
+   * @param path - Ruta del archivo.
+   * @returns `true` si tiene bytes; un error cuenta como que no, y la apertura real lo vuelve a ver.
+   */
+  async #hasLines(path: string): Promise<boolean> {
+    let handle: LogFileHandle;
+    try {
+      handle = await this.#parts.fs.open(path, 'existing');
+    } catch {
+      return false;
+    }
+    try {
+      return (await handle.stat()).size > 0;
+    } catch {
+      return false;
+    } finally {
+      // Solo se abrió para mirar: si cerrarlo falla, no cambia la respuesta.
+      await handle.close().catch(() => undefined);
+    }
   }
 
   /** Cierra el archivo abierto, si hay uno, sin dejar salir errores. */
