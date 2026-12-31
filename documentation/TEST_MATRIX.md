@@ -11,10 +11,11 @@ Lo que está entre las marcas lo escribe `npm run test:inventory`. No se edita a
 <!-- inventario:inicio -->
 Generado por `npm run test:inventory` (§16.7); no editar a mano entre las marcas.
 
-Símbolos: 14 · con prueba: 14 · excepciones: 0 · sin prueba: 0
+Símbolos: 15 · con prueba: 15 · excepciones: 0 · sin prueba: 0
 
 | Símbolo | Declaración | Pruebas que lo referencian |
 |---|---|---|
+| `parseIdentifier` | `src/backend/domain/value-objects/Identifier.ts:59` | `tests/unit/domain/value-objects/Identifier.test.ts` |
 | `err` | `src/backend/shared/result.ts:21` | `tests/unit/shared/result.test.ts` |
 | `ok` | `src/backend/shared/result.ts:14` | `tests/unit/shared/result.test.ts` |
 | `CatalogLoader.getTranslation` | `src/frontend/app/i18n/catalog-loader.ts:43` | `src/frontend/app/i18n/catalog-loader.spec.ts` |
