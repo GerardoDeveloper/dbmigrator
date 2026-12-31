@@ -15,8 +15,8 @@ En Linux x64 no frena el resto: ADR-0011 a 0013 están aceptados con lo medido (
 ## Fase 1: Documentación por función (antes de escribir sidecars) — Etapa 3 (la parte de TypeScript y la de Rust, Etapa 1)
 `check:docs` es de 015 T008. Estas tareas solo aportan los verificadores por lenguaje (ajustado 2026-12-28, Analyze, AN-40).
 - [x] T010 [US3] **Etapa 1** (paso 2 del orden del ROADMAP, con 015 T008). Verificador de TS para `check:docs`: reglas ESLint (`jsdoc`/`tsdoc`); baja el conteo a 0 en el código existente. Depende de 015 T008. **Salida**: una función TS sin documentar hace fallar `check:docs` (ajustado 2026-12-29, segundo Analyze, ER-18).
-- [ ] T011 [P] [US3] *(Etapa 1)* Lints de Rust para el shell y el PDF (`missing_docs`, `missing_docs_in_private_items`, `missing_errors_doc`, `missing_panics_doc`, `undocumented_unsafe_blocks`) y `cargo test --doc`. **Siempre aplican**: `src/backend/shell/` existe desde la Etapa 1 (012 FR-012); no dependen de ningún ADR de excepción porque Rust no se usa en drivers (NC-014.5).
-- [ ] T012 [US3] Verificador propio `go/ast` para funciones no exportadas + verificador de comentarios en `.proto`; conectarlos al `check:docs` de 015 T008. La parte de Rust (conectar los lints de T011) es de la Etapa 1. El verificador de Javadoc lo entrega la 014 (FR-009).
+- [x] T011 [P] [US3] *(Etapa 1)* Lints de Rust para el shell y el PDF (`missing_docs`, `missing_docs_in_private_items`, `missing_errors_doc`, `missing_panics_doc`, `undocumented_unsafe_blocks`) y `cargo test --doc`. **Siempre aplican**: `src/backend/shell/` existe desde la Etapa 1 (012 FR-012); no dependen de ningún ADR de excepción porque Rust no se usa en drivers (NC-014.5).
+- [ ] T012 [US3] *(parcial: hecha la parte de Rust)* Verificador propio `go/ast` para funciones no exportadas + verificador de comentarios en `.proto`; conectarlos al `check:docs` de 015 T008. La parte de Rust (conectar los lints de T011) es de la Etapa 1. El verificador de Javadoc lo entrega la 014 (FR-009).
 - [ ] T013 [US3] *(el punto vale desde la Etapa 1, con el primer código Rust)* Agregar el punto «¿solo con su doc se puede usar esta función?» al checklist de code review (Anexo D).
 
 **Salida**: SC-003 demostrado para TS, Go y Rust (0 funciones sin documentación; `make verify` falla al agregar una sin doc).
@@ -59,7 +59,7 @@ En Linux x64 no frena el resto: ADR-0011 a 0013 están aceptados con lo medido (
 
 ## Mantenimiento por agentes (NC-011.6) — Etapa 3
 - [ ] T031 Crear `src/backend/drivers/go/CLAUDE.md` (comandos, convenciones, cómo correr la suite de conformidad y los vectores dorados) y fijar el toolchain en `go.mod` (Go 1.27.x, T003). La guía de `src/backend/drivers/jvm/` la crea la 014 (FR-010).
-- [ ] T032 *(la parte de Rust, Etapa 1)* Gates obligatorios de fusión en CI: Go (`golangci-lint`, `govulncheck`), Rust del shell (`clippy -D warnings`, `cargo deny`) y Java (compilación con advertencias como error, análisis estático, verificación de vulnerabilidades de dependencias y Javadoc; los activa la 014 FR-010 en la Etapa 8, pero el trabajo de CI se declara aquí para que los tres lenguajes tengan el mismo contrato).
+- [ ] T032 *(la parte de Rust, Etapa 1: hecha)* Gates obligatorios de fusión en CI: Go (`golangci-lint`, `govulncheck`), Rust del shell (`clippy -D warnings`, `cargo deny`) y Java (compilación con advertencias como error, análisis estático, verificación de vulnerabilidades de dependencias y Javadoc; los activa la 014 FR-010 en la Etapa 8, pero el trabajo de CI se declara aquí para que los tres lenguajes tengan el mismo contrato).
 
 **Salida**: NC-011.6 demostrada: un PR que rompe un gate de Go o de Rust no se puede fusionar; los gates de Java quedan declarados y se activan con la 014.
 

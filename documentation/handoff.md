@@ -2,7 +2,7 @@
 
 > Ayuda memoria para el próximo agente. Leelo **antes** que cualquier otro archivo y actualizalo **al terminar** cada sesión: reescribí las secciones con el estado nuevo (no agregues historia; la historia va en `documentation/REVISION.md` y `documentation/PROGRESS.md`). Mantenelo en una pantalla.
 
-**Última actualización**: 2026-12-31 (layout base, contratos del IPC y del motor) · **Fase del proyecto**: Etapa 1 en curso en Linux x64 (la Etapa 0 sigue abierta en otras plataformas). Está la primera pantalla de Angular, con textos y tema; de `src/backend/` existen el catálogo de textos, los estados del Run, `Result`, los identificadores, los puertos de reloj, identificadores y registro, la autorización de operaciones que escriben, el contrato del IPC con su router y el protocolo del motor.
+**Última actualización**: 2026-12-31 (controles de Rust, procesos core y engine) · **Fase del proyecto**: Etapa 1 en curso en Linux x64 (la Etapa 0 sigue abierta en otras plataformas). Está la primera pantalla de Angular, con textos y tema; de `src/backend/` existen el catálogo de textos, los estados del Run, `Result`, los identificadores, los puertos de reloj, identificadores y registro, la autorización de operaciones que escriben, el contrato del IPC con su router, el protocolo del motor y los procesos `core` y `engine`, que ya se hablan entre sí.
 
 ## Objetivo
 
@@ -23,6 +23,7 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 - **Primera pantalla (015 T022, 010 T002 y T004) y estados del Run (001 T013)**: `make dev-web`, `make test-e2e-web`, Transloco con `IcuTranspiler` (ADR-0033), tema claro y oscuro desde `theme.ts`, Inter incluida, `dbm-button`. Aprobado por `code-reviewer`.
 - **001 T010 a T012 y T059**: `Result`, reloj, identificadores, registro y `OperationAuthorizer` con `Permit` (ADR-0034, propuesto). Un puerto que escribe extiende `DatabaseMutationPort`; sin reglas, el autorizador rechaza todo.
 - **001 T014, T024, T025 (a), T029 y T031**: `dbm-app-shell`, el aviso de errores inesperados, `shared/contracts/ipc.ts` (hoy solo `app:getInfo`), `main/ipc/` y `engine-host/protocol.ts`. T025 sigue abierta por (b).
+- **Controles de Rust (015 T033d, T036d) y procesos (012 T002, 001 T015 (a))**: hechos. **012 T001 (shell Tauri mínimo) está escrita, probada y aprobada en la rama local `agent/012-t001`**; no está en `gerardo` porque `cargo deny` rechaza una licencia que decide Gerardo (última fila «Abierto» de `DECISIONS.md`).
 - **`make verify` en Docker**: corre `npm run verify` y `check:docs` (más de 1000 pruebas de los controles y 227 de la UI). Go, Rust y Java se saltean con aviso hasta que existan sus manifiestos. En el contenedor del agente hace falta red del anfitrión y un espejo local de Terraform (L-001).
 - **Spikes hechos en Linux x64**: 012 S1–S6 (ADR-0005 a 0010; S7 = sección «Validación por spikes» en ADR-0002), 011 T001/T003/T024 (ADR-0011 a 0013), 014 T002/T003 (ADR-0014, 0015). Aceptados para Linux x64 (Gerardo, 2026-12-29); faltan las corridas de Windows, ARM64 y SQL Server 2008 R2 (scripts listos en cada `spikes/*/README.md`).
 - **Carpetas (2026-12-19, pedido de Gerardo)**: toda la documentación vive en `documentation/` (antes `docs/`, `specs/` y los registros de la raíz). El código de producto, cuando se cree, va en `src/frontend/` (Angular) y `src/backend/` (capas TS, `drivers/{proto,go,jvm}/`, `shell/` en Rust): 001 FR-007a. Gerardo confirmó que el shell y los drivers van dentro de `src/backend/`. Las rutas de los archivos congelados se traducen con `supersede.md`.
@@ -74,6 +75,12 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
   - 001 T027 (Etapa 1) depende de tipos de la 002 (Etapa 2): resolver ese orden antes de empezarla.
   - Si el puerto `Logger` llega a prometer que no lanza (001 T046), `isolatedLogger.ts` sobra.
   - En las pruebas de componentes el DOM se comparte entre archivos: quien escribe en `document.body` lo vacía al terminar.
+- **Procesos (012 T002)**, para quien siga:
+  - Trama: `FF 44 42 4D`, largo uint32 *big-endian* y JSON UTF-8 sin BOM, hasta 16 MiB (`src/backend/lib/framing/README.md`). El lado Rust (012 T003) la copia y pone un tope de espera por pedido: `core` puede descartar uno sin contestar.
+  - 012 T005: `stopEngine` espera a `engine` sin tope; hace falta el corte y `SIGKILL`, con la prueba del bucle bloqueado.
+  - 001 T021: comprobar que `stdout` se toma antes que los demás módulos también en el paquete de esbuild.
+  - 001 T045 y T046: el `stderr` de `engine` llega sin redacción y `StderrLogger` descarta los campos.
+  - Las pruebas de procesos leen `/proc`: Windows necesita su equivalente.
 - **Autorización (001 T059)**, para quien siga:
   - 009 T012 tiene que aclarar con `/speckit-clarify` que la parada de emergencia no se puede negar.
   - 007 T013 define cuánto vale un permiso y para qué alcance, y sus pruebas necesitan una regla que permita.
@@ -95,6 +102,8 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 | 001 T007 | `tests/unit/tooling/` | Una prueba de los controles iba a fallar con la tarea siguiente | Dependía del estado real del repositorio (que no existiera cierta carpeta) | Las pruebas de herramientas usan un árbol temporal |
 | 015 T036a | `scripts/eslint/restricted-syntax.ts` | La regla de copias acumuladas marcaba el idioma normal de Angular; al corregirla dejó pasar una lista que crece dentro de un objeto | Se probó con ejemplos sueltos, no con el código que la app va a escribir | Corregido con casos de los dos lados (L-014) |
 | 001 T036 | `vitest.config.ts` | Una prueba sana pasó el tope de 5 s en CI al sumar cobertura a `verify` | La cobertura de V8 hace unas 10 veces más lento un bucle largo, y en local corría con más núcleos | Corregido con `testTimeout` de 30 s; ver L-015 |
+| 015 T033d | `scripts/dev/check-rust.py` | El control se evadía de 20 formas | Listaba lo prohibido | Rehecho con la lista de lo permitido (L-020) |
+| 012 T002 | `src/backend/main/core.ts` | Con pedidos trabados, `core` no se enteraba del cierre de `stdin` | La lectura esperaba al pedido en curso | La lectura nunca espera; lo que sobra se rechaza |
 | 001 T031 | `src/backend/main/ipc/` | El borde rechazaba si fallaba el logger y reenviaba el mensaje del *handler*, con una contraseña | Solo se protegió la entrada principal | Reescrito con lista cerrada de errores (L-019) |
 | 001 T014 | `src/frontend/app/errors/` | Un error con un *getter* que lanza dejaba mudo el manejador para siempre | El aviso dependía de escribir antes el diagnóstico | Primero el aviso, cada paso aislado (L-019) |
 | 001 T059 | `scripts/check-forbidden/` | El control que buscaba casos de uso sin autorizar se evadía de 11 formas | Un control estático no puede probar «quién llama a quién» | Rehecho con un permiso tipado que exige el compilador (L-017) |
@@ -127,8 +136,8 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 
 ## Siguientes pasos
 
-1. **Agente**: seguir la Etapa 1 con `claude --agent orchestrator`, en el orden de `documentation/ROADMAP.md`: el paso 5: 015 T033d y T036d (controles de Rust) y después 012 Fase 1, que incluye 001 T015 (a). Los nombres de motores (NC-001.15) y los mínimos de pruebas (NC-001.16) ya están decididos. 015 T030 (README) ya tiene su contenido: falta cerrarla en su tarea.
-2. **Gerardo (persona), antes de la tarea indicada**: `Channel` frente a eventos globales core→UI (antes de 012 T004); formato Linux del updater y PAC/proxy autenticado (antes de 012 T021 y 001 T037).
+1. **Agente**: seguir la Etapa 1 con `claude --agent orchestrator`, en el orden de `documentation/ROADMAP.md`, paso 5: subir 012 T001 cuando Gerardo responda la licencia; después 012 T003 (lado Rust), T004 (espera la decisión de `Channel`), T005 y T006.
+2. **Gerardo (persona), antes de la tarea indicada**: licencia `Apache-2.0 WITH LLVM-exception` (antes de subir 012 T001); `Channel` frente a eventos globales core→UI (antes de 012 T004); formato Linux del updater y PAC/proxy autenticado (antes de 012 T021 y 001 T037).
 3. **Gerardo (persona), sin frenar la Etapa 1 en Linux**: ratificar ADR-0033 y ADR-0034; correr los scripts de Windows, ARM64 y SQL Server 2008 R2 de `spikes/*/README.md`; fijar el RPM de AWS Emulator; revisión legal de JCC, Teradata y ojdbc; claves GPG y del updater; PC con Hyper-V; ratificar las 106 NC pendientes (lista en `documentation/DECISIONS.md`) y las «Contradicciones encontradas» de 016 a 018.
 4. **Agente, resto de la Etapa 0**: actualizar las herramientas de la imagen `dev` que marca Trivy (si Gerardo lo pide); 015 T021 completa, T024 y T028; `code-reviewer` sobre `docker/`, `Makefile` y `scripts/dev/`; zizmor dentro de `dev`. 015 T003 y T004 van después de 012 T001. T003 suma lo de NC-015.10 (app en Docker con noVNC, en la PC o en un servidor por túnel SSH) y tiene que medir si WebKitGTK abre con `cap_drop: [ALL]`.
 

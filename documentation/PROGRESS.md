@@ -571,3 +571,34 @@
   verify: todos los controles que corresponden a esta etapa pasaron (ver los AVISO de lo omitido)
   ```
 - Pendiente: T025 (b); el simulador del IPC, en T020
+
+### 2026-12-31 · 015/T033d y T036d, 011/T011, T012 y T032 (partes de Rust) · Controles antes del primer código Rust
+- Etapa: 1 (Linux x64), paso 5 del ROADMAP
+- Agente: expert-platform-ops (`agent/015-rust`) · Rompió: test-breaker (20 evasiones) · Revisó: code-reviewer («cambios»: 3 bloqueantes y 5 más; resueltos, salvo una licencia que decide Gerardo y que solo afecta a 012 T001)
+- Equipo (FR-044): expertos y test-breaker Opus 5.5, code-reviewer Fable 5.1, documentación doc-writer (Haiku), aunque los commits lleven el trailer de quien los integró. **Desvío**: orquestó Opus 5.6; no escribió código de producto ni pruebas. Rondas de devolución: 2
+- Qué se hizo: `verify-rust.sh` (fmt, cargo deny, clippy, pruebas y documentación), `check-rust.py` con sus módulos, `scripts/rust/{workspace-lints,deny}.toml` y cargo-deny en la imagen `dev`. Como todavía no hay `Cargo.toml` en `gerardo`, `verify` los prueba con workspaces de ejemplo y sobre una copia del shell de 012 T001.
+- Reescritura: sí (FR-034). La primera versión buscaba configuraciones prohibidas y se evadía de 20 formas; la nueva dice qué está permitido y mira el grafo real de `cargo metadata` (L-020). Dos pruebas de un alias inofensivo se invirtieron con autorización: ahora todo alias se rechaza
+- Límite conocido: un `target.<triple>.runner` en la configuración de `CARGO_HOME` no se neutraliza
+- Verificación: la de la entrada siguiente
+
+### 2026-12-31 · 012/T002, 001/T015 (a) y 012/T003 (parte TypeScript) · Procesos core y engine
+- Etapa: 1 (Linux x64), paso 5 del ROADMAP
+- Agente: expert-core-ts (`agent/012-t002`) · Rompió: test-breaker (15 pruebas en rojo, 7 defectos, dos altos) · Revisó: code-reviewer (aprobado sin bloqueantes; menores resueltos)
+- Equipo (FR-044): expertos y test-breaker Opus 5.5, code-reviewer Fable 5.1, documentación doc-writer (Haiku), aunque los commits lleven el trailer de quien los integró. **Desvío**: orquestó Opus 5.6; no escribió código de producto ni pruebas. Rondas de devolución: 3
+- Qué se hizo: `lib/framing` (marca, largo y JSON, 16 MiB como máximo), el canal, la guarda de `stdout`, los dos puntos de entrada con sus *composition roots* y el latido cada 2 s. `core` atiende hasta 8 pedidos a la vez y rechaza el que sobra sin dejar de leer, así ve siempre el cierre
+- Defecto encontrado y corregido en el ciclo: con pedidos trabados, `core` no terminaba al cerrarse `stdin` (FR-008)
+- Queda para otras tareas: si `engine` se cuelga, `core` lo espera sin tope (012 T005); el `stderr` de `engine` se copia sin redacción (001 T045 y T046; canarios en 012 T006); el lado Rust del protocolo (012 T003)
+- Reescritura: no. Hubo fallas en más de 3 categorías; `code-reviewer` juzgó que el diseño final es coherente y no pide rehacerlo
+- Comando: `bash scripts/dev/verify.sh` en la imagen `dev`, sin `SKIP_DOCS`, sobre las dos ramas juntas, con la red del anfitrión y espejo de Terraform (L-001)
+- Código de salida: 0
+- Salida:
+  ```
+        Tests  2011 passed (2011)
+        Tests  333 passed (333)
+     ok: TypeScript/Angular (npm run verify) en .
+     ok: documentación (check:docs, 015 T008)
+     ok: gitleaks
+     ok: licencias de cargo-deny iguales a allow-licenses de ci.yml (011 T032)
+  verify: todos los controles que corresponden a esta etapa pasaron (ver los AVISO de lo omitido)
+  ```
+- Pendiente: 001 T015 (b), con 004 T002
