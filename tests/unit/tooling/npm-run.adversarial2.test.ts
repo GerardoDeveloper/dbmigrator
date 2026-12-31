@@ -3,12 +3,12 @@
 // (`|| fail` → `|| true`), la comparación exacta del nombre en la lista blanca (`grep -qxF` → `grep -qF`) y la
 // profundidad con la que se revisa la caché. Cada caso arma un proyecto npm mínimo sin red (npm offline y dependencias
 // locales empaquetadas con `npm pack`).
-import { spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { runBounded } from '../../support/bounded-spawn.ts';
 import { makeTree, removeTrees, REPO_ROOT } from './fixture-tree.ts';
 
 const RUNNER = join(REPO_ROOT, 'scripts/dev/npm-run.sh');
@@ -26,10 +26,9 @@ let base = '';
 
 // Corre un comando en `cwd` con npm offline, la caché del árbol y las variables extra.
 function sh(cwd: string, command: string, env: Readonly<Record<string, string>> = {}): Run {
-  const result = spawnSync(BASH, ['-c', command], {
+  const result = runBounded(BASH, ['-c', command], {
     cwd,
-    encoding: 'utf8',
-    timeout: NPM_TIMEOUT_MS,
+    timeoutMs: NPM_TIMEOUT_MS,
     env: {
       ...process.env,
       npm_config_offline: 'true',

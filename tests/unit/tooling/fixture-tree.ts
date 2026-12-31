@@ -1,9 +1,10 @@
 // Árboles de prueba en un directorio temporal: cada prueba de las herramientas arma el repositorio mínimo que
 // necesita, corre la herramienta con la raíz inyectada y lo borra al terminar. Nada se escribe en el repo real.
-import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+
+import { runBounded } from '../../support/bounded-spawn.ts';
 
 export const REPO_ROOT = resolve(import.meta.dirname, '../../..');
 
@@ -32,8 +33,9 @@ export interface ToolRun {
   readonly stderr: string;
 }
 
-// Corre un script de Node del repositorio (o el binario de una dependencia) con el Node actual.
+// Corre un script de Node del repositorio (o el binario de una dependencia) con el Node actual, con el tope por defecto
+// de runBounded: si no termina, lanza con el script, los argumentos y su salida en lugar de colgar la corrida.
 export function runNode(script: string, args: readonly string[], cwd: string = REPO_ROOT): ToolRun {
-  const result = spawnSync(process.execPath, [resolve(REPO_ROOT, script), ...args], { cwd, encoding: 'utf8' });
+  const result = runBounded(process.execPath, [resolve(REPO_ROOT, script), ...args], { cwd });
   return { status: result.status, stdout: result.stdout, stderr: result.stderr };
 }

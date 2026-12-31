@@ -1,6 +1,5 @@
 // Configuración del proyecto (001 T001 a T003, T006 y T008): versiones exactas, Node fijado, estructura, scripts
 // de §5.1 traducidos con supersede.md y umbrales de §16.8 cableados.
-import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -10,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { LAYER_THRESHOLDS } from '../../../scripts/quality-thresholds.ts';
 import { VITEST_PROJECTS } from '../../../scripts/vitest-projects.ts';
 import config from '../../../vitest.config.ts';
+import { runBounded } from '../../support/bounded-spawn.ts';
 import { REPO_ROOT } from './fixture-tree.ts';
 
 const read = (file: string): string => readFileSync(join(REPO_ROOT, file), 'utf8');
@@ -113,7 +113,7 @@ describe('package.json scripts (§5.1, NC-001.5)', () => {
   });
 
   it('runs the pending-task script, which fails naming the enabling task', () => {
-    const run = spawnSync('/bin/bash', ['-c', pkg.scripts['dev'] ?? ''], { cwd: REPO_ROOT, encoding: 'utf8' });
+    const run = runBounded('/bin/bash', ['-c', pkg.scripts['dev'] ?? ''], { cwd: REPO_ROOT });
 
     expect(run.status).toBe(1);
     expect(run.stderr).toContain('lo habilita 012 T001');
@@ -130,7 +130,7 @@ describe('make dev-web (015 T022)', () => {
     // Sin las variables de un make que la llame (make verify): así imprime solo la receta, sin «Entering directory».
     const env = { ...process.env, MAKEFLAGS: '', MAKELEVEL: '' };
     const args = ['-n', '--no-print-directory', 'dev-web', 'DBM_IN_CONTAINER=1'];
-    const run = spawnSync(MAKE, args, { cwd: REPO_ROOT, encoding: 'utf8', env });
+    const run = runBounded(MAKE, args, { cwd: REPO_ROOT, env });
 
     expect(run.status).toBe(0);
     expect(run.stdout.trim()).toBe('bash scripts/dev/npm-run.sh dev:web -- --host 0.0.0.0');

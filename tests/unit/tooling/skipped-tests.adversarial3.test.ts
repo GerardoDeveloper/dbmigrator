@@ -4,12 +4,12 @@
 // coincidencias) y falsos positivos en corridas legítimas (it.fails, beforeAll que falla, type tests, chequeos de
 // propiedades sin expect, benchmarks). La exigencia de al menos una aserción ya no es de Vitest
 // (expect.requireAssertions) sino de ESLint (vitest/expect-expect): acá se comprueba que Vitest no las rechace.
-import { spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, symlinkSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { runBounded } from '../../support/bounded-spawn.ts';
 import { makeTree, removeTrees, REPO_ROOT } from './fixture-tree.ts';
 
 const VITEST = join(REPO_ROOT, 'node_modules/vitest/vitest.mjs');
@@ -72,21 +72,13 @@ const TESTS: Readonly<Record<string, string>> = {
 let root = '';
 
 function vitest(args: readonly string[]): { status: number | null; output: string } {
-  const result = spawnSync(process.execPath, [VITEST, ...args], {
-    cwd: root,
-    encoding: 'utf8',
-    timeout: RUN_TIMEOUT_MS,
-  });
+  const result = runBounded(process.execPath, [VITEST, ...args], { cwd: root, timeoutMs: RUN_TIMEOUT_MS });
   return { status: result.status, output: `${result.stdout}\n${result.stderr}` };
 }
 
 // Corre scripts/vitest-project.ts como lo corre `make`, para probar los argumentos que arma y no una copia a mano.
 function projectScript(args: readonly string[]): { status: number | null; output: string } {
-  const result = spawnSync(process.execPath, [PROJECT_SCRIPT, ...args], {
-    cwd: root,
-    encoding: 'utf8',
-    timeout: RUN_TIMEOUT_MS,
-  });
+  const result = runBounded(process.execPath, [PROJECT_SCRIPT, ...args], { cwd: root, timeoutMs: RUN_TIMEOUT_MS });
   return { status: result.status, output: `${result.stdout}\n${result.stderr}` };
 }
 
