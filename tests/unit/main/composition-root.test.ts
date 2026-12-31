@@ -31,6 +31,7 @@ function proc(
       env: { TMPDIR: '/tmp', CANARY_SECRET: 'must-not-reach-engine' },
       execPath: process.execPath,
       execArgv: ['--import', SIDECAR_HOOKS],
+      pid: process.pid,
       stdin,
       stdout,
       stderr,

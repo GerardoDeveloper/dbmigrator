@@ -610,3 +610,38 @@
 - Agente: expert-platform-ops (Opus 5.5) · orquestó Opus 5.6 (**Desvío**) · Intentos: 1 · Reescritura: no
 - Comando: `npx vitest run` de `tests/unit/{tooling,main,engine-host}` con 2 núcleos y sin las variables del contenedor del agente. Código de salida: 0 (`Tests 1570 passed (1570)`)
 - `bash scripts/dev/verify.sh` con `SKIP_DOCS=1`: código 0. No cambió ninguna función, así que vale el `check:docs` de la entrada anterior
+
+### 2026-12-31 · ODD · `kill()` sobre un `engine` que no arrancó mataba a su propio grupo de procesos
+- Defecto: `LaunchedChild.kill()` promete no hacer nada si el hijo no arrancó (012 FR-008). Si se la llamaba antes de que Node informara el error, `core` podía matarse a sí mismo y a todo su grupo. Se vio porque cortó tres corridas de `verify` («Killed»), sin decir qué prueba era
+- Causa: con ENOENT, Node conserva el manejador del proceso hasta el evento `error`, y `child.kill()` manda la señal al pid 0, que es el grupo de quien llama. Se ubicó con la traza de señales del kernel
+- Corrección: `ChildProcessLauncher.ts` no envía señales si `child.pid` es `undefined`
+- Prueba: `ChildProcessLauncher.kill-unstarted.test.ts` hace 200 intentos en un proceso aparte. Sin el arreglo falla (`"signal": "SIGKILL"`, `Tests 1 failed (1)`); 30 de 30 corridas murieron entre el intento 1 y el 9. Con el arreglo pasa (`Tests 1 passed (1)`)
+- Agentes: expert-core-ts (Opus 5.5) · code-reviewer (Fable 5.1): aprobado · orquestó Opus 5.6 (**Desvío**) · Intentos: 1 · Reescritura: no
+- Verificación completa: en la entrada de 012 T005, abajo
+
+### 2026-12-31 · ODD · `scripts/dev/e2e-web.sh` podía dejar el servidor vivo al parar
+- Causa: `SIGKILL` es asíncrono y el script solo esperaba a `npm`, no al resto del grupo
+- Corrección: espera a que el grupo desaparezca (`wait_group_gone`)
+- Prueba: no se sumó una nueva; la que ya existía (`e2e-web.sh`, arranque y parada) es la que fallaba de forma intermitente. Con la máquina cargada: 18 fallas de 60 antes, 0 de 20 después
+- Agentes: Opus 5.5 · code-reviewer (Fable 5.1): aprobado con 012 T005 · orquestó Opus 5.6 (**Desvío**) · Reescritura: no
+
+### 2026-12-31 · ODD · Una prueba de `ChildProcessLauncher` fallaba a veces
+- Causa: la prueba empezaba a escuchar el cierre de `stdin` después de esperar el fin del proceso, y a veces el evento ya había pasado. El producto no tenía el defecto
+- Corrección: escucha antes de esperar; comprueba lo mismo. Con la máquina cargada: 4 fallas de 40 antes, 0 de 60 después
+- Agentes: Opus 5.5 · code-reviewer (Fable 5.1): aprobado con 012 T005 · orquestó Opus 5.6 (**Desvío**) · Reescritura: no
+
+### 2026-12-31 · 012 T005, parte TypeScript · `engine` no sobrevive a `core`
+- Qué quedó: `engine` corre un hilo vigía que compara cada 250 ms su proceso padre con el PID de `core` (`--parent-pid`) y se mata si cambió, aunque su bucle esté bloqueado (L-004, ADR-0008). `core` espera a `engine` 500 ms al cerrar y después lo mata; todo entra en los 2 s de FR-008. Sin vigía, `engine` sale con código 1
+- Medido en Linux x64: desde que muere `core` hasta que muere `engine`, p95 de 210 ms sin carga y 220 ms con carga
+- Agentes: expert-core-ts y test-breaker (Opus 5.5; 2 hallazgos leves, corregidos) · code-reviewer (Fable 5.1): aprobado · la documentación la escribió doc-writer (Haiku), aunque el commit que la integra lleva otra firma · orquestó Opus 5.6 (**Desvío**) · Reescritura: no
+- Comando: `bash scripts/dev/verify.sh` en la imagen `dev`. Código de salida: 0
+
+  ```
+   Test Files  137 passed (137)
+        Tests  2134 passed (2134)
+   Test Files  24 passed (24)
+        Tests  333 passed (333)
+  All files          |   99.12 |    98.27 |   98.61 |   99.25 |
+  verify: todos los controles que corresponden a esta etapa pasaron (ver los AVISO de lo omitido)
+  ```
+- Pendiente: la parte Rust (reinicio de `core`, registro de PID y limpieza de huérfanos), escrita en una rama local que espera la licencia. Windows y ARM64, sin medir

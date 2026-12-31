@@ -1,6 +1,6 @@
-// Composition root de `engine` (001 T015 (a), 012 T002): DI manual de lo que usa el punto de entrada (reloj, ids de
-// mensaje, logger a stderr, canal enmarcado sobre stdin/stdout y temporizador del latido). Sin registro de plugins:
-// lo suma 001 T015 (b) con 004 T002.
+// Composition root de `engine` (001 T015 (a), 012 T002 y T005): DI manual de lo que usa el punto de entrada (reloj, ids
+// de mensaje, logger a stderr, canal enmarcado sobre stdin/stdout, temporizador del latido y vigía del padre en un
+// `worker_thread`, FR-008). Sin registro de plugins: lo suma 001 T015 (b) con 004 T002.
 import { randomFillSync } from 'node:crypto';
 import type { Readable, Writable } from 'node:stream';
 
@@ -10,7 +10,10 @@ import { SystemClock } from '@infrastructure/system/SystemClock';
 import { FrameFormat } from '@lib/framing';
 import { createUuidV7Generator } from '@lib/uuid';
 
-import type { EngineParts } from './engine';
+import type { ParentWatchdogLauncher } from '@infrastructure/system/ParentWatchdog';
+
+import { parseEngineArgs } from './engine-args';
+import { ENGINE_EXIT_CODES, runEngine, type EngineParts } from './engine';
 import { systemRepeatingTimer } from './heartbeat';
 import {
   decodeEngineCommand,
@@ -25,6 +28,67 @@ export interface EngineStdio {
   readonly input: Readable;
   readonly output: Writable;
   readonly diagnostics: Writable;
+}
+
+/**
+ * Lo que `engine` toma de su proceso: argumentos, tuberías y el lanzador del vigía del padre.
+ *
+ * Porqué: el composition root no toca `process` directamente. Así las pruebas le pasan tuberías falsas y un vigía
+ * simulado, y el arranque real queda en un solo lugar.
+ */
+export interface EngineProcess extends EngineStdio {
+  readonly argv: readonly string[];
+  readonly watchParent: ParentWatchdogLauncher;
+}
+
+/**
+ * Código de salida si `engine` no puede arrancar: argumentos inválidos (falta, repetido o mal formado `--parent-pid`).
+ *
+ * Porqué: un número fijo y distinto de cero. El padre lo distingue de un cierre normal sin tener que leer el stderr.
+ */
+export const ENGINE_STARTUP_FAILED = 2;
+/**
+ * Código de salida si el vigía del padre se detuvo: `engine` no sigue sin vigilancia (012 FR-008).
+ *
+ * Porqué: si el vigía muere, nadie vigila que `core` siga vivo. Salir con este código evita que `engine` quede huérfano
+ * y sin control.
+ */
+export const ENGINE_WATCHDOG_LOST = 1;
+
+/**
+ * Arranca `engine`: valida los argumentos, lanza el vigía del padre y corre el ciclo hasta que termina.
+ *
+ * Porqué: el vigía se lanza antes de atender a `core`. Así, un bucle bloqueado más adelante ya queda cubierto por el
+ * vigía, que corre en su propio hilo.
+ *
+ * Contrato: `signal` cancela el ciclo desde afuera (por ejemplo, un apagado de `core`). Si el vigía se detiene, el ciclo
+ * se corta y la salida es `ENGINE_WATCHDOG_LOST`, aunque el ciclo haya terminado por otro motivo.
+ *
+ * Errores: no lanza. Argumentos inválidos devuelven `ENGINE_STARTUP_FAILED` sin tocar el canal ni el vigía. El mensaje
+ * de error no cita el argumento recibido.
+ *
+ * Efectos: crea el canal enmarcado sobre `stdin`/`stdout`, un logger a stderr y un hilo del vigía (E/S y procesos).
+ * Complejidad: O(1) tiempo y memoria; el ciclo lo cubre `runEngine`.
+ *
+ * @param proc - Argumentos, tuberías del proceso y el lanzador del vigía.
+ * @param signal - Cancela el ciclo de `engine` desde afuera.
+ * @returns Código de salida: `ENGINE_STARTUP_FAILED`, `ENGINE_WATCHDOG_LOST` o el código que devuelve `runEngine`.
+ */
+export async function startEngineHost(proc: EngineProcess, signal: AbortSignal): Promise<number> {
+  const parts = createEngineParts(proc);
+  const args = parseEngineArgs(proc.argv);
+  if (!args.ok) {
+    parts.logger.error('engine startup rejected');
+    return ENGINE_STARTUP_FAILED;
+  }
+  const lost = new AbortController();
+  // Primero el vigía, antes de atender a `core`: un bucle bloqueado más adelante ya queda cubierto.
+  proc.watchParent(args.value.parentPid, () => {
+    parts.logger.error('engine parent watchdog stopped');
+    lost.abort();
+  });
+  const exit = await runEngine(parts, AbortSignal.any([signal, lost.signal]));
+  return lost.signal.aborted ? ENGINE_WATCHDOG_LOST : ENGINE_EXIT_CODES[exit];
 }
 
 /**

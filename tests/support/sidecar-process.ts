@@ -118,6 +118,28 @@ export class Sidecar {
     };
   }
 
+  // Espera a que stderr contenga `text` y devuelve el resto de esa línea, con tope. Por evento: cada trozo de stderr.
+  async waitStderrLine(text: string): Promise<string> {
+    const found = (): string | undefined =>
+      this.#stderr
+        .split('\n')
+        .find((line) => line.startsWith(text) && this.#stderr.includes(`${line}\n`))
+        ?.slice(text.length);
+    const done = new Promise<string>((resolve) => {
+      const check = (): void => {
+        const rest = found();
+        if (rest === undefined) return;
+        this.#child.stderr.off('data', check);
+        resolve(rest);
+      };
+      this.#child.stderr.on('data', check);
+      check();
+    });
+    const outcome = await raceAbort(done, AbortSignal.timeout(CAP_MS));
+    if (outcome === ABORTED) throw new Error(`el sidecar no escribió «${text}» en ${String(CAP_MS)} ms\n${this.#stderr}`);
+    return outcome;
+  }
+
   async nextMessage(): Promise<unknown> {
     const outcome = await raceAbort(this.#nextMessage(), AbortSignal.timeout(CAP_MS));
     if (outcome === ABORTED) throw new Error(`el sidecar no envió un mensaje en ${String(CAP_MS)} ms\n${this.#stderr}`);
@@ -182,4 +204,9 @@ export function coreArgs(engineEntry = ENGINE_ENTRY): string[] {
     '--logs-dir=/tmp/dbm-test/logs',
     '--secrets-backend=os_keystore',
   ];
+}
+
+// Argumentos de `engine` como los pasa `core`: el PID de su padre, que acá es el proceso de la prueba que lo lanza.
+export function engineArgs(parentPid: number = process.pid): string[] {
+  return [`--parent-pid=${String(parentPid)}`];
 }

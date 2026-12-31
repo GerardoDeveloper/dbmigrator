@@ -40,6 +40,9 @@ function setup(exit: ChildExit = { kind: 'exited', code: 0, signal: null }) {
           calls.push('closeInput');
           engine.end();
         },
+        kill: () => {
+          calls.push('kill');
+        },
       };
     },
   };

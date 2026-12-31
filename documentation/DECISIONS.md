@@ -139,6 +139,7 @@ Los ADR por motor (`documentation/adr/drivers/<motor>.md`) se crean en la etapa 
 | 2026-12-31 | **Sobrecarga de pedidos en `core`** (012 T002): hasta 8 en curso; el que sobra recibe `IPC_INTERNAL`; con 64 rechazos sin leer se descarta sin respuesta. Por eso el shell necesita un tope de espera por pedido (012 T003). No se agregó un código «ocupado» al contrato del IPC | Agente, opción más simple |
 | 2026-12-31 | **Controles de Rust por lista de lo permitido** (015 T033d y T036d): en el workspace solo se admite `rust-toolchain.toml` como configuración; todo alias, `.cargo/config` o `clippy.toml` se rechaza | Agente, tras 20 evasiones del diseño anterior |
 | 2026-12-31 | **Abierto antes de subir 012 T001**: licencia `Apache-2.0 WITH LLVM-exception` de `target-lexicon`, que Tauri usa en Linux solo al compilar | `cargo deny`, 012 T001; espera a Gerardo |
+| 2026-12-31 | **`engine` no corre sin su vigía del padre** (012 T005): si el hilo que vigila a `core` no arranca o muere, `engine` sale con código 1 en lugar de seguir sin control | Agente: opción más segura (FR-008, L-004) |
 | 2026-12-31 | **Propuesta** (pendiente de Gerardo): L-019 llegó a «Veces: 3»; se propone pasarla a «Reglas críticas» de `CLAUDE.md` («un borde que promete no lanzar aísla cada dependencia propia y devuelve solo códigos y textos de una lista cerrada») | Límite de «Lecciones aprendidas» |
 
 ## Aclaraciones pendientes de ratificación por Gerardo
