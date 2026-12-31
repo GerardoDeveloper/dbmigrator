@@ -108,6 +108,17 @@ export class Tabs {
   /** Pestaña activa: la elegida mientras siga habilitada; si no, la primera habilitada. Complejidad: O(t); t = pestañas. */
   protected readonly active = linkedSignal<readonly Tab[], Tab | null>({
     source: this.enabled,
+    /**
+     * Calcula la pestaña activa cada vez que cambia el conjunto de habilitadas.
+     *
+     * Porqué conservar la activa: una pestaña nueva o deshabilitada en otra parte no debe mover al usuario de la suya.
+     * Solo cae a la primera habilitada cuando la activa dejó de estar en la lista.
+     *
+     * @param enabled - Pestañas habilitadas, en orden del documento.
+     * @param previous - Fuente y valor anteriores de `active`; `undefined` en el primer cálculo.
+     * @returns La activa anterior si sigue habilitada; si no, la primera habilitada; `null` si no hay ninguna.
+     * Complejidad: O(t); t = pestañas (la búsqueda con `includes` corre una sola vez por cambio).
+     */
     computation: (enabled, previous) => {
       const kept = previous?.value;
       return kept !== undefined && kept !== null && enabled.includes(kept) ? kept : (enabled[0] ?? null);

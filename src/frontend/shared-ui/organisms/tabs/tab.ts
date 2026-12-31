@@ -3,15 +3,18 @@ import { Directive, Injectable, TemplateRef, booleanAttribute, inject, input } f
 /**
  * Reparte los `id` de las pestañas: `dbm-tab-1`, `dbm-tab-2`… sin repetir mientras viva la app.
  *
- * Patrón: ninguno; una sola instancia por inyector raíz, inyectada, en vez de un contador global del módulo (Art.
- * XVIII) o de `_IdGenerator`, que es API privada del CDK.
+ * Patrón: ninguno de catálogo. Es una instancia por inyector raíz, inyectada, en vez de un contador global del módulo
+ * (prohibido por Art. XVIII) o de `_IdGenerator`, que es API privada del CDK.
  */
 @Injectable({ providedIn: 'root' })
 class TabIds {
   private last = 0;
 
   /**
-   * El siguiente `id` libre.
+   * Entrega el siguiente `id` libre y avanza el contador.
+   *
+   * Efectos: modifica el contador de la instancia; no hay E/S. La primera llamada devuelve `dbm-tab-1`. No es
+   * idempotente: cada llamada devuelve un `id` nuevo.
    *
    * @returns Un `id` que esta instancia no entregó antes. Complejidad: O(1).
    */

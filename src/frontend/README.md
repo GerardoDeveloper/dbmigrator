@@ -350,6 +350,9 @@ Reglas que aplica el servicio:
   llega como `Ctrl+Alt` y en Linux como `AltGraph`.
 - Un atajo `page` no actúa durante la composición de texto (`isComposing`) y, con un modal abierto, solo actúa dentro del
   modal. Un atajo `global` actúa siempre (FR-012, H-06).
+- Cuenta como modal abierto un `cdk-dialog-container` o `mat-dialog-container` (los contenedores de los diálogos de
+  Angular CDK y Material, que no ponen `aria-modal`), o un elemento visible con `aria-modal="true"`. Un `<dialog>` nativo
+  no se detecta: no se usa en el proyecto. Los paneles de `mat-select` y `mat-menu` no cuentan.
 - Una tecla mantenida solo repite los atajos con `repeatable: true` (hoy, `Ctrl+Tab` y `Ctrl+Shift+Tab`). Los demás se
   capturan sin llamar al manejador, así «Siguiente» no salta pasos.
 
@@ -377,9 +380,9 @@ shortcuts.register(
 `register` devuelve la baja. No hace falta llamarla: al destruirse `owner`, el registro se quita solo. Llamarla más de una
 vez no hace nada.
 
-- **`element`**: con un modal abierto, un atajo `page` solo actúa sobre los registros cuyo `element` está dentro del modal
-  de más arriba. Sin `element`, un registro no actúa mientras hay un modal abierto. Porqué: el diálogo acota la
-  interacción, y un atajo de la página no debe tocar lo que queda detrás.
+- **`element`** (obligatorio): con un modal abierto, un atajo `page` solo actúa sobre los registros cuyo `element` está
+  dentro del modal de más arriba. Es obligatorio para que olvidarlo no deje un atajo que enmudece sin aviso con cualquier
+  diálogo abierto. Porqué: el diálogo acota la interacción, y un atajo de la página no debe tocar lo que queda detrás.
 - **Lo que devuelve el manejador**: `true` significa que actuó. El servicio hace `preventDefault` y la tecla no sigue.
   `false` significa que no actuó (por ejemplo, `Ctrl+5` en un grupo de tres pestañas). La tecla sigue su curso y el
   navegador o el campo la reciben.

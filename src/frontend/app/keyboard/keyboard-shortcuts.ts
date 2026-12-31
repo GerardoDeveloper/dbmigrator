@@ -27,13 +27,25 @@ export interface ShortcutRegistration {
  */
 export const SHORTCUT_CATALOG = new InjectionToken<readonly Shortcut[]>('SHORTCUT_CATALOG', {
   providedIn: 'root',
+  /**
+   * Entrega el catálogo por defecto de la app cuando nadie provee el token.
+   *
+   * Porqué un `factory` y no un valor fijo: con `providedIn: 'root'` el token resuelve sin configuración, y un proveedor
+   * de la app (009 T011, parada de emergencia) puede reemplazarlo por un catálogo que suma atajos sin tocar este archivo.
+   *
+   * @returns El catálogo `SHORTCUTS`, el mismo objeto en cada llamada. No lanza.
+   */
   factory: () => SHORTCUTS,
 });
 
-// Un diálogo modal: el contenedor de CDK Dialog o de MatDialog, o cualquier elemento con `aria-modal="true"`. Se busca
-// por el contenedor porque en @angular/cdk y @angular/material 22 `ariaModal` vale `false` por defecto (lo apagan a
-// propósito, porque interfiere con otros overlays), así que `aria-modal` solo no ve los diálogos reales. Los paneles de
-// `mat-select` y `mat-menu` no usan esos contenedores y no cuentan como modal.
+/**
+ * Selector CSS de un diálogo modal: el contenedor de CDK Dialog o de MatDialog, o cualquier elemento con
+ * `aria-modal="true"`. Un `<dialog>` nativo no se detecta; el proyecto no lo usa.
+ *
+ * Porqué buscar el contenedor y no solo `aria-modal`: en `@angular/cdk` y `@angular/material` 22 `ariaModal` vale `false`
+ * por defecto (lo apagan a propósito, porque interfiere con otros overlays), así que `aria-modal` solo no ve los
+ * diálogos reales. Los paneles de `mat-select` y `mat-menu` no usan esos contenedores y no cuentan como modal.
+ */
 const MODAL = 'cdk-dialog-container, mat-dialog-container, [aria-modal="true"]';
 
 // Un registro vivo. Es un objeto propio por alta, así la baja quita ese y no otra aparición del mismo manejador.

@@ -29,7 +29,7 @@ interface TabGroup {
  * Porqué cada grupo registra los atajos con su elemento, aunque todos eligen con la misma regla: así el servicio sabe
  * que hay un manejador dentro del modal y se lo da, sin un ámbito nuevo.
  *
- * Patrón: Mediator (registro de grupos), porque los grupos no se conocen entre sí y alguien tiene que decidir a cuál le
+ * Patrón: Registry, porque los grupos se dan de alta solos y alguien tiene que decidir a cuál le
  * toca cada tecla con la regla de NC-010.6; vive una sola instancia en el inyector raíz, inyectada, sin estado estático.
  */
 @Injectable({ providedIn: 'root' })
