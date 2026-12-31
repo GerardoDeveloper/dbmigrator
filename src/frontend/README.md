@@ -103,7 +103,9 @@ Reglas:
 | `[dbmShellActions]` | barra fija al pie del `main` | acciones; sin nada proyectado, queda con `display: none` |
 
 Entradas: `skipLinkLabel`, `navLabel` y `toggleLabel` son obligatorias y llegan ya traducidas. `contentId` (por defecto
-`dbm-main-content`) es el destino del enlace «Saltar al contenido». `collapsed` es un `model`: se enlaza con `[(collapsed)]`.
+`dbm-main-content`, también si llega vacío) es el destino del enlace «Saltar al contenido». `collapsed` es un `model`: se
+enlaza con `[(collapsed)]`. Con textos largos, la barra lateral no pasa de la mitad del ancho y los textos se parten: la
+página no se desplaza en horizontal.
 
 - El enlace «Saltar al contenido» es el primer elemento del orden de Tab.
 - Hay una sola `dbm-app-shell` por documento: `contentId` tiene que ser único.
@@ -129,11 +131,13 @@ Qué pasa con un error sin atrapar:
 Qué **no** sale a pantalla ni a la consola: el mensaje, la pila ni la causa del error. Pueden citar rutas, valores de filas o
 secretos. Para reproducir un error se usan las herramientas de desarrollo.
 
-Si el propio manejador falla, deja de manejar: desde ese momento no hay aviso ni línea. Es a propósito, para no entrar en
-un bucle, pero al depurar conviene tenerlo presente.
+El aviso va primero y el diagnóstico después, cada uno aislado: si escribir la línea falla, el aviso igual aparece y la
+salida de diagnóstico se deja de usar; una falla puntual no deja de avisar los errores siguientes. Si mostrar el aviso de
+la raíz falla, se cae al de arranque fallido. `kind` solo toma valores de una lista cerrada (los tipos nativos de
+JavaScript y `DOMException`) y `code` solo un código de Angular (valor absoluto hasta 9999); cualquier otro valor, o uno
+que lanza al leerlo, queda fijo (`Error`, `-`).
 
-Pendiente: el canal al backend que reemplazará `ERROR_DIAGNOSTICS` no tiene tarea propia en `tasks.md`. El código cita
-001 T045, pero ahí T045 es la prueba de redacción del `Logger`.
+Todavía no hay canal al backend: `ERROR_DIAGNOSTICS` escribe en la consola.
 
 ## Movimiento reducido
 

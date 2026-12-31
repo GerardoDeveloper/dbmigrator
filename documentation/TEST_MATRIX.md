@@ -11,7 +11,7 @@ Lo que está entre las marcas lo escribe `npm run test:inventory`. No se edita a
 <!-- inventario:inicio -->
 Generado por `npm run test:inventory` (§16.7); no editar a mano entre las marcas.
 
-Símbolos: 28 · con prueba: 28 · excepciones: 0 · sin prueba: 0
+Símbolos: 38 · con prueba: 38 · excepciones: 0 · sin prueba: 0
 
 | Símbolo | Declaración | Pruebas que lo referencian |
 |---|---|---|
@@ -31,6 +31,15 @@ Símbolos: 28 · con prueba: 28 · excepciones: 0 · sin prueba: 0
 | `createUuidV7Generator` | `src/backend/lib/uuid/index.ts:66` | `tests/unit/lib/uuid/uuid.test.ts` |
 | `err` | `src/backend/shared/result.ts:37` | `tests/unit/shared/result.test.ts` |
 | `ok` | `src/backend/shared/result.ts:22` | `tests/unit/application/policies/RuleListAuthorizer.permit.adversarial.test.ts`<br>`tests/unit/application/policies/RuleListAuthorizer.permit.test.ts`<br>`tests/unit/shared/result.test.ts` |
+| `AppErrorHandler.handleError` | `src/frontend/app/errors/app-error-handler.ts:79` | `src/frontend/app/errors/app-error-handler.adversarial.spec.ts`<br>`src/frontend/app/errors/app-error-handler.spec.ts` |
+| `writeDiagnostic` | `src/frontend/app/errors/app-error-handler.ts:35` | `src/frontend/app/errors/app-error-handler.spec.ts` |
+| `showBootFailure` | `src/frontend/app/errors/boot-failure.ts:27` | `src/frontend/app/errors/app-error-handler.adversarial.spec.ts`<br>`src/frontend/app/errors/boot-failure.spec.ts` |
+| `describeError` | `src/frontend/app/errors/describe-error.ts:45` | `src/frontend/app/errors/describe-error.adversarial.spec.ts`<br>`src/frontend/app/errors/describe-error.spec.ts` |
+| `provideErrorHandling` | `src/frontend/app/errors/provide-error-handling.ts:23` | `src/frontend/app/errors/provide-error-handling.spec.ts` |
+| `UnexpectedErrorNotice.dismiss` | `src/frontend/app/errors/unexpected-error-notice.ts:46` | `src/frontend/app/errors/app-error-handler.adversarial.spec.ts`<br>`src/frontend/app/errors/app-error-handler.spec.ts`<br>`src/frontend/app/errors/unexpected-error-notice.spec.ts` |
+| `UnexpectedErrorNotice.markRendered` | `src/frontend/app/errors/unexpected-error-notice.ts:32` | `src/frontend/app/errors/app-error-handler.adversarial.spec.ts`<br>`src/frontend/app/errors/app-error-handler.spec.ts`<br>`src/frontend/app/errors/provide-error-handling.spec.ts`<br>`src/frontend/app/errors/unexpected-error-notice.spec.ts` |
+| `UnexpectedErrorNotice.rendered` | `src/frontend/app/errors/unexpected-error-notice.ts:25` | `src/frontend/app/errors/unexpected-error-notice.spec.ts` |
+| `UnexpectedErrorNotice.show` | `src/frontend/app/errors/unexpected-error-notice.ts:39` | `src/frontend/app/errors/app-error-handler.adversarial.spec.ts`<br>`src/frontend/app/errors/unexpected-error-notice.spec.ts` |
 | `CatalogLoader.getTranslation` | `src/frontend/app/i18n/catalog-loader.ts:43` | `src/frontend/app/i18n/catalog-loader.spec.ts` |
 | `IcuTranspiler.onLangChanged` | `src/frontend/app/i18n/icu-transpiler.ts:89` | `src/frontend/app/i18n/icu-transpiler.spec.ts` |
 | `IcuTranspiler.transpile` | `src/frontend/app/i18n/icu-transpiler.ts:71` | `src/frontend/app/i18n/icu-transpiler.adversarial.spec.ts`<br>`src/frontend/app/i18n/icu-transpiler.spec.ts` |
@@ -43,6 +52,7 @@ Símbolos: 28 · con prueba: 28 · excepciones: 0 · sin prueba: 0
 | `toneOf` | `src/frontend/app/theme/palettes.ts:128` | `src/frontend/app/theme.spec.ts` |
 | `materialShape` | `src/frontend/app/theme/scales.ts:124` | `src/frontend/app/theme.spec.ts` |
 | `materialTypography` | `src/frontend/app/theme/scales.ts:95` | `src/frontend/app/theme.spec.ts` |
+| `AppShell.focusContent` | `src/frontend/shared-ui/templates/app-shell/app-shell.ts:187` | `src/frontend/shared-ui/templates/app-shell/app-shell.adversarial.spec.ts`<br>`src/frontend/shared-ui/templates/app-shell/app-shell.spec.ts` |
 <!-- inventario:fin -->
 
 ## Matriz por motor

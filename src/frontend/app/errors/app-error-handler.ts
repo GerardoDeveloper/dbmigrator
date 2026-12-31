@@ -11,10 +11,14 @@ import { UnexpectedErrorNotice } from './unexpected-error-notice';
  * global, y el lint del proyecto prohíbe nombrar `console`, así que el valor por defecto (`writeDiagnostic`) escribe por
  * el `ErrorHandler` de Angular.
  *
- * Pendiente: el canal al backend lo reemplazará en el composition root. El código lo asigna a 001 T045, pero en
- * `tasks.md` T045 es la prueba de redacción del `Logger`; ninguna tarea nombra todavía este canal.
+ * Todavía no hay canal al backend: cuando exista, se inyecta acá.
  */
 export const ERROR_DIAGNOSTICS = new InjectionToken<(line: string) => void>('ERROR_DIAGNOSTICS', {
+  /**
+   * Valor por defecto del token: la consola, por `writeDiagnostic`.
+   *
+   * @returns `writeDiagnostic`.
+   */
   factory: () => writeDiagnostic,
 });
 
@@ -43,12 +47,15 @@ export function writeDiagnostic(line: string): void {
  * aviso fijo y la consola recibe solo `describeError`.
  *
  * Reglas:
+ * - Primero se avisa y después se registra: avisar no depende de registrar. Cada paso está aislado, así que una falla
+ *   del diagnóstico no impide el aviso, y una falla puntual no deja de avisar los errores siguientes.
  * - Antes del primer dibujo de la raíz, el aviso es el de arranque fallido (`showBootFailure`), que reemplaza la página.
- *   Después, el aviso de la raíz (`UnexpectedErrorNotice`): uno solo, aunque el error se repita.
- * - La consola recibe las ocurrencias 1, 2, 4, 8…: un bucle deja O(log n) líneas.
- * - Una llamada anidada (un error dentro de `report`) se ignora, para no recursionar.
- * - Si el propio manejador falla, queda roto y deja de manejar: desde ahí los errores no muestran aviso ni línea.
- *   Relanzar volvería a entrar por el evento `error` de la ventana, en bucle.
+ *   Después, el aviso de la raíz (`UnexpectedErrorNotice`): uno solo, aunque el error se repita. Si mostrarlo falla, se
+ *   cae al de arranque fallido: no queda un error sin aviso.
+ * - La consola recibe las ocurrencias 1, 2, 4, 8…: un bucle deja O(log n) líneas. Si la salida de diagnóstico falla,
+ *   se deja de usar; el aviso sigue.
+ * - Una llamada anidada (un error dentro del aviso o del diagnóstico) se ignora, para no recursionar.
+ * - Nunca lanza: relanzar volvería a entrar por el evento `error` de la ventana, en bucle.
  *
  * Complejidad: O(1) tiempo y memoria por error; n = errores sin atrapar desde el arranque. En total escribe O(log n)
  * líneas en la consola.
@@ -61,54 +68,74 @@ export class AppErrorHandler implements ErrorHandler {
   private occurrences = 0;
   private nextLogAt = 1;
   private handling = false;
-  private broken = false;
+  private diagnosticsFailed = false;
 
   /**
-   * Maneja un error sin atrapar. No devuelve nada y no lanza.
-   *
-   * Porqué no lanza: un `ErrorHandler` que lanza vuelve a entrar por el evento `error` de la ventana y el bucle no
-   * termina. Si `report` falla, este método marca el manejador como roto (ver la clase).
-   *
-   * Efectos: cuenta una ocurrencia y, según `report`, escribe una línea y muestra un aviso. No es idempotente: cada llamada
-   * cuenta.
+   * Maneja un error sin atrapar: muestra el aviso y, si toca, escribe la línea de diagnóstico. No devuelve nada y no
+   * lanza.
    *
    * @param error - Lo que se lanzó; puede no ser un `Error`.
    */
   handleError(error: unknown): void {
-    if (this.handling || this.broken) {
+    if (this.handling) {
       return;
     }
     this.handling = true;
     try {
-      this.report(error);
-    } catch {
-      // Último recurso: no hay a quién avisar sin volver a entrar acá. Se deja de manejar para cortar el bucle.
-      this.broken = true;
+      this.notify();
+      this.diagnose(error);
     } finally {
       this.handling = false;
     }
   }
 
   /**
-   * Cuenta el error, escribe la línea de diagnóstico si toca y muestra el aviso que corresponde.
-   *
-   * Efectos: suma una ocurrencia; en las ocurrencias 1, 2, 4, 8… llama a `ERROR_DIAGNOSTICS` con `describeError`. Muestra
-   * `UnexpectedErrorNotice` si la raíz ya dibujó; si no, reemplaza la página con `showBootFailure` (idempotente).
-   *
-   * Errores: no captura ninguno. Lo que lance lo corta `handleError`.
+   * Muestra el aviso que corresponde: el de la raíz si ya dibujó; si no, o si mostrarlo falla, el de arranque fallido.
+   */
+  private notify(): void {
+    if (
+      this.notice.rendered &&
+      attempt(() => {
+        this.notice.show();
+      })
+    ) {
+      return;
+    }
+    attempt(() => showBootFailure(this.document));
+  }
+
+  /**
+   * Cuenta el error y, en las ocurrencias 1, 2, 4, 8…, escribe su línea por `ERROR_DIAGNOSTICS`. Si la salida lanza una
+   * vez, no se la vuelve a llamar: se la da por rota, y reintentarla solo repetiría la falla. El aviso no depende de esto.
    *
    * @param error - Lo que se lanzó.
    */
-  private report(error: unknown): void {
+  private diagnose(error: unknown): void {
     this.occurrences += 1;
-    if (this.occurrences === this.nextLogAt) {
-      this.nextLogAt *= 2;
+    if (this.diagnosticsFailed || this.occurrences !== this.nextLogAt) {
+      return;
+    }
+    this.nextLogAt *= 2;
+    this.diagnosticsFailed = !attempt(() => {
       this.diagnostics(describeError(error, this.occurrences));
-    }
-    if (this.notice.rendered) {
-      this.notice.show();
-    } else {
-      showBootFailure(this.document);
-    }
+    });
+  }
+}
+
+/**
+ * Corre un paso del manejo de errores y absorbe lo que lance.
+ *
+ * Porqué absorbe: dentro de un `ErrorHandler` no hay a quién propagar sin volver a entrar por el evento `error` de la
+ * ventana; cada paso falla solo, sin arrastrar a los demás.
+ *
+ * @param step - Paso a correr.
+ * @returns `true` si terminó sin lanzar.
+ */
+function attempt(step: () => unknown): boolean {
+  try {
+    step();
+    return true;
+  } catch {
+    return false;
   }
 }

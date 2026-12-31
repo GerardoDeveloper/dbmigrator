@@ -1,18 +1,24 @@
-import { ChangeDetectionStrategy, Component, afterNextRender, computed, inject, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, afterNextRender, inject, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { Title } from '@angular/platform-browser';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { map, switchMap } from 'rxjs';
 
 import { Button } from '../shared-ui/atoms/button/button';
 import { ProblemMessage, type ProblemText } from '../shared-ui/molecules/problem-message/problem-message';
 import { AppShell } from '../shared-ui/templates/app-shell/app-shell';
 import { UnexpectedErrorNotice } from './errors/unexpected-error-notice';
 
-// Forma de `errors` en el catálogo: la paridad de claves entre idiomas la prueba catalog-parity.spec.ts.
-interface ErrorTexts {
-  readonly labels: { readonly what: string; readonly why: string; readonly action: string };
-  readonly unexpected: { readonly title: string; readonly what: string; readonly why: string; readonly action: string };
-}
+// Clave del catálogo de cada texto del aviso de error inesperado.
+const PROBLEM_KEYS: Readonly<Record<keyof ProblemText, string>> = {
+  title: 'errors.unexpected.title',
+  whatLabel: 'errors.labels.what',
+  what: 'errors.unexpected.what',
+  whyLabel: 'errors.labels.why',
+  why: 'errors.unexpected.why',
+  actionLabel: 'errors.labels.action',
+  action: 'errors.unexpected.action',
+};
 
 /**
  * Componente raíz del renderer (`dbm-root`): el layout base de §27.3 con la navegación de hoy, el título y el aviso de
@@ -81,23 +87,22 @@ export class App {
   protected readonly notice = inject(UnexpectedErrorNotice);
 
   private readonly shell = viewChild.required(AppShell);
-  private readonly errorTexts = toSignal(inject(TranslocoService).selectTranslateObject<ErrorTexts>('errors'));
+  private readonly transloco = inject(TranslocoService);
 
   /**
-   * Textos del aviso en el idioma activo: los de `errors.unexpected` junto con los rótulos de `errors.labels`.
+   * Textos del aviso en el idioma activo, clave por clave.
    *
-   * Es `undefined` hasta que el catálogo de `errors` emite; mientras tanto la plantilla no dibuja el aviso.
-   * Porqué un solo objeto: `ProblemMessage` recibe todos los textos juntos, ya traducidos.
-   * Complejidad: O(1); se recalcula solo cuando cambian los textos del catálogo.
+   * Porqué clave por clave y no `selectTranslateObject('errors')`: `translate` cae al idioma de respaldo (`es-AR`,
+   * `missingHandler.useFallbackTranslation`) en cada clave que falta, mientras que el objeto de un idioma sin `errors`
+   * llega como la clave suelta. Así, con cualquier idioma activo, el aviso tiene textos y se dibuja.
+   * Es `undefined` hasta que el catálogo del idioma activo carga. Complejidad: O(1) por cambio de idioma.
    */
-  protected readonly problem = computed<ProblemText | undefined>(() => {
-    const texts = this.errorTexts();
-    if (texts === undefined) {
-      return undefined;
-    }
-    const { labels, unexpected } = texts;
-    return { ...unexpected, whatLabel: labels.what, whyLabel: labels.why, actionLabel: labels.action };
-  });
+  protected readonly problem = toSignal(
+    this.transloco.langChanges$.pipe(
+      switchMap((lang) => this.transloco.load(lang)),
+      map(() => this.translateProblem()),
+    ),
+  );
 
   /**
    * Fija el título de la ventana desde el catálogo y marca el primer dibujo de la raíz para el manejador de errores.
@@ -107,7 +112,7 @@ export class App {
    */
   constructor() {
     const title = inject(Title);
-    inject(TranslocoService)
+    this.transloco
       .selectTranslate<string>('app.title')
       .pipe(takeUntilDestroyed())
       .subscribe((text) => {
@@ -116,6 +121,33 @@ export class App {
     afterNextRender(() => {
       this.notice.markRendered();
     });
+  }
+
+  /**
+   * Traduce los textos del aviso con el idioma activo; cada clave que falta sale del idioma de respaldo.
+   *
+   * @returns Los textos para `ProblemMessage`.
+   */
+  private translateProblem(): ProblemText {
+    return {
+      title: this.translate(PROBLEM_KEYS.title),
+      whatLabel: this.translate(PROBLEM_KEYS.whatLabel),
+      what: this.translate(PROBLEM_KEYS.what),
+      whyLabel: this.translate(PROBLEM_KEYS.whyLabel),
+      why: this.translate(PROBLEM_KEYS.why),
+      actionLabel: this.translate(PROBLEM_KEYS.actionLabel),
+      action: this.translate(PROBLEM_KEYS.action),
+    };
+  }
+
+  /**
+   * Traduce una clave con el idioma activo, o con el de respaldo si falta.
+   *
+   * @param key - Clave del catálogo.
+   * @returns El texto.
+   */
+  private translate(key: string): string {
+    return this.transloco.translate(key);
   }
 
   /**

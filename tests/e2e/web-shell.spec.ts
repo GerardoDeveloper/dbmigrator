@@ -283,3 +283,28 @@ for (const colorScheme of COLOR_SCHEMES) {
     await expect(page.getByRole('main')).toBeFocused();
   });
 }
+
+// Ventana chica (la mitad de la mínima con zoom de 200 %) y textos largos sin espacios, el peor caso para el ajuste de
+// línea. Se escriben en el DOM porque los catálogos de hoy no tienen textos de ese largo.
+const SMALL_WINDOW = { width: 512, height: 350 };
+const LONG_TEXT_LENGTH = 400;
+// Va como texto porque las pruebas se compilan sin los tipos del DOM (tsconfig.tooling.json).
+const LONG_SHELL_TEXTS = `(() => {
+  const long = 'Textolargo'.repeat(${String(LONG_TEXT_LENGTH / 10)});
+  for (const selector of ['.skip-link', '.toggle-label', '.brand', '.nav-link']) {
+    document.querySelector(selector).textContent = long;
+  }
+})()`;
+
+test('sin desplazamiento horizontal a 512×350 con textos largos, expandida y colapsada', async ({ page }) => {
+  await page.setViewportSize(SMALL_WINDOW);
+  await page.goto('/', { waitUntil: 'load' });
+  await page.evaluate(LONG_SHELL_TEXTS);
+  expect(await hasHorizontalScroll(page), 'expandida').toBe(false);
+
+  await page.getByRole('button', { name: /^(Textolargo)+$/ }).click();
+  expect(await hasHorizontalScroll(page), 'colapsada').toBe(false);
+
+  await page.locator('.skip-link').focus();
+  expect(await hasHorizontalScroll(page), 'con foco en «Saltar al contenido»').toBe(false);
+});

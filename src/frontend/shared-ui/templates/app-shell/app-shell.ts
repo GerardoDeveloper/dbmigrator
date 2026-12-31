@@ -1,5 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, input, model, viewChild, type ElementRef } from '@angular/core';
 
+// `id` del `main` cuando `contentId` no llega o llega vacío.
+const DEFAULT_CONTENT_ID = 'dbm-main-content';
+
 /**
  * Plantilla del layout base de §27.3: barra superior, barra lateral colapsable, contenido y barra de acciones fija.
  *
@@ -16,7 +19,7 @@ import { ChangeDetectionStrategy, Component, computed, input, model, viewChild, 
   selector: 'dbm-app-shell',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <a class="skip-link" [href]="'#' + contentId()">{{ skipLinkLabel() }}</a>
+    <a class="skip-link" [href]="'#' + targetId()">{{ skipLinkLabel() }}</a>
     <header class="top-bar"><ng-content select="[dbmShellTop]" /></header>
     <div class="body">
       <nav class="side-bar" [attr.aria-label]="navLabel()">
@@ -35,7 +38,7 @@ import { ChangeDetectionStrategy, Component, computed, input, model, viewChild, 
           <ng-content select="[dbmShellNav]" />
         </div>
       </nav>
-      <main #content class="content" tabindex="-1" [id]="contentId()">
+      <main #content class="content" tabindex="-1" [id]="targetId()">
         <div class="content-body"><ng-content /></div>
         <div class="action-bar"><ng-content select="[dbmShellActions]" /></div>
       </main>
@@ -47,17 +50,28 @@ import { ChangeDetectionStrategy, Component, computed, input, model, viewChild, 
       grid-template-rows: auto minmax(0, 1fr);
       min-block-size: 100dvh;
     }
-    /* Oculto a la vista hasta recibir el foco; sigue en el orden de Tab y para el lector de pantalla. */
+    /* Oculto a la vista hasta recibir el foco; sigue en el orden de Tab y para el lector de pantalla. Con foco, un texto
+       largo se parte dentro de la ventana en vez de ensancharla. */
     .skip-link {
       position: absolute;
       inset-block-start: var(--dbm-space-2);
-      inset-inline-start: var(--dbm-space-2);
+      inset-inline: var(--dbm-space-2) auto;
+      max-inline-size: calc(100% - 2 * var(--dbm-space-2));
+      overflow-wrap: anywhere;
       padding: var(--dbm-space-2) var(--dbm-space-4);
       border-radius: var(--dbm-radius);
       background-color: var(--dbm-color-primary);
       color: var(--dbm-color-on-primary);
     }
-    .skip-link:not(:focus) {
+    /* Ocultos a la vista con una caja de un píxel, para que un texto sin cortes no ensanche la página: el enlace sin foco y,
+       con la barra colapsada, la etiqueta del botón (queda la flecha; el texto sigue siendo su nombre accesible). */
+    .skip-link:not(:focus),
+    .collapsed .toggle-label {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      padding: 0;
+      overflow: hidden;
       clip-path: inset(50%);
       white-space: nowrap;
     }
@@ -66,12 +80,16 @@ import { ChangeDetectionStrategy, Component, computed, input, model, viewChild, 
       flex-wrap: wrap;
       align-items: center;
       gap: var(--dbm-space-4);
+      min-inline-size: 0;
       padding: var(--dbm-space-3) var(--dbm-space-6);
       border-block-end: thin solid var(--dbm-color-border);
+      overflow-wrap: anywhere;
     }
+    /* La barra lateral toma su ancho natural, pero nunca más de la mitad: con textos largos, el contenido conserva su
+       lugar y los textos de la barra se parten (overflow-wrap) en vez de ensanchar la página. */
     .body {
       display: grid;
-      grid-template-columns: auto minmax(0, 1fr);
+      grid-template-columns: fit-content(50%) minmax(0, 1fr);
     }
     .side-bar {
       display: flex;
@@ -79,6 +97,7 @@ import { ChangeDetectionStrategy, Component, computed, input, model, viewChild, 
       gap: var(--dbm-space-3);
       padding: var(--dbm-space-3);
       border-inline-end: thin solid var(--dbm-color-border);
+      overflow-wrap: anywhere;
     }
     .toggle {
       display: inline-flex;
@@ -103,12 +122,6 @@ import { ChangeDetectionStrategy, Component, computed, input, model, viewChild, 
     }
     .collapsed .chevron::before {
       content: '\\203A';
-    }
-    /* Colapsada queda solo la flecha: el texto sigue siendo el nombre accesible del botón. */
-    .collapsed .toggle-label {
-      position: absolute;
-      clip-path: inset(50%);
-      white-space: nowrap;
     }
     .content {
       display: flex;
@@ -144,16 +157,22 @@ export class AppShell {
   /** Texto del botón que muestra u oculta la barra lateral. */
   readonly toggleLabel = input.required<string>();
   /** `id` del `main`, destino del enlace «Saltar al contenido». */
-  readonly contentId = input('dbm-main-content');
+  readonly contentId = input(DEFAULT_CONTENT_ID);
   /** Barra lateral colapsada. */
   readonly collapsed = model(false);
 
   /**
+   * `id` efectivo del `main`: `contentId`, o `DEFAULT_CONTENT_ID` si llega vacío. Un `id` vacío dejaría el enlace
+   * «Saltar al contenido» apuntando a `#`, que no lleva al `main`. Complejidad: O(1).
+   */
+  protected readonly targetId = computed(() => this.contentId() || DEFAULT_CONTENT_ID);
+
+  /**
    * `id` del contenido de la barra lateral, que el botón de alternar declara en `aria-controls`.
    *
-   * Se deriva de `contentId`: si ese `id` es único en el documento, este también lo es. Complejidad: O(1).
+   * Se deriva de `targetId`: si ese `id` es único en el documento, este también lo es. Complejidad: O(1).
    */
-  protected readonly navContentId = computed(() => `${this.contentId()}-nav`);
+  protected readonly navContentId = computed(() => `${this.targetId()}-nav`);
 
   private readonly content = viewChild.required<ElementRef<HTMLElement>>('content');
 
