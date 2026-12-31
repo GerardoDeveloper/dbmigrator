@@ -35,9 +35,9 @@ Símbolos: 49 · con prueba: 49 · excepciones: 0 · sin prueba: 0
 | `pathSegments` | `src/backend/main/ipc/declaredPath.ts:48` | `tests/unit/main/ipc/declaredPath.test.ts` |
 | `isolateLogger` | `src/backend/main/ipc/isolatedLogger.ts:20` | `tests/unit/main/ipc/isolatedLogger.test.ts`<br>`tests/unit/main/ipc/safeHandler.test.ts` |
 | `createIpcRouter` | `src/backend/main/ipc/router.ts:60` | `tests/unit/main/ipc/router.adversarial.test.ts`<br>`tests/unit/main/ipc/router.test.ts` |
-| `guardHandler` | `src/backend/main/ipc/safeHandler.ts:116` | `tests/unit/main/ipc/safeHandler.test.ts` |
+| `guardHandler` | `src/backend/main/ipc/safeHandler.ts:114` | `tests/unit/main/ipc/safeHandler.test.ts` |
 | `ipcFailure` | `src/backend/main/ipc/safeHandler.ts:68` | `tests/unit/main/ipc/router.test.ts`<br>`tests/unit/main/ipc/safeHandler.test.ts` |
-| `safeHandler` | `src/backend/main/ipc/safeHandler.ts:93` | `tests/unit/main/ipc/safeHandler.adversarial.test.ts`<br>`tests/unit/main/ipc/safeHandler.test.ts` |
+| `safeHandler` | `src/backend/main/ipc/safeHandler.ts:91` | `tests/unit/main/ipc/safeHandler.adversarial.test.ts`<br>`tests/unit/main/ipc/safeHandler.test.ts` |
 | `isIpcChannel` | `src/backend/shared/contracts/ipc.ts:142` | `tests/unit/shared/contracts/ipc.test.ts` |
 | `isIpcErrorCode` | `src/backend/shared/contracts/ipc.ts:129` | `tests/unit/shared/contracts/ipc.test.ts` |
 | `err` | `src/backend/shared/result.ts:37` | `tests/unit/main/ipc/safeHandler.adversarial.test.ts`<br>`tests/unit/main/ipc/safeHandler.test.ts`<br>`tests/unit/shared/result.test.ts` |

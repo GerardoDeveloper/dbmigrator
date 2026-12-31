@@ -3,12 +3,7 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import {
-  PROTOCOL_ERROR_CODES,
-  PROTOCOL_VERSION,
-  decodeEngineCommand,
-  decodeEngineEvent,
-} from '@engine-host/protocol';
+import { PROTOCOL_ERROR_CODES, PROTOCOL_VERSION, decodeEngineCommand, decodeEngineEvent } from '@engine-host/protocol';
 
 import { PROPERTY_PARAMS } from '../../support/property';
 
@@ -20,7 +15,12 @@ const INVALID = { ok: false, error: { code: PROTOCOL_ERROR_CODES.invalidMessage 
 const UNSUPPORTED = { ok: false, error: { code: PROTOCOL_ERROR_CODES.unsupportedVersion } };
 
 /** Sobre válido con el `type` y el `payload` dados. */
-const message = (type: string, payload: unknown = {}) => ({ protocolVersion: PROTOCOL_VERSION, messageId: ID, type, payload });
+const message = (type: string, payload: unknown = {}) => ({
+  protocolVersion: PROTOCOL_VERSION,
+  messageId: ID,
+  type,
+  payload,
+});
 
 describe('decodeEngineCommand', () => {
   it.each(['Pause', 'Resume', 'Cancel', 'EmergencyStop', 'Shutdown'])('accepts %s with an empty payload', (type) => {
@@ -89,12 +89,17 @@ describe('protocol version', () => {
     );
   });
 
-  it.each<unknown>([undefined, null, 'Pause', 1, [], [PROTOCOL_VERSION], { messageId: ID, type: 'Pause', payload: {} }])(
-    'rejects %j, which is not an envelope, as invalid',
-    (raw) => {
-      expect(decodeEngineCommand(raw)).toStrictEqual(INVALID);
-    },
-  );
+  it.each<unknown>([
+    undefined,
+    null,
+    'Pause',
+    1,
+    [],
+    [PROTOCOL_VERSION],
+    { messageId: ID, type: 'Pause', payload: {} },
+  ])('rejects %j, which is not an envelope, as invalid', (raw) => {
+    expect(decodeEngineCommand(raw)).toStrictEqual(INVALID);
+  });
 
   it('does not read protocolVersion from the prototype chain', () => {
     const raw: unknown = Object.assign(Object.create({ protocolVersion: PROTOCOL_VERSION }) as object, {

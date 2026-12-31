@@ -73,13 +73,11 @@ export function ipcFailure(code: IpcErrorCode, fieldPath?: string): Failure {
 /**
  * Envuelve un handler con la validación de pedido y de respuesta, el corte por señal y la traducción a `IpcResult`.
  *
- * El handler devuelto nunca lanza ni rechaza. Si el handler, la señal o el resultado son hostiles (lanza, un getter
- * falla, la forma no es la esperada), responde `IPC_INTERNAL` y registra un aviso sin el error, que puede citar el
- * payload.
+ * El handler devuelto nunca lanza ni rechaza: si el handler lanza o el resultado es hostil, responde `IPC_INTERNAL` y
+ * registra un aviso sin el error, que puede citar el payload.
  *
- * Porqué: el borde es la única frontera entre el renderer y el dominio. El origen del pedido no se valida acá: lo valida
- * el relay del shell (NC-012.5). Es la entrada para un llamador suelto; el router, que ya aisló su logger, usa
- * `guardHandler` para no aislarlo dos veces.
+ * Porqué: el borde es la única frontera entre el renderer y el dominio. El origen del pedido lo valida el relay del
+ * shell (NC-012.5), no esta función. Es la entrada para un llamador suelto; el router usa `guardHandler`.
  *
  * Efectos: escribe avisos en el logger aislado (`isolateLogger`). No hace E/S propia ni guarda estado entre llamadas.
  *
@@ -99,12 +97,12 @@ export function safeHandler<Req extends z.ZodType, Res extends z.ZodType>(
 }
 
 /**
- * Igual que `safeHandler`, pero con un logger que el llamador ya aisló con `isolateLogger`.
+ * Igual que `safeHandler`, pero recibe un `log` que el llamador ya aisló con `isolateLogger`: no lo aísla de nuevo.
  *
- * Contrato: `log` no lanza. Si lanzara, el aviso del `catch` podría hacer rechazar al handler devuelto.
- * Porqué: el router aísla su logger una sola vez y lo comparte entre sus canales y su propio aviso.
+ * Contrato: `log` no lanza. Si lanzara, el aviso del `catch` haría rechazar el handler devuelto.
+ * Porqué: el router aísla su logger una sola vez y lo comparte entre todos sus canales.
  *
- * Efectos: escribe avisos en `log`. No hace E/S propia ni guarda estado entre llamadas.
+ * Efectos: escribe avisos en `log`. Sin E/S propia ni estado entre llamadas.
  *
  * @typeParam Req - Esquema Zod del pedido.
  * @typeParam Res - Esquema Zod de la respuesta.
@@ -264,9 +262,9 @@ function handlerFailure(request: z.ZodType, error: unknown, log: Logger): Failur
 /**
  * Valida `value` con `schema` y devuelve el dato, o la ruta declarada del primer problema.
  *
- * Un `throw` dentro del valor (un getter, una trampa de Proxy) se trata como valor inválido, sin ruta ni mensaje: el
- * error de ese `throw` puede citar el payload, así que no sale de acá. Solo se mira el primer problema de Zod, y la ruta
- * se corta en el primer segmento que el esquema no declara (`declaredPath`).
+ * Un `throw` dentro del valor (un getter, una trampa de Proxy) es un valor inválido, sin ruta ni mensaje. Su error
+ * puede citar el payload, así que no sale de acá. Solo se mira el primer problema de Zod.
+ * La ruta se corta en el primer segmento que el esquema no declara (`declaredPath`).
  *
  * Complejidad: O(n) tiempo y memoria; n = tamaño del valor recorrido por el esquema.
  *

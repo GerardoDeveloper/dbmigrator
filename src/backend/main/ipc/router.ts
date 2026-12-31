@@ -65,6 +65,18 @@ export function createIpcRouter(handlers: IpcHandlers, logger: Logger): IpcRoute
     if (isIpcChannel(channel)) table.set(channel, bind(channel, handlers[channel], log));
   }
   return {
+    /**
+     * Despacha un pedido al handler de su canal. Implementa `IpcRouter.dispatch`.
+     *
+     * Nunca lanza ni rechaza. Un canal fuera del contrato responde `IPC_UNKNOWN_CHANNEL` sin citar su nombre.
+     *
+     * Efectos: si el canal no existe, escribe un aviso `warn` en el logger aislado. No hace otra E/S.
+     *
+     * @param channel - Nombre del canal, sin validar; `isIpcChannel` mira su tipo antes de usarlo como clave.
+     * @param payload - Pedido sin validar; lo valida el handler del canal.
+     * @param signal - Señal de cancelación de la llamada.
+     * @returns `IpcResult` del canal; siempre resuelve.
+     */
     dispatch: (channel, payload, signal) => {
       // `isIpcChannel` mira el tipo antes que nada: un objeto, un Proxy o un símbolo no llegan a convertirse en texto.
       const handler = isIpcChannel(channel) ? table.get(channel) : undefined;

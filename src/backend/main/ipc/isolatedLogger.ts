@@ -19,25 +19,45 @@ import type { LogFields, Logger } from '@application/ports/Logger';
  */
 export function isolateLogger(logger: Logger): Logger {
   return {
-    /** Escribe un aviso `debug`; si el registro falla, se descarta sin dejar salir el error. */
+    /**
+     * Escribe un aviso `debug`. Si el registro falla, se descarta sin dejar salir el error.
+     *
+     * @param msg - Texto del aviso.
+     * @param fields - Campos opcionales del aviso.
+     */
     debug: (msg: string, fields?: LogFields) => {
       attempt(() => {
         logger.debug(msg, fields);
       });
     },
-    /** Escribe un aviso `info`; si el registro falla, se descarta sin dejar salir el error. */
+    /**
+     * Escribe un aviso `info`. Si el registro falla, se descarta sin dejar salir el error.
+     *
+     * @param msg - Texto del aviso.
+     * @param fields - Campos opcionales del aviso.
+     */
     info: (msg: string, fields?: LogFields) => {
       attempt(() => {
         logger.info(msg, fields);
       });
     },
-    /** Escribe un aviso `warn`; si el registro falla, se descarta sin dejar salir el error. */
+    /**
+     * Escribe un aviso `warn`. Si el registro falla, se descarta sin dejar salir el error.
+     *
+     * @param msg - Texto del aviso.
+     * @param fields - Campos opcionales del aviso.
+     */
     warn: (msg: string, fields?: LogFields) => {
       attempt(() => {
         logger.warn(msg, fields);
       });
     },
-    /** Escribe un aviso `error`; si el registro falla, se descarta sin dejar salir el error. */
+    /**
+     * Escribe un aviso `error`. Si el registro falla, se descarta sin dejar salir el error.
+     *
+     * @param msg - Texto del aviso.
+     * @param fields - Campos opcionales del aviso.
+     */
     error: (msg: string, fields?: LogFields) => {
       attempt(() => {
         logger.error(msg, fields);
