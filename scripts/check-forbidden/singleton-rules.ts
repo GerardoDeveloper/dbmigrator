@@ -183,7 +183,7 @@ function isModuleState(statement: ts.VariableStatement, holders: ReadonlySet<str
  *
  * @param declaration - Declaración de la constante.
  * @param holders - Nombres cuyas propiedades se escriben en el archivo.
- * @returns `true` para «const state = { current: 0 }» seguido de «state.current += 1». Un tipo o una aserción de solo
+ * @returns `true` para «`const state = { current: 0 }`» seguido de «`state.current += 1`». Un tipo o una aserción de solo
  * lectura lo excluyen.
  */
 function isMutatedHolder(declaration: ts.VariableDeclaration, holders: ReadonlySet<string>): boolean {

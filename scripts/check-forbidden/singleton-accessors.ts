@@ -55,7 +55,7 @@ function declaredFunction(node: ts.Node): ts.SignatureDeclaration | undefined {
  *
  * @param node - Nodo del árbol.
  * @returns `true` para «static getInstance(…)», «getInstance()» de instancia sin parámetros, «function getInstance()»
- * o «const getInstance = () => …». `false` para una función de instancia que recibe argumentos («getInstance(id)» de un
+ * o «`const getInstance = () => …`». `false` para una función de instancia que recibe argumentos («getInstance(id)» de un
  * puerto de RDS), que busca una instancia por clave y no es un Singleton.
  *
  * Por qué: un `static` cuenta aunque reciba parámetros, porque sigue siendo un acceso global. Un método de instancia sin
