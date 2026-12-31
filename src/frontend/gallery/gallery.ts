@@ -9,6 +9,7 @@ import { ErrorState } from '../shared-ui/organisms/error-state/error-state';
 import { AppShell } from '../shared-ui/templates/app-shell/app-shell';
 import { GALLERY_PROBLEM, GALLERY_TEXT, SHELL_TEXT } from './gallery-text';
 import { StateFlow } from './state-flow';
+import { TabsDemo } from './tabs-demo';
 
 /** Una sección de la galería: su `id` es `gallery-<carpeta del componente en shared-ui>`. */
 interface GallerySection {
@@ -26,6 +27,7 @@ const SECTIONS: readonly GallerySection[] = [
   { id: 'gallery-empty-state', title: GALLERY_TEXT.sections.emptyState },
   { id: 'gallery-loading-state', title: GALLERY_TEXT.sections.loadingState },
   { id: 'gallery-error-state', title: GALLERY_TEXT.sections.errorState },
+  { id: 'gallery-tabs', title: GALLERY_TEXT.sections.tabs },
   { id: 'gallery-app-shell', title: GALLERY_TEXT.sections.appShell },
 ];
 
@@ -44,17 +46,15 @@ const SECTIONS: readonly GallerySection[] = [
 @Component({
   selector: 'dbm-gallery',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShell, Button, EmptyState, ErrorState, LoadingState, ProblemMessage, Skeleton, StateFlow],
+  imports: [AppShell, Button, EmptyState, ErrorState, LoadingState, ProblemMessage, Skeleton, StateFlow, TabsDemo],
   template: `
-    <dbm-app-shell
-      [skipLinkLabel]="shell.skipToContent"
-      [navLabel]="text.nav"
-      [toggleLabel]="shell.toggleNav"
-    >
+    <dbm-app-shell [skipLinkLabel]="shell.skipToContent" [navLabel]="text.nav" [toggleLabel]="shell.toggleNav">
       <span dbmShellTop class="brand">{{ text.title }}</span>
       <ul dbmShellNav class="nav-list">
         @for (section of sections; track section.id) {
-          <li><a class="nav-link" [href]="'#' + section.id">{{ section.title }}</a></li>
+          <li>
+            <a class="nav-link" [href]="'#' + section.id">{{ section.title }}</a>
+          </li>
         }
       </ul>
       <h1>{{ text.title }}</h1>
@@ -116,6 +116,11 @@ const SECTIONS: readonly GallerySection[] = [
           (retry)="status.set(text.error.retried)"
           (copyDetail)="status.set(text.error.copied)"
         />
+      </section>
+
+      <section id="gallery-tabs" aria-labelledby="gallery-tabs-title">
+        <h2 id="gallery-tabs-title">{{ text.sections.tabs }}</h2>
+        <dbm-gallery-tabs-demo />
       </section>
 
       <section id="gallery-app-shell" aria-labelledby="gallery-app-shell-title">

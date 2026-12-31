@@ -1,0 +1,54 @@
+/* Estilos de dbm-tabs (010 FR-013): solo tokens de diseño; la activa se marca con forma y no solo con color. */
+:host {
+  display: block;
+  min-inline-size: 0;
+}
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--dbm-space-1);
+  border-block-end: thin solid var(--dbm-color-border);
+}
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--dbm-space-2);
+  max-inline-size: 100%;
+  min-block-size: var(--dbm-space-8);
+  padding: var(--dbm-space-1) var(--dbm-space-3);
+  border: none;
+  border-block-end: medium solid transparent;
+  background-color: transparent;
+  color: inherit;
+  font: var(--mat-sys-label-large);
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+/* La activa se marca con la barra inferior (forma, no solo color, §27.8) además de aria-selected. */
+.tab.selected {
+  border-block-end-color: var(--dbm-color-primary);
+  color: var(--dbm-color-primary);
+}
+.tab[aria-disabled='true'] {
+  color: var(--dbm-color-text-muted);
+  cursor: auto;
+}
+.number {
+  font-variant-numeric: tabular-nums;
+  color: var(--dbm-color-text-muted);
+}
+.panel {
+  padding-block: var(--dbm-space-4);
+}
+@media (forced-colors: active) {
+  .tab {
+    border-block-end-color: Canvas;
+  }
+  .tab.selected {
+    border-block-end-color: Highlight;
+  }
+  .tab[aria-disabled='true'] {
+    color: GrayText;
+  }
+}

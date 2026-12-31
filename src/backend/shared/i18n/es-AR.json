@@ -29,5 +29,29 @@
       "action": "Cerrá DBMigrator y abrilo de nuevo. Si sigue pasando, reinstalalo."
     },
     "dismiss": "Cerrar aviso"
+  },
+  "keyboard": {
+    "shortcuts": {
+      "next": "Ir al paso siguiente",
+      "back": "Volver al paso anterior",
+      "search": "Buscar tablas y columnas",
+      "settings": "Abrir la configuración",
+      "help": "Abrir la ayuda de esta pantalla",
+      "shortcutList": "Ver la lista de atajos",
+      "nextTab": "Ir a la pestaña siguiente del grupo",
+      "previousTab": "Ir a la pestaña anterior del grupo",
+      "goToTab": "Ir a la pestaña {n, number}"
+    },
+    "modifiers": {
+      "ctrl": "Ctrl",
+      "alt": "Alt",
+      "shift": "Mayús"
+    },
+    "keys": {
+      "Enter": "Enter",
+      "Tab": "Tab",
+      "ArrowLeft": "←",
+      "Comma": ","
+    }
   }
 }

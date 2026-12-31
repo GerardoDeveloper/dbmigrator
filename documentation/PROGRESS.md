@@ -725,3 +725,22 @@
 - Causa: `NG_BUILD_TIMEOUT_MS` se exportaba sin uso (f0dc4ef). Entró después del `verify` completo y no se volvió a correr entero (L-023). El control que reproduce el fallo es `knip`
 - Arreglo: sin `export` (177e866, expert-frontend-angular, Opus 5.5). Orquestó Opus 5.6 (**Desvío**)
 - Comando: `npm run verify`. Código de salida: 0. `2491 passed (2491)` y `438 passed (438)`
+
+### 2026-12-31 · 010 T017 (a), T018 (parte de la Etapa 1) y T019 · Atajos de teclado y pestañas numeradas
+- Qué quedó: catálogo único y servicio en `src/frontend/app/keyboard/`; `dbm-tabs` en `shared-ui/organisms/tabs/`, con su puente para `Ctrl+1`…`Ctrl+9` y `Ctrl+Tab`; los dos en la galería y su E2E
+- Falta para la Etapa 6: pantalla «Ayuda → Atajos», `Shift+F1`, tooltips y E2E de T017 (b). T017 y T018 siguen sin tildar
+- `test-breaker`: 5 defectos, corregidos. El más grave: con un modal abierto no andaba ningún atajo del propio diálogo
+- `code-reviewer` pidió cambios: el detector buscaba `aria-modal="true"` y los diálogos de Angular no lo ponen, así que los atajos de la página seguían activos detrás. Corregido y probado con `Dialog` y `MatDialog` reales. Aprobado en la segunda pasada
+- El commit 2f60f83 dice `fix(010)`, pero es el ciclo de corrección de esta tarea, no un ODD
+- Agentes: expert-frontend-angular y test-breaker (Opus 5.5) · code-reviewer (Fable 5.1) · documentación: doc-writer (Haiku), aunque el commit que la integra lleva otra firma · orquestó Opus 5.6 (**Desvío**) · Reescritura: no
+- Comandos: `bash scripts/dev/verify.sh`, código 0 (la primera corrida falló en `check:docs` por la sintaxis de un comentario); `scripts/dev/e2e-web.sh`, código 0
+
+  ```
+   Test Files  153 passed (153)
+        Tests  2491 passed (2491)
+     Duration  124.15s
+   Test Files  43 passed (43)
+        Tests  563 passed (563)
+  verify: todos los controles que corresponden a esta etapa pasaron (ver los AVISO de lo omitido)
+  23 passed (26.1s)
+  ```
