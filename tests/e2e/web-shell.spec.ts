@@ -145,3 +145,141 @@ for (const colorScheme of COLOR_SCHEMES) {
     ).toEqual([]);
   });
 }
+
+// 001 T014: layout base (§27.3) y manejador global de errores del renderer.
+
+// Texto que imita lo que un error podría citar (ruta, dato, secreto): nunca tiene que llegar a la pantalla ni a la consola.
+const SECRET = '/home/ana/clientes.csv password=hunter2';
+// Tamaño mínimo de la ventana (§27.3) y su equivalente en píxeles CSS con zoom de 200 % (§27.8).
+const MIN_WINDOW = { width: 1024, height: 700 };
+const ZOOM_200 = 2;
+// Errores lanzados en bucle para comprobar que no se apilan avisos.
+const LOOP_ERRORS = 200;
+
+/**
+ * Lanza errores sin atrapar desde un temporizador de la página (no desde Playwright), como lo haría código de la app.
+ *
+ * @param page - Página abierta.
+ * @param times - Cuántos errores lanzar.
+ */
+async function throwUncaught(page: Page, times = 1): Promise<void> {
+  // Va como texto porque las pruebas se compilan sin los tipos del DOM (tsconfig.tooling.json).
+  await page.evaluate(`(() => {
+    for (let i = 0; i < ${String(times)}; i += 1) {
+      setTimeout(() => { throw new Error(${JSON.stringify(SECRET)}); });
+    }
+  })()`);
+}
+
+/**
+ * Indica si la página tiene desplazamiento horizontal.
+ *
+ * @param page - Página abierta.
+ * @returns `true` si el contenido es más ancho que la ventana.
+ */
+function hasHorizontalScroll(page: Page): Promise<boolean> {
+  return page.evaluate<boolean>('document.documentElement.scrollWidth > document.documentElement.clientWidth');
+}
+
+test('el layout base tiene landmarks, «Saltar al contenido» y barra lateral colapsable por teclado', async ({
+  page,
+}) => {
+  await page.goto('/', { waitUntil: 'load' });
+  await expect(page.getByRole('banner')).toContainText('DBMigrator');
+  await expect(page.getByRole('navigation', { name: 'Navegación principal' })).toBeVisible();
+
+  await page.keyboard.press('Tab');
+  const skip = page.getByRole('link', { name: 'Saltar al contenido' });
+  await expect(skip).toBeFocused();
+  await expect(skip).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('main')).toBeFocused();
+
+  const toggle = page.getByRole('button', { name: 'Menú' });
+  await toggle.focus();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await page.keyboard.press('Enter');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByRole('link', { name: 'Inicio' })).toBeHidden();
+  await page.keyboard.press('Space');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('link', { name: 'Inicio' })).toHaveAttribute('aria-current', 'page');
+});
+
+for (const zoom of [1, ZOOM_200]) {
+  test(`sin desplazamiento horizontal a 1024×700 con zoom ${String(zoom * 100)} %, expandida, colapsada y con aviso`, async ({
+    page,
+  }) => {
+    // Un zoom de 200 % deja la mitad de píxeles CSS en la misma ventana.
+    await page.setViewportSize({ width: MIN_WINDOW.width / zoom, height: MIN_WINDOW.height / zoom });
+    await page.goto('/', { waitUntil: 'load' });
+    expect(await hasHorizontalScroll(page)).toBe(false);
+
+    await page.getByRole('button', { name: 'Menú' }).click();
+    expect(await hasHorizontalScroll(page)).toBe(false);
+
+    await throwUncaught(page);
+    await expect(page.getByRole('alert')).toContainText('Qué pasó');
+    expect(await hasHorizontalScroll(page)).toBe(false);
+  });
+}
+
+// Duración de la transición del botón del aviso (Angular Material anima sus botones). Va como texto: sin tipos del DOM.
+const NOTICE_BUTTON_TRANSITION =
+  "getComputedStyle(document.querySelector('[role=alert] dbm-button button')).transitionDuration";
+
+// Con «reduce» la transición se apaga; sin preferencia sigue: ese control prueba que el 0s de «reduce» no es casual.
+const MOTION_CASES = [
+  ['no-preference', false],
+  ['reduce', true],
+] as const;
+
+for (const [reducedMotion, expectsNoTransition] of MOTION_CASES) {
+  test(`prefers-reduced-motion=${reducedMotion}: transición apagada = ${String(expectsNoTransition)}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion });
+    await page.goto('/', { waitUntil: 'load' });
+    await throwUncaught(page);
+    await expect(page.getByRole('alert').getByRole('button', { name: 'Cerrar aviso' })).toBeVisible();
+
+    const duration = await page.evaluate<string>(NOTICE_BUTTON_TRANSITION);
+
+    expect(duration === '0s').toBe(expectsNoTransition);
+  });
+}
+
+for (const colorScheme of COLOR_SCHEMES) {
+  test(`un error sin atrapar muestra un solo aviso accesible sin el mensaje original (${colorScheme})`, async ({
+    page,
+  }, testInfo) => {
+    await page.emulateMedia({ colorScheme });
+    const record = watch(page);
+    await page.goto('/', { waitUntil: 'load' });
+
+    await throwUncaught(page, LOOP_ERRORS);
+    const alert = page.getByRole('alert');
+    await expect(alert).toContainText('Algo no salió como esperábamos');
+    await expect(alert.locator('dt')).toHaveText(['Qué pasó', 'Por qué puede ser', 'Qué hacer']);
+    await expect(alert.locator('dbm-problem-message')).toHaveCount(1);
+    await expect(page.locator('body')).not.toContainText('hunter2');
+
+    const axe = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+    const screenshot = testInfo.outputPath('error-notice.png');
+    await page.screenshot({ path: screenshot, fullPage: true });
+    await testInfo.attach('error-notice.png', { path: screenshot, contentType: 'image/png' });
+    await saveJson(testInfo, 'console.json', record.console);
+
+    const leaked = record.console.filter((entry) => entry.type !== 'pageerror' && entry.text.includes('hunter2'));
+    expect.soft(leaked, 'la consola repite el mensaje original').toEqual([]);
+    const diagnostics = record.console.filter((entry) => entry.text.includes('dbm: unhandled error'));
+    // 200 errores dejan las ocurrencias 1, 2, 4, …, 128: O(log n) líneas, no una por error.
+    expect.soft(diagnostics).toHaveLength(Math.floor(Math.log2(LOOP_ERRORS)) + 1);
+    const blocking = axe.violations.filter((violation) => BLOCKING_IMPACTS.has(violation.impact ?? ''));
+    expect(blocking.map((violation) => violation.id)).toEqual([]);
+
+    await alert.getByRole('button', { name: 'Cerrar aviso' }).press('Enter');
+    await expect(alert.locator('dbm-problem-message')).toHaveCount(0);
+    await expect(page.getByRole('main')).toBeFocused();
+  });
+}

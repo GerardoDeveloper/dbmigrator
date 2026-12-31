@@ -1,5 +1,33 @@
 {
   "app": {
     "title": "DBMigrator"
+  },
+  "shell": {
+    "skipToContent": "Saltar al contenido",
+    "nav": "Navegación principal",
+    "toggleNav": "Menú"
+  },
+  "nav": {
+    "home": "Inicio"
+  },
+  "errors": {
+    "labels": {
+      "what": "Qué pasó",
+      "why": "Por qué puede ser",
+      "action": "Qué hacer"
+    },
+    "unexpected": {
+      "title": "Algo no salió como esperábamos",
+      "what": "La pantalla encontró un error que no esperaba.",
+      "why": "Puede ser una falla interna de la interfaz de DBMigrator.",
+      "action": "Cerrá este aviso y seguí. Si vuelve a aparecer, cerrá DBMigrator y abrilo de nuevo."
+    },
+    "boot": {
+      "title": "No pudimos abrir DBMigrator",
+      "what": "La interfaz no terminó de arrancar.",
+      "why": "Puede ser una falla interna de DBMigrator o un archivo de la aplicación dañado.",
+      "action": "Cerrá DBMigrator y abrilo de nuevo. Si sigue pasando, reinstalalo."
+    },
+    "dismiss": "Cerrar aviso"
   }
 }

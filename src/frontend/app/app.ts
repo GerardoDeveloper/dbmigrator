@@ -1,41 +1,95 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ChangeDetectionStrategy, Component, afterNextRender, computed, inject, viewChild } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { Title } from '@angular/platform-browser';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 
+import { Button } from '../shared-ui/atoms/button/button';
+import { ProblemMessage, type ProblemText } from '../shared-ui/molecules/problem-message/problem-message';
+import { AppShell } from '../shared-ui/templates/app-shell/app-shell';
+import { UnexpectedErrorNotice } from './errors/unexpected-error-notice';
+
+// Forma de `errors` en el catálogo: la paridad de claves entre idiomas la prueba catalog-parity.spec.ts.
+interface ErrorTexts {
+  readonly labels: { readonly what: string; readonly why: string; readonly action: string };
+  readonly unexpected: { readonly title: string; readonly what: string; readonly why: string; readonly action: string };
+}
+
 /**
- * Componente raíz del renderer: la primera pantalla de DBMigrator, que por ahora muestra solo el nombre del producto.
+ * Componente raíz del renderer: el layout base (§27.3) con el contenido inicial y el aviso de error inesperado.
  *
- * Contrato: no tiene entradas ni salidas. Se monta en el elemento `dbm-root` de `index.html`, y `main.ts` lo arranca
- * con `appConfig`. El texto visible y el título de la ventana salen del catálogo de i18n (`app.title`, 010 T002).
- *
- * Porqué del `<main>` con un único `<h1>`: es el landmark y el encabezado que esperan la prueba web de Chromium
- * (`tests/e2e/web-shell.spec.ts`) y la prueba de componente de la raíz. Si la estructura cambia, esas dos pruebas
- * cambian con ella. Usa `OnPush`, que es la regla del renderer para todo componente.
+ * Es la composición de la app, no una página de feature: conecta el estado del aviso (`UnexpectedErrorNotice`) y los
+ * textos del catálogo con la plantilla `dbm-app-shell`. La navegación tiene solo la entrada de lo que existe hoy.
  */
 @Component({
   selector: 'dbm-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslocoPipe],
+  imports: [TranslocoPipe, AppShell, ProblemMessage, Button],
   template: `
-    <main>
+    <dbm-app-shell
+      [skipLinkLabel]="'shell.skipToContent' | transloco"
+      [navLabel]="'shell.nav' | transloco"
+      [toggleLabel]="'shell.toggleNav' | transloco"
+    >
+      <span dbmShellTop class="brand">{{ 'app.title' | transloco }}</span>
+      <ul dbmShellNav class="nav-list">
+        <li>
+          <a class="nav-link" href="/" aria-current="page">{{ 'nav.home' | transloco }}</a>
+        </li>
+      </ul>
+      <div class="alerts" role="alert">
+        @if (notice.visible() && problem(); as text) {
+          <dbm-problem-message [text]="text">
+            <dbm-button (pressed)="dismiss()">{{ 'errors.dismiss' | transloco }}</dbm-button>
+          </dbm-problem-message>
+        }
+      </div>
       <h1>{{ 'app.title' | transloco }}</h1>
-    </main>
+    </dbm-app-shell>
+  `,
+  styles: `
+    .brand {
+      font: var(--mat-sys-title-medium);
+    }
+    .nav-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .nav-link {
+      display: block;
+      padding: var(--dbm-space-2) var(--dbm-space-3);
+      border-radius: var(--dbm-radius);
+      color: inherit;
+    }
+    /* La entrada actual se marca con peso y borde, no solo con color (§27.8). */
+    .nav-link[aria-current='page'] {
+      border-inline-start: var(--dbm-space-1) solid var(--dbm-color-primary);
+      font-weight: var(--mat-sys-label-large-weight-prominent);
+    }
+    .alerts:not(:empty) {
+      margin-block-end: var(--dbm-space-6);
+    }
   `,
 })
 export class App {
-  /**
-   * Mantiene el título de la ventana igual al texto de `app.title` en el idioma activo.
-   *
-   * Contrato: no recibe parámetros y solo puede correr en el contexto de inyección de Angular (la construcción del
-   * componente), porque usa `inject` para `Title` y `TranslocoService`.
-   * Efectos: se suscribe a `selectTranslate('app.title')` y fija el título de `document` cada vez que el texto cambia
-   * (al cargar el catálogo o al cambiar de idioma). La suscripción se corta sola al destruirse el componente.
-   * Porqué: el título sale del catálogo y no de un `<title>` fijo, para que la ventana y la pantalla digan lo mismo
-   * en cualquier idioma.
-   */
+  /** Estado del aviso de error inesperado. */
+  protected readonly notice = inject(UnexpectedErrorNotice);
+
+  private readonly shell = viewChild.required(AppShell);
+  private readonly errorTexts = toSignal(inject(TranslocoService).selectTranslateObject<ErrorTexts>('errors'));
+
+  /** Textos del aviso en el idioma activo. */
+  protected readonly problem = computed<ProblemText | undefined>(() => {
+    const texts = this.errorTexts();
+    if (texts === undefined) {
+      return undefined;
+    }
+    const { labels, unexpected } = texts;
+    return { ...unexpected, whatLabel: labels.what, whyLabel: labels.why, actionLabel: labels.action };
+  });
+
+  /** Fija el título de la ventana desde el catálogo y marca el primer dibujo de la raíz para el manejador de errores. */
   constructor() {
-    // El título de la ventana sigue al idioma activo, igual que el texto de la pantalla.
     const title = inject(Title);
     inject(TranslocoService)
       .selectTranslate<string>('app.title')
@@ -43,5 +97,14 @@ export class App {
       .subscribe((text) => {
         title.setTitle(text);
       });
+    afterNextRender(() => {
+      this.notice.markRendered();
+    });
+  }
+
+  /** Cierra el aviso y deja el foco en el contenido, para que no quede en un botón que ya no existe. */
+  protected dismiss(): void {
+    this.notice.dismiss();
+    this.shell().focusContent();
   }
 }
