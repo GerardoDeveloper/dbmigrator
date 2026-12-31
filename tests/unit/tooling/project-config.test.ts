@@ -188,12 +188,16 @@ describe('vitest.config.ts (T006, §16.8)', () => {
     ]);
   });
 
-  it('matches the §16.8 table', () => {
+  it('matches the §16.8 table and the minimums of NC-001.16 for the layers it does not name', () => {
     expect(LAYER_THRESHOLDS.map((t) => [t.layer, t.lines, t.branches, t.mutation])).toEqual([
       ['domain', 98, 95, 85],
       ['application', 95, 90, 80],
       ['infrastructure', 85, 80, 70],
       ['plugins', 85, 80, 70],
+      ['lib', 95, 90, 80],
+      ['shared', 95, 90, 80],
+      ['main', 85, 80, 70],
+      ['engine-host', 85, 80, 70],
       ['renderer', 80, 75, undefined],
     ]);
   });
