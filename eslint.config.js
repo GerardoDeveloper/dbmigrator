@@ -9,8 +9,10 @@ import vitest from '@vitest/eslint-plugin';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
+import { DBM_PLUGIN } from './scripts/eslint/no-literal-text.ts';
 import { ON_PUSH } from './scripts/eslint/on-push.ts';
 import { RESTRICTED_SYNTAX } from './scripts/eslint/restricted-syntax.ts';
+import { TEMPLATE_PARSER } from './scripts/eslint/template-parser.ts';
 
 // TypeScript en todas sus extensiones: .mts y .cts son TS válido (Node 24 los corre con type stripping).
 const TS_EXT = '{ts,mts,cts}';
@@ -111,6 +113,22 @@ const NODE_ACCESS = [
   },
 ];
 
+// Textos visibles solo del catálogo (010 FR-003, NC-001.6): `dbm/no-literal-text` en las plantillas en línea, los `.html`
+// y los metadatos `host` del renderer, galería incluida. Quedan fuera, a la vista: las pruebas (sus anfitriones no son
+// interfaz que vea el usuario) y los dos documentos de arranque que angular.json usa como `index`, que no son plantillas
+// de Angular (Transloco no llega a ellos) y solo llevan el nombre del producto en <title> hasta que arranca la app.
+const FRONTEND_TEMPLATES = ['src/frontend/**/*.html'];
+const HOST_DOCUMENTS = ['src/frontend/index.html', 'src/frontend/gallery/index.html'];
+const LITERAL_TEXT = [
+  { files: FRONTEND_TEMPLATES, ignores: HOST_DOCUMENTS, languageOptions: { parser: TEMPLATE_PARSER } },
+  {
+    files: [inLayer('src/frontend'), ...FRONTEND_TEMPLATES],
+    ignores: ['src/frontend/**/*.spec.ts', ...HOST_DOCUMENTS],
+    plugins: { dbm: DBM_PLUGIN },
+    rules: { 'dbm/no-literal-text': 'error' },
+  },
+];
+
 // Carpetas que ningún control de ESLint revisa. La comparte eslint.docs.config.js (check:docs).
 export const BASE_IGNORES = [
   '**/node_modules/',
@@ -171,6 +189,7 @@ export default defineConfig([
   { rules: CLEAN_CODE },
   ...LAYER_IMPORTS,
   ...NODE_ACCESS,
+  ...LITERAL_TEXT,
   {
     files: TEST_FILES,
     plugins: { vitest },
