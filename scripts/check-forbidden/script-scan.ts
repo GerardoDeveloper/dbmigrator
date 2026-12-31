@@ -186,16 +186,18 @@ function scanLeaf(state: ScanState, node: ts.Node): void {
 }
 
 /**
- * Aplica las reglas de código a un nodo del árbol, sea intermedio o una hoja.
+ * Aplica las reglas de código, de privacidad (`user-data-in-request`) y de singleton global (`global-singleton`) a un
+ * nodo del árbol, sea intermedio o una hoja.
  *
  * @param state - Estado del recorrido, con el contexto de las APIs de prueba del archivo.
  * @param node - Nodo a revisar, cualquiera: también un identificador suelto.
  *
- * Efectos: informa con `state.hit` si el nodo rompe una regla de código.
+ * Efectos: informa con `state.hit` si el nodo rompe una regla de código, de privacidad o de singleton global.
  *
  * Por qué: un `console` suelto («const out = console») es una hoja, y solo se ve si la regla corre sobre todos
  * los nodos. `scanScript` la llama para cada nodo, no solo para los intermedios.
- * Complejidad: O(1) por nodo, salvo lo que suma `codeRule` con la cadena de accesos; n = largo de esa cadena.
+ * Complejidad: O(1) por nodo, salvo lo que suma `codeRule` (n = largo de la cadena de accesos) y `privacyRule`, que
+ * mira solo los literales (O(c), c = caracteres del literal).
  */
 function scanNode(state: ScanState, node: ts.Node): void {
   const rule = codeRule(node, state.code);
@@ -211,7 +213,8 @@ function scanNode(state: ScanState, node: ts.Node): void {
 }
 
 /**
- * Parsea un archivo TS o JS y aplica sus reglas de código, de comentario y de motores sobre el árbol sintáctico.
+ * Parsea un archivo TS o JS y aplica sus reglas de código, de comentario, de motores, de privacidad y de singleton
+ * global sobre el árbol sintáctico.
  *
  * @param source - Archivo a revisar, con su ruta, su extensión, su contenido y los motores tolerados. Una extensión
  * que no está en la tabla se parsea como TS.

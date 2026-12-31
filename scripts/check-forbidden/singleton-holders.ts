@@ -62,6 +62,14 @@ function writtenTarget(node: ts.Node): ts.Expression | undefined {
 export function mutatedHolders(file: ts.SourceFile): ReadonlySet<string> {
   const names = new Set<string>();
   const pending: ts.Node[] = [file];
+  /**
+   * Agrega un hijo a la pila del recorrido, para visitarlo después.
+   *
+   * @param child - Nodo hijo que entrega `ts.forEachChild`.
+   *
+   * Por qué: la pila es explícita, así un árbol profundo no agota la pila de llamadas. El valor devuelto es `undefined`,
+   * así `ts.forEachChild` sigue con el resto de los hijos.
+   */
   const push = (child: ts.Node): void => {
     pending.push(child);
   };

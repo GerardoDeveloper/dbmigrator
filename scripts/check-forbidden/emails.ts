@@ -35,10 +35,10 @@ const ENCODED_AT = /%40/giu;
 const REQUEST_WINDOW_LINES = 3;
 
 /**
- * Devuelve dónde empieza la parte local que termina justo antes de una «@», con el tope del RFC.
+ * Devuelve dónde empieza la parte local que termina justo antes de una `@`, con el tope del RFC.
  *
  * @param text - Texto completo.
- * @param at - Posición de la «@».
+ * @param at - Posición de la `@`.
  * @returns La posición del primer carácter de la parte local; `at` si no hay ninguno.
  */
 function localStart(text: string, at: number): number {
@@ -50,10 +50,10 @@ function localStart(text: string, at: number): number {
 }
 
 /**
- * Devuelve dónde termina el dominio que empieza justo después de una «@», con el tope del RFC.
+ * Devuelve dónde termina el dominio que empieza justo después de una `@`, con el tope del RFC.
  *
  * @param text - Texto completo.
- * @param at - Posición de la «@».
+ * @param at - Posición de la `@`.
  * @returns La posición siguiente al último carácter del dominio.
  */
 function domainEnd(text: string, at: number): number {
@@ -67,7 +67,7 @@ function domainEnd(text: string, at: number): number {
 /**
  * Indica si un texto es un dominio de email: dos etiquetas o más, válidas, con un sufijo de letras.
  *
- * @param domain - Texto que sigue a la «@»; los puntos finales (fin de oración) se ignoran.
+ * @param domain - Texto que sigue a la `@`; los puntos finales (fin de oración) se ignoran.
  * @returns `true` para «example.com»; `false` para «angular», «2x.png» o «a..b».
  */
 function isDomain(domain: string): boolean {
@@ -82,12 +82,12 @@ function isDomain(domain: string): boolean {
 }
 
 /**
- * Indica si la «@» de una posición es la de un email del usuario.
+ * Indica si la `@` de una posición es la de un email del usuario.
  *
  * @param text - Texto completo, ya decodificado.
- * @param at - Posición de una «@».
- * @returns `true` si hay parte local y dominio. `false` para una cuenta de un servidor: la que sigue a «://»
- * («postgres://app@db…») o la que sigue al dominio con «:» («git@github.com:org/repo», «deploy@host:/srv»).
+ * @param at - Posición de una `@`.
+ * @returns `true` si hay parte local y dominio. `false` para una cuenta de un servidor: la que sigue a `://`
+ * (`postgres://app@db…`) o la que deja un `:` justo después del dominio (`git@github.com:org/repo`, `deploy@host:/srv`).
  *
  * Complejidad: O(1); a lo sumo LOCAL_MAX + DOMAIN_MAX caracteres.
  */
@@ -108,7 +108,7 @@ function userEmailAt(text: string, at: number): boolean {
  * @param text - Texto a revisar, ya decodificado.
  * @returns `true` si hay al menos uno; las cuentas de un servidor (ver `userEmailAt`) no cuentan.
  *
- * Complejidad: O(c); c = caracteres del texto (cada «@» mira un entorno acotado).
+ * Complejidad: O(c); c = caracteres del texto (cada `@` mira un entorno acotado).
  */
 export function hasEmail(text: string): boolean {
   for (let at = text.indexOf('@'); at !== -1; at = text.indexOf('@', at + 1)) {
@@ -148,7 +148,7 @@ function urlEnd(text: string, from: number): number {
  * @param text - Texto a revisar.
  * @returns `true` si una URL con esquema trae un email (también como «%40») después de su autoridad.
  *
- * Por qué: la autoridad («ssh://git@host») nombra una cuenta del servidor, no un dato del usuario; un email en la
+ * Por qué: la autoridad (`ssh://git@host`) nombra una cuenta del servidor, no un dato del usuario; un email en la
  * consulta («?contacto=…») sí viaja al servicio. Complejidad: O(c); c = caracteres del texto (la búsqueda sigue
  * después del final de cada URL, así ningún carácter se recorre dos veces).
  */
@@ -194,7 +194,7 @@ const sendsEmail = (line: string, inRequest: boolean): boolean =>
  * @param line - Línea sin el salto final.
  * @returns `true` si la línea tiene un email y además un User-Agent o una cabecera, o si el email va dentro de una URL.
  *
- * Por qué: «Co-Authored-By: … <noreply@…>», el autor de una licencia o un `git config user.email` tienen un email pero
+ * Por qué: `Co-Authored-By: … <noreply@…>`, el autor de una licencia o un `git config user.email` tienen un email pero
  * no arman una petición, así que no se marcan. Complejidad: O(c); c = caracteres de la línea.
  */
 export const lineSendsEmail = (line: string): boolean => sendsEmail(line, namesRequest(line));
@@ -203,7 +203,8 @@ export const lineSendsEmail = (line: string): boolean => sendsEmail(line, namesR
  * Crea un revisor de líneas consecutivas que recuerda la última línea que nombró una petición.
  *
  * @returns Una función que recibe cada línea y su número, en orden, y dice si esa línea manda un email: como
- * `lineSendsEmail`, pero también si una de las REQUEST_WINDOW_LINES líneas anteriores nombró la cabecera.
+ * `lineSendsEmail`, pero también si la línea que nombró la petición está a lo sumo REQUEST_WINDOW_LINES líneas por
+ * encima, o es esa misma línea. La ventana mira solo hacia abajo: un email anterior a la cabecera no entra.
  *
  * Por qué: rustfmt parte «.header("X-Contact", "…")» en varias líneas y un diccionario de cabeceras de Python va una
  * clave por línea. Una ventana corta los cubre sin un analizador por lenguaje. Complejidad: O(c) por línea; memoria

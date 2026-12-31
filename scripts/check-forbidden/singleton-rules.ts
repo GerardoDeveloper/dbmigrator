@@ -48,7 +48,8 @@ export interface SingletonScope {
 const NO_HOLDERS: ReadonlySet<string> = new Set();
 
 /**
- * Decide qué reglas de singleton valen para un archivo.
+ * Decide qué reglas de singleton valen para un archivo. El composition root (`composition-root.ts`) queda fuera de la
+ * búsqueda de estado, pero no de `getInstance`: ahí se crea la instancia única.
  *
  * @param path - Ruta con `/`, relativa a la raíz del repositorio.
  * @param file - Archivo parseado; se recorre una vez más para juntar los objetos que se mutan, solo si se busca estado.
@@ -157,8 +158,9 @@ function isAmbient(statement: ts.Statement): boolean {
  * Indica si una sentencia de variables declara estado mutable de módulo.
  *
  * @param statement - Sentencia de variables.
- * @returns `true` si está en el nivel del módulo (o de un `namespace`), no es `declare`, y es `let`/`var` o una
- * constante con una colección o un acumulador mutable.
+ * @param holders - Nombres cuyas propiedades se escriben en el archivo (ver `mutatedHolders`).
+ * @returns `true` si está en el nivel del módulo (o de un `namespace`), no es `declare`, y es `let`/`var`, una
+ * constante con una colección o un acumulador mutable, o un objeto de módulo cuyas propiedades se escriben.
  */
 function isModuleState(statement: ts.VariableStatement, holders: ReadonlySet<string>): boolean {
   const atModule = ts.isSourceFile(statement.parent) || ts.isModuleBlock(statement.parent);

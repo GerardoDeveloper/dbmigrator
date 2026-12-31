@@ -22,7 +22,13 @@ TYPE_END = frozenset({"=", ";"})
 
 
 def is_interior(name):
-    """Indica si un identificador de un tipo nombra mutabilidad interior. Parámetros: name, identificador."""
+    """Indica si un identificador de un tipo nombra mutabilidad interior.
+
+    Parámetros: name, identificador ya leído (sin ruta, sin genéricos).
+
+    Devuelve True para Mutex, RwLock, RefCell, Cell, UnsafeCell, SyncUnsafeCell, ReentrantMutex y para cualquier Atomic
+    seguido de más letras (AtomicUsize, AtomicBool). Un nombre que es solo «Atomic» no cuenta.
+    """
     return name in INTERIOR or (name.startswith(ATOMIC_PREFIX) and len(name) > len(ATOMIC_PREFIX))
 
 
@@ -30,7 +36,10 @@ def singleton_lines(chars):
     """Rinde la línea de cada singleton global del archivo: el `static` o el `lazy_static`.
 
     Parámetros: chars, lector Chars del archivo. Lee `static mut`, `lazy_static !` y `static NOMBRE :` seguido de su
-    tipo hasta `=` o `;`. Una línea se rinde una vez por declaración.
+    tipo hasta `=` o `;`. Cuenta cualquier identificador de mutabilidad interior de ese tramo, también anidado
+    (`Option<Mutex<…>>`), y no sigue alias de tipos. Una línea se rinde una vez por declaración.
+
+    Errores: los que lance la lectura de `chars`; no los captura.
 
     Complejidad: O(c) tiempo, O(1) memoria además del identificador más largo; c = caracteres del archivo.
     """

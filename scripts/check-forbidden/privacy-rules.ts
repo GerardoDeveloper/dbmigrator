@@ -214,7 +214,11 @@ function reachesRequest(literal: ts.Node): boolean {
  * o de plantilla, para un literal sin email y para un enlace `mailto:`.
  *
  * Por qué: un email en un comentario, en un `Co-Authored-By` o en un dato que no arma una petición no sale de la
- * máquina, así que no se marca. Complejidad: O(c + p); c = caracteres del literal y p = nodos que lo envuelven.
+ * máquina, así que no se marca.
+ *
+ * Límite: no sigue el valor entre funciones ni entre variables con otro nombre; un email armado en ejecución no se ve.
+ *
+ * Complejidad: O(c + p); c = caracteres del literal y p = nodos que lo envuelven.
  */
 export function privacyRule(node: ts.Node): boolean {
   const text = literalText(node);

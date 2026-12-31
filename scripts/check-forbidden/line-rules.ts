@@ -43,10 +43,11 @@ function checkLine(scan: LineScan, text: string, line: number): void {
 }
 
 /**
- * Recorre un archivo línea por línea y aplica las reglas de `checkLine`.
+ * Recorre un archivo línea por línea y aplica las reglas de `checkLine`. Si `scan.privacy` está activo, también la
+ * regla de privacidad (`user-data-in-request`), con la ventana de `requestWindow`.
  *
  * @param text - Contenido completo del archivo.
- * @param scan - Motores tolerados y destino de los hallazgos.
+ * @param scan - Motores tolerados, destino de los hallazgos y si se busca privacidad.
  *
  * Por qué: se parte el texto sin armar una lista de líneas, así la memoria no crece con el archivo.
  * Complejidad: O(c), c = caracteres del archivo. Memoria adicional O(l), l = largo de la línea más larga;

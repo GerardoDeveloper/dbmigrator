@@ -74,7 +74,8 @@ const isScannedCode = (extension: string, path: string): boolean =>
  * Indica si un archivo es texto que puede armar una petición y por eso pasa por la regla de privacidad por línea.
  *
  * @param path - Ruta con `/`, relativa a la raíz del repositorio.
- * @returns `true` para código, YAML, JSON, TOML, Terraform, PowerShell, Dockerfile y Makefile; `false` para `.md`.
+ * @returns `true` para código, YAML, JSON, TOML, Terraform, PowerShell, `.env`, `.lock`, `.hcl`, `.mk`, `Dockerfile` y
+ * `Makefile`; `false` para `.md`, que es documentación y no una petición.
  */
 const isRequestText = (path: string): boolean =>
   REQUEST_TEXT_EXTENSIONS.has(extensionOf(path)) || REQUEST_TEXT_NAMES.test(path);
@@ -85,7 +86,9 @@ const isRequestText = (path: string): boolean =>
  * @param target - Archivo a revisar.
  * @param report - Destino de las violaciones.
  *
- * Efectos: lee el archivo completo del disco. Los archivos de extensión no revisada solo pasan por la regla de ruta.
+ * Efectos: lee el archivo completo del disco. Un archivo que no es código solo pasa por la regla de ruta y, si es texto
+ * que puede armar una petición, por la de privacidad. El manifiesto de Rust del shell pasa por las reglas de motores de
+ * sus líneas de catálogo, sin privacidad.
  * Complejidad: O(c), c = caracteres del archivo (una pasada por línea y, en TS y JS, un recorrido del árbol).
  */
 export function scanFile(target: ScannedFile, report: Report): void {

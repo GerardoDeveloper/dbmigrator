@@ -50,12 +50,16 @@ function declaredFunction(node: ts.Node): ts.SignatureDeclaration | undefined {
 }
 
 /**
- * Indica si un nodo declara el acceso de un Singleton: `getInstance` estático o sin argumentos.
+ * Indica si un nodo declara el acceso de un Singleton: un `getInstance` (en cualquier grafía) que es estático, que no
+ * recibe parámetros o que no declara una función.
  *
  * @param node - Nodo del árbol.
- * @returns `true` para «static getInstance(…)», «function getInstance()» o «const getInstance = () => …»; `false` para
- * un método de instancia o una función que recibe argumentos («getInstance(id)» de un puerto de RDS), que busca una
- * instancia por clave y no es un Singleton.
+ * @returns `true` para «static getInstance(…)», «getInstance()» de instancia sin parámetros, «function getInstance()»
+ * o «const getInstance = () => …». `false` para una función de instancia que recibe argumentos («getInstance(id)» de un
+ * puerto de RDS), que busca una instancia por clave y no es un Singleton.
+ *
+ * Por qué: un `static` cuenta aunque reciba parámetros, porque sigue siendo un acceso global. Un método de instancia sin
+ * parámetros también cuenta, porque no depende de una clave.
  */
 export function isInstanceAccessor(node: ts.Node): boolean {
   if (!INSTANCE_ACCESSOR.test(declaredName(node) ?? '')) {
