@@ -28,6 +28,9 @@ interface TabGroup {
  *
  * Porqué cada grupo registra los atajos con su elemento, aunque todos eligen con la misma regla: así el servicio sabe
  * que hay un manejador dentro del modal y se lo da, sin un ámbito nuevo.
+ *
+ * Patrón: Mediator (registro de grupos), porque los grupos no se conocen entre sí y alguien tiene que decidir a cuál le
+ * toca cada tecla con la regla de NC-010.6; vive una sola instancia en el inyector raíz, inyectada, sin estado estático.
  */
 @Injectable({ providedIn: 'root' })
 class TabGroups {
@@ -108,6 +111,9 @@ function onlyPrimary(groups: readonly TabGroup[]): TabGroup | undefined {
  *
  * Contrato: la página la pone sobre cada grupo que tiene que responder a `Ctrl+N` y `Ctrl+Tab`, y le pasa
  * `TAB_KEY_SHORTCUTS` en `keyShortcuts` para declarar los atajos en `aria-keyshortcuts` (FR-012).
+ *
+ * Patrón: Adapter, porque traduce la API agnóstica de `Tabs` (`activateNumber`, `activateNext`, `activatePrevious`) al
+ * contrato `ShortcutHandler` de `KeyboardShortcuts`; así el organismo de `shared-ui/` no conoce el servicio (FR-011).
  */
 @Directive({ selector: 'dbm-tabs[dbmTabShortcuts]' })
 export class TabShortcuts {

@@ -11,12 +11,15 @@ import { SHORTCUTS } from './shortcuts';
  */
 export type ShortcutHandler = (modal: Element | null) => boolean;
 
-/** Quién registra un manejador: su `DestroyRef` y, si vive en la vista, su elemento. */
+/** Quién registra un manejador: su `DestroyRef` y su elemento. */
 export interface ShortcutRegistration {
   /** Al destruirse, el registro se da de baja solo. */
   readonly owner: DestroyRef;
-  /** Dónde vive quien registra. Con un modal abierto, un atajo de la página solo vale si este elemento está adentro. */
-  readonly element?: Element;
+  /**
+   * Dónde vive quien registra. Con un modal abierto, un atajo de la página solo vale si este elemento está adentro.
+   * Es obligatorio para que olvidarlo no deje, sin aviso, un atajo que enmudece con cualquier diálogo abierto.
+   */
+  readonly element: Element;
 }
 
 /**
@@ -27,13 +30,16 @@ export const SHORTCUT_CATALOG = new InjectionToken<readonly Shortcut[]>('SHORTCU
   factory: () => SHORTCUTS,
 });
 
-// Un diálogo modal: lo marcan así CDK Dialog y MatDialog (WAI-ARIA Dialog).
-const MODAL = '[aria-modal="true"]';
+// Un diálogo modal: el contenedor de CDK Dialog o de MatDialog, o cualquier elemento con `aria-modal="true"`. Se busca
+// por el contenedor porque en @angular/cdk y @angular/material 22 `ariaModal` vale `false` por defecto (lo apagan a
+// propósito, porque interfiere con otros overlays), así que `aria-modal` solo no ve los diálogos reales. Los paneles de
+// `mat-select` y `mat-menu` no usan esos contenedores y no cuentan como modal.
+const MODAL = 'cdk-dialog-container, mat-dialog-container, [aria-modal="true"]';
 
 // Un registro vivo. Es un objeto propio por alta, así la baja quita ese y no otra aparición del mismo manejador.
 interface Entry {
   readonly handler: ShortcutHandler;
-  readonly element: Element | undefined;
+  readonly element: Element;
 }
 
 /**
@@ -160,7 +166,7 @@ export class KeyboardShortcuts {
     const stack = this.entries.get(id) ?? [];
     for (let i = stack.length - 1; i >= 0; i -= 1) {
       const entry = stack[i];
-      if (entry !== undefined && (modal === null || (entry.element !== undefined && modal.contains(entry.element)))) {
+      if (entry !== undefined && (modal === null || modal.contains(entry.element))) {
         return entry;
       }
     }
