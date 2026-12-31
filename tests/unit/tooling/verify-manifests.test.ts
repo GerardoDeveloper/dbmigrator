@@ -31,3 +31,31 @@ describe('verify.sh find_manifests', () => {
     expect(run.stdout.trim().split('\n')).toEqual(['./package.json', './src/backend/drivers/x/package.json']);
   });
 });
+
+// find_rust_roots: solo la raíz de cada workspace, no sus miembros (cargo los revisa desde ahí con --workspace).
+const RUN_RUST_ROOTS = String.raw`source <(sed -n '/^find_manifests()/,/^}/p;/^find_rust_roots()/,/^}/p' "$1") && find_rust_roots`;
+
+describe('verify.sh find_rust_roots', () => {
+  it('keeps the workspace root and a separate Cargo.toml, and skips members, spikes and targets', () => {
+    const tree = makeTree({
+      'src/backend/shell/Cargo.toml': '',
+      'src/backend/shell/crates/frame/Cargo.toml': '',
+      'src/backend/shell/app-crates/ui/Cargo.toml': '',
+      'tools/other/Cargo.toml': '',
+      'spikes/s/Cargo.toml': '',
+      'src/backend/shell/target/package/x/Cargo.toml': '',
+    });
+
+    const run = runBounded(BASH, ['-c', RUN_RUST_ROOTS, 'find', VERIFY], { cwd: tree });
+
+    expect(run.status).toBe(0);
+    expect(run.stdout.trim().split('\n')).toEqual(['./src/backend/shell', './tools/other']);
+  });
+
+  it('prints nothing without Cargo.toml', () => {
+    const run = runBounded(BASH, ['-c', RUN_RUST_ROOTS, 'find', VERIFY], { cwd: makeTree({ 'package.json': '{}' }) });
+
+    expect(run.status).toBe(0);
+    expect(run.stdout).toBe('');
+  });
+});

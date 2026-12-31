@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 
 import { extensionOf, toPosixPath } from '../tooling/files.ts';
-import { engineInPath, ignoredEngines } from './engine-names.ts';
+import { engineInPath, ignoredEngines, inLibFolder } from './engine-names.ts';
 import { scanLines } from './line-rules.ts';
 import { fileReporter } from './rules.ts';
 import { SCRIPT_EXTENSIONS, scanScript } from './script-scan.ts';
@@ -25,6 +25,9 @@ const CODE_EXTENSIONS: ReadonlySet<string> = new Set([
   '.bash',
   '.py',
 ]);
+// Manifiestos de las carpetas lib (el Cargo.toml de un crate de crates/): una dependencia que nombra un motor tampoco va
+// en un módulo genérico (015 T033(e)). Fuera de esas carpetas los .toml no se revisan: son configuración, no código.
+const LIB_MANIFEST_EXTENSION = '.toml';
 
 /**
  * Archivo a revisar, con la raíz del repositorio para calcular su ruta relativa.
@@ -54,7 +57,7 @@ export function scanFile(target: ScannedFile, report: Report): void {
     hit('engine-name-outside-plugins', 1, inPath);
   }
   const extension = extensionOf(target.absolutePath);
-  if (!CODE_EXTENSIONS.has(extension)) {
+  if (!CODE_EXTENSIONS.has(extension) && !(extension === LIB_MANIFEST_EXTENSION && inLibFolder(path))) {
     return;
   }
   const text = readFileSync(target.absolutePath, 'utf8');

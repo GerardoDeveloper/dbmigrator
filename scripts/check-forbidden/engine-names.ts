@@ -165,6 +165,18 @@ const LIB_PREFIXES: readonly string[] = [
   'src/backend/shell/crates/',
 ];
 
+/**
+ * Indica si un archivo está dentro de una carpeta lib de alguno de los cuatro lenguajes.
+ *
+ * @param relativePath - Ruta del archivo desde la raíz, con barras «/».
+ * @returns `true` si la ruta empieza con uno de los prefijos de `LIB_PREFIXES`.
+ *
+ * Complejidad: O(1) (lista fija de prefijos).
+ */
+export function inLibFolder(relativePath: string): boolean {
+  return LIB_PREFIXES.some((prefix) => relativePath.startsWith(prefix));
+}
+
 // El almacén propio de la app es SQLite (§5, feature 002, T042): solo ese nombre y solo en esas dos carpetas.
 const APP_STORE_PREFIXES: readonly string[] = [
   'src/backend/infrastructure/app-db/',
@@ -185,7 +197,7 @@ const APP_STORE_ENGINES: ReadonlySet<string> = new Set(['sqlite']);
  * Complejidad: O(1) (listas fijas de prefijos).
  */
 export function ignoredEngines(relativePath: string): ReadonlySet<string> | undefined {
-  if (LIB_PREFIXES.some((prefix) => relativePath.startsWith(prefix))) {
+  if (inLibFolder(relativePath)) {
     return NO_NAMES;
   }
   const inSrc = relativePath.startsWith('src/');

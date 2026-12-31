@@ -1,0 +1,21 @@
+# Lints del workspace de Rust (011 T011, 015 T036d), fuente única. 012 T001 copia estas tablas tal cual en
+# src/backend/shell/Cargo.toml y cada crate del workspace las hereda con `[lints] workspace = true`; scripts/dev/check-rust.py
+# (make verify) falla si el workspace no las trae enteras e iguales, si un crate no las hereda o si se suma una que afloja.
+# Dos niveles, y solo esos dos:
+#   - "forbid": rige siempre. Un #[allow], #[expect] o #[warn] en el código es error de compilación, no se puede aflojar.
+#     forbidden_lint_groups en forbid hace que también valga para un grupo entero (clippy::perf): sin él, rustc acepta un
+#     #[allow] de un lint del grupo con solo una advertencia.
+#   - "warn": las de documentación. El editor las muestra como advertencias; el paso de clippy de make verify las apaga y
+#     check:docs las sube a forbid en la línea de comandos (scripts/dev/verify-rust.sh --docs), así que SKIP_DOCS=1 las omite
+#     y un #[allow] en el código igual falla en check:docs.
+
+[workspace.lints.rust]
+forbidden_lint_groups = "forbid"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+perf = { level = "forbid", priority = -1 }
+missing_docs_in_private_items = "warn"
+missing_errors_doc = "warn"
+missing_panics_doc = "warn"
+undocumented_unsafe_blocks = "warn"
