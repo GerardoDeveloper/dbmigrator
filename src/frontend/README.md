@@ -17,10 +17,11 @@ variables (`var()` y `light-dark()`). El resto del contexto está en `CLAUDE.md`
 - `app/theme.ts` y `app/theme/`: los tokens de diseño. `theme.ts` es la única fuente de tokens.
 - `styles.css`: estilos globales. Solo leen tokens; no tiene colores ni tamaños sueltos. Incluye el movimiento reducido
   y el aviso de arranque fallido. Ver [Movimiento reducido](#movimiento-reducido).
-- `shared-ui/atoms/button/`: el átomo `dbm-button`, con la variante `primary` o `secondary`.
-- `shared-ui/molecules/problem-message/`: la molécula `dbm-problem-message` (§27.4). Ver [Componentes de shared-ui](#componentes-de-shared-ui).
+- `shared-ui/atoms/`: `dbm-button` (variante `primary` o `secondary`), `dbm-skeleton` y la directiva `dbmFocusFallback`.
+- `shared-ui/molecules/`: `dbm-problem-message` (§27.4), `dbm-empty-state` y `dbm-loading-state`.
+- `shared-ui/organisms/error-state/`: `dbm-error-state`, el estado de error completo (§27.4).
 - `shared-ui/templates/app-shell/`: la plantilla `dbm-app-shell` del layout base (§27.3).
-- `shared-ui/organisms/` y `features/` están vacíos (solo `.gitkeep`). Llegan con las features de UI.
+- `features/` está vacío (solo `.gitkeep`). Llega con las features de UI. Ver [Componentes de shared-ui](#componentes-de-shared-ui).
 - Fuente Inter: `@fontsource/inter` (400, 500 y 600) en la lista `styles` de `angular.json`. No hay CDN.
 
 El simulador del IPC todavía no existe, porque no hay canales de IPC implementados. Nace en 001 T020, junto con el cliente
@@ -56,6 +57,12 @@ Los valores salen de `app/theme/`: `palettes.ts` (tonos), `color-roles.ts` (qué
 `scales.ts` (espaciado, tipografía, radios y anillo de foco). La prueba `app/theme.spec.ts` comprueba el contraste de los
 pares de texto y de foco.
 
+El token `--dbm-color-skeleton` es el bloque gris del skeleton. Usa el tono 50 en claro y 60 en oscuro de la paleta
+neutra-variante, y la prueba exige 3:1 contra `--dbm-color-background` (WCAG 2.2, componente gráfico §27.8). El motivo es
+que, en los primeros 2 s de una carga, el skeleton es lo único que muestra que la vista trabaja. La prueba de
+`app/theme.adversarial.spec.ts` lo repite sobre las superficies de Material y comprueba que el extremo de la pulsación
+(`--dbm-color-text-muted`) tenga más contraste que el bloque en reposo.
+
 ### Cómo sumar un token
 
 1. Si es un color nuevo que usa una paleta existente, agregá la regla en `app/theme/color-roles.ts` (`SEMANTIC_ROLES` para
@@ -85,10 +92,12 @@ Reglas:
 
 ```html
 <!-- `guardar()` es un método de ejemplo del componente que usa el átomo; el texto ya viene traducido. -->
-<dbm-button variant="primary" (pressed)="guardar()">{{ 'app.title' | transloco }}</dbm-button>
+<dbm-button variant="primary" (pressed)="guardar()">{{ 'errors.dismiss' | transloco }}</dbm-button>
 ```
 
 - `variant`: `primary` (la acción principal de la vista, una sola) o `secondary` (por defecto).
+- `pressed` sale con el clic, Enter o Espacio, como cualquier `<button>`. No tiene antirrebote: cada activación habilitada
+  emite. Quien usa el átomo decide si ignora las repetidas.
 - `disabled`: no emite `pressed`. Queda en el orden de Tab con `aria-disabled`, para que el teclado llegue a él.
 - Siempre es `type="button"`: Enter dentro de un campo no lo dispara.
 
@@ -165,9 +174,123 @@ esa regla y dejarlo escrito acá.
 
   `cerrar()` es un método de ejemplo del componente que usa la molécula. La molécula no fija `role`: quien la usa decide si es
   un aviso (`role="alert"`) o un mensaje en línea.
+- `atoms/skeleton/`: `dbm-skeleton`, el bloque gris de carga. Ver [Estados de carga, vacío y error](#estados-de-carga-vacío-y-error).
+- `atoms/focus-fallback/`: la directiva `dbmFocusFallback`, que no deja perder el foco. Ver la misma sección.
+- `molecules/empty-state/`: `dbm-empty-state`. Ver la misma sección.
+- `molecules/loading-state/`: `dbm-loading-state`. Ver la misma sección.
 - `templates/app-shell/`: el layout base de arriba.
-- `organisms/`: vacío. Cada nivel compone solo los niveles inferiores, y ningún componente de `shared-ui` conoce el dominio
-  ni inyecta stores o Facades.
+- `organisms/error-state/`: `dbm-error-state`, el estado de error completo. Ver la misma sección.
+
+Cada nivel compone solo los niveles inferiores, y ningún componente de `shared-ui` conoce el dominio ni inyecta stores o
+Facades. `loading-state` usa `skeleton`, `focus-fallback` y `button`; `error-state` usa `problem-message`, `button` y
+`focus-fallback`.
+
+### Estados de carga, vacío y error
+
+Estos componentes dibujan los estados de §27.4. Ninguno sabe qué se carga ni de dónde sale el error: reciben textos ya
+traducidos y avisan por salidas. La página (`features/<feature>/pages/`) es la que decide qué mostrar y qué hace con cada
+salida.
+
+#### `dbm-skeleton` (átomo)
+
+```html
+<dbm-skeleton [lines]="3" />
+```
+
+- Entrada `lines` (por defecto 1): cantidad de líneas que imita. Se normaliza a un entero entre 1 y 50
+  (`SKELETON_MAX_LINES`); un valor que no es un número finito vale 1. Con más de una línea, la última mide el 60 %.
+- Sin salidas ni ranuras. Es decorativo (`aria-hidden="true"`) y no tiene nada enfocable: lo que se carga lo dice el
+  texto de `dbm-loading-state`.
+- La pulsación corre solo con `prefers-reduced-motion: no-preference`. Con colores forzados, el fondo no se pinta y el
+  bloque dibuja un borde `CanvasText`, para que la forma se vea igual.
+
+#### `dbmFocusFallback` (directiva)
+
+```html
+<!-- `panel` es un contenedor que no desaparece; `abierto()` y `cerrar()` son métodos de ejemplo del componente. -->
+<div #panel tabindex="-1">
+  @if (abierto()) {
+    <div [dbmFocusFallback]="panel">
+      <dbm-button (pressed)="cerrar()">{{ 'errors.dismiss' | transloco }}</dbm-button>
+    </div>
+  }
+</div>
+```
+
+- Entrada `dbmFocusFallback` (`HTMLElement`, obligatoria): el elemento que recibe el foco si la parte desaparece con el
+  foco adentro. Si no es enfocable, tiene que llevar `tabindex="-1"`.
+- Si la parte tenía el foco cuando se quita, el foco pasa al respaldo con `preventScroll`, sin mover la vista. Si el foco
+  estaba en otro lado, no lo toca.
+- Porqué existe: al quitar el nodo que tiene el foco, el navegador lo deja en `<body>`, y el lector de pantalla pierde
+  el lugar (WCAG 2.4.3).
+
+#### `dbm-empty-state` (molécula)
+
+```html
+<!-- Las claves de ejemplo no existen en es-AR.json: agregalas antes de usarlas. -->
+<dbm-empty-state [message]="'connections.empty' | transloco">
+  <dbm-button dbmEmptyAction (pressed)="nuevaConexion()">{{ 'connections.new' | transloco }}</dbm-button>
+</dbm-empty-state>
+```
+
+- Entrada `message` (obligatoria): la explicación, ya traducida.
+- Ranura `[dbmEmptyIllustration]`: una ilustración decorativa. Va dentro de un contenedor `aria-hidden`, así que no lleva
+  nada que el lector de pantalla tenga que anunciar.
+- Ranura `[dbmEmptyAction]`: la acción, después del texto en el orden de Tab. Sin nada proyectado, la ranura no ocupa lugar.
+- Sin salidas ni estado.
+
+#### `dbm-loading-state` (molécula)
+
+```html
+<!-- `progreso()` y `cancelar()` son métodos de ejemplo del componente; la clave no existe en es-AR.json todavía. -->
+<dbm-loading-state [message]="progreso()" [cancelLabel]="'loading.cancel' | transloco" (cancelRequested)="cancelar()" />
+```
+
+- Entradas `message` y `cancelLabel` (cadenas vacías por defecto). Qué se hace y el texto de Cancelar, ya traducidos.
+- Salida `cancelRequested`: se emite con cada clic en Cancelar.
+- Ranura por defecto: el skeleton con la forma del contenido. Sin nada proyectado, dibuja un `dbm-skeleton` de tres líneas.
+- A los 2000 ms (`SLOW_LOADING_MS`) muestra `message` y, si `cancelLabel` no está vacío, el botón Cancelar. Antes de eso,
+  la región de estado (`role="status"`) ya existe y vacía, para que el lector anuncie el texto cuando llega.
+- El temporizador se arranca al crearse y se limpia al destruirse.
+
+Lo que la página tiene que hacer:
+
+- **Respaldo de foco propio si quita la molécula entera.** El botón Cancelar ya tiene `dbmFocusFallback` apuntando a la
+  raíz de la molécula. Si la página quita la molécula con `@if`, esa raíz sale con ella, y el foco queda en `<body>`.
+  Hay que poner otro elemento fijo de la página como respaldo.
+- **Ignorar los clics repetidos de Cancelar.** La molécula no tiene una entrada para deshabilitar el botón, y
+  `cancelRequested` se emite con cada clic. La página filtra las emisiones mientras la cancelación corre.
+
+#### `dbm-error-state` (organismo)
+
+```html
+<!-- `textoError`, `detalle()`, `reintentar()` y `copiar()` son de ejemplo; `textoError` ya viene con los textos traducidos. -->
+<dbm-error-state
+  [text]="textoError"
+  [retryLabel]="'errors.retry' | transloco"
+  [detail]="detalle()"
+  (retry)="reintentar()"
+  (copyDetail)="copiar($event)"
+/>
+```
+
+- Entrada `text` (`ProblemText`, obligatoria): los textos de «Qué pasó / Por qué puede ser / Qué hacer».
+- Entrada `retryLabel` (obligatoria): el texto del botón Reintentar. Salida `retry`, sin datos.
+- Entrada `detail` (`ErrorDetail`, opcional): `label` (el disparador), `copyLabel` y `text`. Sin detalle, o con un texto sin
+  ningún carácter visible, la parte no aparece. Va en un `<details>` colapsado, que se abre con Enter o Espacio.
+- Salida `copyDetail`: se emite con el texto del detalle al activar Copiar.
+- No fija `role`. Es un mensaje en línea. Si el error es crítico, la página lo anuncia (`assertive` solo para críticos, §27.8).
+- Si el detalle desaparece con el foco adentro, el foco pasa al organismo (`tabindex="-1"`).
+
+Lo que la página tiene que hacer:
+
+- **Copiar el detalle por la Facade.** El organismo no toca el portapapeles: emite el texto y la página lo copia con
+  su Facade, que es la única E/S.
+- **Frenar los Reintentar repetidos mientras la acción corre.** El organismo no tiene una entrada para deshabilitar
+  Reintentar, y `dbm-button` emite en cada clic. La página ignora la salida `retry` mientras la acción está en curso,
+  o saca el organismo y muestra `dbm-loading-state`.
+- **Anunciar el error que reemplaza a la carga.** La región de `loading-state` se va con el componente, y el organismo no
+  anuncia nada al aparecer. La página tiene que decirlo.
 
 ### Cómo sumar un componente
 
@@ -178,6 +301,46 @@ esa regla y dejarlo escrito acá.
 5. Corré `npm run test:components`, `npm run lint`, `npm run depcruise` y `npm run check:forbidden`.
 
 Vale lo mismo para una directiva o un pipe (sin el `OnPush`; un pipe se puede probar con `new`). Las reglas exactas están en [`scripts/README.md`](../../scripts/README.md#componentes-de-shared-ui-fr-041).
+
+## Control de estilos sueltos
+
+§27.2 prohíbe colores y tamaños sueltos en los componentes. `tests/unit/tooling/style-tokens.ts` es el verificador, y
+`tests/unit/tooling/frontend-style-tokens.test.ts` lo aplica sobre todo `src/frontend`. Corre con `npm test` (proyecto
+`unit`). Su prueba adversarial, `frontend-style-tokens.adversarial.test.ts`, comprueba que el control rechace lo que tiene
+que rechazar.
+
+Qué revisa:
+
+- Los `styles` de cada `@Component` (con el parser de TypeScript, no con expresiones regulares) y las hojas `.css` y
+  `.scss`. Los archivos `.spec.ts` no entran.
+- Que toda propiedad `--dbm-*` o `--mat-sys-*` que se lea exista en `themeProperties()`. Un nombre mal escrito deja el
+  valor vacío sin ningún error en el navegador.
+
+Qué rechaza, porque no está en la lista de lo permitido:
+
+- Colores: hexadecimales, `rgb()`, `hsl()`, `light-dark()` fuera del tema, colores con nombre (`red`, `gray`).
+- Tamaños con unidad que no esté en la lista (`px`, `rem`, `em`, `ch`…). El cero sí pasa, con o sin unidad.
+- Funciones que no están en la lista (`color-mix()`, degradados, filtros).
+- Palabras que no están en la lista de palabras clave.
+
+Qué permite:
+
+- `var()` con su respaldo (el respaldo se revisa igual que el resto del valor), y `calc`, `min`, `max`, `clamp`,
+  `minmax`, `fit-content`, `inset`.
+- Porcentajes, tiempos (`s`, `ms`), fracciones de grilla (`fr`), ángulos (`deg`) y unidades de ventana (`vw`, `vh`, `vi`,
+  `vb`, `dvh`, `dvw`).
+- La caja de 1 px de «oculto a la vista» (`app-shell`), solo en `inline-size`, `block-size`, `width` y `height`.
+- `thin`, `medium` y `thick`, solo en `border`, `outline` y `column-rule`.
+- Los colores del sistema (`CanvasText`, `Highlight`…), solo dentro de `@media (forced-colors: active)`.
+- Los nombres de `animation` y `animation-name`.
+
+Porqué la lista está cerrada: un control que busca lo malo conocido se evade con cualquier alias nuevo. Por eso se
+escribe lo permitido y el resto se rechaza (L-020). El control no es un intérprete de CSS: es un freno contra descuidos.
+
+Cómo se amplía: si un valor nuevo es legítimo, se suma a la constante de `style-tokens.ts` que le corresponde (`UNITS`,
+`FUNCTIONS`, `KEYWORDS`, `LINE_WIDTHS`, `SYSTEM_COLORS` o `HAIRLINE_PROPERTIES`). Después se agregan dos pruebas en
+`frontend-style-tokens.adversarial.test.ts`: un caso que pase y uno que el control tiene que seguir rechazando. Un color
+o un tamaño de diseño no va a la lista: va al tema (ver [Cómo sumar un token](#cómo-sumar-un-token)).
 
 ## Cómo correrla
 

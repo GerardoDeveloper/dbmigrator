@@ -78,6 +78,8 @@ interface Declaration {
  * Nombres de las propiedades que define el tema.
  *
  * @returns Los nombres, con el prefijo.
+ * Efectos: importa `app/theme.ts` por una variable, en tiempo de ejecución. Porqué no es un `import` estático: ese módulo
+ * usa tipos del DOM que el `tsconfig` de las herramientas no carga.
  */
 export async function themeNames(): Promise<ReadonlySet<string>> {
   const theme = (await import(THEME_MODULE)) as { themeProperties: () => ReadonlyMap<string, string> };
@@ -89,10 +91,21 @@ export async function themeNames(): Promise<ReadonlySet<string>> {
  *
  * @param file - Ruta absoluta.
  * @returns Cada texto de estilos; uno que no es un literal vuelve como una declaración que el verificador rechaza.
+ * Efectos: lee el archivo del disco y lo parsea con el parser de TypeScript. Porqué con el parser y no con una expresión
+ * regular: un texto con alias o saltos de línea no se escapa del control (L-010).
  */
 function componentStyles(file: string): string[] {
   const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
   const found: string[] = [];
+  /**
+   * Recorre el árbol del archivo y junta los textos de cada `styles:` de propiedad.
+   *
+   * Porqué recorre todo el árbol y no solo los decoradores: `styles` puede aparecer en cualquier objeto literal, y
+   * un estilo que el control no ve es un estilo que no se revisa. Efectos: agrega a `found` (acumulador de la función
+   * externa). Un valor que no es literal entra como una declaración de color que el verificador sí rechaza.
+   *
+   * @param node - Nodo del árbol de TypeScript a revisar; sus hijos se recorren después.
+   */
   const visit = (node: ts.Node): void => {
     if (ts.isPropertyAssignment(node) && node.name.getText(source) === 'styles') {
       const values = ts.isArrayLiteralExpression(node.initializer) ? node.initializer.elements : [node.initializer];
@@ -110,6 +123,8 @@ function componentStyles(file: string): string[] {
  * Los estilos del renderer: los `styles` de los componentes y las hojas .css/.scss, sin las pruebas.
  *
  * @returns Pares archivo relativo → texto CSS.
+ * Efectos: lee del disco cada archivo de `src/frontend` que no sea de prueba. Porqué se excluyen los `.spec`: sus estilos
+ * no llegan al build, así que no pueden romper la UI que se entrega.
  * Complejidad: O(f); f = archivos de src/frontend.
  */
 export function frontendStyles(): [string, string][] {

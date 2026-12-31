@@ -19,7 +19,7 @@ export type ColorRoles = Readonly<Record<string, ToneRule>>;
  * Arma una regla de tono.
  *
  * Porqué una función y no un literal: cada rol queda en una línea, y la paleta y sus dos tonos viajan juntos. No valida
- * el tono: si no existe en la paleta, `toneOf` lo informa al resolver el color.
+ * el tono: si no existe en la paleta, `toneOf` lanza `RangeError` al resolver el color (en el arranque, no en runtime).
  *
  * @param palette - Paleta del rol.
  * @param light - Tono en el esquema claro.
