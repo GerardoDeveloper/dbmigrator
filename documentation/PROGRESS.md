@@ -475,3 +475,8 @@
   verify: todos los controles que corresponden a esta etapa pasaron (ver los AVISO de lo omitido)
   ```
 - Pendiente: 001 T034 sigue abierta por `make test-mutation`
+
+## 2026-12-31 — Ratificación de las reglas del tercer Analyze
+- Gerardo eligió «Sí, aprobar todas»: 8 NC nuevas ratificadas, ajustes aprobados y ADR-0032 aceptado. Detalle y recuento (225 NC, 106 pendientes) en `DECISIONS.md`.
+- Solo cambian marcas de estado y registros: `make verify` no se corrió en local, lo corre CI.
+- Controles corridos (código 0): `check-frozen.sh`, `check-speckit.sh` y `check-lessons.py`.

@@ -1,6 +1,6 @@
 # Registro de decisiones
 
-> Índice de ADRs y de decisiones de alcance. Las aclaraciones `NC-x.y` (227, todas resueltas; 114 cerradas por «opción recomendada» o por el agente esperan ratificación, ver el final de este archivo y el método de conteo) viven en el `spec.md` de cada feature, marcadas `[RESUELTO …]`; acá se registran solo las que cambian la arquitectura o el alcance. Se agrega una fila por decisión nueva, nunca se borra: una decisión que cambia se marca «Reemplazada por …».
+> Índice de ADRs y de decisiones de alcance. Las aclaraciones `NC-x.y` (227, todas resueltas; 106 cerradas por «opción recomendada» o por el agente esperan ratificación, ver el final de este archivo y el método de conteo) viven en el `spec.md` de cada feature, marcadas `[RESUELTO …]`; acá se registran solo las que cambian la arquitectura o el alcance. Se agrega una fila por decisión nueva, nunca se borra: una decisión que cambia se marca «Reemplazada por …».
 
 ## ADRs
 
@@ -36,7 +36,7 @@
 | ADR-0029 | Eficiencia algorítmica en todos los lenguajes (enmienda 1.12.0, aclaración del Art. XIII) | Aceptado | [`documentation/adr/0029-eficiencia-algoritmica.md`](adr/0029-eficiencia-algoritmica.md) |
 | ADR-0030 | Correcciones del Analyze de Spec-kit (50 hallazgos; enmienda 1.12.1, Arts. IX y XVII) | Aceptado (2026-12-28) | [`documentation/adr/0030-correcciones-analyze-speckit.md`](adr/0030-correcciones-analyze-speckit.md) |
 | ADR-0031 | Correcciones del segundo Analyze de Spec-kit (48 hallazgos y los menores; enmienda 1.12.2) | Aceptado (2026-12-29) | [`documentation/adr/0031-correcciones-segundo-analyze.md`](adr/0031-correcciones-segundo-analyze.md) |
-| ADR-0032 | Correcciones del tercer Analyze de Spec-kit (36 hallazgos TA; retención, vault, vaciado, rechazos, ocurrencias y deltas) | Propuesto (2026-12-29) | [`documentation/adr/0032-correcciones-tercer-analyze.md`](adr/0032-correcciones-tercer-analyze.md) |
+| ADR-0032 | Correcciones del tercer Analyze de Spec-kit (36 hallazgos TA; retención, vault, vaciado, rechazos, ocurrencias y deltas) | Aceptado (2026-12-31) | [`documentation/adr/0032-correcciones-tercer-analyze.md`](adr/0032-correcciones-tercer-analyze.md) |
 
 Los ADR por motor (`documentation/adr/drivers/<motor>.md`) se crean en la etapa de cada motor, antes de escribir su código (ver [`documentation/adr/drivers/README.md`](adr/drivers/README.md)).
 
@@ -126,6 +126,7 @@ Los ADR por motor (`documentation/adr/drivers/<motor>.md`) se crean en la etapa 
 | 2026-12-31 | **Licencias OFL-1.1 y Python-2.0 aceptadas** (NC-001.13): la primera, para la fuente Inter que se distribuye con la app; la segunda, para `argparse`, que solo corre al desarrollar | Gerardo (tarjeta: «Sí, aceptar las dos») |
 | 2026-12-31 | **Cinco bloqueos de firma más en `.claude/settings.json`**: `gpg --detach-sign`, `gpg --clearsign`, `tauri signer`, `npx tauri signer` y `cargo tauri signer` | Gerardo (tarjeta: «Sí, sumar los cinco») |
 | 2026-12-31 | **Abierto antes de 001 T053**: `allow-licenses` de `ci.yml` ya traía Unicode-3.0 y CC0-1.0, que NC-001.13 no nombra. Se suman a las otras licencias de desarrollo por decidir (BlueOak-1.0.0, CC-BY-4.0 y CC-BY-3.0) | `code-reviewer`, 001 T034 |
+| 2026-12-31 | **Tercer Analyze, ratificación**: quedan ratificadas NC-002.13, 003.7, 003.8, 007.28, 007.29, 016.21, 016.22 y 017.17, aprobados los ajustes que se le mostraron y aceptado ADR-0032 | Gerardo (tarjeta: «Sí, aprobar todas») |
 
 ## Aclaraciones pendientes de ratificación por Gerardo
 
@@ -197,6 +198,8 @@ NC-015.10 (2026-12-29, probar la app en Docker) la eligió Gerardo en una tarjet
 
 Tercer Analyze (2026-12-29, ADR-0032). Gerardo eligió «Sí, corregir los 36» en la tarjeta. Esperan ratificación las **8 NC nuevas** que escribió el agente al aplicarlo: NC-002.13 (retención y rotación), NC-003.7 (restablecer el vault), NC-003.8 (bloqueo por inactividad), NC-007.28 (vaciar sin arrastrar), NC-007.29 (filas rechazadas), NC-016.21 (ocurrencia única), NC-016.22 (destructiva programada fuera de producción) y NC-017.17 (cierre por clave de un delta). Cambió además el texto de NC ya ratificadas: NC-007.1 (transiciones `commit_uncertain → cancelled` y `manual_intervention_required → rolling_back`), NC-007.12, NC-007.20, NC-007.21, NC-007.25, NC-008.11, NC-016.20, NC-017.13, NC-017.14, NC-017.15 y NC-019.12; y el de NC-003.3, NC-003.5, NC-008.6, NC-017.9, NC-018.5, NC-018.9, NC-018.10, NC-018.13 y NC-018.14. El recuento queda en 225 NC y **114 pendientes**.
 
-NC-001.15 y NC-001.16 (2026-12-31) las eligió Gerardo en tarjetas: no cuentan como pendientes. El recuento queda en 227 NC y **114 pendientes**.
+Ratificación del 2026-12-31 (tarjeta: «Sí, aprobar todas», con la lista de reglas a la vista). Gerardo ratificó las 8 NC nuevas y aceptó ADR-0032. Aprobó también los ajustes de las NC ya ratificadas (NC-007.1, 007.12, 007.20, 007.21, 007.25, 008.11, 016.20, 017.13, 017.14, 017.15 y 019.12) y los de NC-017.9, 018.5, 018.9 y 018.10; estas cuatro siguen pendientes en lo demás, porque la tarjeta solo mostró el ajuste. NC-003.3, 003.5, 008.6, 018.13 y 018.14 no estaban en la lista y siguen pendientes enteras. El recuento queda en 225 NC y **106 pendientes** (114 − 8).
+
+NC-001.15 y NC-001.16 (2026-12-31) las eligió Gerardo en tarjetas: no cuentan como pendientes. El recuento queda en 227 NC y **106 pendientes**.
 
 **Método del recuento** (H-62, 2026-12-21): se contaron las líneas `- [RESUELTO …` de los `spec.md` de las 19 features con `grep` (incluye las duplicadas que remiten a otra NC): 181 en total (001: 14, 002: 12, 003: 5, 004: 11, 005: 5, 006: 8, 007: 19, 008: 8, 009: 8, 010: 7, 011: 7, 012: 10, 013: 8, 014: 5, 015: 1, 016: 17, 017: 11, 018: 11, 019: 14). Pendientes de ratificación, por grupo de este archivo: 35 (tabla) + 27 (016 a 018) + 10 (019) + 28 (reauditoría; el texto anterior decía 29 y la lista tiene 28) + 6 (`tla-ts`) + 3 (atajos) + 3 (tercera auditoría) = **112**. Estaba desactualizado: decía 99 y 35 porque solo contaba hasta la feature 015.
