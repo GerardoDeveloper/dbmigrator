@@ -24,10 +24,6 @@ body {
   font: var(--mat-sys-body-medium);
 }
 
-main {
-  padding: var(--dbm-space-6);
-}
-
 h1 {
   margin: 0;
   font: var(--mat-sys-headline-large);
@@ -37,4 +33,42 @@ h1 {
 :focus-visible {
   outline: var(--dbm-focus-ring-width) solid var(--dbm-color-focus);
   outline-offset: var(--dbm-focus-ring-width);
+}
+
+/* §27.8: con prefers-reduced-motion, sin animaciones ni transiciones (también las de Angular Material). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/*
+ * Aviso de arranque fallido (001 T014, app/errors/boot-failure.ts). Va acá y no en un componente porque se dibuja sin
+ * Angular. El estado lo dicen el título y las tres partes; el borde de danger suma, no reemplaza (§27.8).
+ */
+.dbm-boot-failure {
+  margin: var(--dbm-space-6);
+  padding: var(--dbm-space-4);
+  border: thin solid var(--dbm-color-border);
+  border-inline-start: var(--dbm-space-1) solid var(--dbm-color-danger);
+  border-radius: var(--dbm-radius);
+  overflow-wrap: anywhere;
+}
+
+.dbm-boot-failure h1 {
+  margin-block-end: var(--dbm-space-4);
+  font: var(--mat-sys-headline-medium);
+}
+
+.dbm-boot-failure dt {
+  font: var(--mat-sys-label-large);
+}
+
+.dbm-boot-failure dd {
+  margin: 0 0 var(--dbm-space-3);
 }

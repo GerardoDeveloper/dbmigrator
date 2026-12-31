@@ -9,17 +9,23 @@ variables (`var()` y `light-dark()`). El resto del contexto está en `CLAUDE.md`
 - `index.html`: `lang="es-AR"`, título `DBMigrator` y un `dbm-root` vacío que Angular llena.
 - `main.ts`: arranca `App` con `bootstrapApplication` y `appConfig`. Angular 22 corre sin zone.js.
 - `app/app.config.ts`: la configuración de arranque. Une el tema (`provideTheme`) y la i18n (`provideI18n`).
-- `app/app.ts`: el componente raíz, con un `<main>` y un único `<h1>` con `app.title`.
+- `app/app.ts`: el componente raíz (`dbm-root`). Arma el layout base con `dbm-app-shell`, el aviso de error inesperado y
+  el título de la ventana. Ver [Layout base](#layout-base).
+- `app/errors/`: el manejo global de errores del renderer. Ver [Manejo de errores](#manejo-de-errores).
 - `app/i18n/`: Transloco con el catálogo de `src/backend/shared/i18n/`, mensajes ICU y `es-AR` por defecto. Ver
   [`../backend/shared/i18n/README.md`](../backend/shared/i18n/README.md).
 - `app/theme.ts` y `app/theme/`: los tokens de diseño. `theme.ts` es la única fuente de tokens.
-- `styles.css`: estilos globales. Solo leen tokens; no tiene colores ni tamaños sueltos.
+- `styles.css`: estilos globales. Solo leen tokens; no tiene colores ni tamaños sueltos. Incluye el movimiento reducido
+  y el aviso de arranque fallido. Ver [Movimiento reducido](#movimiento-reducido).
 - `shared-ui/atoms/button/`: el átomo `dbm-button`, con la variante `primary` o `secondary`.
-- `shared-ui/molecules|organisms|templates/` y `features/` están vacíos (solo `.gitkeep`). Llegan con las features de UI.
+- `shared-ui/molecules/problem-message/`: la molécula `dbm-problem-message` (§27.4). Ver [Componentes de shared-ui](#componentes-de-shared-ui).
+- `shared-ui/templates/app-shell/`: la plantilla `dbm-app-shell` del layout base (§27.3).
+- `shared-ui/organisms/` y `features/` están vacíos (solo `.gitkeep`). Llegan con las features de UI.
 - Fuente Inter: `@fontsource/inter` (400, 500 y 600) en la lista `styles` de `angular.json`. No hay CDN.
 
-El simulador del IPC todavía no existe, porque no hay canales de IPC. Lo trae 001 T031. Hasta entonces, la pantalla no
-habla con el backend.
+El simulador del IPC todavía no existe, porque no hay canales de IPC implementados. Nace en 001 T020, junto con el cliente
+`app/tauri-bridge.ts`, y empieza con `app:getInfo`. Los contratos del IPC ya están en
+`src/backend/shared/contracts/ipc.ts`. Hasta entonces, la pantalla no habla con el backend.
 
 ## Reglas de la capa
 
@@ -85,6 +91,83 @@ Reglas:
 - `variant`: `primary` (la acción principal de la vista, una sola) o `secondary` (por defecto).
 - `disabled`: no emite `pressed`. Queda en el orden de Tab con `aria-disabled`, para que el teclado llegue a él.
 - Siempre es `type="button"`: Enter dentro de un campo no lo dispara.
+
+## Layout base
+
+`dbm-app-shell` (`shared-ui/templates/app-shell/`) dibuja el esqueleto de §27.3. Todo el contenido entra por ranuras:
+
+| Ranura | Dónde se dibuja | Qué va |
+|---|---|---|
+| `[dbmShellTop]` | `header` (landmark `banner`) | barra superior |
+| `[dbmShellNav]` | barra lateral `nav`, colapsable | entradas de navegación |
+| sin selector | `main` (`tabindex="-1"`, id `dbm-main-content`) | cuerpo de la vista |
+| `[dbmShellActions]` | barra fija al pie del `main` | acciones; sin nada proyectado, queda con `display: none` |
+
+Entradas: `skipLinkLabel`, `navLabel` y `toggleLabel` son obligatorias y llegan ya traducidas. `contentId` (por defecto
+`dbm-main-content`, también si llega vacío) es el destino del enlace «Saltar al contenido». `collapsed` es un `model`: se
+enlaza con `[(collapsed)]`. Con textos largos, la barra lateral no pasa de la mitad del ancho y los textos se parten: la
+página no se desplaza en horizontal.
+
+- El enlace «Saltar al contenido» es el primer elemento del orden de Tab.
+- Hay una sola `dbm-app-shell` por documento: `contentId` tiene que ser único.
+- Para devolver el foco al contenido (por ejemplo al cerrar un aviso), llamá a `focusContent()` desde el componente
+  padre con una consulta de vista.
+
+El uso de referencia es la plantilla de `App` (`app/app.ts`).
+
+## Manejo de errores
+
+`provideErrorHandling()` (`app/errors/provide-error-handling.ts`) está en `app.config.ts`. Registra `AppErrorHandler` como
+`ErrorHandler` de Angular y los oyentes de `error` y `unhandledrejection` de la ventana.
+
+Qué pasa con un error sin atrapar:
+
+- Si la raíz todavía no dibujó, la página se reemplaza por el aviso de arranque fallido (`showBootFailure`, con los textos
+  de `errors.boot`). `main.ts` usa el mismo aviso si `bootstrapApplication` rechaza.
+- Si la raíz ya dibujó, aparece `UnexpectedErrorNotice`: un solo aviso, aunque el error se repita. «Cerrar aviso» cierra
+  el aviso y devuelve el foco al contenido.
+- La consola recibe una línea `dbm: unhandled error kind=… code=… count=n` en las ocurrencias 1, 2, 4, 8… Un bucle deja
+  O(log n) líneas.
+
+El aviso no trae «Reintentar» ni «Ver detalle técnico» de §27.4: no hay operación que repetir, y el detalle puede citar datos
+o secretos.
+
+Qué **no** sale a pantalla ni a la consola: el mensaje, la pila ni la causa del error. Pueden citar rutas, valores de filas o
+secretos. Para reproducir un error se usan las herramientas de desarrollo.
+
+El aviso va primero y el diagnóstico después, cada uno aislado: si escribir la línea falla, el aviso igual aparece, la
+línea se pierde y se vuelve a intentar en la próxima ocurrencia que corresponde (2, 4…); una falla puntual no deja de
+avisar los errores siguientes. Si mostrar el aviso de
+la raíz falla, se cae al de arranque fallido. `kind` solo toma valores de una lista cerrada (los tipos nativos de
+JavaScript y `DOMException`) y `code` solo un código de Angular (valor absoluto hasta 9999); cualquier otro valor, o uno
+que lanza al leerlo, queda fijo (`Error`, `-`).
+
+Todavía no hay canal al backend: `ERROR_DIAGNOSTICS` escribe en la consola.
+
+## Movimiento reducido
+
+`styles.css` tiene una regla `@media (prefers-reduced-motion: reduce)` (§27.8). Quita animaciones y transiciones en todo el
+documento, incluidas las de Angular Material: duración cero, sin repetición y sin scroll suave. No hace falta un parámetro
+por componente. La regla no tiene excepciones: si una animación tiene que seguir con movimiento reducido, hay que cambiar
+esa regla y dejarlo escrito acá.
+
+## Componentes de shared-ui
+
+- `atoms/`: `dbm-button`, ver la sección de abajo.
+- `molecules/problem-message/`: `dbm-problem-message`. Muestra un problema con «Qué pasó / Por qué puede ser / Qué hacer»
+  (§27.4). La entrada `text` (`ProblemText`) es obligatoria y ya trae los textos traducidos. Las acciones van por `ng-content`:
+
+  ```html
+  <dbm-problem-message [text]="texto">
+    <dbm-button (pressed)="cerrar()">{{ 'errors.dismiss' | transloco }}</dbm-button>
+  </dbm-problem-message>
+  ```
+
+  `cerrar()` es un método de ejemplo del componente que usa la molécula. La molécula no fija `role`: quien la usa decide si es
+  un aviso (`role="alert"`) o un mensaje en línea.
+- `templates/app-shell/`: el layout base de arriba.
+- `organisms/`: vacío. Cada nivel compone solo los niveles inferiores, y ningún componente de `shared-ui` conoce el dominio
+  ni inyecta stores o Facades.
 
 ## Cómo correrla
 

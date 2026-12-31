@@ -11,7 +11,7 @@ Lo que está entre las marcas lo escribe `npm run test:inventory`. No se edita a
 <!-- inventario:inicio -->
 Generado por `npm run test:inventory` (§16.7); no editar a mano entre las marcas.
 
-Símbolos: 38 · con prueba: 38 · excepciones: 0 · sin prueba: 0
+Símbolos: 48 · con prueba: 48 · excepciones: 0 · sin prueba: 0
 
 | Símbolo | Declaración | Pruebas que lo referencian |
 |---|---|---|
@@ -24,23 +24,32 @@ Símbolos: 38 · con prueba: 38 · excepciones: 0 · sin prueba: 0
 | `RuleListAuthorizer.authorize` | `src/backend/application/policies/RuleListAuthorizer.ts:103` | `tests/unit/application/policies/RuleListAuthorizer.adversarial.test.ts`<br>`tests/unit/application/policies/RuleListAuthorizer.logger.test.ts`<br>`tests/unit/application/policies/RuleListAuthorizer.permit.adversarial.test.ts`<br>`tests/unit/application/policies/RuleListAuthorizer.permit.test.ts`<br>`tests/unit/application/policies/RuleListAuthorizer.request.test.ts`<br>`tests/unit/application/policies/RuleListAuthorizer.test.ts` |
 | `isEnvironment` | `src/backend/domain/types/Environment.ts:29` | `tests/unit/domain/types/Environment.test.ts` |
 | `parseIdentifier` | `src/backend/domain/value-objects/Identifier.ts:80` | `tests/unit/domain/value-objects/Identifier.adversarial.test.ts`<br>`tests/unit/domain/value-objects/Identifier.test.ts`<br>`tests/unit/infrastructure/system/UuidV7IdGenerator.test.ts`<br>`tests/unit/support/test-doubles.test.ts` |
-| `decodeEngineCommand` | `src/backend/engine-host/protocol.ts:68` | `tests/unit/engine-host/protocol.adversarial.test.ts`<br>`tests/unit/engine-host/protocol.test.ts` |
-| `decodeEngineEvent` | `src/backend/engine-host/protocol.ts:72` | `tests/unit/engine-host/protocol.adversarial.test.ts`<br>`tests/unit/engine-host/protocol.test.ts` |
+| `decodeEngineCommand` | `src/backend/engine-host/protocol.ts:118` | `tests/unit/engine-host/protocol.adversarial.test.ts`<br>`tests/unit/engine-host/protocol.test.ts` |
+| `decodeEngineEvent` | `src/backend/engine-host/protocol.ts:132` | `tests/unit/engine-host/protocol.adversarial.test.ts`<br>`tests/unit/engine-host/protocol.test.ts` |
 | `SystemClock.now` | `src/backend/infrastructure/system/SystemClock.ts:19` | `tests/unit/infrastructure/system/SystemClock.test.ts` |
 | `createSystemIdGenerator` | `src/backend/infrastructure/system/UuidV7IdGenerator.ts:65` | `tests/unit/infrastructure/system/UuidV7IdGenerator.adversarial.test.ts`<br>`tests/unit/infrastructure/system/UuidV7IdGenerator.test.ts` |
 | `UuidV7IdGenerator.next` | `src/backend/infrastructure/system/UuidV7IdGenerator.ts:45` | `tests/unit/infrastructure/system/UuidV7IdGenerator.test.ts` |
 | `raceAbort` | `src/backend/lib/abort/index.ts:24` | `tests/unit/application/policies/RuleListAuthorizer.permit.adversarial.test.ts`<br>`tests/unit/lib/abort/abort.test.ts` |
 | `createUuidV7Generator` | `src/backend/lib/uuid/index.ts:66` | `tests/unit/lib/uuid/uuid.test.ts` |
-| `declaredPath` | `src/backend/main/ipc/declaredPath.ts:10` | `tests/unit/main/ipc/declaredPath.test.ts` |
-| `pathSegments` | `src/backend/main/ipc/declaredPath.ts:23` | `tests/unit/main/ipc/declaredPath.test.ts` |
-| `isolateLogger` | `src/backend/main/ipc/isolatedLogger.ts:6` | `tests/unit/main/ipc/isolatedLogger.test.ts` |
-| `createIpcRouter` | `src/backend/main/ipc/router.ts:26` | `tests/unit/main/ipc/router.adversarial.test.ts`<br>`tests/unit/main/ipc/router.test.ts` |
-| `ipcFailure` | `src/backend/main/ipc/safeHandler.ts:37` | `tests/unit/main/ipc/router.test.ts`<br>`tests/unit/main/ipc/safeHandler.test.ts` |
-| `safeHandler` | `src/backend/main/ipc/safeHandler.ts:42` | `tests/unit/main/ipc/safeHandler.adversarial.test.ts`<br>`tests/unit/main/ipc/safeHandler.test.ts` |
-| `isIpcChannel` | `src/backend/shared/contracts/ipc.ts:83` | `tests/unit/shared/contracts/ipc.test.ts` |
-| `isIpcErrorCode` | `src/backend/shared/contracts/ipc.ts:78` | `tests/unit/shared/contracts/ipc.test.ts` |
+| `declaredPath` | `src/backend/main/ipc/declaredPath.ts:25` | `tests/unit/main/ipc/declaredPath.test.ts` |
+| `pathSegments` | `src/backend/main/ipc/declaredPath.ts:47` | `tests/unit/main/ipc/declaredPath.test.ts` |
+| `isolateLogger` | `src/backend/main/ipc/isolatedLogger.ts:20` | `tests/unit/main/ipc/isolatedLogger.test.ts` |
+| `createIpcRouter` | `src/backend/main/ipc/router.ts:61` | `tests/unit/main/ipc/router.adversarial.test.ts`<br>`tests/unit/main/ipc/router.test.ts` |
+| `ipcFailure` | `src/backend/main/ipc/safeHandler.ts:69` | `tests/unit/main/ipc/router.test.ts`<br>`tests/unit/main/ipc/safeHandler.test.ts` |
+| `safeHandler` | `src/backend/main/ipc/safeHandler.ts:93` | `tests/unit/main/ipc/safeHandler.adversarial.test.ts`<br>`tests/unit/main/ipc/safeHandler.test.ts` |
+| `isIpcChannel` | `src/backend/shared/contracts/ipc.ts:152` | `tests/unit/shared/contracts/ipc.test.ts` |
+| `isIpcErrorCode` | `src/backend/shared/contracts/ipc.ts:139` | `tests/unit/shared/contracts/ipc.test.ts` |
 | `err` | `src/backend/shared/result.ts:37` | `tests/unit/main/ipc/safeHandler.adversarial.test.ts`<br>`tests/unit/main/ipc/safeHandler.test.ts`<br>`tests/unit/shared/result.test.ts` |
 | `ok` | `src/backend/shared/result.ts:22` | `tests/unit/application/policies/RuleListAuthorizer.permit.adversarial.test.ts`<br>`tests/unit/application/policies/RuleListAuthorizer.permit.test.ts`<br>`tests/unit/main/ipc/router.adversarial.test.ts`<br>`tests/unit/main/ipc/router.test.ts`<br>`tests/unit/main/ipc/safeHandler.adversarial.test.ts`<br>`tests/unit/main/ipc/safeHandler.test.ts`<br>`tests/unit/shared/result.test.ts` |
+| `AppErrorHandler.handleError` | `src/frontend/app/errors/app-error-handler.ts:78` | `src/frontend/app/errors/app-error-handler.adversarial.spec.ts`<br>`src/frontend/app/errors/app-error-handler.spec.ts` |
+| `writeDiagnostic` | `src/frontend/app/errors/app-error-handler.ts:35` | `src/frontend/app/errors/app-error-handler.spec.ts` |
+| `showBootFailure` | `src/frontend/app/errors/boot-failure.ts:27` | `src/frontend/app/errors/app-error-handler.adversarial.spec.ts`<br>`src/frontend/app/errors/boot-failure.spec.ts` |
+| `describeError` | `src/frontend/app/errors/describe-error.ts:45` | `src/frontend/app/errors/describe-error.adversarial.spec.ts`<br>`src/frontend/app/errors/describe-error.spec.ts` |
+| `provideErrorHandling` | `src/frontend/app/errors/provide-error-handling.ts:23` | `src/frontend/app/errors/provide-error-handling.spec.ts` |
+| `UnexpectedErrorNotice.dismiss` | `src/frontend/app/errors/unexpected-error-notice.ts:46` | `src/frontend/app/errors/app-error-handler.adversarial.spec.ts`<br>`src/frontend/app/errors/app-error-handler.spec.ts`<br>`src/frontend/app/errors/unexpected-error-notice.spec.ts` |
+| `UnexpectedErrorNotice.markRendered` | `src/frontend/app/errors/unexpected-error-notice.ts:32` | `src/frontend/app/errors/app-error-handler.adversarial.spec.ts`<br>`src/frontend/app/errors/app-error-handler.spec.ts`<br>`src/frontend/app/errors/provide-error-handling.spec.ts`<br>`src/frontend/app/errors/unexpected-error-notice.spec.ts` |
+| `UnexpectedErrorNotice.rendered` | `src/frontend/app/errors/unexpected-error-notice.ts:25` | `src/frontend/app/errors/unexpected-error-notice.spec.ts` |
+| `UnexpectedErrorNotice.show` | `src/frontend/app/errors/unexpected-error-notice.ts:39` | `src/frontend/app/errors/app-error-handler.adversarial.spec.ts`<br>`src/frontend/app/errors/unexpected-error-notice.spec.ts` |
 | `CatalogLoader.getTranslation` | `src/frontend/app/i18n/catalog-loader.ts:43` | `src/frontend/app/i18n/catalog-loader.spec.ts` |
 | `IcuTranspiler.onLangChanged` | `src/frontend/app/i18n/icu-transpiler.ts:89` | `src/frontend/app/i18n/icu-transpiler.spec.ts` |
 | `IcuTranspiler.transpile` | `src/frontend/app/i18n/icu-transpiler.ts:71` | `src/frontend/app/i18n/icu-transpiler.adversarial.spec.ts`<br>`src/frontend/app/i18n/icu-transpiler.spec.ts` |
@@ -53,6 +62,7 @@ Símbolos: 38 · con prueba: 38 · excepciones: 0 · sin prueba: 0
 | `toneOf` | `src/frontend/app/theme/palettes.ts:128` | `src/frontend/app/theme.spec.ts` |
 | `materialShape` | `src/frontend/app/theme/scales.ts:124` | `src/frontend/app/theme.spec.ts` |
 | `materialTypography` | `src/frontend/app/theme/scales.ts:95` | `src/frontend/app/theme.spec.ts` |
+| `AppShell.focusContent` | `src/frontend/shared-ui/templates/app-shell/app-shell.ts:187` | `src/frontend/shared-ui/templates/app-shell/app-shell.adversarial.spec.ts`<br>`src/frontend/shared-ui/templates/app-shell/app-shell.spec.ts` |
 <!-- inventario:fin -->
 
 ## Matriz por motor
