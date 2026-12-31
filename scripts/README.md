@@ -38,6 +38,10 @@ Corren con Node 24.21.0 directamente, sin paso de compilación: `node scripts/<a
 | `eslint/restricted-syntax.ts` | Selectores de `no-restricted-syntax` que arma `eslint.config.js`: identificadores fuera de ASCII, copias acumulativas (spread, `concat`, `Object.assign`, `new Set` o `new Map` de un spread, `toSorted` y similares) en bucles, callbacks y métodos por trozo de un stream, y `shift()`, `unshift()` o `splice(0, n)` en bucles. Ver «Reglas de sintaxis». No es un comando. | — |
 | `eslint/on-push.ts` | Selectores de `no-restricted-syntax` que exigen `OnPush` en cada `@Component`. Ver «Componentes de `shared-ui`». No es un comando. | — |
 | `eslint/async-throws.ts` | Decora la regla `jsdoc/require-throws` de `eslint-plugin-jsdoc` para que también mire las funciones async: una que lanza sin `@throws` falla `check:docs`. No es un comando. | — |
+| `eslint/no-literal-text.ts` | Regla `dbm/no-literal-text` (`DBM_PLUGIN`, que `eslint.config.js` registra). Revisa las plantillas, los metadatos `host` y los campos de texto de `src/frontend/`. Ver «Textos visibles». No es un comando. | — |
+| `eslint/template-text.ts` | Piezas de `no-literal-text.ts`: lee plantillas y expresiones con el parser de `@angular/compiler` y decide qué texto se ve. Tiene la lista blanca (sin letras pasa) y los nombres que muestran texto. No es un comando. | — |
+| `eslint/template-parser.ts` | Parser de ESLint para los `.html` (`TEMPLATE_PARSER`): devuelve un programa vacío para que ESLint acepte el archivo y la regla lea el texto con `@angular/compiler`. No es un comando. | — |
+| `eslint/css-content.ts` | Piezas de `no-literal-text.ts`: el texto que dibuja `content` en los `styles` en línea. Lee CSS con expresiones regulares, porque es texto plano (L-010). No es un comando. | — |
 
 `npm run verify` encadena lint, typecheck, `depcruise`, `knip`, `check:forbidden`, `test:coverage` (las pruebas unitarias y las nativas juntas, con los umbrales de §16.8; sin las nativas, el código que carga `better-sqlite3` contaría como 0 %), `test:components` y `test:inventory`. Ya no llama a `test` ni a `test:native` por separado. La cobertura excluye `src/frontend/**` (la mide `test:components`) y `src/backend/tla-tsTest/**` (lo comprueba `make test-tla`); el inventario y Stryker también excluyen `tla-tsTest/`. `depcruise` usa `.dependency-cruiser.cjs` y el lint usa `eslint.config.js`. `check:docs` no está en esa cadena: `make verify` lo corre aparte (ver «Control de documentación»).
 
@@ -247,6 +251,37 @@ Es un control contra descuidos, no contra evasiones. No mira qué comprueba la p
 Lo corre `npm run lint`. Cada `@Component` del repositorio escribe `changeDetection: ChangeDetectionStrategy.OnPush` en un objeto literal. El mensaje nombra `prefer-on-push-component-change-detection`, pero la regla de ESLint es `no-restricted-syntax`. No usa angular-eslint (NC-015.12). También rechaza importar `Component` o `ChangeDetectionStrategy` con alias, y `import * as` de `@angular/core`.
 
 Límite: un *spread* escrito **después** de `changeDetection` puede pisarlo, y el selector no lo ve.
+
+## Textos visibles
+
+La regla `dbm/no-literal-text` (010 FR-003, NC-001.6) exige que todo texto que ve el usuario salga del catálogo de i18n. Corre con `npm run lint` sobre `src/frontend/`. Qué texto cuenta lo decide `eslint/template-text.ts`.
+
+**Qué rechaza** (todo texto con alguna letra, en cualquier alfabeto):
+
+- Texto fijo o interpolado en una plantilla: en `@Component({ template })`, en los `.html` y en los mensajes ICU escritos sin `i18n`.
+- Atributos y enlaces cuyo nombre muestra texto: su última palabra es `label`, `title`, `alt`, `placeholder`, `tooltip`, `message`, `text`, `description`, `roledescription`, `valuetext` o `badge` (por ejemplo `aria-label`, `[attr.title]` o `skipLinkLabel`). Un enlace a `textContent`, `innerText`, `innerHTML` u `outerHTML` también cuenta.
+- El `value` de un `<input>` de tipo `submit`, `button` o `reset`, porque dibuja el rótulo del botón.
+- Un campo de nombre de texto de una clase de `@Component` o `@Directive` que arranca con un literal con letras, también dentro de `input('…')`, `model('…')` o `signal('…')`.
+- Un `@HostBinding` de nombre de texto (`@HostBinding('attr.aria-label')`) cuyo miembro arranca con un literal con letras.
+- El texto de `content` en los `styles` en línea de un `@Component` (`content: 'Sin datos'`).
+- Lo que la regla no puede leer, que también falla: un `host` o un `template` que no es un literal (o tiene un spread), una entrada de `host` sin clave escrita y una plantilla que el parser no lee.
+
+**Qué permite:**
+
+- Texto sin letras: símbolos y números, como «·», «—», «→», «%», «12», «×» o «…».
+- Claves del catálogo: `'clave' | transloco` no cuenta como texto. Del pipe de Transloco solo se miran sus parámetros, que sí se muestran.
+- `floatLabel` de Angular Material: su nombre termina en `Label`, pero recibe una opción, no un texto.
+
+**Límites declarados** (la revisión los cubre):
+
+- No sigue valores entre variables: `label = LABEL` o un campo con otro nombre que la plantilla muestra no se marca.
+- No mira los argumentos de una llamada (`{{ format('Hola') }}`) ni lo que escribe un manejador de eventos.
+- De `@HostBinding` mira solo un inicializador literal, no un getter.
+- Un `@let` cuenta donde la plantilla muestra su nombre, buscado por nombre sin ámbitos: una variable de `@for` con el mismo nombre se toma por el `@let`.
+- El `value` de un `<input>` cuenta solo con un `type` fijo de botón; un `type` enlazado no se sigue.
+- Las hojas `.css` y `.scss` no pasan por ESLint, así que su `content` no se revisa.
+
+**Exclusiones**: los `*.spec.ts` de `src/frontend/` y los dos documentos de arranque, `src/frontend/index.html` y `src/frontend/gallery/index.html`. Son los `index` de `angular.json`: solo llevan el nombre del producto en `<title>` hasta que arranca la app, y Transloco no llega a ellos.
 
 ## Dependencias con override
 

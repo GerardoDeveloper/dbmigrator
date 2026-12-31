@@ -22,6 +22,13 @@ export function preferredColorScheme(): Signal<ColorScheme> {
   const query = typeof view?.matchMedia === 'function' ? view.matchMedia(DARK_QUERY) : undefined;
   const scheme = signal<ColorScheme>(query?.matches === true ? 'dark' : 'light');
   if (query !== undefined) {
+    /**
+     * Pasa la señal al esquema nuevo cuando el sistema cambia entre claro y oscuro.
+     *
+     * Porqué un oyente y no releer la consulta: el cambio llega en vivo, sin recargar la vista ni volver a pedir la señal.
+     *
+     * @param event - Cambio de `prefers-color-scheme`; `matches` indica si el sistema ahora pide oscuro.
+     */
     const onChange = (event: MediaQueryListEvent): void => {
       scheme.set(event.matches ? 'dark' : 'light');
     };

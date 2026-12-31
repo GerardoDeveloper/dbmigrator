@@ -48,6 +48,14 @@ function cancellableCharts(): ChartsConfig {
   inject(DestroyRef).onDestroy(() => {
     alive = false;
   });
+  /**
+   * Carga el chunk de ECharts (`echarts-setup.ts`) y entrega solo su `init` si la vista sigue viva.
+   *
+   * Contrato: la promesa se cumple con `init` mientras la vista existe. Si la vista se destruye durante la carga, la
+   * promesa queda sin cumplirse a propósito (ver `cancellableCharts`).
+   *
+   * @returns El módulo con `init`, o una promesa que nunca se cumple si la vista ya se destruyó.
+   */
   const load = async (): Promise<EchartsModule> => {
     const { init } = await import('./echarts-setup');
     return alive ? { init } : new Promise<never>(() => undefined);

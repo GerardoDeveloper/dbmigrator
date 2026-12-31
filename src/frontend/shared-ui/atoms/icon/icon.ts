@@ -34,8 +34,9 @@ export function provideIcons(): EnvironmentProviders {
  * Átomo ícono (010 NC-010.1): un símbolo de Material Symbols sobre `mat-icon`.
  *
  * Contrato:
- * - `name` (obligatoria): nombre del símbolo. El tipo `MaterialSymbol` lo controla el compilador de plantillas, así un
- *   nombre mal escrito no compila en vez de dibujar el texto.
+ * - `name` (obligatoria): nombre del símbolo, de la lista `MaterialSymbol` de `@material-symbols/font-400`. Un nombre mal
+ *   escrito dibuja la palabra como texto. El compilador lo frena solo con `strictTemplates`, que `tsconfig.web.json` no
+ *   activa.
  * - `label` (opcional): texto ya traducido. Sin él, el ícono es decorativo (`aria-hidden`) y lo que significa lo dice el
  *   texto de al lado. Con él, el ícono es una imagen con nombre (`role="img"` y `aria-label`).
  * Porqué existe sobre `mat-icon`: la ligadura se dibuja con `content: attr(fontIcon)`, que el lector de pantalla lee

@@ -15,7 +15,18 @@ const NUMBER = new Intl.NumberFormat('es-AR');
 /** Opciones del gráfico de ejemplo: barras por tabla. */
 const OPTIONS: ChartOptions = {
   xAxis: { type: 'category', data: text.tables },
-  yAxis: { type: 'value', axisLabel: { formatter: (value: number) => NUMBER.format(value) } },
+  yAxis: {
+    type: 'value',
+    axisLabel: {
+      /**
+       * Formatea un número del eje con el separador de miles de es-AR (punto), no el que pone ECharts por defecto.
+       *
+       * @param value - Valor del eje.
+       * @returns El número con separadores.
+       */
+      formatter: (value: number) => NUMBER.format(value),
+    },
+  },
   series: [{ type: 'bar', data: ROWS }],
 };
 

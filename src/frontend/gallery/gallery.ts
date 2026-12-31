@@ -44,8 +44,9 @@ const SECTIONS: readonly GallerySection[] = [
  * escriben un aviso en una región de estado, para que se vea que salieron.
  *
  * Contrato: hay una sección `id="gallery-<carpeta>"` por cada carpeta de `shared-ui/<nivel>/`. La prueba E2E falla si
- * falta una, así que un componente nuevo entra con su sección en la misma fusión. Cómo se corre y cómo se suma, en
- * `src/frontend/README.md`.
+ * falta una, así que un componente nuevo entra con su sección en la misma fusión. La sección `gallery-chart` es la
+ * excepción: muestra `ChartDemo` (`gallery/chart-demo.ts`), que usa `app/charts/`, y no sale de una carpeta de
+ * `shared-ui`. Cómo se corre y cómo se suma, en `src/frontend/README.md`.
  */
 @Component({
   selector: 'dbm-gallery',

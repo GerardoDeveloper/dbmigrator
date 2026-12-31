@@ -18,6 +18,15 @@ export type ChartTheme = Readonly<Record<string, unknown>>;
  * @returns El tema: series en los colores semánticos, texto y ejes en los neutros, fondo transparente.
  */
 export function chartTheme(scheme: ColorScheme): ChartTheme {
+  /**
+   * Color `#rrggbb` de un rol del tema (`primary`, `border`, `text-muted`…) para el esquema de `chartTheme`.
+   *
+   * Porqué no pasa por `var(--dbm-…)`: ECharts no entiende variables de CSS, así que necesita el valor final.
+   *
+   * @param role - Nombre del rol en `SEMANTIC_ROLES`.
+   * @returns El color resuelto.
+   * @throws {RangeError} Si el rol no existe (lo lanza `resolveColor`): es un error de la tabla de roles.
+   */
   const color = (role: string): string => resolveColor(SEMANTIC_ROLES, role, scheme);
   const line = { lineStyle: { color: color('border') } };
   const axis = { axisLine: line, axisTick: line, splitLine: line, axisLabel: { color: color('text-muted') } };

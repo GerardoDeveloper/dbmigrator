@@ -20,7 +20,9 @@ variables (`var()` y `light-dark()`). El resto del contexto está en `CLAUDE.md`
 - `app/theme.ts` y `app/theme/`: los tokens de diseño. `theme.ts` es la única fuente de tokens.
 - `styles.css`: estilos globales. Solo leen tokens; no tiene colores ni tamaños sueltos. Incluye el movimiento reducido
   y el aviso de arranque fallido. Ver [Movimiento reducido](#movimiento-reducido).
-- `shared-ui/atoms/`: `dbm-button` (variante `primary` o `secondary`), `dbm-skeleton` y la directiva `dbmFocusFallback`.
+- `app/charts/`: gráficos de Apache ECharts: la directiva `dbmChart`, `provideCharts()` y el tema. Ver [Gráficos](#gráficos).
+- `shared-ui/atoms/`: `dbm-button` (variante `primary` o `secondary`), `dbm-icon` (ver [Íconos](#íconos)), `dbm-skeleton` y la
+  directiva `dbmFocusFallback`.
 - `shared-ui/molecules/`: `dbm-problem-message` (§27.4), `dbm-empty-state` y `dbm-loading-state`.
 - `shared-ui/organisms/error-state/`: `dbm-error-state`, el estado de error completo (§27.4).
 - `shared-ui/organisms/tabs/`: `dbm-tabs` y la directiva `dbmTab`, las pestañas numeradas (010 FR-013). Ver
@@ -30,6 +32,7 @@ variables (`var()` y `light-dark()`). El resto del contexto está en `CLAUDE.md`
 - `gallery/`: la galería de componentes, solo para desarrollo y pruebas. No entra en el build de la app. Ver
   [Galería de componentes](#galería-de-componentes).
 - Fuente Inter: `@fontsource/inter` (400, 500 y 600) en la lista `styles` de `angular.json`. No hay CDN.
+- Fuente de íconos Material Symbols Outlined: `@material-symbols/font-400/outlined.css` en la misma lista `styles`. Tampoco hay CDN.
 
 El simulador del IPC todavía no existe, porque no hay canales de IPC implementados. Nace en 001 T020, junto con el cliente
 `app/tauri-bridge.ts`, y empieza con `app:getInfo`. Los contratos del IPC ya están en
@@ -46,7 +49,8 @@ El simulador del IPC todavía no existe, porque no hay canales de IPC implementa
   Solo las páginas de `features/<feature>/pages/` conectan el store y la Facade.
 - **Sin estilos en línea.** La CSP del WebView no tiene `unsafe-inline`: no uses `style="..."` en plantillas ni `<style>` en
   línea. Los colores y tamaños salen de los tokens.
-- **Textos**: todo texto de interfaz sale del catálogo. No dejes texto suelto en las plantillas nuevas.
+- **Textos**: todo texto de interfaz sale del catálogo. La regla `dbm/no-literal-text` lo controla en `npm run lint`; ver
+  [Textos (i18n)](#textos-i18n).
 
 ## Tema
 
@@ -95,6 +99,10 @@ Reglas:
 - `translateObject` no pasa por el traductor ICU: no lo uses con mensajes que tengan parámetros.
 - El idioma `en` está preparado y su catálogo está vacío. Un texto que falta en `en` cae en `es-AR`.
 
+**La regla `dbm/no-literal-text`** (ESLint, `npm run lint`) falla si una plantilla, un `host` o un campo de texto escribe un
+texto con letras que no sale del catálogo. Un símbolo o un número solo pasa (`·`, `→`, `12`). Qué cuenta como texto, qué
+no se revisa y las exclusiones están en [`scripts/README.md`](../../scripts/README.md#textos-visibles).
+
 ## Átomo `dbm-button`
 
 ```html
@@ -107,6 +115,73 @@ Reglas:
   emite. Quien usa el átomo decide si ignora las repetidas.
 - `disabled`: no emite `pressed`. Queda en el orden de Tab con `aria-disabled`, para que el teclado llegue a él.
 - Siempre es `type="button"`: Enter dentro de un campo no lo dispara.
+
+## Íconos
+
+`dbm-icon` (`shared-ui/atoms/icon/`) dibuja un símbolo de Material Symbols Outlined con `mat-icon`. Su fuente la sirve la
+propia app (ver `angular.json`), así que el ícono no depende de la red.
+
+```html
+<!-- `label` es un texto del catálogo. `errors.dismiss` existe en es-AR.json; en un caso real, usá la clave que describa el ícono. -->
+<dbm-icon name="database" />
+<dbm-icon name="warning" [label]="'errors.dismiss' | transloco" />
+```
+
+- **Decorativo por defecto.** Sin `label` (o con solo espacios) el ícono sale del árbol de accesibilidad (`aria-hidden`).
+  Lo que significa lo dice el texto de al lado, como en un botón con texto.
+- **Con etiqueta, es una imagen con nombre.** `label` pasa a ser `role="img"` y `aria-label`. Usala solo cuando el ícono
+  es lo único que dice algo. El texto llega ya traducido, igual que en los demás átomos.
+- **No es enfocable.** El teclado lo saltea.
+- **Color.** El ícono toma el color del texto que lo rodea.
+- **Cómo elegir el nombre.** `name` es el tipo `MaterialSymbol` de `@material-symbols/font-400`: la lista de los nombres
+  válidos de esa versión. Usá el nombre exacto de esa lista (`arrow_forward`, no «flecha»). Hoy `tsconfig.web.json` no activa
+  `strictTemplates`, así que el compilador no frena un nombre mal escrito en la plantilla: un nombre que no existe se
+  dibuja como la palabra, y hay que revisarlo a mano.
+- **Registro.** `provideIcons()` (en `app.config.ts`) deja Material Symbols como juego por defecto de `mat-icon`.
+
+## Gráficos
+
+Los gráficos usan Apache ECharts 6.1.0 con `ngx-echarts` 22.0.0 (`package.json`). Viven en `app/charts/`. Hoy solo la galería
+los dibuja: ninguna pantalla de la app grafica todavía.
+
+- **`dbmChart`** (`chart-host.ts`): directiva sobre el elemento que dibuja el gráfico. Envuelve `NgxEchartsDirective` y le
+  agrega la carga diferida que se cancela si la vista se destruye. Entradas: `options`, `theme` e `initOpts`.
+- **`provideCharts()`** (`provide-charts.ts`): configura `ngx-echarts`. `dbmChart` ya lo trae en sus `providers`, así que la
+  página no lo registra. Si se pone en `app.config.ts`, la carga deja de cancelarse con la vista.
+- **Carga diferida.** `echarts-setup.ts` es el chunk de ECharts: registra los módulos y el renderizador, y lo carga un
+  `import()` la primera vez que una vista dibuja un gráfico. ECharts no entra en el arranque.
+- **Renderizador SVG.** `CHART_INIT_OPTIONS` fija `renderer: 'svg'`, el único registrado. Funciona con la CSP del WebView.
+- **`chartTheme(scheme)`** (`chart-theme.ts`): tema de ECharts con los colores del tema, resueltos con `resolveColor` de
+  `app/theme.ts`. Las series toman los roles `primary`, `info`, `success`, `warning` y `danger`, en ese orden. El texto
+  usa `text`, los rótulos de los ejes `text-muted` y las líneas `border`; el fondo es transparente.
+- **Colores desde tokens, no `var()`.** ECharts no entiende variables de CSS, así que el tema lleva valores `#rrggbb`. Por
+  eso el esquema lo elige la página: `preferredColorScheme()` (`color-scheme.ts`) da una señal que cambia en vivo con el
+  esquema del sistema.
+- **Etiqueta accesible.** `dbmChart` no pone `role` ni `aria-label`: quien lo usa los pone, con un texto del catálogo. La
+  galería toma el suyo de `gallery/gallery.es-AR.json`. No se usa el componente ARIA de ECharts, porque su descripción
+  automática sale en inglés o en chino.
+
+```ts
+// `scheme` y `theme` son campos del componente de la página. `opciones` y `initOpts` también; la clave es de ejemplo.
+readonly scheme = preferredColorScheme();
+protected readonly theme = computed(() => chartTheme(this.scheme()));
+```
+
+```html
+<!-- Un gráfico necesita alto propio: la galería se lo pone con `block-size` en sus `styles`. La clave `reportes.grafico` es de ejemplo: agregala a es-AR.json antes de usarla. -->
+<div dbmChart class="chart" role="img" [attr.aria-label]="'reportes.grafico' | transloco"
+  [options]="opciones" [theme]="theme()" [initOpts]="initOpts"></div>
+```
+
+**Módulos registrados.** `echarts-setup.ts` registra `BarChart` (series `bar`), `GridComponent` (la cuadrícula de los ejes) y
+`SVGRenderer`. El tipo de las opciones, `ChartOptions` (`provide-charts.ts`), lista los mismos componentes.
+
+**Cómo sumar un tipo de gráfico o un componente:**
+
+1. Importalo de `echarts/charts` o `echarts/components` y agregalo a `use([…])` en `echarts-setup.ts`.
+2. Sumá su tipo de opciones a `ChartOptions` en `provide-charts.ts`. Sin eso, el compilador rechaza la opción.
+3. No cambies el renderizador sin una decisión: SVG es el que prueba la CSP del WebView (`tests/e2e/gallery-chart.spec.ts`)
+   y el que usa el reporte.
 
 ## Layout base
 
@@ -522,9 +597,10 @@ de línea (L-010).
 La galería (`gallery/`) muestra cada componente de `shared-ui/` en sus estados, en claro y en oscuro, para revisarlo a
 ojo y con axe-core antes de usarlo en una feature. Es solo de desarrollo y pruebas.
 
-- **Qué muestra**: una sección por carpeta de `shared-ui/` (`button`, `skeleton`, `focus-fallback`, `problem-message`,
-  `empty-state`, `loading-state`, `error-state`, `app-shell` y `tabs`). Además, `state-flow.ts` recorre error → carga → vacío →
-  carga, como lo haría una página, con la [política de foco](#política-de-foco-de-una-página) de la página.
+- **Qué muestra**: una sección por carpeta de `shared-ui/` (`button`, `icon`, `skeleton`, `focus-fallback`, `problem-message`,
+  `empty-state`, `loading-state`, `error-state`, `tabs` y `app-shell`). Además, `chart-demo.ts` dibuja un gráfico de
+  ECharts en claro y en oscuro (sección `gallery-chart`, ver [Gráficos](#gráficos)), y `state-flow.ts` recorre error → carga →
+  vacío → carga, como lo haría una página, con la [política de foco](#política-de-foco-de-una-página) de la página.
 - **Cómo se corre**: `make dev-gallery`, dentro de Docker, en `http://127.0.0.1:4200`. Usa el mismo puerto que `make dev-web`, así que no corren a la vez. Fuera de Docker, `npm run dev:gallery` (`ng serve --configuration gallery`), con `npm ci` previo.
 - **No entra en el build de la app**: `ng build` compila `src/frontend/main.ts` a `dist/frontend`. La configuración
   `gallery` cambia la entrada, el `index.html` y la salida (`dist/gallery`). Nada fuera de `gallery/` la importa: la regla

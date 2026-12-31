@@ -345,9 +345,24 @@ const NO_LITERAL_TEXT: Rule.RuleModule = {
     schema: [],
     messages: MESSAGES,
   },
+  /**
+   * Arma los oyentes de ESLint para un archivo: un `.html` se revisa entero como plantilla; un `.ts`, sus metadatos de
+   * Angular, sus `@HostBinding` y sus campos de texto.
+   *
+   * Porqué dos caminos: el parser de `TEMPLATE_PARSER` deja un programa vacío, así que el texto de una plantilla se lee
+   * con `@angular/compiler`. En TypeScript, en cambio, el texto está en los metadatos del decorador y en los campos.
+   *
+   * @param context - Contexto de la regla, con el nombre del archivo y su código fuente.
+   * @returns Los oyentes que ESLint llama por cada nodo del archivo.
+   */
   create(context) {
     if (context.filename.endsWith('.html')) {
       return {
+        /**
+         * Revisa todo el `.html` como plantilla, una sola vez por archivo.
+         *
+         * @param node - Programa vacío de ESLint; ahí se marcan los errores del parser.
+         */
         Program(node) {
           reportTexts(context, node, { ...templateTexts(context.sourceCode.text, context.filename), start: 0 });
         },
@@ -358,16 +373,36 @@ const NO_LITERAL_TEXT: Rule.RuleModule = {
     const angularClasses = new WeakSet<object>();
     const hostBound = new WeakSet<object>();
     return {
+      /**
+       * Revisa cada propiedad o spread de los metadatos de `@Component` o `@Directive`.
+       *
+       * @param node - Propiedad o spread del objeto del decorador.
+       */
       [METADATA]: (node: Rule.Node) => {
         checkMetadata(context, node);
       },
+      /**
+       * Revisa un `@HostBinding` y deja anotado su campo, para que al salir de él no se revise otra vez como campo de texto.
+       *
+       * @param node - Llamada `HostBinding(…)` del decorador.
+       */
       [HOST_BINDING]: (node: Rule.Node) => {
         checkHostBinding(context, node);
         hostBound.add(node.parent?.parent ?? node);
       },
+      /**
+       * Anota la clase de `@Component` o `@Directive`, para que sus campos sí se revisen al salir de cada uno.
+       *
+       * @param node - Llamada `Component(…)` o `Directive(…)` del decorador.
+       */
       [ANGULAR_CLASS]: (node: Rule.Node) => {
         angularClasses.add(node.parent?.parent ?? node);
       },
+      /**
+       * Revisa un campo al salir de él, si su clase es de Angular y el campo no tiene `@HostBinding`.
+       *
+       * @param node - Campo de la clase.
+       */
       'PropertyDefinition:exit': (node: Rule.Node) => {
         if (angularClasses.has(node.parent?.parent ?? node) && !hostBound.has(node)) {
           checkField(context, node);
