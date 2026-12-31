@@ -39,6 +39,7 @@ const DRIVERS = npm('pg|pg-[^/]+|postgres|mysql2?|mariadb|mssql|tedious|oracledb
 // SQLite nativo: better-sqlite3 y el módulo node:sqlite de Node 24 (un driver de SQLite igual que el otro).
 const NATIVE_SQLITE = [npm('better-sqlite3'), '^(?:node:)?sqlite$'];
 const TAURI = npm('@tauri-apps/[^/]+');
+const TLA_MODELS = `${B}tla-tsTest/`;
 
 /**
  * Arma una regla de dependency-cruiser con severidad de error.
@@ -166,6 +167,19 @@ module.exports = {
       'SQLite (better-sqlite3 y node:sqlite) solo en infrastructure y plugins.',
       { path: '^src/', pathNot: anyOf(['infrastructure', 'plugins']) },
       { path: NATIVE_SQLITE },
+    ]),
+    // Modelos de tla-ts (015 FR-043, T034): autocontenidos, no importan nada (ni la app, ni Node, ni npm), y nada los importa.
+    forbid([
+      'tla-models-import-nothing',
+      'Un modelo de tla-ts es autocontenido: no importa nada (015 FR-043).',
+      { path: TLA_MODELS },
+      {},
+    ]),
+    forbid([
+      'nothing-imports-tla-models',
+      'Los modelos de tla-ts los corre make test-tla; ningún archivo de src/ los importa (015 FR-043).',
+      { pathNot: TLA_MODELS },
+      { path: TLA_MODELS },
     ]),
     forbid([
       'tauri-only-in-bridge',

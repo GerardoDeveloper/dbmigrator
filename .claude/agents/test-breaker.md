@@ -19,6 +19,8 @@ Además: una prueba basada en propiedades por cada invariante, *fuzzing* de todo
 
 **Eficiencia** (015 FR-045, ADR-0029): atacá la complejidad declarada con entradas grandes y el peor caso (claves todas iguales, datos ya ordenados o invertidos, miles de tablas, columnas y claves foráneas). La prueba de escala cuenta operaciones con dobles instrumentados entre N y 10·N; nunca mide tiempo de reloj. En Node.js buscá además lo que crece en el heap o en `Buffer` con el volumen, y los bucles que bloquean el hilo de eventos.
 
+**Modelos `tla-ts`** (015 FR-043): si el diseño tiene un modelo en `src/backend/tla-tsTest/`, buscá lo que el modelo no cubre: un paso real que falta, dos pasos juntados en una acción, una falla que no puede ocurrir o una equidad sin respaldo. Nunca borres ni debilites una propiedad, achiques un dominio, agregues `@fair` ni uses `-continue`/`-deadlock`. Las convenciones están en `src/backend/tla-tsTest/README.md`.
+
 ## Entrega
 Para cada fallo: nombre de la prueba, **entrada mínima** que lo reproduce, resultado esperado, resultado obtenido y la categoría. Se lo entregás a `orchestrator`, que se lo devuelve al experto que escribió el código (015 FR-044); ese experto corre el ciclo de autocorrección (`/autocorregir`, 015 FR-029) sobre esos fallos. Repetí hasta una ronda completa sin fallos nuevos.
 

@@ -11,7 +11,7 @@
 # Siempre corre: actionlint, terraform (fmt, init sin backend, validate), shellcheck, el control de lecciones (FR-032),
 # las pruebas de npm-run.sh, check-docs.sh y e2e-web.sh, la prueba de la guarda de AWS, las licencias de cargo-deny contra
 # ci.yml, los bloqueos de publicación y firma de .claude/settings.json (FR-031) y su prueba, el pin de Chromium (T022) y su
-# prueba y el control de Spec-kit (FR-040). gitleaks y zizmor corren si la imagen los trae; si falta el binario, avisan y se
+# prueba, el pin de tla-ts y los modelos de tla-ts (`make test-tla`, T034) y el control de Spec-kit (FR-040). gitleaks y zizmor corren si la imagen los trae; si falta el binario, avisan y se
 # omiten.
 # No incluye `spikes/` (son exploraciones, no producto). No escribe en el repo: terraform trabaja sobre una copia temporal.
 # Salida: 0 si todo pasa, 1 si algún control falla (se listan al final); cada control corre aunque falle uno anterior.
@@ -237,6 +237,18 @@ else
   echo "AVISO: omitido el control del pin de Chromium: no hay node_modules/playwright-core (falló npm ci o no hay package.json)"
 fi
 step "prueba del control del pin de Chromium" bash scripts/dev/test-check-chromium-pin.sh
+if [ -f package.json ]; then
+  step "tla-ts de tools.lock igual al de package.json y package-lock.json (015 T034)" \
+    python3 scripts/dev/check-tla-pin.py docker/dev/tools.lock package.json package-lock.json
+else
+  echo "AVISO: omitido el control del pin de tla-ts: no hay package.json"
+fi
+# Modelos de tla-ts (make test-tla, FR-043): con el tla-ts que instaló npm ci; sin él, aviso (y la falla ya es de npm ci).
+if [ -z "$root_npm_failed" ] && [ -f node_modules/tla-ts/dist/cli.js ]; then
+  step "modelos de tla-ts y sus fixtures (make test-tla, 015 T034)" bash scripts/dev/test-tla.sh
+else
+  echo "AVISO: omitido make test-tla: no hay node_modules/tla-ts (falló npm ci o no hay package.json)"
+fi
 step "prueba del arranque y parada del servidor web de las pruebas (scripts/dev/e2e-web.sh)" bash scripts/dev/test-e2e-web.sh
 step "Spec-kit versionado y adaptado a documentation/specs/ (015 FR-040)" bash scripts/dev/check-speckit.sh
 step "archivos congelados intactos (documentation/frozen-files.sha256)" bash scripts/dev/check-frozen.sh

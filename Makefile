@@ -31,7 +31,7 @@ help: ## Lista los targets
 	  test-e2e 'E2E de Linux con xvfb y tauri-driver (pendiente: 015 T011)' \
 	  test-e2e-web 'Pruebas web en Chromium fijado contra make dev-web y prueba de su oráculo, perfil test-e2e (015 T022)' \
 	  test-mutation 'Pruebas de mutación (pendiente: 001 T034 y 015 T010)' \
-	  test-tla 'Modelos tla-ts de verificación formal (pendiente: 015 T034)' \
+	  test-tla 'Modelos tla-ts de src/backend/tla-tsTest/ y sus fixtures (60 s por modelo; también en make verify, 015 T034)' \
 	  test-aws 'Prueba de humo contra AWS Emulator, nunca AWS real (015 T021)' \
 	  aws-emulator-up 'Levanta AWS Emulator en 127.0.0.1:9297 (015 T021)' \
 	  dev 'App de escritorio con tauri dev y los sidecars core y engine (pendiente: 012 T001-T002, 015 T003/T028)' \
@@ -110,8 +110,9 @@ test-e2e-web:
 	@bash scripts/dev/test-e2e-web-oracle-adversarial.sh
 test-mutation:
 	@bash scripts/dev/pending.sh $@ "001 T034 (umbral de mutation score por capa) y 015 T010 (mutación por lenguaje)"
+# npm ci y después cada modelo con tla-ts (scripts/dev/test-tla.sh): los fixtures tienen que dar 12 y 0, los modelos reales 0.
 test-tla:
-	@bash scripts/dev/pending.sh $@ "015 T034 (tla-ts 0.0.22 y modelos en src/backend/tla-tsTest/)"
+	@bash scripts/dev/npm-run.sh test:tla
 dev:
 	@bash scripts/dev/pending.sh $@ "012 T001 y T002 (src/backend/shell/ y los sidecars core y engine) y 015 T003/T028 (noVNC)"
 # Servidor de Angular (015 T022); el IPC simulado todavía no existe y nace con 001 T020. Escucha en 0.0.0.0:4200 dentro

@@ -645,3 +645,25 @@
   verify: todos los controles que corresponden a esta etapa pasaron (ver los AVISO de lo omitido)
   ```
 - Pendiente: la parte Rust (reinicio de `core`, registro de PID y limpieza de huérfanos), escrita en una rama local que espera la licencia. Windows y ARM64, sin medir
+
+### 2026-12-31 · 015 T034 · Verificación formal con `tla-ts` y `make test-tla`
+- Qué quedó: `tla-ts` 0.0.22 fijado, la carpeta `src/backend/tla-tsTest/` con cuatro fixtures y `make test-tla` dentro de `make verify`. Todavía no hay modelos reales, y el comando lo avisa: el primero es 012 T018a
+- NC-015.11 (pendiente de ratificación): con las banderas que pedía FR-043, `tla-ts` no buscaba bloqueos y tomaba una excepción como un paso que no ocurre. Se suman `-checkDeadlock` y `-strictThrows`
+- `test-breaker` encontró 5 defectos, corregidos: un invariante con parámetros, uno asíncrono, un modelo sin exportaciones y uno con 0 estados pasaban en verde sin comprobar nada; y un corte a mitad de corrida dejaba procesos vivos. Ahora el corredor exige evidencia de que cada modelo se comprobó
+- (h) Exportar a TLA+: la API entrega el modelo sin su módulo `ESRuntime`, y TLC 1.7.4 lo rechaza (código 150). Respaldo: reescribir el modelo a mano; probado con una exclusión mutua, que da 12 en TLC y en `tla-ts`
+- Agentes: expert-platform-ops y test-breaker (Opus 5.5) · code-reviewer (Fable 5.1): aprobado · documentación: doc-writer-arquitectura (Sonnet), aunque el commit que la integra lleva otra firma · orquestó Opus 5.6 (**Desvío**) · Reescritura: no
+- Comando: `bash scripts/dev/verify.sh` en la imagen `dev`. Código de salida: 0
+
+  ```
+   Test Files  144 passed (144)
+        Tests  2265 passed (2265)
+   Test Files  24 passed (24)
+        Tests  333 passed (333)
+  test-tla: 4 modelo(s), presupuesto de 60 s por modelo, tla-ts 0.0.22
+     ok: fixture src/backend/tla-tsTest/fixtures/invariant-violated.tla.ts: código 12 (invariante violado), esperado 12, 7424 ms
+     ok: fixture src/backend/tla-tsTest/fixtures/unexpected-throw.tla.ts: código 14 (assert violado o excepción en una acción), esperado 14, 7290 ms
+     ok: fixture src/backend/tla-tsTest/fixtures/deadlock.tla.ts: código 11 (deadlock), esperado 11, 7411 ms
+     ok: fixture src/backend/tla-tsTest/fixtures/invariant-holds.tla.ts: código 0 (sin contraejemplo en el dominio acotado), esperado 0, 7225 ms
+  verify: todos los controles que corresponden a esta etapa pasaron (ver los AVISO de lo omitido)
+  ```
+- Menores que dejó la revisión, sin corregir: los modelos largos de prueba se podrían juntar (suman unos 2 minutos con 2 núcleos)
