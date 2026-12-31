@@ -25,14 +25,14 @@ La Etapa 1 arranca en Linux x64 con las brechas N0 abiertas (decisión de Gerard
 
 ## Correcciones del Analyze (2026-12-28, ADR-0030)
 
-Las NC citadas están pendientes de ratificación por Gerardo.
+Las NC citadas están pendientes de ratificación por Gerardo, salvo NC-001.16, que él ya eligió el 2026-12-31.
 
 - **Integridad**: en una tabla que el Run no creó, nunca se trunca ni se borra por rango (NC-007.20). `staging_swap` valida el *staging* antes del intercambio (NC-007.21). Pausa y reinicio no son recuperación (NC-007.22). El lote lleva `generation` (NC-007.23).
 - **Validación**: cubos con tope (NC-008.9) y el tipo canónico lo fija el plan (NC-008.10).
 - **Incremental y destino existente**: último delta del corte, deriva con clave por cadena, `delta_apply` destructiva y estados de la cadena (NC-017.12 a 15). La app no puede frenar escrituras ajenas: la persona confirma que detuvo el otro sistema (NC-019.15).
 - **Plataforma**: una sola derivación de la contraseña maestra, scrypt + AES-256-GCM en `core` (NC-003.6). El filtro SQL libre rechaza las subconsultas (NC-006.9). `targetMode` es `derived` o `existing`.
 - **CLI**: no hay `run pause`; `run status` y `schedule list` solo leen; un Run vivo se controla con señales (NC-016.18, 16.19).
-- **Calidad**: *mutation score* de 70 % en Go, Java y Rust (80 % en `lib`; NC-015.8). La documentación llega en la misma fusión que el código (NC-015.9).
+- **Calidad**: *mutation score* de 70 % en Go, Java y Rust (80 % en `lib`; NC-015.8). En TypeScript, `lib` y `shared` piden 95 % de líneas, 90 % de ramas y 80 % de *mutation score*; `main` y `engine-host`, 85 %, 80 % y 70 % (NC-001.16, elegida por Gerardo el 2026-12-31). La documentación llega en la misma fusión que el código (NC-015.9).
 - **Informix** va con Informix JDBC y plugin propio, sin DRDA.
 
 ## Correcciones del segundo Analyze (2026-12-29, ADR-0031, aceptado)
