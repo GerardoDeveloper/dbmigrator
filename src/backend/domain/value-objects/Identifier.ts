@@ -57,6 +57,17 @@ const UUID_V7 = /^[\da-f]{8}-[\da-f]{4}-7[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}
  *
  * Complejidad: O(1) en tiempo y memoria: la expresión está anclada en `^`, tiene largo fijo y no tiene alternativas
  * anidadas, así que lee a lo sumo 37 caracteres y no retrocede, aunque el texto sea enorme.
+ *
+ * @typeParam K - Nombre del identificador del catálogo (`RunId`, `ChunkId` o `ProfileId`). Fija la marca del resultado.
+ * @param type - Identificador a marcar. Solo aparece en el error si el texto no es válido.
+ * @param value - Valor a validar. Puede ser de cualquier tipo: nunca se convierte a texto.
+ * @returns `{ ok: true, value }` con `value` marcado como `Identifiers[K]`, o `{ ok: false, error }` con el código
+ * `INVALID_IDENTIFIER` y el `type` recibido.
+ *
+ * @remarks
+ * Efectos: ninguno; función pura. No lanza: un valor inválido vuelve como `ok: false`.
+ * Por qué: la función solo prueba la forma. Un UUID bien formado puede no existir; la existencia se comprueba donde
+ * se busca el identificador, no acá.
  */
 export function parseIdentifier<K extends IdentifierType>(type: K, value: unknown): ParsedIdentifier<K> {
   // `RegExp.test` convierte su argumento a texto: sin el `typeof`, un objeto cuyo `toString()` da un UUID saldría

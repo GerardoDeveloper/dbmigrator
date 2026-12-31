@@ -118,7 +118,7 @@ description: "Lista de tareas de la feature 001 — Fundación de la plataforma"
 
 ## Fase 9: Historia 7 — Logging (P3)
 
-- [ ] T045 [P] [US7] Test: redacción de `password|secret|token|connectionString|*.password` en `tests/unit/infrastructure/logging/redact.test.ts`
+- [ ] T045 [P] [US7] Test: redacción de `password|secret|token|connectionString|*.password` en `tests/unit/infrastructure/logging/redact.test.ts`. El adaptador de `Logger` copia uno por uno solo los campos de `LogFields` y nunca serializa el objeto recibido, porque el tipo no impide que una variable traiga claves de más; una prueba pasa `{ runId, password }` y comprueba que la clave no aparece en la salida (ajustado 2026-12-31, test-breaker de T011).
 - [ ] T046 [US7] Implementar `src/backend/infrastructure/logging/`, que usa `src/backend/lib/redaction/` para la redacción de secretos (hallazgo 9) (pino, rotación 10 MB/diaria, un archivo por proceso y por Run, canal de logs del renderer con límite de tasa)
 
 ---

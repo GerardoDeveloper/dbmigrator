@@ -12,6 +12,18 @@ const SEQUENCE_DIGITS = 12;
 export class SequentialIdGenerator implements IdGenerator {
   #last = 0;
 
+  /**
+   * Devuelve el siguiente identificador de la secuencia, marcado como `type`.
+   *
+   * @typeParam K - Identificador del catálogo que se pide. La marca no cambia el valor.
+   * @param type - Identificador a marcar.
+   * @returns El UUID v7 con el número siguiente en sus últimos 12 dígitos hexadecimales.
+   * @throws {RangeError} Si la secuencia pasa de 2^48 − 1, el máximo de 12 dígitos.
+   *
+   * @remarks
+   * Efectos: avanza el contador del generador; no es idempotente. Por qué: con números previsibles, un fallo de prueba
+   * se reproduce igual en cada corrida.
+   */
   next<K extends IdentifierType>(type: K): Identifiers[K] {
     this.#last += 1;
     const parsed = parseIdentifier(type, `${PREFIX}${this.#last.toString(16).padStart(SEQUENCE_DIGITS, '0')}`);

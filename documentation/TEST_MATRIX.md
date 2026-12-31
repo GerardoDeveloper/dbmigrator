@@ -15,13 +15,13 @@ Símbolos: 19 · con prueba: 19 · excepciones: 0 · sin prueba: 0
 
 | Símbolo | Declaración | Pruebas que lo referencian |
 |---|---|---|
-| `parseIdentifier` | `src/backend/domain/value-objects/Identifier.ts:61` | `tests/unit/domain/value-objects/Identifier.adversarial.test.ts`<br>`tests/unit/domain/value-objects/Identifier.test.ts`<br>`tests/unit/infrastructure/system/UuidV7IdGenerator.test.ts`<br>`tests/unit/support/test-doubles.test.ts` |
-| `SystemClock.now` | `src/backend/infrastructure/system/SystemClock.ts:11` | `tests/unit/infrastructure/system/SystemClock.test.ts` |
-| `createSystemIdGenerator` | `src/backend/infrastructure/system/UuidV7IdGenerator.ts:39` | `tests/unit/infrastructure/system/UuidV7IdGenerator.adversarial.test.ts`<br>`tests/unit/infrastructure/system/UuidV7IdGenerator.test.ts` |
-| `UuidV7IdGenerator.next` | `src/backend/infrastructure/system/UuidV7IdGenerator.ts:27` | `tests/unit/infrastructure/system/UuidV7IdGenerator.test.ts` |
-| `createUuidV7Generator` | `src/backend/lib/uuid/index.ts:59` | `tests/unit/lib/uuid/uuid.test.ts` |
-| `err` | `src/backend/shared/result.ts:21` | `tests/unit/shared/result.test.ts` |
-| `ok` | `src/backend/shared/result.ts:14` | `tests/unit/shared/result.test.ts` |
+| `parseIdentifier` | `src/backend/domain/value-objects/Identifier.ts:72` | `tests/unit/domain/value-objects/Identifier.adversarial.test.ts`<br>`tests/unit/domain/value-objects/Identifier.test.ts`<br>`tests/unit/infrastructure/system/UuidV7IdGenerator.test.ts`<br>`tests/unit/support/test-doubles.test.ts` |
+| `SystemClock.now` | `src/backend/infrastructure/system/SystemClock.ts:19` | `tests/unit/infrastructure/system/SystemClock.test.ts` |
+| `createSystemIdGenerator` | `src/backend/infrastructure/system/UuidV7IdGenerator.ts:65` | `tests/unit/infrastructure/system/UuidV7IdGenerator.adversarial.test.ts`<br>`tests/unit/infrastructure/system/UuidV7IdGenerator.test.ts` |
+| `UuidV7IdGenerator.next` | `src/backend/infrastructure/system/UuidV7IdGenerator.ts:45` | `tests/unit/infrastructure/system/UuidV7IdGenerator.test.ts` |
+| `createUuidV7Generator` | `src/backend/lib/uuid/index.ts:66` | `tests/unit/lib/uuid/uuid.test.ts` |
+| `err` | `src/backend/shared/result.ts:37` | `tests/unit/shared/result.test.ts` |
+| `ok` | `src/backend/shared/result.ts:22` | `tests/unit/shared/result.test.ts` |
 | `CatalogLoader.getTranslation` | `src/frontend/app/i18n/catalog-loader.ts:43` | `src/frontend/app/i18n/catalog-loader.spec.ts` |
 | `IcuTranspiler.onLangChanged` | `src/frontend/app/i18n/icu-transpiler.ts:89` | `src/frontend/app/i18n/icu-transpiler.spec.ts` |
 | `IcuTranspiler.transpile` | `src/frontend/app/i18n/icu-transpiler.ts:71` | `src/frontend/app/i18n/icu-transpiler.adversarial.spec.ts`<br>`src/frontend/app/i18n/icu-transpiler.spec.ts` |
