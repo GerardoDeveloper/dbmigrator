@@ -1,24 +1,32 @@
 // Implementación de OperationAuthorizer (001 T059, NC-001.9, Art. V): una lista de reglas que tienen que dar permiso
-// todas, con rechazo por defecto y cada decisión registrada antes de devolverse (`security_event`, por el puerto
-// AuthorizationAuditLog). Las reglas concretas las suma cada tarea dueña (ver AuthorizationRule.ts).
+// todas, con rechazo por defecto y cada decisión mandada al registro antes de devolverse (`security_event`, por el
+// puerto AuthorizationAuditLog). Es el único que arma un `Permit` (ver ports/OperationAuthorizer.ts). Las reglas
+// concretas las suma cada tarea dueña (ver AuthorizationRule.ts).
 import type { AuthorizationAuditLog, AuthorizationDecision } from '@application/ports/AuthorizationAuditLog';
 import type { Clock } from '@application/ports/Clock';
 import type { IdGenerator } from '@application/ports/IdGenerator';
 import type {
   AuthorizationRequest,
+  OperationAction,
   OperationAuthorizer,
   Permit,
   Rejection,
+  RejectionCode,
   RuleRejection,
 } from '@application/ports/OperationAuthorizer';
+import { raceAbort } from '@application/policies/AbortRace';
 import type { AuthorizationRule } from '@application/policies/AuthorizationRule';
 import { auditedRequestOf, copyRequest } from '@application/policies/AuthorizationRequestCopy';
+import { absentFields, freezeOwn, readOwn } from '@application/policies/OwnFields';
 import { evaluateRule } from '@application/policies/RuleEvaluation';
 import type { AuthorizationId } from '@domain/value-objects/Identifier';
 import { err, ok, type Result } from '@shared/result';
 
 // Nombre de regla: minúsculas, dígitos y guiones, como `target-lock`. Queda en el registro.
 const RULE_NAME = /^[a-z][a-z\d-]{0,63}$/u;
+
+// Prototipo del permiso: un permiso sin Run se lee `runId === undefined` aunque `Object.prototype` esté contaminado.
+const PERMIT_WITHOUT_RUN = absentFields('runId');
 
 /** Dependencias del autorizador, inyectadas en el composition root. */
 export interface RuleListAuthorizerDeps {
@@ -36,6 +44,15 @@ type RulesOutcome =
       readonly code: 'NO_RULES' | 'RULES_REJECTED' | 'ABORTED';
       readonly reasons: readonly RuleRejection[];
     };
+
+/** Qué pasó con el registro: confirmado, fallido, o sin confirmar porque se canceló la señal. */
+type RecordOutcome = 'recorded' | 'failed' | 'aborted';
+
+/** Lo que acompaña a un rechazo: sus motivos y la señal con la que se espera al registro. */
+interface RejectionContext {
+  readonly reasons: readonly RuleRejection[];
+  readonly signal: AbortSignal | undefined;
+}
 
 /**
  * Autorizador por lista de reglas. Patrón: lista de reglas (conjunción de políticas) y no Chain of Responsibility,
@@ -70,28 +87,31 @@ export class RuleListAuthorizer implements OperationAuthorizer {
   }
 
   /** {@inheritDoc OperationAuthorizer.authorize} */
-  async authorize(request: AuthorizationRequest, signal: AbortSignal): Promise<Result<Permit, Rejection>> {
+  async authorize<A extends OperationAction>(
+    request: AuthorizationRequest<A>,
+    signal: AbortSignal,
+  ): Promise<Result<Permit<A>, Rejection>> {
     const authorizationId = this.#ids.next('AuthorizationId');
-    const copy = copyRequest(request);
-    if (copy === undefined) {
+    const own = followSignal(signal);
+    const copy = own === undefined ? undefined : copyRequest(request);
+    if (own === undefined || copy === undefined) {
       const occurredAt = this.#clock.now();
-      return this.#reject({ authorizationId, occurredAt, outcome: 'rejected', code: 'INVALID_REQUEST' }, []);
+      const decision = { authorizationId, occurredAt, outcome: 'rejected', code: 'INVALID_REQUEST' } as const;
+      return this.#reject(decision, { reasons: [], signal: own });
     }
-    const outcome = await this.#evaluate(copy, signal);
+    const outcome = await this.#evaluate(copy, own);
     const occurredAt = this.#clock.now();
     const audited = auditedRequestOf(copy);
     if (!outcome.permitted) {
       const { code, reasons } = outcome;
-      return this.#reject(
-        { authorizationId, occurredAt, outcome: 'rejected', code, request: audited, reasons },
-        reasons,
-      );
+      const decision = { authorizationId, occurredAt, outcome: 'rejected', code, request: audited, reasons } as const;
+      return this.#reject(decision, { reasons, signal: own });
     }
-    if (!(await this.#record({ authorizationId, occurredAt, outcome: 'permitted', request: audited }))) {
-      return err(rejection(authorizationId, 'AUDIT_FAILED', []));
+    const recorded = await this.#record({ authorizationId, occurredAt, outcome: 'permitted', request: audited }, own);
+    if (recorded !== 'recorded') {
+      return err(rejection(authorizationId, finalCode(recorded, 'AUDIT_FAILED'), []));
     }
-    const permit = { authorizationId, action: copy.action, target: copy.target, decidedAt: occurredAt };
-    return ok(Object.freeze(permit) as Permit);
+    return ok(mintPermit<A>(copy, authorizationId, occurredAt));
   }
 
   /**
@@ -121,34 +141,98 @@ export class RuleListAuthorizer implements OperationAuthorizer {
   }
 
   /**
-   * Registra un rechazo y lo devuelve; si el registro falla, el código pasa a `AUDIT_FAILED`.
+   * Registra un rechazo y lo devuelve con el código que corresponde a lo que pasó con el registro.
    *
    * Complejidad: O(1) más el registro.
    */
   async #reject(
     decision: AuthorizationDecision & { readonly outcome: 'rejected' },
-    reasons: readonly RuleRejection[],
+    context: RejectionContext,
   ): Promise<Result<never, Rejection>> {
     // El código se toma antes de registrar: el registro recibe la decisión, pero no puede cambiar lo que se devuelve.
     const { authorizationId, code } = decision;
-    const recorded = await this.#record(decision);
-    return err(rejection(authorizationId, recorded ? code : 'AUDIT_FAILED', reasons));
+    const recorded = await this.#record(decision, context.signal);
+    return err(rejection(authorizationId, finalCode(recorded, code), context.reasons));
   }
 
   /**
-   * Registra la decisión, congelada. Solo un `{ ok: true }` exacto cuenta como registrado.
+   * Manda la decisión al registro y espera su respuesta hasta que se cancele `signal`. Sin señal válida espera siempre:
+   * no hay con qué cancelar.
    *
    * Complejidad: O(1) más el registro.
    */
-  async #record(decision: AuthorizationDecision): Promise<boolean> {
+  async #record(decision: AuthorizationDecision, signal: AbortSignal | undefined): Promise<RecordOutcome> {
+    const writing = this.#write(decision);
+    if (signal === undefined) {
+      return (await writing) ? 'recorded' : 'failed';
+    }
+    const written = await raceAbort(writing, signal);
+    // Con la señal cancelada no se promete nada del registro, aunque haya respondido: el resultado no depende de quién
+    // ganó la carrera.
+    if (signal.aborted) {
+      return 'aborted';
+    }
+    return written === true ? 'recorded' : 'failed';
+  }
+
+  /**
+   * Escribe la decisión, congelada. Solo una respuesta con `ok: true` propio cuenta como registrada. Nunca lanza.
+   *
+   * Complejidad: O(1) más el registro.
+   */
+  async #write(decision: AuthorizationDecision): Promise<boolean> {
     try {
       const result: unknown = await this.#audit.record(Object.freeze(decision));
-      return typeof result === 'object' && result !== null && 'ok' in result && result.ok === true;
+      const answer = readOwn(result, 'ok');
+      return answer.ok && answer.value === true;
     } catch {
       // Una excepción del registro no se propaga con su detalle (puede citar rutas o datos): no hay permiso.
       return false;
     }
   }
+}
+
+/**
+ * Señal propia que sigue a la del llamador, o `undefined` si la del llamador no es una `AbortSignal` real (un objeto
+ * que la imita, `null` o nada). Las reglas y la espera del registro usan la propia, así que nunca tocan los métodos de
+ * un objeto que llegó sin validar.
+ *
+ * Complejidad: O(1).
+ */
+function followSignal(signal: AbortSignal): AbortSignal | undefined {
+  try {
+    return AbortSignal.any([signal]);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Código que se devuelve según el registro: el de la decisión si quedó registrada.
+ *
+ * Complejidad: O(1).
+ */
+function finalCode(recorded: RecordOutcome, code: RejectionCode): RejectionCode {
+  if (recorded === 'aborted') {
+    return 'ABORTED';
+  }
+  return recorded === 'recorded' ? code : 'AUDIT_FAILED';
+}
+
+/**
+ * Arma el permiso congelado de la acción de `request`. La aserción es la única forma de armar un `Permit` (su marca
+ * no tiene valor) y la acción es la de la copia validada del pedido.
+ *
+ * Complejidad: O(1).
+ */
+function mintPermit<A extends OperationAction>(
+  request: AuthorizationRequest,
+  authorizationId: AuthorizationId,
+  decidedAt: number,
+): Permit<A> {
+  const fields = { authorizationId, action: request.action, target: request.target, decidedAt };
+  const permit = Object.hasOwn(request, 'runId') ? { ...fields, runId: request.runId } : fields;
+  return freezeOwn(permit, PERMIT_WITHOUT_RUN) as Permit<A>;
 }
 
 /**

@@ -1,9 +1,11 @@
 // Puerto del servicio central de autorización operativa (001 T059, NC-001.9, Art. V, §0 regla 18): todo caso de uso
-// que escribe, borra, trunca, renombra o altera una base lo llama antes del efecto y solo sigue con un `Permit`. Las
-// reglas concretas (entorno §9.9, confirmación tipada, ventana de mantenimiento, bloqueo de destino, backup) las suma
-// cada tarea dueña como `AuthorizationRule` (policies/AuthorizationRule.ts); este contrato no las conoce.
+// que escribe, borra, trunca, renombra o altera una base lo llama antes del efecto y solo sigue con un `Permit`. Lo
+// exige el compilador: cada método de un puerto que extiende `DatabaseMutationPort` recibe como último parámetro el
+// `Permit` de su acción, y el permiso solo lo arma una implementación de este puerto. Las reglas concretas (entorno
+// §9.9, confirmación tipada, ventana de mantenimiento, bloqueo de destino, backup) las suma cada tarea dueña como
+// `AuthorizationRule` (policies/AuthorizationRule.ts); este contrato no las conoce.
 import type { Environment } from '@domain/types/Environment';
-import type { AuthorizationId, Brand, ConfirmationId, ProfileId, RunId } from '@domain/value-objects/Identifier';
+import type { AuthorizationId, ConfirmationId, ProfileId, RunId } from '@domain/value-objects/Identifier';
 import type { Result } from '@shared/result';
 
 /**
@@ -27,8 +29,8 @@ export interface OperationConfirmations {
 }
 
 /** Pedido de autorización: `authorize(acción, destino, entorno, confirmaciones)` de NC-001.9, como un objeto. */
-export interface AuthorizationRequest {
-  readonly action: OperationAction;
+export interface AuthorizationRequest<A extends OperationAction = OperationAction> {
+  readonly action: A;
   readonly target: OperationTarget;
   readonly environment: Environment;
   readonly confirmations: OperationConfirmations;
@@ -36,22 +38,33 @@ export interface AuthorizationRequest {
   readonly runId?: RunId;
 }
 
-/** Contenido de un permiso. */
-export interface PermitData {
+// Clave de la marca del permiso. Solo existe en los tipos y no se exporta: fuera de este archivo nadie puede escribir un
+// literal con ella, así que un `Permit` solo sale de una aserción de tipo (que `check:forbidden` limita a
+// application/policies/ y a los dobles de tests/support/).
+declare const permitAction: unique symbol;
+
+/**
+ * Permiso ya registrado para una acción. Lleva congelados la acción, el destino y el Run autorizados, para que el
+ * adaptador que hace el efecto los compare con lo que va a tocar. `Permit<'write'>` no se asigna a
+ * `Permit<'truncate'>`: un permiso vale solo para la acción pedida.
+ */
+export interface Permit<A extends OperationAction> {
+  readonly [permitAction]: A;
   readonly authorizationId: AuthorizationId;
-  readonly action: OperationAction;
+  readonly action: A;
   readonly target: OperationTarget;
+  /** El Run del pedido, si trajo uno. */
+  readonly runId?: RunId;
   /** Milisegundos UTC del `Clock` en que se decidió. */
   readonly decidedAt: number;
 }
 
-/** Permiso ya registrado. Lo crea solo una implementación del puerto: la marca impide armarlo sin un `as`. */
-export type Permit = Brand<PermitData, 'Permit'>;
-
 /**
- * Motivo general del rechazo. `INVALID_REQUEST`: un campo no tiene un valor válido en tiempo de ejecución; `NO_RULES`:
- * no hay ninguna regla configurada; `RULES_REJECTED`: al menos una regla rechazó o falló; `ABORTED`: se canceló la
- * señal; `AUDIT_FAILED`: la decisión no se pudo registrar, así que no hay permiso.
+ * Motivo general del rechazo. `INVALID_REQUEST`: un campo del pedido, o la señal, no tiene un valor válido en tiempo de
+ * ejecución, o leerlo lanzó; `NO_RULES`: no hay ninguna regla configurada; `RULES_REJECTED`: al menos una regla rechazó
+ * o falló; `ABORTED`: se canceló la señal antes de que la decisión quedara confirmada en el registro, así que no hay
+ * permiso y **no se promete** que la decisión se haya registrado; `AUDIT_FAILED`: el registro respondió que no pudo
+ * escribir la decisión, así que no hay permiso.
  */
 export type RejectionCode = 'INVALID_REQUEST' | 'NO_RULES' | 'RULES_REJECTED' | 'ABORTED' | 'AUDIT_FAILED';
 
@@ -73,9 +86,15 @@ export interface Rejection {
  * Servicio central de autorización operativa. Patrón: puerto (Art. XVIII), para que los casos de uso dependan del
  * contrato y la composición de reglas se elija en el *composition root*.
  *
- * Contrato: rechaza por defecto; cada decisión, permiso o rechazo, se registra antes de devolverse, y si el registro
- * falla no hay permiso. Una excepción de una regla o del registro nunca autoriza.
+ * Contrato: rechaza por defecto; cada decisión, permiso o rechazo, se manda al registro antes de devolverse, y si el
+ * registro falla no hay permiso. Una excepción de una regla, del registro o de la lectura del pedido nunca autoriza ni
+ * sale de `authorize`. Con la señal cancelada `authorize` no espera al registro: devuelve `ABORTED` aunque el registro
+ * no haya terminado (o no termine nunca), y ese código no promete que la decisión quedó escrita. El permiso es de la
+ * acción pedida: `authorize({ action: 'truncate', … })` devuelve un `Permit<'truncate'>`.
  */
 export interface OperationAuthorizer {
-  authorize(request: AuthorizationRequest, signal: AbortSignal): Promise<Result<Permit, Rejection>>;
+  authorize<A extends OperationAction>(
+    request: AuthorizationRequest<A>,
+    signal: AbortSignal,
+  ): Promise<Result<Permit<A>, Rejection>>;
 }
