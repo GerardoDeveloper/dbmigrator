@@ -15,22 +15,22 @@ Símbolos: 28 · con prueba: 28 · excepciones: 0 · sin prueba: 0
 
 | Símbolo | Declaración | Pruebas que lo referencian |
 |---|---|---|
-| `raceAbort` | `src/backend/application/policies/AbortRace.ts:12` | `tests/unit/application/policies/AbortRace.test.ts` |
 | `auditedRequestOf` | `src/backend/application/policies/AuthorizationRequestCopy.ts:129` | `tests/unit/application/policies/AuthorizationRequestCopy.test.ts` |
 | `copyRequest` | `src/backend/application/policies/AuthorizationRequestCopy.ts:118` | `tests/unit/application/policies/AuthorizationRequestCopy.test.ts` |
 | `absentFields` | `src/backend/application/policies/OwnFields.ts:37` | `tests/unit/application/policies/OwnFields.test.ts` |
 | `freezeOwn` | `src/backend/application/policies/OwnFields.ts:51` | `tests/unit/application/policies/OwnFields.test.ts` |
 | `readOwn` | `src/backend/application/policies/OwnFields.ts:16` | `tests/unit/application/policies/OwnFields.test.ts` |
-| `evaluateRule` | `src/backend/application/policies/RuleEvaluation.ts:35` | `tests/unit/application/policies/RuleEvaluation.test.ts` |
-| `RuleListAuthorizer.authorize` | `src/backend/application/policies/RuleListAuthorizer.ts:90` | `tests/unit/application/policies/RuleListAuthorizer.adversarial.test.ts`<br>`tests/unit/application/policies/RuleListAuthorizer.permit.test.ts`<br>`tests/unit/application/policies/RuleListAuthorizer.request.test.ts`<br>`tests/unit/application/policies/RuleListAuthorizer.test.ts` |
+| `evaluateRule` | `src/backend/application/policies/RuleEvaluation.ts:47` | `tests/unit/application/policies/RuleEvaluation.test.ts` |
+| `RuleListAuthorizer.authorize` | `src/backend/application/policies/RuleListAuthorizer.ts:101` | `tests/unit/application/policies/RuleListAuthorizer.adversarial.test.ts`<br>`tests/unit/application/policies/RuleListAuthorizer.logger.test.ts`<br>`tests/unit/application/policies/RuleListAuthorizer.permit.adversarial.test.ts`<br>`tests/unit/application/policies/RuleListAuthorizer.permit.test.ts`<br>`tests/unit/application/policies/RuleListAuthorizer.request.test.ts`<br>`tests/unit/application/policies/RuleListAuthorizer.test.ts` |
 | `isEnvironment` | `src/backend/domain/types/Environment.ts:23` | `tests/unit/domain/types/Environment.test.ts` |
 | `parseIdentifier` | `src/backend/domain/value-objects/Identifier.ts:80` | `tests/unit/domain/value-objects/Identifier.adversarial.test.ts`<br>`tests/unit/domain/value-objects/Identifier.test.ts`<br>`tests/unit/infrastructure/system/UuidV7IdGenerator.test.ts`<br>`tests/unit/support/test-doubles.test.ts` |
 | `SystemClock.now` | `src/backend/infrastructure/system/SystemClock.ts:19` | `tests/unit/infrastructure/system/SystemClock.test.ts` |
 | `createSystemIdGenerator` | `src/backend/infrastructure/system/UuidV7IdGenerator.ts:65` | `tests/unit/infrastructure/system/UuidV7IdGenerator.adversarial.test.ts`<br>`tests/unit/infrastructure/system/UuidV7IdGenerator.test.ts` |
 | `UuidV7IdGenerator.next` | `src/backend/infrastructure/system/UuidV7IdGenerator.ts:45` | `tests/unit/infrastructure/system/UuidV7IdGenerator.test.ts` |
+| `raceAbort` | `src/backend/lib/abort/index.ts:13` | `tests/unit/application/policies/RuleListAuthorizer.permit.adversarial.test.ts`<br>`tests/unit/lib/abort/abort.test.ts` |
 | `createUuidV7Generator` | `src/backend/lib/uuid/index.ts:66` | `tests/unit/lib/uuid/uuid.test.ts` |
 | `err` | `src/backend/shared/result.ts:37` | `tests/unit/shared/result.test.ts` |
-| `ok` | `src/backend/shared/result.ts:22` | `tests/unit/application/policies/RuleListAuthorizer.permit.test.ts`<br>`tests/unit/shared/result.test.ts` |
+| `ok` | `src/backend/shared/result.ts:22` | `tests/unit/application/policies/RuleListAuthorizer.permit.adversarial.test.ts`<br>`tests/unit/application/policies/RuleListAuthorizer.permit.test.ts`<br>`tests/unit/shared/result.test.ts` |
 | `CatalogLoader.getTranslation` | `src/frontend/app/i18n/catalog-loader.ts:43` | `src/frontend/app/i18n/catalog-loader.spec.ts` |
 | `IcuTranspiler.onLangChanged` | `src/frontend/app/i18n/icu-transpiler.ts:89` | `src/frontend/app/i18n/icu-transpiler.spec.ts` |
 | `IcuTranspiler.transpile` | `src/frontend/app/i18n/icu-transpiler.ts:71` | `src/frontend/app/i18n/icu-transpiler.adversarial.spec.ts`<br>`src/frontend/app/i18n/icu-transpiler.spec.ts` |

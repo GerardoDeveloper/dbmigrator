@@ -6,13 +6,31 @@
 export const ABORTED: unique symbol = Symbol('aborted');
 
 /**
- * Espera a `work` hasta que termine o se cancele `signal`, sin dejar una promesa rechazada sin atender.
+ * Espera a `work` hasta que termine o hasta que `signal` se cancele, lo que pase primero.
+ *
+ * Efectos: agrega un listener de `abort` a `signal` y lo quita al terminar, gane quien gane. No cancela `work`: quien
+ * quiera cortarlo le pasa la misma señal. Un rechazo de `work` que llega después de la cancelación se atiende, para que
+ * no quede como promesa rechazada sin manejar. Memoria O(1).
+ *
+ * Por qué: sin quitar el listener, una señal de vida larga acumularía un listener por cada espera.
+ *
+ * @param work - Trabajo que se espera. Esta función solo deja de esperarlo; no lo interrumpe.
+ * @param signal - Señal de cancelación. Si ya está cancelada, la espera termina sin mirar `work`.
+ * @returns El valor de `work` si termina primero, o `ABORTED` si gana la cancelación.
+ * @throws El mismo error de `work` si su rechazo llega antes que la cancelación.
  *
  * Complejidad: O(1) más lo que tarde `work`.
  */
 export async function raceAbort<T>(work: Promise<T>, signal: AbortSignal): Promise<T | typeof ABORTED> {
+  /**
+   * Quita el listener de `abort` de `signal`. Arranca como no-op y se reemplaza solo si la señal todavía no estaba
+   * cancelada, así `finally` lo puede llamar siempre sin comprobar nada.
+   */
   let release = (): void => undefined;
   const aborted = new Promise<typeof ABORTED>((resolve) => {
+    /**
+     * Termina la espera con `ABORTED`. Se registra con `once`: la señal lo llama a lo sumo una vez.
+     */
     const onAbort = (): void => {
       resolve(ABORTED);
     };

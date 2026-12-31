@@ -43,7 +43,7 @@ make test-e2e-web # prueba en Chromium contra make dev-web: levanta el servidor 
 | `.github/` | Workflows de CI. |
 | `.specify/` | Spec-kit: constitución, plantillas y comandos. |
 | `.claude/` | Agentes y comandos para Claude Code. |
-| `src/frontend/`, `src/backend/` | Código de la app. Tiene la primera pantalla de Angular (ver [`src/frontend/README.md`](src/frontend/README.md)). `src/backend/` sigue siendo el esqueleto de carpetas (`.gitkeep`); lo llenan las tareas de la 001 y la 012. |
+| `src/frontend/`, `src/backend/` | Código de la app. Tiene la primera pantalla de Angular (ver [`src/frontend/README.md`](src/frontend/README.md)). En `src/backend/` hay dos piezas ya escritas: `lib/abort/` (espera cancelable, módulo genérico; ver [su README](src/backend/lib/abort/README.md)) y la autorización de las operaciones que escriben en una base: los puertos que escriben extienden `DatabaseMutationPort` y reciben un `Permit`, que solo sale de `OperationAuthorizer.authorize` (ADR-0034, propuesto y pendiente de ratificación); `check:forbidden` controla la marca y los permisos. Las demás piezas del backend las llenan las tareas de la 001 y la 012. |
 | `tests/` | Pruebas. Hoy `tests/unit/tooling/` prueba los controles de `scripts/`; el resto llega con cada feature. |
 
 ## Pruebas

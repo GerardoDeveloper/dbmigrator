@@ -36,7 +36,15 @@ interface RawRequest {
 }
 
 /**
- * Valida un identificador opcional: `ABSENT` si no vino, `INVALID` si no es un UUID v7 canónico.
+ * Valida un identificador opcional. Nunca lanza.
+ *
+ * Por qué: un campo opcional tiene tres estados que no se pueden confundir: no vino (`ABSENT`), vino mal (`INVALID`) y
+ * vino bien. Colapsarlos dejaría pasar un `undefined` inválido como si fuera «no vino».
+ *
+ * @typeParam K - Tipo de identificador que se valida (por ejemplo, `'RunId'`).
+ * @param type - Tipo de identificador que espera `parseIdentifier`.
+ * @param value - Valor leído del pedido. `undefined` significa que el campo no vino.
+ * @returns El identificador ya parseado, `ABSENT` si `value` es `undefined`, o `INVALID` si no es válido.
  *
  * Complejidad: O(1).
  */
@@ -52,7 +60,13 @@ function optionalId<K extends IdentifierType>(
 }
 
 /**
- * Indica si `value` es uno de los efectos de NC-001.9.
+ * Indica si `value` es una de las acciones de `OPERATION_ACTIONS` (NC-001.9).
+ *
+ * Por qué: una acción fuera de la lista cerrada no puede llegar a las reglas; sin esta revisión, un texto libre
+ * pasaría como si fuera un efecto válido.
+ *
+ * @param value - Valor a revisar, de cualquier tipo.
+ * @returns `true` si `value` es exactamente una acción de la lista; `false` en cualquier otro caso.
  *
  * Complejidad: O(1).
  */
@@ -61,13 +75,26 @@ function isOperationAction(value: unknown): value is OperationAction {
 }
 
 /**
- * Lee una vez cada campo propio del pedido, o devuelve `undefined` si leer alguno lanzó.
+ * Lee una vez cada campo propio del pedido. Nunca lanza.
+ *
+ * Por qué: leer dos veces un *getter* puede dar dos valores distintos; una sola lectura por campo hace que la copia y
+ * las reglas vean lo mismo.
+ *
+ * @param request - Pedido tal como llegó, sin validar.
+ * @returns Los campos leídos sin validar, o `undefined` si leer alguno lanzó.
  *
  * Complejidad: O(1); el pedido tiene una cantidad fija de campos.
  */
 function readRequest(request: unknown): RawRequest | undefined {
   // Objeto y no variable: el compilador no sigue una asignación hecha dentro de la flecha.
   const state = { unreadable: false };
+  /**
+   * Lee la propiedad propia `key` de `value` con `readOwn`. Si falla, marca `state.unreadable` y devuelve `undefined`.
+   *
+   * @param value - Objeto del que se lee; puede ser cualquier valor del pedido.
+   * @param key - Nombre de la propiedad propia.
+   * @returns El valor leído, o `undefined` si no se pudo leer.
+   */
   const read = (value: unknown, key: string): unknown => {
     const field = readOwn(value, key);
     state.unreadable ||= !field.ok;
@@ -83,7 +110,14 @@ function readRequest(request: unknown): RawRequest | undefined {
 }
 
 /**
- * Valida los campos leídos y arma la copia congelada, o devuelve `undefined` si alguno no es válido.
+ * Valida los campos leídos y arma la copia congelada del pedido. Nunca lanza.
+ *
+ * Por qué: solo una copia validada llega a las reglas y al registro; un campo inválido invalida el pedido entero, sin
+ * corregirlo en silencio.
+ *
+ * @param raw - Campos ya leídos, sin validar.
+ * @returns La copia congelada con `action`, `target`, `environment`, `confirmations` y, si vino, `runId`; o `undefined`
+ *   si algún campo obligatorio falta o es inválido.
  *
  * Complejidad: O(1).
  */
@@ -110,8 +144,13 @@ function validated(raw: RawRequest): AuthorizationRequest | undefined {
 }
 
 /**
- * Devuelve una copia congelada y validada de `request`, o `undefined` si algún campo no es válido o no se puede leer.
- * Nunca lanza.
+ * Devuelve una copia congelada y validada de `request`. Nunca lanza.
+ *
+ * Efectos: no modifica `request`, pero sí lee sus propiedades una vez, así que puede correr sus *getters*. La copia es
+ * nueva: un cambio posterior del pedido original no llega a las reglas ni al registro.
+ *
+ * @param request - Pedido sin tipar confiable: puede traer campos de más, *getters* o valores fuera de las listas.
+ * @returns La copia congelada, o `undefined` si algún campo no es válido o no se pudo leer.
  *
  * Complejidad: O(1); el pedido tiene una cantidad fija de campos.
  */
@@ -121,8 +160,14 @@ export function copyRequest(request: unknown): AuthorizationRequest | undefined 
 }
 
 /**
- * Lo que se registra de un pedido ya copiado: los mismos valores, con la confirmación aplanada. Los campos opcionales
- * se toman solo si son propios.
+ * Arma lo que se registra de un pedido ya copiado: los mismos valores, con la confirmación aplanada. Los campos
+ * opcionales se toman solo si son propios.
+ *
+ * Por qué: el registro de seguridad recibe solo estos campos. Así una clave de más que se haya colado en la copia (una
+ * cadena de conexión, por ejemplo) no llega a `security_event`.
+ *
+ * @param request - Pedido ya validado por `copyRequest`.
+ * @returns Un objeto congelado con `action`, `target`, `environment` y, si había, `confirmationId` y `runId`.
  *
  * Complejidad: O(1).
  */

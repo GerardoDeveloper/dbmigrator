@@ -23,6 +23,11 @@ export interface TypeContext {
 /**
  * Indica si `type` es una instancia de un tipo genérico, como `Permit<'write'>`.
  *
+ * Por qué: los argumentos de tipo solo se leen de una referencia; sin esta guarda, `getTypeArguments` no aplica.
+ *
+ * @param type - Tipo a revisar.
+ * @returns `true` si `type` es una referencia a un tipo genérico; `false` en cualquier otro caso.
+ *
  * Complejidad: O(1).
  */
 function isReference(type: ts.Type): type is ts.TypeReference {
@@ -33,6 +38,14 @@ function isReference(type: ts.Type): type is ts.TypeReference {
 /**
  * Indica si `root` lleva la marca: si el compilador le ve la propiedad de `DatabaseMutationPort`. Así la marca se ve
  * por herencia, por un alias de intersección y por un tipo mapeado (`Omit`, `Pick`), sin recorrer la jerarquía a mano.
+ *
+ * Efectos: guarda el resultado en `context.marked`, así la segunda pregunta por el mismo tipo no vuelve a recorrerlo.
+ * Por qué: la marca es una propiedad con nombre interno; si `root` la lleva por herencia, por intersección o por un
+ * tipo mapeado, el compilador la ve igual.
+ *
+ * @param context - Programa, verificador y memoria del recorrido.
+ * @param root - Tipo a revisar.
+ * @returns `true` si `root` tiene la propiedad de la marca; `false` en cualquier otro caso.
  *
  * Complejidad: O(p) la primera vez por tipo, p = propiedades de `root`; O(1) después.
  */
@@ -50,6 +63,13 @@ export function isMarked(context: TypeContext, root: ts.Type): boolean {
 /**
  * Indica si `type` es `Permit<'acción'>` con una sola acción literal.
  *
+ * Por qué: `Permit<'write' | 'truncate'>` o `Permit<string>` darían permiso para más de una acción; el control solo
+ * acepta un literal, para que el permiso quede atado a una acción.
+ *
+ * @param context - Programa, verificador y símbolo de `Permit`.
+ * @param type - Tipo a revisar.
+ * @returns `true` si `type` es `Permit` con exactamente un argumento que es un literal de texto.
+ *
  * Complejidad: O(1).
  */
 function isPermitOfOneAction(context: TypeContext, type: ts.Type): boolean {
@@ -62,6 +82,13 @@ function isPermitOfOneAction(context: TypeContext, type: ts.Type): boolean {
 
 /**
  * Indica si el último parámetro de `signature` es `permit: Permit<'acción'>`, obligatorio y sin valor por omisión.
+ *
+ * Por qué: un parámetro opcional, un `...rest` o uno con valor por omisión dejarían una llamada sin permiso. El nombre
+ * `permit` es el que el compilador muestra cuando falta, así que también se exige.
+ *
+ * @param context - Programa, verificador y símbolo de `Permit`.
+ * @param signature - Firma del miembro a revisar.
+ * @returns `true` si el último parámetro cumple todo lo anterior; `false` si no hay parámetros o no lo cumple.
  *
  * Complejidad: O(1).
  */
@@ -82,6 +109,14 @@ function endsWithPermit(context: TypeContext, signature: ts.Signature): boolean 
  * Indica si el miembro `property` de un puerto, visto desde `location`, es invocable y toda firma suya termina en el
  * permiso de una acción. Un miembro que no es una función (un dato, una lectura) no lo cumple.
  *
+ * Por qué: `location` se usa para que el tipo del miembro salga del puerto que se revisa, no de una declaración
+ * heredada que pudiera tener otra firma.
+ *
+ * @param context - Programa, verificador y símbolo de `Permit`.
+ * @param property - Miembro de la interfaz a revisar.
+ * @param location - Nodo desde el que se resuelve el tipo del miembro.
+ * @returns `true` si el miembro tiene firmas y todas terminan en `permit: Permit<'acción'>`; `false` en otro caso.
+ *
  * Complejidad: O(s), s = firmas del miembro.
  */
 export function takesPermit(context: TypeContext, property: ts.Symbol, location: ts.Node): boolean {
@@ -91,6 +126,13 @@ export function takesPermit(context: TypeContext, property: ts.Symbol, location:
 
 /**
  * Indica si `type` está declarado en el código del repositorio y no en una dependencia ni en la librería estándar.
+ *
+ * Por qué: el control no busca permisos dentro de `node_modules` ni de `lib.d.ts`. Recorrerlos sería lento y no aporta
+ * nada, porque el código del proyecto no puede fabricar un permiso dentro de una dependencia.
+ *
+ * @param program - Programa de TypeScript que se revisa.
+ * @param type - Tipo a clasificar.
+ * @returns `true` si la declaración de `type` es un archivo del proyecto; `false` si no tiene declaración o es externa.
  *
  * Complejidad: O(1).
  */
@@ -105,6 +147,13 @@ function isProjectType(program: ts.Program, type: ts.Type): boolean {
 /**
  * Tipos que contiene `type`: partes de una unión o intersección, argumentos de tipo y, si es del repositorio, los
  * tipos de sus propiedades y lo que devuelven sus firmas.
+ *
+ * Por qué: un permiso puede esconderse dentro de un objeto, de un `Result` o de un alias. Para encontrarlo hay que
+ * bajar por estas partes. Las dependencias no se bajan, por el mismo motivo que en `isProjectType`.
+ *
+ * @param context - Programa, verificador y símbolo de `Permit`.
+ * @param type - Tipo cuyas partes se listan.
+ * @returns Los tipos hijos de `type`, sin orden garantizado y sin quitar repetidos.
  *
  * Complejidad: O(p + s), p = propiedades y s = firmas de `type`.
  */
@@ -123,6 +172,13 @@ function innerTypes(context: TypeContext, type: ts.Type): ts.Type[] {
 
 /**
  * Indica si `root` es un `Permit` o lo contiene (`Result<Permit<'write'>, E>`, un alias, un objeto con un permiso).
+ *
+ * Por qué: una aserción `x as Result<Permit<'write'>, E>` fabricaría un permiso igual que `x as Permit<'write'>`. El
+ * control tiene que mirar adentro del tipo, no solo el nombre de la cabeza.
+ *
+ * @param context - Programa, verificador y símbolo de `Permit`.
+ * @param root - Tipo al que se le pregunta si contiene un permiso.
+ * @returns `true` si `Permit` aparece en `root` o en algún tipo alcanzable desde él; `false` en otro caso.
  *
  * Complejidad: O(t), t = tipos alcanzables desde `root` sin entrar en dependencias ni en la librería estándar.
  */

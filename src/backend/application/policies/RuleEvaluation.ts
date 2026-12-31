@@ -25,7 +25,15 @@ export interface RuleEvaluationContext {
 }
 
 /**
- * Rechazo de un veredicto que no da permiso, o `undefined` si lo da. Lee solo propiedades propias y nunca lanza.
+ * Convierte un veredicto en su rechazo, o devuelve `undefined` si da permiso. Nunca lanza.
+ *
+ * Por qué: solo `allowed: true` propio da permiso. Cualquier otra forma (falta la propiedad, un valor distinto, un
+ * *getter* que lanza) cuenta como rechazo. Un código que no cumple `RULE_CODE` se reemplaza por `RULE_FAILED`, así un
+ * texto libre de la regla no llega al registro.
+ *
+ * @param verdict - Lo que devolvió la regla, sin validar.
+ * @param name - Nombre con el que el autorizador registró la regla; va en el rechazo.
+ * @returns `undefined` si el veredicto da permiso; si no, un `RuleRejection` congelado con `rule` y `code`.
  *
  * Complejidad: O(1); el código tiene a lo sumo 64 caracteres.
  */
@@ -41,6 +49,18 @@ function verdictRejection(verdict: unknown, name: string): RuleRejection | undef
 
 /**
  * Evalúa una regla y devuelve `undefined` si dio permiso, o su rechazo con el nombre registrado.
+ *
+ * Por qué: una falla de la regla (excepción, promesa rechazada, señal cancelada a mitad de camino) tiene que contar
+ * como rechazo. Si se propagara, el autorizador quedaría sin decisión y no se podría registrar el motivo.
+ *
+ * Efectos: ejecuta la regla con `context.request` y `context.signal`, que son E/S según la regla. Si la regla lanza,
+ * avisa con un mensaje fijo en `context.logger` (sin el texto de la excepción, que puede traer datos).
+ *
+ * @param rule - Regla a evaluar.
+ * @param name - Nombre de la regla, tal como lo registró el autorizador.
+ * @param context - Pedido copiado, señal de cancelación y logger opcional.
+ * @returns `undefined` si la regla dio permiso; si no, el rechazo con el código de la regla o `RULE_FAILED`.
+ * @throws Solo si `context.logger.warn` lanza, porque el aviso no se atrapa. Las fallas de la regla no lanzan.
  *
  * Complejidad: O(1) más lo que tarde la regla.
  */
