@@ -104,11 +104,18 @@ describe('check:forbidden allows what is not shared mutable state', () => {
     expect(singletonLines('let lines: string[] = [];\nexport { lines };\n', path)).toEqual([]);
   });
 
-  it('allows the single instance created and kept in the composition root', () => {
-    const text =
-      'let clock: SystemClock | undefined;\nexport function compose(): App {\n  clock ??= new SystemClock();\n  return new App(clock);\n}\n';
+  const ROOT_STATE =
+    'let clock: SystemClock | undefined;\nexport function compose(): App {\n  clock ??= new SystemClock();\n  return new App(clock);\n}\n';
 
-    expect(singletonLines(text, 'src/backend/main/composition-root.ts')).toEqual([]);
+  it.each(['src/backend/main/composition-root.ts', 'src/backend/engine-host/composition-root.ts'])(
+    'allows the single instance created and kept in the composition root %s',
+    (path) => {
+      expect(singletonLines(ROOT_STATE, path)).toEqual([]);
+    },
+  );
+
+  it('rejects module state in a file named composition-root outside main and engine-host', () => {
+    expect(singletonLines(ROOT_STATE, 'src/backend/infrastructure/composition-root.ts')).toEqual([1]);
   });
 });
 

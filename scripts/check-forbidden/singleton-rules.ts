@@ -1,7 +1,7 @@
 // Singletons globales en TS (015 T029, FR-037): un `getInstance`, un campo estático mutable o estado mutable de módulo
 // (`let` o `var` de módulo, o una colección o un acumulador vacío de módulo sin tipo de solo lectura). La instancia única
-// se crea en el composition root y se inyecta, así que los archivos `composition-root.ts` quedan fuera de las reglas de
-// estado (no de `getInstance`). Se permite lo que no es estado compartido: constantes, `InjectionToken`, inyectables de
+// se crea en el composition root y se inyecta, así que los dos composition roots (`src/backend/main/` y
+// `src/backend/engine-host/`) quedan fuera de las reglas de estado (no de `getInstance`). Se permite lo que no es estado compartido: constantes, `InjectionToken`, inyectables de
 // Angular con `providedIn: 'root'` (los crea el inyector), mapas `const` con tipo `ReadonlyMap` o `as const` y cachés
 // locales a una función. También cuentan la instancia estática de la propia clase («static readonly INSTANCE = new
 // Clock()») y un objeto de módulo cuyas propiedades se escriben en el mismo archivo (singleton-holders.ts). Es un control
@@ -14,8 +14,10 @@ import { mutatedHolders } from './singleton-holders.ts';
 // Solo el código de producto: las pruebas usan estado de módulo para sus `beforeAll`, y los modelos de tla-ts lo exigen.
 const PRODUCT_ROOT = 'src/';
 const EXCLUDED_ROOTS: readonly string[] = ['src/backend/tla-tsTest/'];
-const TEST_FILE = /\.(?:spec|test)\.[cm]?[jt]sx?$|\.d\.ts$/u;
-const COMPOSITION_ROOT = /(?:^|\/)composition-root\.[cm]?[jt]s$/u;
+// Pruebas y declaraciones de tipos (`.d.ts`): ninguno de los dos crea estado en ejecución del producto.
+const TEST_OR_DECLARATION_FILE = /\.(?:spec|test)\.[cm]?[jt]sx?$|\.d\.ts$/u;
+// Solo los composition roots de los procesos: un archivo con ese nombre en otra capa no queda eximido.
+const COMPOSITION_ROOT = /^src\/backend\/(?:main|engine-host)\/composition-root\.[cm]?[jt]s$/u;
 // Colecciones y fuentes de estado que, a nivel de módulo, son un caché, un registro o un estado global.
 const MUTABLE_CONSTRUCTORS: ReadonlySet<string> = new Set([
   'Map',
@@ -48,7 +50,7 @@ export interface SingletonScope {
 const NO_HOLDERS: ReadonlySet<string> = new Set();
 
 /**
- * Decide qué reglas de singleton valen para un archivo. El composition root (`composition-root.ts`) queda fuera de la
+ * Decide qué reglas de singleton valen para un archivo. El composition root de `main` o de `engine-host` queda fuera de la
  * búsqueda de estado, pero no de `getInstance`: ahí se crea la instancia única.
  *
  * @param path - Ruta con `/`, relativa a la raíz del repositorio.
@@ -59,7 +61,7 @@ const NO_HOLDERS: ReadonlySet<string> = new Set();
  */
 export function singletonScope(path: string, file: ts.SourceFile): SingletonScope | undefined {
   const product = path.startsWith(PRODUCT_ROOT) && !EXCLUDED_ROOTS.some((root) => path.startsWith(root));
-  if (!product || TEST_FILE.test(path)) {
+  if (!product || TEST_OR_DECLARATION_FILE.test(path)) {
     return undefined;
   }
   const state = !COMPOSITION_ROOT.test(path);

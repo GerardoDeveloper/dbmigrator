@@ -1,6 +1,6 @@
-// Acceso de un Singleton clásico en TS (015 T029, FR-037): un `getInstance` estático o sin argumentos. Un método de
-// instancia o una función que recibe una clave («getInstance(id)» de un puerto de RDS) busca una instancia por clave y
-// no es un Singleton. Lo usa singleton-rules.ts.
+// Acceso de un Singleton clásico en TS (015 T029, FR-037): un `getInstance` estático o sin argumentos, sea función,
+// método estático o método de instancia. Uno que recibe una clave («getInstance(id)» de un puerto de RDS) busca una
+// instancia por clave y no es un Singleton, salvo que sea estático. Lo usa singleton-rules.ts.
 import ts from 'typescript';
 
 // Accesos de un Singleton clásico, en cualquier grafía.
