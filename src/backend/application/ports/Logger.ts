@@ -31,13 +31,6 @@ export interface LogFields {
 type ExtraLogKeys<F> = F extends unknown ? Exclude<keyof F, keyof LogFields> : never;
 
 /**
- * `F` si ninguna de sus ramas trae una clave fuera de `LogFields`; `never` si alguna la trae. Sirve para preguntar en
- * un tipo si un valor puede llegar al logger: un valor con una clave de más, aunque llegue en una variable o como
- * retorno de una función, no extiende `ExactLogFields` de su propio tipo.
- */
-export type ExactLogFields<F extends LogFields> = [ExtraLogKeys<F>] extends [never] ? F : never;
-
-/**
  * Tipo de `this` de cada nivel: `unknown` (cualquier receptor) si `F` es exacto, `never` (ningún receptor) si no. Así
  * la llamada con una clave de más no compila («The 'this' context … is not assignable to … 'never'»), `F` se infiere
  * del argumento `fields` desnudo (que conserva la unión entera) y un doble o adaptador sin `this` declarado sigue
@@ -46,6 +39,14 @@ export type ExactLogFields<F extends LogFields> = [ExtraLogKeys<F>] extends [nev
  * inferir y deja pasar la rama con el secreto.
  */
 type ExactnessGuard<F extends LogFields> = [ExtraLogKeys<F>] extends [never] ? unknown : never;
+
+/**
+ * `F` si ninguna de sus ramas trae una clave fuera de `LogFields`; `never` si alguna la trae. Sirve para preguntar en
+ * un tipo si un valor puede llegar al logger: un valor con una clave de más, aunque llegue en una variable o como
+ * retorno de una función, no extiende `ExactLogFields` de su propio tipo.
+ */
+// Se deriva de ExactnessGuard para que la regla de exactitud viva en un solo lugar.
+export type ExactLogFields<F extends LogFields> = [ExactnessGuard<F>] extends [never] ? never : F;
 
 /**
  * Logger estructurado. Patrón: puerto de un Adapter (Art. XVIII), porque pino y los archivos de log son tecnología

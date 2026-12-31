@@ -25,13 +25,6 @@ describe('LogFields', () => {
   });
 });
 
-/** Firma esperada de cada nivel: mensaje fijo, campos opcionales y un `this` que solo existe si los campos son exactos. */
-type LogMethod = <F extends LogFields = LogFields>(
-  this: [F extends unknown ? Exclude<keyof F, keyof LogFields> : never] extends [never] ? unknown : never,
-  msg: string,
-  fields?: F,
-) => void;
-
 /** Doble que implementa el puerto sin hacer nada: solo importa que compile. */
 const silentLogger: Logger = {
   debug: () => undefined,
@@ -62,11 +55,12 @@ class RecordingLogger implements Logger {
 }
 
 describe('Logger', () => {
-  it('offers the four levels with a fixed message and optional exact fields', () => {
-    expectTypeOf<Logger['debug']>().toEqualTypeOf<LogMethod>();
-    expectTypeOf<Logger['info']>().toEqualTypeOf<LogMethod>();
-    expectTypeOf<Logger['warn']>().toEqualTypeOf<LogMethod>();
-    expectTypeOf<Logger['error']>().toEqualTypeOf<LogMethod>();
+  it('offers the four levels with the same signature', () => {
+    // La forma exacta de la firma la cubren los casos de aceptación y rechazo de abajo; acá solo se exige que los cuatro
+    // niveles sean iguales, sin copiar el tipo interno del puerto.
+    expectTypeOf<Logger['debug']>().toEqualTypeOf<Logger['info']>();
+    expectTypeOf<Logger['warn']>().toEqualTypeOf<Logger['info']>();
+    expectTypeOf<Logger['error']>().toEqualTypeOf<Logger['info']>();
   });
 
   it('stays comfortable for callers that respect §13', () => {
