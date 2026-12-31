@@ -2,198 +2,10 @@
 // `styles` de cada @Component de src/frontend y sus hojas .css/.scss no escriben colores ni longitudes sueltas, y toda
 // propiedad `--dbm-*` o `--mat-sys-*` que leen la define el tema (`themeProperties()` de app/theme.ts). Un nombre mal
 // escrito (`--dbm-space-5`, que la escala no tiene) deja el valor vacío sin ningún error en el navegador.
-// Los estilos se sacan con el parser de TypeScript (L-010); el CSS es texto plano y se lee por declaraciones.
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
-import ts from 'typescript';
+// El verificador vive en style-tokens.ts, que también importa la prueba adversarial.
 import { describe, expect, it } from 'vitest';
 
-import { toPosixPath, walkFiles } from '../../../scripts/tooling/files.ts';
-import { REPO_ROOT } from './fixture-tree.ts';
-
-const FRONTEND = join(REPO_ROOT, 'src/frontend');
-// Por variable y no con un import estático: theme.ts usa tipos del DOM, que el tsconfig de las herramientas no carga.
-const THEME_MODULE = join(FRONTEND, 'app/theme.ts');
-const SPEC = /\.spec\.(?:ts|scss)$/u;
-const STYLE_SHEET = /\.(?:css|scss)$/u;
-const TS_SOURCE = /\.ts$/u;
-const THEME_VAR = /var\(\s*(--(?:dbm|mat-sys)-[\w-]+)/gu;
-const HEX_COLOR = /#[0-9a-f]{3,8}\b/iu;
-const COLOR_FUNCTION = /\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix|light-dark)\(/iu;
-// Longitudes absolutas o relativas a la letra; las de la ventana (`100dvh`) son de layout, no de la escala.
-const LENGTH = /(?<![\w.#-])(\d*\.?\d+)(px|rem|em|pt|pc|cm|mm|in|q|ch|ex|lh|rlh)\b/giu;
-// La caja de 1 px de lo «oculto a la vista» (app-shell): es el idioma de accesibilidad, no un tamaño de diseño.
-const HAIRLINE = '1px';
-const HAIRLINE_PROPERTIES: ReadonlySet<string> = new Set(['inline-size', 'block-size', 'width', 'height']);
-const BORDER_SHORTHAND = /^(?:border|outline)(?:-(?:top|right|bottom|left|block|inline)(?:-(?:start|end))?)?$/u;
-const COLOR_SHORTHANDS: ReadonlySet<string> = new Set([
-  'color',
-  'background',
-  'fill',
-  'stroke',
-  'box-shadow',
-  'text-shadow',
-]);
-// Lista de lo permitido (L-020) en una propiedad de color, fuera de var(): estilos de línea, anchos con nombre y
-// palabras clave globales. Un color con nombre (`gray`, `white`) no está.
-const COLOR_KEYWORDS: ReadonlySet<string> = new Set([
-  'none',
-  'transparent',
-  'currentcolor',
-  'inherit',
-  'initial',
-  'unset',
-  'revert',
-  'solid',
-  'dashed',
-  'dotted',
-  'double',
-  'thin',
-  'medium',
-  'thick',
-  'inset',
-]);
-
-/**
- * Nombres de las propiedades que define el tema.
- *
- * @returns Los nombres, con el prefijo.
- */
-async function themeNames(): Promise<ReadonlySet<string>> {
-  const theme = (await import(THEME_MODULE)) as { themeProperties: () => ReadonlyMap<string, string> };
-  return new Set(theme.themeProperties().keys());
-}
-
-/**
- * Textos de la opción `styles` de los decoradores `@Component` de un archivo.
- *
- * @param file - Ruta absoluta.
- * @returns Cada texto de estilos.
- */
-function componentStyles(file: string): string[] {
-  const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
-  const found: string[] = [];
-  const visit = (node: ts.Node): void => {
-    if (ts.isPropertyAssignment(node) && node.name.getText(source) === 'styles') {
-      const values = ts.isArrayLiteralExpression(node.initializer) ? node.initializer.elements : [node.initializer];
-      for (const value of values) {
-        found.push(ts.isStringLiteralLike(value) ? value.text : `/* no literal */ color: ${value.getText(source)};`);
-      }
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(source);
-  return found;
-}
-
-/**
- * Los estilos del renderer: los `styles` de los componentes y las hojas .css/.scss, sin las pruebas.
- *
- * @returns Pares archivo relativo → texto CSS.
- */
-function frontendStyles(): [string, string][] {
-  const styles: [string, string][] = [];
-  for (const file of walkFiles(FRONTEND)) {
-    const relative = toPosixPath(REPO_ROOT, file);
-    if (SPEC.test(file)) {
-      continue;
-    }
-    if (STYLE_SHEET.test(file)) {
-      styles.push([relative, readFileSync(file, 'utf8')]);
-    } else if (TS_SOURCE.test(file)) {
-      styles.push(...componentStyles(file).map((css): [string, string] => [relative, css]));
-    }
-  }
-  return styles;
-}
-
-/**
- * Cambia cada var() de un valor por su respaldo (o por nada), también las anidadas: el respaldo se revisa igual.
- *
- * @param value - Valor CSS.
- * @returns El valor sin var().
- */
-function withoutVars(value: string): string {
-  let current = value;
-  let previous = '';
-  while (current !== previous) {
-    previous = current;
-    current = current.replace(
-      /var\(\s*--[\w-]+\s*(?:,([^()]*))?\)/gu,
-      (_call, fallback?: string) => ` ${fallback ?? ''} `,
-    );
-  }
-  return current;
-}
-
-/**
- * Si una propiedad lleva un color.
- *
- * @param property - Nombre, en minúsculas.
- * @returns `true` si es de color.
- */
-function isColorProperty(property: string): boolean {
-  return property.endsWith('-color') || COLOR_SHORTHANDS.has(property) || BORDER_SHORTHAND.test(property);
-}
-
-/**
- * Problemas de una declaración CSS.
- *
- * @param property - Nombre de la propiedad, en minúsculas.
- * @param value - Valor.
- * @returns Un texto por problema.
- */
-function declarationProblems(property: string, value: string): string[] {
-  const problems: string[] = [];
-  if (HEX_COLOR.test(value) || COLOR_FUNCTION.test(value)) {
-    problems.push(`color suelto en ${property}: ${value}`);
-  }
-  for (const [length, number] of value.matchAll(LENGTH)) {
-    const allowed = Number(number) === 0 || (length === HAIRLINE && HAIRLINE_PROPERTIES.has(property));
-    if (!allowed) {
-      problems.push(`tamaño suelto en ${property}: ${length}`);
-    }
-  }
-  if (isColorProperty(property)) {
-    const words =
-      withoutVars(value)
-        .toLowerCase()
-        .match(/[a-z][a-z-]*/gu) ?? [];
-    for (const word of words.filter((candidate) => !COLOR_KEYWORDS.has(candidate))) {
-      problems.push(`color con nombre en ${property}: ${word}`);
-    }
-  }
-  return problems;
-}
-
-/**
- * Problemas de un texto CSS: colores y tamaños sueltos, y propiedades del tema que no existen.
- *
- * @param css - Texto CSS.
- * @param defined - Propiedades que define el tema.
- * @returns Un texto por problema.
- * Complejidad: O(c); c = largo del texto.
- */
-function styleProblems(css: string, defined: ReadonlySet<string>): string[] {
-  const text = css.replace(/\/\*[\s\S]*?\*\//gu, ' ');
-  const problems: string[] = [];
-  for (const [, name = ''] of text.matchAll(THEME_VAR)) {
-    if (!defined.has(name)) {
-      problems.push(`propiedad que el tema no define: ${name}`);
-    }
-  }
-  // Cada trozo termina en su delimitador: con «{» es un selector o una regla @; con «;» o «}», una declaración.
-  for (const piece of text.split(/(?<=[{};])/u)) {
-    const colon = piece.indexOf(':');
-    if (piece.endsWith('{') || colon < 0) {
-      continue;
-    }
-    const property = piece.slice(0, colon).trim().toLowerCase();
-    problems.push(...declarationProblems(property, piece.slice(colon + 1, -1).trim()));
-  }
-  return problems;
-}
+import { frontendStyles, styleProblems, themeNames } from './style-tokens.ts';
 
 describe('estilos del renderer: solo tokens del tema (§27.2)', () => {
   it('ningún componente ni hoja de estilos usa colores o tamaños sueltos ni propiedades que el tema no define', async () => {
@@ -234,6 +46,13 @@ describe('estilos del renderer: solo tokens del tema (§27.2)', () => {
     ['rol de color mal escrito', '.a { color: var(--dbm-color-txt); }'],
     ['propiedad de Material que no existe', '.a { font: var(--mat-sys-body-huge); }'],
     ['estilo que no es un literal', '/* no literal */ color: estilos;'],
+    ['color de sistema fuera de colores forzados', '.a { color: CanvasText; }'],
+    [
+      'colores forzados no siguen después de su bloque',
+      '@media (forced-colors: active) { .a { color: CanvasText; } } .b { background-color: Canvas; }',
+    ],
+    ['ancho con nombre fuera de un borde', '.a { font-size: medium; }'],
+    ['función de color en una propiedad propia', '.a { --tint: hsl(0 0% 0%); }'],
   ])('rechaza: %s', async (_name, css) => {
     expect(styleProblems(css, await themeNames())).not.toEqual([]);
   });
@@ -251,6 +70,11 @@ describe('estilos del renderer: solo tokens del tema (§27.2)', () => {
     ['propiedad propia de Material con token', '.a { --mat-button-filled-container-shape: var(--dbm-radius); }'],
     ['selector con pseudoclase', '.a:last-child:not(:first-child) { color: currentColor; }'],
     ['comentario con un color', '/* antes era #fff y 13px */ .a { color: var(--dbm-color-text); }'],
+    ['cadena con # y números', ".a::before { content: '#1 de 13px'; }"],
+    [
+      'borde con color de sistema en colores forzados',
+      '@media (forced-colors: active) { .a { border: thin solid CanvasText; } }',
+    ],
   ])('permite: %s', async (_name, css) => {
     expect(styleProblems(css, await themeNames())).toEqual([]);
   });

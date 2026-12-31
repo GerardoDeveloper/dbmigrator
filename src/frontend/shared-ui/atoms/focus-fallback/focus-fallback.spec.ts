@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import axe from 'axe-core';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { FocusFallback } from './focus-fallback';
 
@@ -117,6 +117,31 @@ describe('dbmFocusFallback (directiva)', () => {
     await hide(rendered);
 
     expect(document.activeElement).toBe(find(rendered.element, '.root'));
+  });
+
+  // Lo que hace Chromium al quitar el nodo con foco (medido): un focusout sin destino durante la remoción, con el nodo
+  // todavía conectado y el foco ya en <body>. Se reproduce con blur() y la remoción en el mismo turno, sin microtareas.
+  it('focusout sin destino durante la remoción (Chromium): el foco pasa al respaldo', async () => {
+    const rendered = await render();
+    const first = find(rendered.element, '.first');
+    first.focus();
+    first.blur();
+    rendered.fixture.componentInstance.shown.set(false);
+    rendered.fixture.detectChanges();
+
+    expect(document.activeElement).toBe(find(rendered.element, '.root'));
+    await rendered.fixture.whenStable();
+  });
+
+  it('el respaldo toma el foco sin desplazar la vista (preventScroll)', async () => {
+    const rendered = await render();
+    const root = find(rendered.element, '.root');
+    const focus = vi.spyOn(root, 'focus');
+    find(rendered.element, '.first').focus();
+
+    await hide(rendered);
+
+    expect(focus).toHaveBeenCalledExactlyOnceWith({ preventScroll: true });
   });
 
   it('teclado: la parte vuelve a aparecer y desaparecer sin dejar el foco en body', async () => {

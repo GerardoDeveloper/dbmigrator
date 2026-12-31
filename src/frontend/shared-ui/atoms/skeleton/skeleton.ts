@@ -53,6 +53,12 @@ function lineCount(value: number): number {
         animation: dbm-skeleton-pulse 1.5s ease-in-out infinite alternate;
       }
     }
+    /* Con colores forzados el fondo no se pinta: el borde de color de sistema deja ver la forma. */
+    @media (forced-colors: active) {
+      .line {
+        border: thin solid CanvasText;
+      }
+    }
     /* Pulsa hacia un tono de más contraste, nunca de menos: el bloque no baja de 3:1 en ningún momento. */
     @keyframes dbm-skeleton-pulse {
       to {

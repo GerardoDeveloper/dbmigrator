@@ -130,15 +130,12 @@ describe('dbm-error-state (organismo)', () => {
     expect(element.querySelector('[role="alert"], [aria-live="assertive"]')).toBeNull();
   });
 
-  it('Reintentar emite retry; un doble clic emite una sola vez', async () => {
+  it('Reintentar emite retry', async () => {
     const { fixture, element } = await render(DETAIL);
-    const retry = button(element, 'Reintentar');
-    retry.click();
-    for (const detail of [1, 2]) {
-      retry.dispatchEvent(new MouseEvent('click', { bubbles: true, detail }));
-    }
 
-    expect(fixture.componentInstance.retries()).toBe(2);
+    button(element, 'Reintentar').click();
+
+    expect(fixture.componentInstance.retries()).toBe(1);
   });
 
   it('el detalle técnico arranca colapsado y se abre desde su resumen', async () => {

@@ -4,6 +4,9 @@ import { Button } from '../../atoms/button/button';
 import { FocusFallback } from '../../atoms/focus-fallback/focus-fallback';
 import { ProblemMessage, type ProblemText } from '../../molecules/problem-message/problem-message';
 
+// Un carácter que se ve: ni espacio ni de control, formato o sin asignar (Unicode «C»: NUL, U+200B, U+2060…).
+const VISIBLE_CHARACTER = /[^\s\p{C}]/u;
+
 /**
  * Detalle técnico de un error, con los textos de su parte ya traducidos.
  *
@@ -21,8 +24,8 @@ export interface ErrorDetail {
  *
  * Contrato:
  * - `text` (obligatoria): los textos del problema (`ProblemText`), que dibuja `dbm-problem-message`.
- * - `retryLabel` (obligatoria): el texto del botón; `retry` se emite al activarlo (un doble clic emite una vez).
- * - `detail`: el detalle técnico. Sin detalle, o con un texto en blanco, esa parte no aparece. Va en un `<details>`
+ * - `retryLabel` (obligatoria): el texto del botón; `retry` se emite al activarlo.
+ * - `detail`: el detalle técnico. Sin detalle, o con un texto sin ningún carácter visible, esa parte no aparece. Va en un `<details>`
  *   nativo: colapsado por defecto, se abre con Enter o Espacio y su texto se puede seleccionar.
  * - `copyDetail`: se emite con el texto del detalle al activar «Copiar». El organismo no toca el portapapeles: esa E/S
  *   la hace la página por su Facade.
@@ -90,9 +93,12 @@ export class ErrorState {
   /** Se emite con el texto del detalle al activar «Copiar». */
   readonly copyDetail = output<string>();
 
-  /** El detalle que se muestra: `undefined` si no hay o si su texto está en blanco. Complejidad: O(t); t = largo del texto. */
+  /**
+   * El detalle que se muestra: `undefined` si no hay o si su texto está en blanco, es decir, sin ningún carácter visible.
+   * Complejidad: O(t); t = largo del texto.
+   */
   protected readonly shownDetail = computed(() => {
     const detail = this.detail();
-    return detail !== undefined && detail.text.trim() !== '' ? detail : undefined;
+    return detail !== undefined && VISIBLE_CHARACTER.test(detail.text) ? detail : undefined;
   });
 }

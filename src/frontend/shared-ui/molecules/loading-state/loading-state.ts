@@ -21,7 +21,7 @@ const DEFAULT_LINES = 3;
  *   vacía, para que el lector de pantalla anuncie el texto cuando llega. El ritmo de cambios (≤ 4/s, §27.9) es de quien
  *   la usa.
  * - `cancelLabel`: texto del botón cancelar, ya traducido. Vacío (por defecto), no hay botón.
- * - `cancelRequested`: se emite al activar «Cancelar» (un doble clic emite una vez, ver `dbm-button`).
+ * - `cancelRequested`: se emite al activar «Cancelar».
  * El temporizador arranca al crearse y se limpia al destruirse. Si el botón desaparece con el foco, el foco queda en la
  * molécula.
  */

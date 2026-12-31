@@ -1,70 +1,13 @@
 // Pruebas adversariales del control de estilos con tokens (010 T003, §27.2: «prohibidos colores o tamaños sueltos en
-// componentes»). El verificador vive dentro de frontend-style-tokens.test.ts y no se exporta, así que esta prueba copia
-// su parte de funciones (todo lo anterior al primer `describe(`) a un módulo temporal y la importa: ejercita el mismo
-// código sin tocar el control. Si el archivo cambia de forma, la extracción falla con un error claro.
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+// componentes»). Importan el mismo verificador que el control (style-tokens.ts).
+import { beforeAll, describe, expect, it } from 'vitest';
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { styleProblems, themeNames } from './style-tokens.ts';
 
-import { REPO_ROOT } from './fixture-tree.ts';
-
-type StyleProblems = (css: string, defined: ReadonlySet<string>) => string[];
-
-const CONTROL = join(REPO_ROOT, 'tests/unit/tooling/frontend-style-tokens.test.ts');
-const require = createRequire(import.meta.url);
-
-let workDir = '';
-let styleProblems: StyleProblems = () => {
-  throw new Error('verificador sin cargar');
-};
 let defined: ReadonlySet<string> = new Set();
 
-/**
- * Copia las funciones del control a un módulo temporal, con los imports en rutas absolutas, y lo importa.
- *
- * @returns El verificador y la carga de nombres del tema.
- * @throws {Error} Si el control ya no tiene la forma esperada.
- */
-async function loadChecker(): Promise<{ check: StyleProblems; names: () => Promise<ReadonlySet<string>> }> {
-  const source = readFileSync(CONTROL, 'utf8');
-  const cut = source.indexOf("\ndescribe('");
-  if (cut < 0 || !source.includes('function styleProblems(')) {
-    throw new Error('el control cambió de forma: no se encontró styleProblems ni el primer describe');
-  }
-  const body = source
-    .slice(0, cut)
-    .replace("import { describe, expect, it } from 'vitest';\n", '')
-    .replace("from 'typescript'", `from ${JSON.stringify(pathToFileURL(require.resolve('typescript')).href)}`)
-    .replace(
-      "from '../../../scripts/tooling/files.ts'",
-      `from ${JSON.stringify(pathToFileURL(join(REPO_ROOT, 'scripts/tooling/files.ts')).href)}`,
-    )
-    .replace(
-      "from './fixture-tree.ts'",
-      `from ${JSON.stringify(pathToFileURL(join(REPO_ROOT, 'tests/unit/tooling/fixture-tree.ts')).href)}`,
-    );
-  workDir = mkdtempSync(join(tmpdir(), 'dbm-style-tokens-'));
-  const target = join(workDir, 'checker.ts');
-  writeFileSync(target, `${body}\nexport { styleProblems, themeNames };\n`);
-  const loaded = (await import(pathToFileURL(target).href)) as {
-    styleProblems: StyleProblems;
-    themeNames: () => Promise<ReadonlySet<string>>;
-  };
-  return { check: loaded.styleProblems, names: loaded.themeNames };
-}
-
 beforeAll(async () => {
-  const checker = await loadChecker();
-  styleProblems = checker.check;
-  defined = await checker.names();
-});
-
-afterAll(() => {
-  rmSync(workDir, { recursive: true, force: true });
+  defined = await themeNames();
 });
 
 describe('control de estilos con tokens (adversarial)', () => {

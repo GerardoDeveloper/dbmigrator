@@ -157,17 +157,6 @@ describe('dbm-loading-state (molécula)', () => {
     expect(rendered.fixture.componentInstance.cancels()).toBe(2);
   });
 
-  it('un doble clic en cancelar emite una sola vez', () => {
-    const rendered = render();
-    advance(rendered, SLOW_LOADING_MS);
-    const button = cancel(rendered.element);
-    for (const detail of [1, 2]) {
-      button?.dispatchEvent(new MouseEvent('click', { bubbles: true, detail }));
-    }
-
-    expect(rendered.fixture.componentInstance.cancels()).toBe(1);
-  });
-
   it('sin cancelLabel no hay botón cancelar', () => {
     const rendered = render();
     rendered.fixture.componentInstance.cancelLabel.set('');

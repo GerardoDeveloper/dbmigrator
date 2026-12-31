@@ -18,8 +18,7 @@ const APPEARANCES: Readonly<Record<ButtonVariant, MatButtonAppearance>> = {
  * Contrato:
  * - Entradas: `variant` (por defecto `secondary`) y `disabled`. El texto llega por `ng-content` y tiene que ser verbo
  *   más objeto («Probar conexión»), ya traducido por quien lo usa.
- * - Salida: `pressed`, cuando se activa con el mouse, Enter o Espacio. Deshabilitado no emite. Un doble clic emite una
- *   sola vez: un «Reintentar» o «Cancelar» no se dispara dos veces por un clic de más (§27.7).
+ * - Salida: `pressed`, cuando se activa con el mouse, Enter o Espacio. Deshabilitado no emite.
  * - Siempre es `type="button"`: nunca envía un formulario, así Enter dentro de un campo no lo dispara (§27.2).
  * - Deshabilitado sigue en el orden de Tab con `aria-disabled` (`disabledInteractive` de Material): el teclado llega a
  *   él y puede leer por qué no está disponible (§27.4, «Deshabilitado»).
@@ -36,7 +35,7 @@ const APPEARANCES: Readonly<Record<ButtonVariant, MatButtonAppearance>> = {
       [matButton]="appearance()"
       [disabled]="disabled()"
       disabledInteractive
-      (click)="activate($event)"
+      (click)="activate()"
     >
       <ng-content />
     </button>
@@ -68,14 +67,10 @@ export class Button {
    *
    * Porqué se filtra acá: con `disabledInteractive` el clic llega al botón deshabilitado (para que el teclado y el lector
    * de pantalla lleguen a él), así que el átomo descarta el evento antes de emitirlo.
-   * Porqué se mira `detail`: en un doble clic el navegador manda dos `click`, el segundo con `detail` 2 (la cuenta de
-   * clics seguidos). Solo cuenta el primero. Enter y Espacio generan `detail` 0, así que el teclado no se filtra.
-   *
-   * @param event - El `click` del botón nativo.
-   * Efectos: emite la salida `pressed`; no hace nada si `disabled` está activo o si el clic es parte de un multiclic.
+   * Efectos: emite la salida `pressed`; no hace nada si `disabled` está activo.
    */
-  protected activate(event: MouseEvent): void {
-    if (!this.disabled() && event.detail <= 1) {
+  protected activate(): void {
+    if (!this.disabled()) {
       this.pressed.emit();
     }
   }
