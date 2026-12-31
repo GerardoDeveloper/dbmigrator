@@ -30,9 +30,9 @@ description: "Lista de tareas de la feature 001 — Fundación de la plataforma"
 
 ## Fase 2: Fundacional (bloquea todas las historias)
 
-- [ ] T010 [P] Implementar `src/backend/shared/result.ts` (`Result<T,E>`, `ok()`, `err()`) con tests (AC-F0-*). `Result` vive en `shared` y no en `lib`: el renderer también lo ve (1.10.1, hallazgo 9)
-- [ ] T011 [P] Definir puertos `Clock`, `IdGenerator`, `Logger` en `src/backend/application/ports/` y adaptadores en `src/backend/infrastructure/` (+ `FakeClock`, `SequentialIdGenerator`). El `IdGenerator` de `infrastructure` se implementa con `src/backend/lib/uuid/` (generador de UUID v7 con reloj inyectado)
-- [ ] T012 [P] Implementar identificadores tipados (`src/backend/domain/value-objects/`, §6.1): el value object solo valida el formato UUID v7; la generación entra por el puerto `IdGenerator` de T011 (hallazgo 9)
+- [x] T010 [P] Implementar `src/backend/shared/result.ts` (`Result<T,E>`, `ok()`, `err()`) con tests (AC-F0-*). `Result` vive en `shared` y no en `lib`: el renderer también lo ve (1.10.1, hallazgo 9)
+- [x] T011 [P] Definir puertos `Clock`, `IdGenerator`, `Logger` en `src/backend/application/ports/` y adaptadores en `src/backend/infrastructure/` (+ `FakeClock`, `SequentialIdGenerator`). El `IdGenerator` de `infrastructure` se implementa con `src/backend/lib/uuid/` (generador de UUID v7 con reloj inyectado)
+- [x] T012 [P] Implementar identificadores tipados (`src/backend/domain/value-objects/`, §6.1): el value object solo valida el formato UUID v7; la generación entra por el puerto `IdGenerator` de T011 (hallazgo 9)
 - [x] T013 Definir `RUN_STATUSES`, `TERMINAL_STATUSES` en `src/backend/domain/run/RunStatus.ts` (fuente única, §6.3) *(depende de NC-007.1)*
 - [ ] T014 Crear el tema Angular Material/CDK con tokens de §27.2 (`src/frontend/app/theme.ts` es **propiedad de 010 T004**: acá solo se consume, no se crea dos veces), textos en `src/backend/shared/i18n/es-AR.json` con Transloco (NC-010.4; lo configura 010 T002), layout base de §27.3 y manejador de errores global del renderer en `src/frontend/app/`
 - [ ] T015 Crear `src/backend/main/composition-root.ts` y `src/backend/engine-host/composition-root.ts` (DI manual). No nombran motores: importan el registro de plugins (`src/backend/plugins/registry.ts`, 004 T002) (NC-001.15)
@@ -118,7 +118,7 @@ description: "Lista de tareas de la feature 001 — Fundación de la plataforma"
 
 ## Fase 9: Historia 7 — Logging (P3)
 
-- [ ] T045 [P] [US7] Test: redacción de `password|secret|token|connectionString|*.password` en `tests/unit/infrastructure/logging/redact.test.ts`
+- [ ] T045 [P] [US7] Test: redacción de `password|secret|token|connectionString|*.password` en `tests/unit/infrastructure/logging/redact.test.ts`. El adaptador de `Logger` copia uno por uno solo los campos de `LogFields` y nunca serializa el objeto recibido, porque el tipo no impide que una variable traiga claves de más; una prueba pasa `{ runId, password }` y comprueba que la clave no aparece en la salida (ajustado 2026-12-31, test-breaker de T011).
 - [ ] T046 [US7] Implementar `src/backend/infrastructure/logging/`, que usa `src/backend/lib/redaction/` para la redacción de secretos (hallazgo 9) (pino, rotación 10 MB/diaria, un archivo por proceso y por Run, canal de logs del renderer con límite de tasa)
 
 ---
