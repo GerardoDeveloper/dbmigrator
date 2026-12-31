@@ -1,0 +1,69 @@
+// Lanzador de procesos hijos (012 FR-005 (c), FR-006): el hijo recibe solo el entorno de la lista blanca, su stderr se
+// copia entero al destino de diagnóstico y el final llega por `exited`, también si no arrancó. Cada espera tiene tope
+// por señal, sin dormir.
+import { PassThrough } from 'node:stream';
+
+import { describe, expect, it } from 'vitest';
+
+import { ABORTED, raceAbort } from '@lib/abort';
+import { launchChild, minimalEnv } from '@infrastructure/system/ChildProcessLauncher';
+
+// Tope de cada espera: corta una prueba colgada antes que el testTimeout de Vitest.
+const CAP_MS = 15_000;
+
+async function bounded<T>(work: Promise<T>): Promise<T> {
+  const outcome = await raceAbort(work, AbortSignal.timeout(CAP_MS));
+  if (outcome === ABORTED) throw new Error(`el proceso hijo no terminó en ${String(CAP_MS)} ms`);
+  return outcome;
+}
+
+function text(stream: PassThrough): () => string {
+  const chunks: Buffer[] = [];
+  stream.on('data', (chunk: Buffer) => chunks.push(chunk));
+  return () => Buffer.concat(chunks).toString('utf8');
+}
+
+describe('minimalEnv', () => {
+  it('keeps only the allowed names that exist, never the rest', () => {
+    expect(minimalEnv({ TEMP: '/t', CANARY: 'secret', TMP: undefined }, ['TEMP', 'TMP', 'MISSING'])).toEqual({
+      TEMP: '/t',
+    });
+  });
+});
+
+describe('launchChild', () => {
+  it('gives the child only the given environment and copies all of its stderr', async () => {
+    const diagnostics = new PassThrough();
+    const readErr = text(diagnostics);
+    const script =
+      "process.stderr.write('x'.repeat(200000));process.stdout.write(JSON.stringify(Object.keys(process.env).sort()))";
+    const child = launchChild({ command: process.execPath, args: ['-e', script], env: { ONLY: '1' } }, diagnostics);
+    const readOut = text(child.output.pipe(new PassThrough()));
+    const exit = await bounded(child.exited);
+
+    expect(exit).toEqual({ kind: 'exited', code: 0, signal: null });
+    expect(JSON.parse(readOut())).toEqual(['ONLY']);
+    expect(readErr()).toHaveLength(200_000);
+    expect(child.pid).toBeTypeOf('number');
+  });
+
+  it('reports spawnFailed when the program does not exist', async () => {
+    const child = launchChild({ command: '/nonexistent/dbm-node', args: [], env: {} }, new PassThrough());
+
+    expect(await bounded(child.exited)).toEqual({ kind: 'spawnFailed' });
+  });
+
+  it('survives a write to a child that already exited', async () => {
+    const child = launchChild({ command: process.execPath, args: ['-e', ''], env: {} }, new PassThrough());
+    await bounded(child.exited);
+    child.input.write('late');
+
+    const closed = new Promise((resolve) => {
+      child.input.once('close', () => {
+        resolve('closed');
+      });
+    });
+
+    expect(await bounded(closed)).toBe('closed');
+  });
+});

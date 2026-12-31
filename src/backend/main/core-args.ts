@@ -1,0 +1,63 @@
+// Argumentos de arranque de `core` (012 T002): el shell los pasa por `argv`. Ninguno es un secreto (FR-006: las
+// credenciales nunca van por `argv`): la ruta de `engine`, la versión de la app, las carpetas de datos que elige el shell
+// y el almacén de secretos que el shell pudo abrir (FR-007, NC-012.2). Se validan con Zod; uno de más o mal formado
+// corta el arranque con un código fijo, sin citar lo recibido.
+import { parseArgs } from 'node:util';
+
+import { z } from 'zod';
+
+import { AppInfo, type IpcResponse } from '@shared/contracts/ipc';
+import type { Result } from '@shared/result';
+
+const CoreArgs = z.strictObject({
+  'engine-entry': z.string().min(1),
+  'app-version': AppInfo.shape.version,
+  'user-data-dir': AppInfo.shape.dataPaths.shape.userData,
+  'logs-dir': AppInfo.shape.dataPaths.shape.logs,
+  'secrets-backend': AppInfo.shape.secretsBackend,
+});
+
+/** Argumentos ya validados. */
+export interface CoreArgs {
+  readonly engineEntry: string;
+  readonly appVersion: string;
+  readonly userDataDir: string;
+  readonly logsDir: string;
+  readonly secretsBackend: IpcResponse<'app:getInfo'>['secretsBackend'];
+}
+
+/** Error de arranque: solo el código. */
+export interface CoreArgsError {
+  readonly code: 'CORE_INVALID_ARGS';
+}
+
+const OPTIONS = {
+  'engine-entry': { type: 'string' },
+  'app-version': { type: 'string' },
+  'user-data-dir': { type: 'string' },
+  'logs-dir': { type: 'string' },
+  'secrets-backend': { type: 'string' },
+} as const;
+
+export function parseCoreArgs(argv: readonly string[]): Result<CoreArgs, CoreArgsError> {
+  let values: unknown;
+  try {
+    values = parseArgs({ args: [...argv], options: OPTIONS, strict: true, allowPositionals: false }).values;
+  } catch {
+    // El error de parseArgs cita el argumento recibido: se descarta.
+    return { ok: false, error: { code: 'CORE_INVALID_ARGS' } };
+  }
+  const parsed = CoreArgs.safeParse(values);
+  if (!parsed.success) return { ok: false, error: { code: 'CORE_INVALID_ARGS' } };
+  const args = parsed.data;
+  return {
+    ok: true,
+    value: {
+      engineEntry: args['engine-entry'],
+      appVersion: args['app-version'],
+      userDataDir: args['user-data-dir'],
+      logsDir: args['logs-dir'],
+      secretsBackend: args['secrets-backend'],
+    },
+  };
+}

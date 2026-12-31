@@ -11,7 +11,7 @@ Lo que está entre las marcas lo escribe `npm run test:inventory`. No se edita a
 <!-- inventario:inicio -->
 Generado por `npm run test:inventory` (§16.7); no editar a mano entre las marcas.
 
-Símbolos: 49 · con prueba: 49 · excepciones: 0 · sin prueba: 0
+Símbolos: 79 · con prueba: 79 · excepciones: 0 · sin prueba: 0
 
 | Símbolo | Declaración | Pruebas que lo referencian |
 |---|---|---|
@@ -24,20 +24,50 @@ Símbolos: 49 · con prueba: 49 · excepciones: 0 · sin prueba: 0
 | `RuleListAuthorizer.authorize` | `src/backend/application/policies/RuleListAuthorizer.ts:103` | `tests/unit/application/policies/RuleListAuthorizer.adversarial.test.ts`<br>`tests/unit/application/policies/RuleListAuthorizer.logger.test.ts`<br>`tests/unit/application/policies/RuleListAuthorizer.permit.adversarial.test.ts`<br>`tests/unit/application/policies/RuleListAuthorizer.permit.test.ts`<br>`tests/unit/application/policies/RuleListAuthorizer.request.test.ts`<br>`tests/unit/application/policies/RuleListAuthorizer.test.ts` |
 | `isEnvironment` | `src/backend/domain/types/Environment.ts:29` | `tests/unit/domain/types/Environment.test.ts` |
 | `parseIdentifier` | `src/backend/domain/value-objects/Identifier.ts:80` | `tests/unit/domain/value-objects/Identifier.adversarial.test.ts`<br>`tests/unit/domain/value-objects/Identifier.test.ts`<br>`tests/unit/infrastructure/system/UuidV7IdGenerator.test.ts`<br>`tests/unit/support/test-doubles.test.ts` |
-| `decodeEngineCommand` | `src/backend/engine-host/protocol.ts:118` | `tests/unit/engine-host/protocol.adversarial.test.ts`<br>`tests/unit/engine-host/protocol.test.ts` |
-| `decodeEngineEvent` | `src/backend/engine-host/protocol.ts:132` | `tests/unit/engine-host/protocol.adversarial.test.ts`<br>`tests/unit/engine-host/protocol.test.ts` |
+| `createEngineParts` | `src/backend/engine-host/composition-root.ts:30` | `tests/unit/engine-host/composition-root.test.ts` |
+| `runEngine` | `src/backend/engine-host/engine.ts:29` | `tests/unit/engine-host/engine.test.ts` |
+| `startHeartbeat` | `src/backend/engine-host/heartbeat.ts:16` | `tests/unit/engine-host/heartbeat.test.ts` |
+| `systemRepeatingTimer` | `src/backend/engine-host/heartbeat.ts:26` | `tests/unit/engine-host/heartbeat.test.ts` |
+| `decodeEngineCommand` | `src/backend/engine-host/protocol.ts:121` | `tests/unit/engine-host/protocol.adversarial.test.ts`<br>`tests/unit/engine-host/protocol.test.ts` |
+| `decodeEngineEvent` | `src/backend/engine-host/protocol.ts:135` | `tests/unit/engine-host/main.process.test.ts`<br>`tests/unit/engine-host/protocol.adversarial.test.ts`<br>`tests/unit/engine-host/protocol.test.ts` |
+| `decodeVersioned` | `src/backend/engine-host/protocol.ts:154` | `tests/unit/engine-host/protocol.framing.test.ts` |
+| `versionedEnvelope` | `src/backend/engine-host/protocol.ts:33` | `tests/unit/engine-host/protocol.framing.test.ts` |
+| `StderrLogger.debug` | `src/backend/infrastructure/logging/StderrLogger.ts:27` | `tests/unit/infrastructure/logging/StderrLogger.test.ts` |
+| `StderrLogger.error` | `src/backend/infrastructure/logging/StderrLogger.ts:39` | `tests/unit/infrastructure/logging/StderrLogger.test.ts` |
+| `StderrLogger.info` | `src/backend/infrastructure/logging/StderrLogger.ts:31` | `tests/unit/infrastructure/logging/StderrLogger.test.ts` |
+| `StderrLogger.warn` | `src/backend/infrastructure/logging/StderrLogger.ts:35` | `tests/unit/infrastructure/logging/StderrLogger.test.ts` |
+| `launchChild` | `src/backend/infrastructure/system/ChildProcessLauncher.ts:28` | `tests/unit/infrastructure/system/ChildProcessLauncher.test.ts` |
+| `minimalEnv` | `src/backend/infrastructure/system/ChildProcessLauncher.ts:50` | `tests/unit/infrastructure/system/ChildProcessLauncher.test.ts` |
+| `FramedJsonChannel.listen` | `src/backend/infrastructure/system/FramedJsonChannel.ts:57` | `tests/unit/infrastructure/system/FramedJsonChannel.test.ts` |
+| `FramedJsonChannel.send` | `src/backend/infrastructure/system/FramedJsonChannel.ts:73` | `tests/unit/infrastructure/system/FramedJsonChannel.test.ts` |
+| `claimStdout` | `src/backend/infrastructure/system/StdoutGuard.ts:20` | `tests/unit/infrastructure/system/StdoutGuard.test.ts` |
 | `SystemClock.now` | `src/backend/infrastructure/system/SystemClock.ts:19` | `tests/unit/infrastructure/system/SystemClock.test.ts` |
 | `createSystemIdGenerator` | `src/backend/infrastructure/system/UuidV7IdGenerator.ts:65` | `tests/unit/infrastructure/system/UuidV7IdGenerator.adversarial.test.ts`<br>`tests/unit/infrastructure/system/UuidV7IdGenerator.test.ts` |
 | `UuidV7IdGenerator.next` | `src/backend/infrastructure/system/UuidV7IdGenerator.ts:45` | `tests/unit/infrastructure/system/UuidV7IdGenerator.test.ts` |
-| `raceAbort` | `src/backend/lib/abort/index.ts:24` | `tests/unit/application/policies/RuleListAuthorizer.permit.adversarial.test.ts`<br>`tests/unit/lib/abort/abort.test.ts` |
+| `raceAbort` | `src/backend/lib/abort/index.ts:24` | `tests/unit/application/policies/RuleListAuthorizer.permit.adversarial.test.ts`<br>`tests/unit/infrastructure/system/ChildProcessLauncher.test.ts`<br>`tests/unit/lib/abort/abort.test.ts` |
+| `FrameDecoder.finish` | `src/backend/lib/framing/decoder.ts:49` | `tests/unit/lib/framing/decoder.property.test.ts`<br>`tests/unit/lib/framing/decoder.test.ts` |
+| `FrameDecoder.next` | `src/backend/lib/framing/decoder.ts:39` | `tests/unit/lib/framing/decoder.property.test.ts`<br>`tests/unit/lib/framing/decoder.scale.test.ts`<br>`tests/unit/lib/framing/decoder.test.ts`<br>`tests/unit/lib/framing/writer.test.ts` |
+| `FrameDecoder.push` | `src/backend/lib/framing/decoder.ts:31` | `tests/unit/lib/framing/decoder.property.test.ts`<br>`tests/unit/lib/framing/decoder.scale.test.ts`<br>`tests/unit/lib/framing/decoder.test.ts`<br>`tests/unit/lib/framing/writer.test.ts` |
+| `FrameFormat.header` | `src/backend/lib/framing/format.ts:60` | `tests/unit/infrastructure/system/FramedJsonChannel.test.ts`<br>`tests/unit/lib/framing/format.test.ts` |
+| `FrameFormat.magicByteMatches` | `src/backend/lib/framing/format.ts:56` | `tests/unit/lib/framing/format.test.ts` |
+| `FrameFormat.magicLength` | `src/backend/lib/framing/format.ts:52` | `tests/unit/lib/framing/format.test.ts` |
+| `readFrames` | `src/backend/lib/framing/reader.ts:23` | `tests/unit/lib/framing/reader.test.ts`<br>`tests/unit/main/composition-root.test.ts` |
+| `FrameWriter.write` | `src/backend/lib/framing/writer.ts:39` | `tests/unit/lib/framing/writer.test.ts`<br>`tests/unit/main/composition-root.test.ts` |
 | `createUuidV7Generator` | `src/backend/lib/uuid/index.ts:66` | `tests/unit/lib/uuid/uuid.test.ts` |
+| `startCore` | `src/backend/main/composition-root.ts:49` | `tests/unit/main/composition-root.test.ts` |
+| `parseCoreArgs` | `src/backend/main/core-args.ts:42` | `tests/unit/main/core-args.test.ts` |
+| `runCore` | `src/backend/main/core.ts:40` | `tests/unit/main/core.test.ts` |
+| `buildAppInfo` | `src/backend/main/ipc/controllers/app-info.ts:38` | `tests/unit/main/ipc/controllers/app-info.test.ts` |
+| `createAppInfoHandler` | `src/backend/main/ipc/controllers/app-info.ts:52` | `tests/unit/main/core.test.ts`<br>`tests/unit/main/ipc/controllers/app-info.test.ts` |
 | `declaredPath` | `src/backend/main/ipc/declaredPath.ts:25` | `tests/unit/main/ipc/declaredPath.test.ts` |
 | `pathSegments` | `src/backend/main/ipc/declaredPath.ts:48` | `tests/unit/main/ipc/declaredPath.test.ts` |
 | `isolateLogger` | `src/backend/main/ipc/isolatedLogger.ts:20` | `tests/unit/main/ipc/isolatedLogger.test.ts`<br>`tests/unit/main/ipc/safeHandler.test.ts` |
-| `createIpcRouter` | `src/backend/main/ipc/router.ts:60` | `tests/unit/main/ipc/router.adversarial.test.ts`<br>`tests/unit/main/ipc/router.test.ts` |
+| `createIpcRouter` | `src/backend/main/ipc/router.ts:60` | `tests/unit/main/core.test.ts`<br>`tests/unit/main/ipc/router.adversarial.test.ts`<br>`tests/unit/main/ipc/router.test.ts` |
 | `guardHandler` | `src/backend/main/ipc/safeHandler.ts:114` | `tests/unit/main/ipc/safeHandler.test.ts` |
 | `ipcFailure` | `src/backend/main/ipc/safeHandler.ts:68` | `tests/unit/main/ipc/router.test.ts`<br>`tests/unit/main/ipc/safeHandler.test.ts` |
 | `safeHandler` | `src/backend/main/ipc/safeHandler.ts:91` | `tests/unit/main/ipc/safeHandler.adversarial.test.ts`<br>`tests/unit/main/ipc/safeHandler.test.ts` |
+| `decodeCoreReply` | `src/backend/main/shell-protocol.ts:63` | `tests/unit/main/composition-root.test.ts`<br>`tests/unit/main/index.process.test.ts`<br>`tests/unit/main/shell-protocol.test.ts` |
+| `decodeShellCommand` | `src/backend/main/shell-protocol.ts:59` | `tests/unit/main/shell-protocol.test.ts` |
 | `isIpcChannel` | `src/backend/shared/contracts/ipc.ts:142` | `tests/unit/shared/contracts/ipc.test.ts` |
 | `isIpcErrorCode` | `src/backend/shared/contracts/ipc.ts:129` | `tests/unit/shared/contracts/ipc.test.ts` |
 | `err` | `src/backend/shared/result.ts:37` | `tests/unit/main/ipc/safeHandler.adversarial.test.ts`<br>`tests/unit/main/ipc/safeHandler.test.ts`<br>`tests/unit/shared/result.test.ts` |

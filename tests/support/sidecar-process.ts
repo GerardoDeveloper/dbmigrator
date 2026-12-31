@@ -1,0 +1,133 @@
+// Sidecar real para las pruebas de proceso (012 T002 y T003): lanza un punto de entrada de `src/` con Node 24 y los
+// ganchos de alias, habla el protocolo enmarcado por stdin/stdout y junta stderr. Todo con tope: cada espera corta con
+// la señal del tope, y `kill` mata el grupo de procesos entero (también `engine` cuando el lanzado es `core`), así no
+// quedan huérfanos aunque la prueba falle. Sin dormir: se espera por eventos. No entra en el producto.
+import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+import { FRAME_MAGIC, MAX_FRAME_PAYLOAD_BYTES } from '@engine-host/protocol';
+import { ABORTED, raceAbort } from '@lib/abort';
+import { FrameFormat, FrameWriter, readFrames } from '@lib/framing';
+
+export const SIDECAR_HOOKS = fileURLToPath(new URL('./sidecar-hooks.ts', import.meta.url));
+export const STDOUT_NOISE_PRELOAD = fileURLToPath(new URL('./stdout-noise.ts', import.meta.url));
+export const CORE_ENTRY = fileURLToPath(new URL('../../src/backend/main/index.ts', import.meta.url));
+export const ENGINE_ENTRY = fileURLToPath(new URL('../../src/backend/engine-host/main.ts', import.meta.url));
+// Tope de cada espera: por debajo del testTimeout de Vitest, para que el error diga qué se esperaba.
+const CAP_MS = 20_000;
+
+const format = new FrameFormat(FRAME_MAGIC, MAX_FRAME_PAYLOAD_BYTES);
+
+export interface SidecarExit {
+  readonly code: number | null;
+  readonly signal: NodeJS.Signals | null;
+}
+
+export class Sidecar {
+  readonly #child: ChildProcessWithoutNullStreams;
+  readonly #writer: FrameWriter;
+  readonly #messages: unknown[] = [];
+  #read = 0;
+  #wake: (() => void) | undefined;
+  #stderr = '';
+  readonly exited: Promise<SidecarExit>;
+  readonly framing: Promise<string>;
+
+  constructor(entry: string, args: readonly string[], preloads: readonly string[] = []) {
+    const imports = [SIDECAR_HOOKS, ...preloads].flatMap((file) => ['--import', file]);
+    this.#child = spawn(process.execPath, [...imports, entry, ...args], { detached: true, env: {}, stdio: 'pipe' });
+    this.#child.stdin.on('error', () => undefined);
+    this.#child.stderr.on('data', (chunk: Buffer) => {
+      this.#stderr += chunk.toString('utf8');
+    });
+    this.#writer = new FrameWriter(this.#child.stdin, format);
+    this.exited = new Promise((resolve) => {
+      this.#child.once('close', (code, signal) => {
+        resolve({ code, signal });
+      });
+    });
+    this.framing = this.#collect();
+  }
+
+  get stderr(): string {
+    return this.#stderr;
+  }
+
+  get pid(): number {
+    if (this.#child.pid === undefined) throw new Error('el sidecar no arrancó');
+    return this.#child.pid;
+  }
+
+  async send(message: unknown): Promise<void> {
+    const written = await this.#writer.write(
+      new TextEncoder().encode(JSON.stringify(message)),
+      AbortSignal.timeout(CAP_MS),
+    );
+    if (!written.ok) throw new Error(`no se pudo escribir al sidecar: ${written.error.code}`);
+  }
+
+  sendRaw(bytes: Uint8Array): void {
+    this.#child.stdin.write(bytes);
+  }
+
+  closeInput(): void {
+    this.#child.stdin.end();
+  }
+
+  async nextMessage(): Promise<unknown> {
+    const outcome = await raceAbort(this.#nextMessage(), AbortSignal.timeout(CAP_MS));
+    if (outcome === ABORTED) throw new Error(`el sidecar no envió un mensaje en ${String(CAP_MS)} ms\n${this.#stderr}`);
+    return outcome;
+  }
+
+  async waitExit(): Promise<SidecarExit> {
+    const outcome = await raceAbort(this.exited, AbortSignal.timeout(CAP_MS));
+    if (outcome === ABORTED) throw new Error(`el sidecar no terminó en ${String(CAP_MS)} ms\n${this.#stderr}`);
+    return outcome;
+  }
+
+  // Mata el grupo entero (el sidecar y sus hijos). ESRCH: ya no queda nadie, no es un error.
+  kill(): void {
+    try {
+      process.kill(-this.pid, 'SIGKILL');
+    } catch (error) {
+      if (!(error instanceof Error && 'code' in error && error.code === 'ESRCH')) throw error;
+    }
+  }
+
+  async #nextMessage(): Promise<unknown> {
+    while (this.#read >= this.#messages.length) {
+      await new Promise<void>((resolve) => {
+        this.#wake = resolve;
+      });
+    }
+    const message = this.#messages[this.#read];
+    this.#read += 1;
+    return message;
+  }
+
+  // Lee todas las tramas de stdout; termina con «ok» o con el código de la primera trama inválida.
+  async #collect(): Promise<string> {
+    const decoder = new TextDecoder('utf-8', { fatal: true });
+    const result = await readFrames<never>(this.#child.stdout, format, {
+      signal: AbortSignal.timeout(CAP_MS * 2),
+      onFrame: (payload) => {
+        this.#messages.push(JSON.parse(decoder.decode(payload)));
+        this.#wake?.();
+        return { ok: true, value: undefined };
+      },
+    });
+    return result.ok ? 'ok' : result.error.code;
+  }
+}
+
+// Mismos argumentos de arranque que pasaría el shell, con la ruta del engine de src/.
+export function coreArgs(engineEntry = ENGINE_ENTRY): string[] {
+  return [
+    `--engine-entry=${engineEntry}`,
+    '--app-version=0.0.0-test',
+    '--user-data-dir=/tmp/dbm-test/data',
+    '--logs-dir=/tmp/dbm-test/logs',
+    '--secrets-backend=os_keystore',
+  ];
+}
