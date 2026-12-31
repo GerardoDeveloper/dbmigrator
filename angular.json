@@ -53,6 +53,14 @@
               "optimization": false,
               "sourceMap": true,
               "outputHashing": "none"
+            },
+            "gallery": {
+              "browser": "src/frontend/gallery/main.ts",
+              "index": "src/frontend/gallery/index.html",
+              "outputPath": "dist/gallery",
+              "optimization": false,
+              "sourceMap": true,
+              "outputHashing": "none"
             }
           },
           "defaultConfiguration": "production"
@@ -62,6 +70,11 @@
           "options": {
             "buildTarget": "dbmigrator:build:development",
             "port": 4200
+          },
+          "configurations": {
+            "gallery": {
+              "buildTarget": "dbmigrator:build:gallery"
+            }
           }
         },
         "test": {

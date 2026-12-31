@@ -17,7 +17,7 @@ RUN_DEV = $(HOST_USER) $(COMPOSE) run --rm dev make $@ $(FORWARD_VARS)
 DB_SERVICES := postgres mysql mariadb sqlserver
 
 .DEFAULT_GOAL := help
-.PHONY: help verify speckit-init test-unit test-integration test-hardened test-e2e test-e2e-web test-mutation test-tla test-aws aws-emulator-up dev dev-web bench db-up docs build-linux build-windows test-legacy-sqlserver
+.PHONY: help verify speckit-init test-unit test-integration test-hardened test-e2e test-e2e-web test-mutation test-tla test-aws aws-emulator-up dev dev-web dev-gallery bench db-up docs build-linux build-windows test-legacy-sqlserver
 
 help: ## Lista los targets
 	@printf 'Targets de DBMigrator (todo corre en Docker; ver docker/compose.yaml):\n\n'
@@ -36,6 +36,7 @@ help: ## Lista los targets
 	  aws-emulator-up 'Levanta AWS Emulator en 127.0.0.1:9297 (015 T021)' \
 	  dev 'App de escritorio con tauri dev y los sidecars core y engine (pendiente: 012 T001-T002, 015 T003/T028)' \
 	  dev-web 'Angular en 127.0.0.1:4200, todavía sin IPC simulado (nace con 001 T020): npm ci y npm run dev:web (015 T022)' \
+	  dev-gallery 'Galería de componentes de shared-ui en 127.0.0.1:4200 (mismo puerto que dev-web): npm ci y npm run dev:gallery (010 T016)' \
 	  bench 'Benchmarks: npm ci y npm run test:bench; avisa si todavía no hay benchmarks (los primeros: 007 T027)' \
 	  db-up 'Levanta PostgreSQL, MySQL, MariaDB y SQL Server 2022 de prueba' \
 	  docs 'Genera la documentación (pendiente: 015 T020)' \
@@ -61,7 +62,7 @@ test-e2e-web:
 	@$(HOST_USER) $(COMPOSE) --profile test-e2e run --rm test-e2e make $@
 
 # El servidor de Angular (127.0.0.1:4200) y, más adelante, noVNC de `make dev` publican sus puertos con --service-ports.
-dev dev-web:
+dev dev-web dev-gallery:
 	@$(HOST_USER) $(COMPOSE) run --rm --service-ports dev make $@
 
 # Motores de prueba (PostgreSQL, MySQL, MariaDB, SQL Server 2022) en el perfil test-integration; puertos solo en 127.0.0.1.
@@ -120,6 +121,8 @@ dev:
 # `dev` de docker/compose.yaml, con --service-ports). `npm run dev:web` fuera de Docker sigue en localhost.
 dev-web:
 	@bash scripts/dev/npm-run.sh dev:web -- --host 0.0.0.0
+dev-gallery:
+	@bash scripts/dev/npm-run.sh dev:gallery -- --host 0.0.0.0
 bench:
 	@bash scripts/dev/npm-run.sh test:bench
 docs:

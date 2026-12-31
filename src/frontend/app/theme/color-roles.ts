@@ -19,7 +19,7 @@ export type ColorRoles = Readonly<Record<string, ToneRule>>;
  * Arma una regla de tono.
  *
  * Porqué una función y no un literal: cada rol queda en una línea, y la paleta y sus dos tonos viajan juntos. No valida
- * el tono: si no existe en la paleta, `toneOf` lo informa al resolver el color.
+ * el tono: si no existe en la paleta, `toneOf` lanza `RangeError` al resolver el color (en el arranque, no en runtime).
  *
  * @param palette - Paleta del rol.
  * @param light - Tono en el esquema claro.
@@ -56,6 +56,9 @@ export const SEMANTIC_ROLES: ColorRoles = {
   text: rule('neutral', 10, 90),
   'text-muted': rule('neutralVariant', 30, 80),
   border: rule('neutralVariant', 50, 60),
+  // Bloque del skeleton de carga (§27.4). Llega a 3:1 sobre el fondo y las superficies, como un componente (§27.8): en
+  // los primeros 2 s es lo único que muestra que la vista está cargando.
+  skeleton: rule('neutralVariant', 50, 60),
   focus: rule('primary', ROLE_LIGHT, ROLE_DARK),
 };
 

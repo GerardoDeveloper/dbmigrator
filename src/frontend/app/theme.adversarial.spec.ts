@@ -61,6 +61,19 @@ describe('theme (adversarial): texto propio sobre superficies de Material', () =
       expect(contrast(resolveColor(SEMANTIC_ROLES, 'focus', scheme), back)).toBeGreaterThanOrEqual(COMPONENT_CONTRAST);
       expect(contrast(resolveColor(SEMANTIC_ROLES, 'border', scheme), back)).toBeGreaterThanOrEqual(COMPONENT_CONTRAST);
     });
+    // Un skeleton dentro de una tarjeta o un diálogo: sigue viéndose como componente (§27.4, §27.8).
+    it.each(SURFACES)(`en ${scheme}, el skeleton sobre --mat-sys-%s llega a 3:1`, (surface) => {
+      const back = resolveColor(MATERIAL_ROLES, surface, scheme);
+      expect(contrast(resolveColor(SEMANTIC_ROLES, 'skeleton', scheme), back)).toBeGreaterThanOrEqual(
+        COMPONENT_CONTRAST,
+      );
+    });
+    // La pulsación del skeleton va hacia text-muted: ese extremo tampoco baja de 3:1 sobre el fondo.
+    it(`en ${scheme}, el extremo de la pulsación del skeleton (text-muted) tiene más contraste que el skeleton`, () => {
+      const back = resolveColor(SEMANTIC_ROLES, 'background', scheme);
+      const pulse = contrast(resolveColor(SEMANTIC_ROLES, 'text-muted', scheme), back);
+      expect(pulse).toBeGreaterThanOrEqual(contrast(resolveColor(SEMANTIC_ROLES, 'skeleton', scheme), back));
+    });
   }
 
   it('ningún valor del tema queda vacío, con undefined ni con NaN', () => {

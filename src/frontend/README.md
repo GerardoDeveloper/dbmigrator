@@ -17,10 +17,13 @@ variables (`var()` y `light-dark()`). El resto del contexto está en `CLAUDE.md`
 - `app/theme.ts` y `app/theme/`: los tokens de diseño. `theme.ts` es la única fuente de tokens.
 - `styles.css`: estilos globales. Solo leen tokens; no tiene colores ni tamaños sueltos. Incluye el movimiento reducido
   y el aviso de arranque fallido. Ver [Movimiento reducido](#movimiento-reducido).
-- `shared-ui/atoms/button/`: el átomo `dbm-button`, con la variante `primary` o `secondary`.
-- `shared-ui/molecules/problem-message/`: la molécula `dbm-problem-message` (§27.4). Ver [Componentes de shared-ui](#componentes-de-shared-ui).
+- `shared-ui/atoms/`: `dbm-button` (variante `primary` o `secondary`), `dbm-skeleton` y la directiva `dbmFocusFallback`.
+- `shared-ui/molecules/`: `dbm-problem-message` (§27.4), `dbm-empty-state` y `dbm-loading-state`.
+- `shared-ui/organisms/error-state/`: `dbm-error-state`, el estado de error completo (§27.4).
 - `shared-ui/templates/app-shell/`: la plantilla `dbm-app-shell` del layout base (§27.3).
-- `shared-ui/organisms/` y `features/` están vacíos (solo `.gitkeep`). Llegan con las features de UI.
+- `features/` está vacío (solo `.gitkeep`). Llega con las features de UI. Ver [Componentes de shared-ui](#componentes-de-shared-ui).
+- `gallery/`: la galería de componentes, solo para desarrollo y pruebas. No entra en el build de la app. Ver
+  [Galería de componentes](#galería-de-componentes).
 - Fuente Inter: `@fontsource/inter` (400, 500 y 600) en la lista `styles` de `angular.json`. No hay CDN.
 
 El simulador del IPC todavía no existe, porque no hay canales de IPC implementados. Nace en 001 T020, junto con el cliente
@@ -56,6 +59,12 @@ Los valores salen de `app/theme/`: `palettes.ts` (tonos), `color-roles.ts` (qué
 `scales.ts` (espaciado, tipografía, radios y anillo de foco). La prueba `app/theme.spec.ts` comprueba el contraste de los
 pares de texto y de foco.
 
+El token `--dbm-color-skeleton` es el bloque gris del skeleton. Usa el tono 50 en claro y 60 en oscuro de la paleta
+neutra-variante, y la prueba exige 3:1 contra `--dbm-color-background` (WCAG 2.2, componente gráfico §27.8). El motivo es
+que, en los primeros 2 s de una carga, el skeleton es lo único que muestra que la vista trabaja. La prueba de
+`app/theme.adversarial.spec.ts` lo repite sobre las superficies de Material y comprueba que el extremo de la pulsación
+(`--dbm-color-text-muted`) tenga más contraste que el bloque en reposo.
+
 ### Cómo sumar un token
 
 1. Si es un color nuevo que usa una paleta existente, agregá la regla en `app/theme/color-roles.ts` (`SEMANTIC_ROLES` para
@@ -85,10 +94,12 @@ Reglas:
 
 ```html
 <!-- `guardar()` es un método de ejemplo del componente que usa el átomo; el texto ya viene traducido. -->
-<dbm-button variant="primary" (pressed)="guardar()">{{ 'app.title' | transloco }}</dbm-button>
+<dbm-button variant="primary" (pressed)="guardar()">{{ 'errors.dismiss' | transloco }}</dbm-button>
 ```
 
 - `variant`: `primary` (la acción principal de la vista, una sola) o `secondary` (por defecto).
+- `pressed` sale con el clic, Enter o Espacio, como cualquier `<button>`. No tiene antirrebote: cada activación habilitada
+  emite. Quien usa el átomo decide si ignora las repetidas.
 - `disabled`: no emite `pressed`. Queda en el orden de Tab con `aria-disabled`, para que el teclado llegue a él.
 - Siempre es `type="button"`: Enter dentro de un campo no lo dispara.
 
@@ -165,9 +176,144 @@ esa regla y dejarlo escrito acá.
 
   `cerrar()` es un método de ejemplo del componente que usa la molécula. La molécula no fija `role`: quien la usa decide si es
   un aviso (`role="alert"`) o un mensaje en línea.
+- `atoms/skeleton/`: `dbm-skeleton`, el bloque gris de carga. Ver [Estados de carga, vacío y error](#estados-de-carga-vacío-y-error).
+- `atoms/focus-fallback/`: la directiva `dbmFocusFallback`, que no deja perder el foco. Ver la misma sección.
+- `molecules/empty-state/`: `dbm-empty-state`. Ver la misma sección.
+- `molecules/loading-state/`: `dbm-loading-state`. Ver la misma sección.
 - `templates/app-shell/`: el layout base de arriba.
-- `organisms/`: vacío. Cada nivel compone solo los niveles inferiores, y ningún componente de `shared-ui` conoce el dominio
-  ni inyecta stores o Facades.
+- `organisms/error-state/`: `dbm-error-state`, el estado de error completo. Ver la misma sección.
+
+Cada nivel compone solo los niveles inferiores, y ningún componente de `shared-ui` conoce el dominio ni inyecta stores o
+Facades. `loading-state` usa `skeleton`, `focus-fallback` y `button`; `error-state` usa `problem-message`, `button` y
+`focus-fallback`.
+
+### Estados de carga, vacío y error
+
+Estos componentes dibujan los estados de §27.4. Ninguno sabe qué se carga ni de dónde sale el error: reciben textos ya
+traducidos y avisan por salidas. La página (`features/<feature>/pages/`) es la que decide qué mostrar y qué hace con cada
+salida.
+
+#### `dbm-skeleton` (átomo)
+
+```html
+<dbm-skeleton [lines]="3" />
+```
+
+- Entrada `lines` (por defecto 1): cantidad de líneas que imita. Se normaliza a un entero entre 1 y 50
+  (`SKELETON_MAX_LINES`); un valor que no es un número finito vale 1. Con más de una línea, la última mide el 60 %.
+- Sin salidas ni ranuras. Es decorativo (`aria-hidden="true"`) y no tiene nada enfocable: lo que se carga lo dice el
+  texto de `dbm-loading-state`.
+- La pulsación corre solo con `prefers-reduced-motion: no-preference`. Con colores forzados, el fondo no se pinta y el
+  bloque dibuja un borde `CanvasText`, para que la forma se vea igual.
+
+#### `dbmFocusFallback` (directiva)
+
+```html
+<!-- `panel` es un contenedor que no desaparece; `abierto()` y `cerrar()` son métodos de ejemplo del componente. -->
+<div #panel tabindex="-1">
+  @if (abierto()) {
+    <div [dbmFocusFallback]="panel">
+      <dbm-button (pressed)="cerrar()">{{ 'errors.dismiss' | transloco }}</dbm-button>
+    </div>
+  }
+</div>
+```
+
+- Entrada `dbmFocusFallback` (`HTMLElement`, obligatoria): el elemento que recibe el foco si la parte desaparece con el
+  foco adentro. Si no es enfocable, tiene que llevar `tabindex="-1"`.
+- Si la parte tenía el foco cuando se quita, el foco pasa al respaldo con `preventScroll`, sin mover la vista. Si el foco
+  estaba en otro lado, no lo toca.
+- Porqué existe: al quitar el nodo que tiene el foco, el navegador lo deja en `<body>`, y el lector de pantalla pierde
+  el lugar (WCAG 2.4.3).
+
+#### Política de foco de una página
+
+La directiva cubre solo lo que tiene adentro. Si una página quita un estado entero (un `@if` que contiene una molécula u
+organismo con el foco), el respaldo de la molécula sale con ella y el foco cae en `<body>`. Entonces la página pone su
+propio `dbmFocusFallback` sobre un contenedor que se queda en la vista, con `tabindex="-1"`:
+
+```html
+<!-- `stage` no desaparece; `estado()`, `textoError` y `reintentar()` son de ejemplo. -->
+<div #stage tabindex="-1">
+  @if (estado() === 'error') {
+    <dbm-error-state [dbmFocusFallback]="stage" [text]="textoError" [retryLabel]="'errors.retry' | transloco" (retry)="reintentar()" />
+  }
+</div>
+```
+
+Así lo hace `StateFlow` de la galería (`gallery/state-flow.ts`), y su prueba E2E comprueba que el foco queda en el
+recuadro después de cada «Reintentar», «Cancelar» y «Cargar de nuevo». Un contenedor de respaldo no puede estar dentro
+del estado que se quita.
+
+#### `dbm-empty-state` (molécula)
+
+```html
+<!-- Las claves de ejemplo no existen en es-AR.json: agregalas antes de usarlas. -->
+<dbm-empty-state [message]="'connections.empty' | transloco">
+  <dbm-button dbmEmptyAction (pressed)="nuevaConexion()">{{ 'connections.new' | transloco }}</dbm-button>
+</dbm-empty-state>
+```
+
+- Entrada `message` (obligatoria): la explicación, ya traducida.
+- Ranura `[dbmEmptyIllustration]`: una ilustración decorativa. Va dentro de un contenedor `aria-hidden`, así que no lleva
+  nada que el lector de pantalla tenga que anunciar.
+- Ranura `[dbmEmptyAction]`: la acción, después del texto en el orden de Tab. Sin nada proyectado, la ranura no ocupa lugar.
+- Sin salidas ni estado.
+
+#### `dbm-loading-state` (molécula)
+
+```html
+<!-- `progreso()` y `cancelar()` son métodos de ejemplo del componente; la clave no existe en es-AR.json todavía. -->
+<dbm-loading-state [message]="progreso()" [cancelLabel]="'loading.cancel' | transloco" (cancelRequested)="cancelar()" />
+```
+
+- Entrada `message`: qué se está haciendo, ya traducido. Por defecto, cadena vacía.
+- Entrada `cancelLabel` (obligatoria): el texto de Cancelar, ya traducido. Es obligatoria porque toda carga se puede
+  cancelar (§27.4). Con cadena vacía, la molécula no dibuja el botón.
+- Salida `cancelRequested`: se emite con cada clic en Cancelar.
+- Ranura por defecto: el skeleton con la forma del contenido. Sin nada proyectado, dibuja un `dbm-skeleton` de tres líneas.
+- A los 2000 ms (`SLOW_LOADING_MS`) muestra `message` y, si `cancelLabel` no está vacío, el botón Cancelar. Antes de eso,
+  la región de estado (`role="status"`) ya existe y vacía, para que el lector anuncie el texto cuando llega.
+- El temporizador se arranca al crearse y se limpia al destruirse.
+
+Lo que la página tiene que hacer:
+
+- **Respaldo de foco propio si quita la molécula entera.** El botón Cancelar ya tiene `dbmFocusFallback` apuntando a la
+  raíz de la molécula. Si la página quita la molécula con `@if`, esa raíz sale con ella, y el foco queda en `<body>`.
+  Hay que poner otro elemento fijo de la página como respaldo.
+- **Ignorar los clics repetidos de Cancelar.** La molécula no tiene una entrada para deshabilitar el botón, y
+  `cancelRequested` se emite con cada clic. La página filtra las emisiones mientras la cancelación corre.
+
+#### `dbm-error-state` (organismo)
+
+```html
+<!-- `textoError`, `detalle()`, `reintentar()` y `copiar()` son de ejemplo; `textoError` ya viene con los textos traducidos. -->
+<dbm-error-state
+  [text]="textoError"
+  [retryLabel]="'errors.retry' | transloco"
+  [detail]="detalle()"
+  (retry)="reintentar()"
+  (copyDetail)="copiar($event)"
+/>
+```
+
+- Entrada `text` (`ProblemText`, obligatoria): los textos de «Qué pasó / Por qué puede ser / Qué hacer».
+- Entrada `retryLabel` (obligatoria): el texto del botón Reintentar. Salida `retry`, sin datos.
+- Entrada `detail` (`ErrorDetail`, opcional): `label` (el disparador), `copyLabel` y `text`. Sin detalle, o con un texto sin
+  ningún carácter visible, la parte no aparece. Va en un `<details>` colapsado, que se abre con Enter o Espacio.
+- Salida `copyDetail`: se emite con el texto del detalle al activar Copiar.
+- No fija `role`. Es un mensaje en línea. Si el error es crítico, la página lo anuncia (`assertive` solo para críticos, §27.8).
+- Si el detalle desaparece con el foco adentro, el foco pasa al organismo (`tabindex="-1"`).
+
+Lo que la página tiene que hacer:
+
+- **Copiar el detalle por la Facade.** El organismo no toca el portapapeles: emite el texto y la página lo copia con
+  su Facade, que es la única E/S.
+- **Frenar los Reintentar repetidos mientras la acción corre.** El organismo no tiene una entrada para deshabilitar
+  Reintentar, y `dbm-button` emite en cada clic. La página ignora la salida `retry` mientras la acción está en curso,
+  o saca el organismo y muestra `dbm-loading-state`.
+- **Anunciar el error que reemplaza a la carga.** La región de `loading-state` se va con el componente, y el organismo no
+  anuncia nada al aparecer. La página tiene que decirlo.
 
 ### Cómo sumar un componente
 
@@ -179,15 +325,105 @@ esa regla y dejarlo escrito acá.
 
 Vale lo mismo para una directiva o un pipe (sin el `OnPush`; un pipe se puede probar con `new`). Las reglas exactas están en [`scripts/README.md`](../../scripts/README.md#componentes-de-shared-ui-fr-041).
 
+## Control de estilos sueltos
+
+§27.2 prohíbe colores y tamaños sueltos en los componentes. `tests/unit/tooling/style-tokens.ts` es el verificador, y
+`tests/unit/tooling/frontend-style-tokens.test.ts` lo aplica sobre todo `src/frontend`. Corre con `npm test` (proyecto
+`unit`). Su prueba adversarial, `frontend-style-tokens.adversarial.test.ts`, comprueba que el control rechace lo que tiene
+que rechazar.
+
+Qué revisa:
+
+- Los `styles` de cada `@Component` (con el parser de TypeScript, no con expresiones regulares) y las hojas `.css` y
+  `.scss`. Los archivos `.spec.ts` no entran.
+- Que toda propiedad `--dbm-*` o `--mat-sys-*` que se lea exista en `themeProperties()`. Un nombre mal escrito deja el
+  valor vacío sin ningún error en el navegador.
+
+Qué rechaza, porque no está en la lista de lo permitido:
+
+- Colores: hexadecimales, `rgb()`, `hsl()`, `light-dark()` fuera del tema, colores con nombre (`red`, `gray`).
+- Tamaños con unidad que no esté en la lista (`px`, `rem`, `em`, `ch`…). El cero sí pasa, con o sin unidad.
+- Funciones que no están en la lista (`color-mix()`, degradados, filtros).
+- Palabras que no están en la lista de palabras clave.
+
+Qué permite:
+
+- `var()` con su respaldo (el respaldo se revisa igual que el resto del valor), y `calc`, `min`, `max`, `clamp`,
+  `minmax`, `fit-content`, `inset`.
+- Porcentajes, tiempos (`s`, `ms`), fracciones de grilla (`fr`), ángulos (`deg`) y unidades de ventana (`vw`, `vh`, `vi`,
+  `vb`, `dvh`, `dvw`).
+- La caja de 1 px de «oculto a la vista» (`app-shell`), solo en `inline-size`, `block-size`, `width` y `height`.
+- `thin`, `medium` y `thick`, solo en `border`, `outline` y `column-rule`.
+- Los colores del sistema (`CanvasText`, `Highlight`…), solo dentro de `@media (forced-colors: active)`.
+- Los nombres de `animation` y `animation-name`.
+
+Porqué la lista está cerrada: un control que busca lo malo conocido se evade con cualquier alias nuevo. Por eso se
+escribe lo permitido y el resto se rechaza (L-020). El control no es un intérprete de CSS: es un freno contra descuidos.
+
+Cómo se amplía: si un valor nuevo es legítimo, se suma a la constante de `style-tokens.ts` que le corresponde (`UNITS`,
+`FUNCTIONS`, `KEYWORDS`, `LINE_WIDTHS`, `SYSTEM_COLORS` o `HAIRLINE_PROPERTIES`). Después se agregan dos pruebas en
+`frontend-style-tokens.adversarial.test.ts`: un caso que pase y uno que el control tiene que seguir rechazando. Un color
+o un tamaño de diseño no va a la lista: va al tema (ver [Cómo sumar un token](#cómo-sumar-un-token)).
+
+## Control de estilos en plantillas
+
+`tests/unit/tooling/template-styles.ts` rechaza, en todo `src/frontend` que no sea de prueba, cualquier estilo en línea:
+
+- `style="…"`, `[style]`, `[style.x]`, `[attr.style]` y `[ngStyle]` en una plantilla o en el `host` de un componente.
+- `@HostBinding` que ponga estilo (`style`, `style.x` o `attr.style`), en un componente o una directiva.
+- Un spread (`...`) dentro de `host`, porque el control no puede saber qué estilos trae.
+- Un `<style>` o un `<link rel="stylesheet">` dentro de la plantilla.
+- Una plantilla o un `host` que no es un literal, porque el control no lo puede leer.
+
+Porqué: la CSP del WebView no tiene `unsafe-inline`, así que el navegador bloquea el `style` estático. Un valor calculado
+(`[style.x]`) tampoco lo puede revisar el control de tokens. El estilo va en `styles`, que sí revisa
+[Control de estilos sueltos](#control-de-estilos-sueltos), y se elige con clases.
+
+Lo corre `tests/unit/tooling/frontend-template-styles.test.ts` con `npm test`. Las plantillas se leen con el parser de
+`@angular/compiler` y los componentes con el de TypeScript. Una expresión regular línea por línea se evade con alias o saltos
+de línea (L-010).
+
+## Galería de componentes
+
+La galería (`gallery/`) muestra cada componente de `shared-ui/` en sus estados, en claro y en oscuro, para revisarlo a
+ojo y con axe-core antes de usarlo en una feature. Es solo de desarrollo y pruebas.
+
+- **Qué muestra**: una sección por carpeta de `shared-ui/` (`button`, `skeleton`, `focus-fallback`, `problem-message`,
+  `empty-state`, `loading-state`, `error-state` y `app-shell`). Además, `state-flow.ts` recorre error → carga → vacío →
+  carga, como lo haría una página, con la [política de foco](#política-de-foco-de-una-página) de la página.
+- **Cómo se corre**: `make dev-gallery`, dentro de Docker, en `http://127.0.0.1:4200`. Usa el mismo puerto que `make dev-web`, así que no corren a la vez. Fuera de Docker, `npm run dev:gallery` (`ng serve --configuration gallery`), con `npm ci` previo.
+- **No entra en el build de la app**: `ng build` compila `src/frontend/main.ts` a `dist/frontend`. La configuración
+  `gallery` cambia la entrada, el `index.html` y la salida (`dist/gallery`). Nada fuera de `gallery/` la importa: la regla
+  `gallery-dev-only` de `depcruise` lo rechaza.
+- **Qué la controla**:
+  - `tests/unit/tooling/gallery.test.ts` (`npm test`, proyecto `unit`): la configuración de la app no cambia, la galería
+    importa cada componente, directiva y pipe exportado de `shared-ui/`, y `gallery-dev-only` rechaza el import desde la app.
+  - `tests/e2e/gallery.spec.ts` (`make test-e2e-web`): una sección visible por carpeta, sin violaciones de axe-core y sin
+    desplazamiento horizontal a 1024×700 y a 512×350, y el teclado con el foco. Arma su propio build de la configuración
+    `gallery` y lo sirve desde el disco con la CSP estricta: no usa `make dev-web`. Ese build lo arma
+    `tests/e2e/support/global-setup.ts` una sola vez, junto con el de producción, y una advertencia (`WARNING`) de `ng build` es falla.
+
+### Cómo sumar un componente a la galería
+
+1. Crealo en `shared-ui/<nivel>/<nombre>/` (ver [Cómo sumar un componente](#cómo-sumar-un-componente)).
+2. Importalo en `gallery/gallery.ts`. Sin el import, `gallery.test.ts` falla.
+3. Agregá su entrada en `SECTIONS` y su sección en la plantilla, con `id="gallery-<carpeta>"`. Sin esa sección,
+   `gallery.spec.ts` falla.
+4. Poné sus textos en `gallery/gallery.es-AR.json`, no en el catálogo de la app: la app no los muestra.
+5. Corré `npm test` y `make test-e2e-web`.
+
 ## Cómo correrla
 
 - `make dev-web`: sirve la app en `http://127.0.0.1:4200`, dentro de Docker. El puerto se publica solo en `127.0.0.1`.
 - `npm run dev:web`: lo mismo (`ng serve`) fuera de Docker, en localhost. Necesita Node 24.21.0 y `npm ci` previo.
+- `make dev-gallery`: sirve la galería de componentes dentro de Docker, en `http://127.0.0.1:4200`. Fuera de Docker, `npm run dev:gallery`
+  (`ng serve --configuration gallery`). Ver [Galería de componentes](#galería-de-componentes).
 
 ## Cómo probarla
 
 - `npm run test:components`: corre `ng test` con cobertura y los umbrales de `angular.json`. Solo toma `src/frontend/**/*.spec.ts`.
 - `make test-e2e-web`: abre la app en Chromium contra `make dev-web` y revisa consola, red y axe-core, en claro y en oscuro.
-  La CSP estricta se prueba aparte, sobre el build de producción. Detalle en
+  La galería (`tests/e2e/gallery.spec.ts`) no usa `make dev-web`: sirve su propio build desde el disco. La CSP estricta se
+  prueba aparte, sobre el build de producción. Detalle en
   [`documentation/pruebas.md`](../../documentation/pruebas.md#prueba-web-en-chromium).
 - `make verify` corre `npm run test:components`. La prueba en Chromium no entra en `make verify`: se corre aparte con `make test-e2e-web`.

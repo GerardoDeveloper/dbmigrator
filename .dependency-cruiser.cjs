@@ -45,6 +45,9 @@ const SHARED_UI = `${FRONTEND}shared-ui/`;
 const UI_LEVELS = ['atoms', 'molecules', 'organisms', 'templates'];
 // Estado de NgRx (store, signals y el resto): solo lo conectan las páginas de una feature.
 const NGRX = npm('@ngrx/[^/]+');
+// Galería de componentes (010 T016): solo de desarrollo y pruebas, con su propio main.ts (configuración `gallery` de
+// angular.json). Si nada fuera de su carpeta la importa, el build de la app (src/frontend/main.ts) no la alcanza.
+const GALLERY = `${FRONTEND}gallery/`;
 
 /**
  * Arma una regla de dependency-cruiser con severidad de error.
@@ -218,6 +221,12 @@ module.exports = {
       { path: NGRX },
     ]),
     ...UI_LEVELS.map(uiLevel),
+    forbid([
+      'gallery-dev-only',
+      'La galería de componentes es solo de desarrollo: nada fuera de src/frontend/gallery la importa (010 T016).',
+      { path: '^src/', pathNot: GALLERY },
+      { path: GALLERY },
+    ]),
     forbid([
       'tauri-only-in-bridge',
       'La API de Tauri solo en src/frontend/app/tauri-bridge.ts.',

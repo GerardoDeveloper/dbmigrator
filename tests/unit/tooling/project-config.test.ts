@@ -184,14 +184,18 @@ describe('make dev-web (015 T022)', () => {
   // make por ruta absoluta, como bash en las demás pruebas: la imagen dev lo trae en /usr/bin (no depende del PATH).
   const MAKE = '/usr/bin/make';
 
-  it('listens on 0.0.0.0 inside the container', () => {
+  // make dev-gallery (010 T016) sigue la misma regla: mismo servicio, mismo puerto publicado.
+  it.each([
+    ['dev-web', 'dev:web'],
+    ['dev-gallery', 'dev:gallery'],
+  ])('make %s listens on 0.0.0.0 inside the container', (target, script) => {
     // Sin las variables de un make que la llame (make verify): así imprime solo la receta, sin «Entering directory».
     const env = { ...process.env, MAKEFLAGS: '', MAKELEVEL: '' };
-    const args = ['-n', '--no-print-directory', 'dev-web', 'DBM_IN_CONTAINER=1'];
+    const args = ['-n', '--no-print-directory', target, 'DBM_IN_CONTAINER=1'];
     const run = runBounded(MAKE, args, { cwd: REPO_ROOT, env });
 
     expect(run.status).toBe(0);
-    expect(run.stdout.trim()).toBe('bash scripts/dev/npm-run.sh dev:web -- --host 0.0.0.0');
+    expect(run.stdout.trim()).toBe(`bash scripts/dev/npm-run.sh ${script} -- --host 0.0.0.0`);
   });
 
   it('keeps npm run dev:web on the default host, localhost', () => {
