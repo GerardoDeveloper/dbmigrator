@@ -1,4 +1,4 @@
-// test-breaker de 012 T005 (FR-008): el corte de stopEngine (600 ms + SIGKILL + 200 ms) con dobles. Ataca la carrera
+// test-breaker de 012 T005 (FR-008): el corte de stopEngine (500 ms + SIGKILL + 200 ms) con dobles. Ataca la carrera
 // de un engine que termina bien justo cuando vence el plazo (¿se informa «killed» sin haberlo matado?), un kill que no
 // se puede enviar, la señal de afuera cancelada, pedidos del shell trabados que ignoran la señal y el tope total que
 // tiene que dejar 1 s de los 2 s de FR-008 para vaciar stdout en index.ts. Plazos reales, sin dormir.
@@ -97,6 +97,19 @@ describe('stopEngine at the edge of its grace period', () => {
 
     expect(await runCore(parts(link, { shell, logger }), new AbortController().signal)).toBe('input-closed');
     expect(calls).toEqual(['closeInput', 'kill']);
+    expect(messages(logger)).not.toContain('engine did not stop in time: killed');
+  });
+
+  it('reports a spawn failure that only surfaces after the grace period as "engine did not start", not as killed', async () => {
+    // El error de arranque llega tarde (el SO tardó en avisar): no hubo proceso que matar.
+    const { link, calls } = engine({ kind: 'spawnFailed' });
+    const shell = new FakeChannel<ShellCommand, CoreReply>();
+    const logger = new RecordingLogger();
+    shell.end();
+
+    expect(await runCore(parts(link, { shell, logger }), new AbortController().signal)).toBe('input-closed');
+    expect(calls).toEqual(['closeInput', 'kill']);
+    expect(messages(logger)).toContain('engine did not start');
     expect(messages(logger)).not.toContain('engine did not stop in time: killed');
   });
 

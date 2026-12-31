@@ -38,10 +38,10 @@ export const MAX_PENDING_SHELL_SENDS = MAX_REQUESTS_IN_FLIGHT + MAX_PENDING_REJE
 /**
  * Plazo para que `engine` termine solo tras `Shutdown` y el cierre de su stdin. Pasado, se lo mata con SIGKILL.
  *
- * Porqué: FR-008 da 2 s desde el cierre de stdin de `core`; `index.ts` usa 1 s para vaciar stdout. 600 ms más 200 ms de
- * espera tras la señal dejan 200 ms de margen. Un `engine` sano termina en unos 25 ms (ADR-0008).
+ * Porqué: FR-008 da 2 s desde el cierre de stdin de `core`; `index.ts` usa 1 s para vaciar stdout. 500 ms más 200 ms de
+ * espera tras la señal dejan 300 ms de margen, que hacen falta con pocos núcleos. Un `engine` sano termina en unos 25 ms (ADR-0008).
  */
-const ENGINE_STOP_GRACE_MS = 600;
+const ENGINE_STOP_GRACE_MS = 500;
 /** Espera del final de `engine` después de SIGKILL; la señal no se puede ignorar, así que alcanza de sobra. */
 const ENGINE_KILL_WAIT_MS = 200;
 // Lo que recibe un pedido que excede el tope: el genérico de la lista cerrada, sin código propio en el contrato IPC.
@@ -246,7 +246,7 @@ function onEngineEvent(logger: Logger, event: EngineEvent): ListenStep {
  * @param signal - Cancela el envío de `Shutdown`.
  * @returns `exited` si terminó sola (también si salió sin señal justo al vencer el plazo: el kill no tuvo efecto);
  * `killed` si murió por una señal o no terminó dentro de `ENGINE_KILL_WAIT_MS` tras el SIGKILL; `spawn-failed` si nunca
- * arrancó.
+ * arrancó, aunque el error llegue después del plazo.
  */
 async function stopEngine(parts: CoreParts, engine: EngineLink, signal: AbortSignal): Promise<EngineStop> {
   const shutdown: EngineCommand = {
@@ -260,18 +260,22 @@ async function stopEngine(parts: CoreParts, engine: EngineLink, signal: AbortSig
   // Si `engine` ya murió, el envío falla con el destino cerrado y el cierre sigue igual.
   await engine.channel.send(shutdown, grace);
   engine.closeInput();
-  const exit = await raceAbort(engine.exited, grace);
-  if (exit !== ABORTED) {
-    if (exit.kind === 'spawnFailed') parts.logger.error('engine did not start');
-    return exit.kind === 'spawnFailed' ? 'spawn-failed' : 'exited';
+  let exit = await raceAbort(engine.exited, grace);
+  const killed = exit === ABORTED;
+  if (killed) {
+    engine.kill();
+    // SIGKILL no se puede ignorar: el final llega enseguida. El tope solo evita colgarse si el SO tarda en recogerlo.
+    exit = await raceAbort(engine.exited, AbortSignal.timeout(ENGINE_KILL_WAIT_MS));
   }
-  engine.kill();
-  // SIGKILL no se puede ignorar: el final llega enseguida. El tope solo evita colgarse si el SO tarda en recogerlo.
-  const afterKill = await raceAbort(engine.exited, AbortSignal.timeout(ENGINE_KILL_WAIT_MS));
-  // Se informa cómo terminó de verdad: si salió solo justo al vencer el plazo (sin señal), el kill no tuvo efecto.
   // Sin final recogido dentro del tope, el kill se envió y es lo único que se sabe.
-  if (afterKill !== ABORTED && afterKill.kind === 'exited' && afterKill.signal === null) return 'exited';
-  return 'killed';
+  if (exit === ABORTED) return 'killed';
+  // Un error de arranque que llega después del plazo sigue siendo eso: no hubo proceso que matar.
+  if (exit.kind === 'spawnFailed') {
+    parts.logger.error('engine did not start');
+    return 'spawn-failed';
+  }
+  // Se informa cómo terminó de verdad: si salió solo justo al vencer el plazo (sin señal), el kill no tuvo efecto.
+  return killed && exit.signal !== null ? 'killed' : 'exited';
 }
 
 /**
