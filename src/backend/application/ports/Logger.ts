@@ -8,6 +8,10 @@ import type { ChunkId, RunId } from '@domain/value-objects/Identifier';
  *
  * Por qué es un conjunto cerrado: sin un objeto libre de contexto, ningún llamador puede volcar una configuración de
  * conexión o un error del driver con un secreto adentro; la redacción del adaptador (T046) es la segunda barrera.
+ *
+ * Contrato del adaptador (001 T045): los tipos se pueden eludir (un objeto en una variable con una clave de más, un
+ * `as`), así que el adaptador copia uno por uno solo los campos de esta interfaz y descarta cualquier otra clave;
+ * nunca pasa el objeto `fields` entero a pino ni lo serializa tal cual.
  */
 export interface LogFields {
   readonly runId?: RunId;

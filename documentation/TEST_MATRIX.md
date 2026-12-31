@@ -15,9 +15,9 @@ Símbolos: 19 · con prueba: 19 · excepciones: 0 · sin prueba: 0
 
 | Símbolo | Declaración | Pruebas que lo referencian |
 |---|---|---|
-| `parseIdentifier` | `src/backend/domain/value-objects/Identifier.ts:59` | `tests/unit/domain/value-objects/Identifier.test.ts`<br>`tests/unit/infrastructure/system/UuidV7IdGenerator.test.ts`<br>`tests/unit/support/test-doubles.test.ts` |
+| `parseIdentifier` | `src/backend/domain/value-objects/Identifier.ts:61` | `tests/unit/domain/value-objects/Identifier.adversarial.test.ts`<br>`tests/unit/domain/value-objects/Identifier.test.ts`<br>`tests/unit/infrastructure/system/UuidV7IdGenerator.test.ts`<br>`tests/unit/support/test-doubles.test.ts` |
 | `SystemClock.now` | `src/backend/infrastructure/system/SystemClock.ts:11` | `tests/unit/infrastructure/system/SystemClock.test.ts` |
-| `createSystemIdGenerator` | `src/backend/infrastructure/system/UuidV7IdGenerator.ts:39` | `tests/unit/infrastructure/system/UuidV7IdGenerator.test.ts` |
+| `createSystemIdGenerator` | `src/backend/infrastructure/system/UuidV7IdGenerator.ts:39` | `tests/unit/infrastructure/system/UuidV7IdGenerator.adversarial.test.ts`<br>`tests/unit/infrastructure/system/UuidV7IdGenerator.test.ts` |
 | `UuidV7IdGenerator.next` | `src/backend/infrastructure/system/UuidV7IdGenerator.ts:27` | `tests/unit/infrastructure/system/UuidV7IdGenerator.test.ts` |
 | `createUuidV7Generator` | `src/backend/lib/uuid/index.ts:59` | `tests/unit/lib/uuid/uuid.test.ts` |
 | `err` | `src/backend/shared/result.ts:21` | `tests/unit/shared/result.test.ts` |

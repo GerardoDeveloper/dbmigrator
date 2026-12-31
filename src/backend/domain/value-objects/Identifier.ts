@@ -51,13 +51,17 @@ export type ParsedIdentifier<K extends IdentifierType> =
 const UUID_V7 = /^[\da-f]{8}-[\da-f]{4}-7[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/u;
 
 /**
- * Valida que `value` sea un UUID v7 canónico y lo marca como el identificador `type`.
+ * Valida que `value` sea un string con un UUID v7 canónico y lo marca como el identificador `type`. Recibe `unknown`
+ * porque puede llegar de un borde sin validar: cualquier otro tipo (objetos con `toString()`, arreglos, `String`
+ * envuelto) se rechaza, nunca se convierte.
  *
  * Complejidad: O(1) en tiempo y memoria: la expresión está anclada en `^`, tiene largo fijo y no tiene alternativas
  * anidadas, así que lee a lo sumo 37 caracteres y no retrocede, aunque el texto sea enorme.
  */
-export function parseIdentifier<K extends IdentifierType>(type: K, value: string): ParsedIdentifier<K> {
-  if (!UUID_V7.test(value)) {
+export function parseIdentifier<K extends IdentifierType>(type: K, value: unknown): ParsedIdentifier<K> {
+  // `RegExp.test` convierte su argumento a texto: sin el `typeof`, un objeto cuyo `toString()` da un UUID saldría
+  // marcado como identificador sin ser un string.
+  if (typeof value !== 'string' || !UUID_V7.test(value)) {
     return { ok: false, error: { code: 'INVALID_IDENTIFIER', identifierType: type } };
   }
   // La marca solo existe en los tipos: el valor ya pasó la validación de formato.
