@@ -265,7 +265,10 @@ async function stopEngine(parts: CoreParts, engine: EngineLink, signal: AbortSig
   }
   engine.kill();
   // SIGKILL no se puede ignorar: el final llega enseguida. El tope solo evita colgarse si el SO tarda en recogerlo.
-  await raceAbort(engine.exited, AbortSignal.timeout(ENGINE_KILL_WAIT_MS));
+  const afterKill = await raceAbort(engine.exited, AbortSignal.timeout(ENGINE_KILL_WAIT_MS));
+  // Se informa cómo terminó de verdad: si salió solo justo al vencer el plazo (sin señal), el kill no tuvo efecto.
+  // Sin final recogido dentro del tope, el kill se envió y es lo único que se sabe.
+  if (afterKill !== ABORTED && afterKill.kind === 'exited' && afterKill.signal === null) return 'exited';
   return 'killed';
 }
 

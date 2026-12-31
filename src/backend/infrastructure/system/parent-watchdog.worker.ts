@@ -13,6 +13,9 @@ export const WATCHDOG_ROLE = 'dbm-parent-watchdog';
 /** Período de la comprobación. Con 250 ms el proceso muere bien dentro de los 2 s de FR-008. */
 export const PARENT_POLL_MS = 250;
 
+// Máximo que acepta `setInterval` (2^31 - 1 ms, entero de 32 bits con signo); por encima Node usa 1 ms.
+const MAX_TIMER_PERIOD_MS = 2_147_483_647;
+
 /** Lo que el vigía recibe al arrancar: el PID que tiene que seguir siendo su padre y el período. */
 export interface WatchdogConfig {
   readonly parentPid: number;
@@ -54,6 +57,8 @@ export function parseWatchdogConfig(data: unknown): WatchdogConfig | undefined {
   if (typeof data !== 'object' || data === null) return undefined;
   const { parentPid, pollMs } = data as { readonly parentPid?: unknown; readonly pollMs?: unknown };
   if (!isPositiveInteger(parentPid) || !isPositiveInteger(pollMs)) return undefined;
+  // Node lleva a 1 ms todo período mayor que su máximo: el vigía leería `ppid` sin pausa.
+  if (pollMs > MAX_TIMER_PERIOD_MS) return undefined;
   return { parentPid, pollMs };
 }
 
