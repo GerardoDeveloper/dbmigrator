@@ -91,6 +91,7 @@ pub async fn read_batch(&mut self, chunk: &Chunk) -> Result<Option<Batch>, Drive
 
 - `#![deny(missing_docs)]` (público) **y** `clippy::missing_docs_in_private_items` (privado); `clippy::missing_errors_doc`, `clippy::missing_panics_doc` y `clippy::undocumented_unsafe_blocks` en `deny`. Todo `unsafe` lleva `// SAFETY:` con la razón.
 - Los ejemplos `///` se ejecutan como *doctests* en `cargo test`.
+- Estos lints de documentación ya se exigen en `make verify`: `scripts/dev/check-docs.sh --rust-root <raíz>` corre `scripts/dev/verify-rust.sh --docs`, que los sube a `forbid` desde `scripts/rust/workspace-lints.toml`.
 
 ## Documentación de nivel superior (también obligatoria)
 

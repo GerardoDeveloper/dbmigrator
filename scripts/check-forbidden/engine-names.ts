@@ -168,9 +168,13 @@ const LIB_PREFIXES: readonly string[] = [
 /**
  * Indica si un archivo está dentro de una carpeta lib de alguno de los cuatro lenguajes.
  *
- * @param relativePath - Ruta del archivo desde la raíz, con barras «/».
- * @returns `true` si la ruta empieza con uno de los prefijos de `LIB_PREFIXES`.
+ * @param relativePath - Ruta del archivo desde la raíz, con barras «/», ya normalizada (sin `./` ni `..`): una ruta
+ * sin normalizar no empieza con el prefijo y da `false`.
+ * @returns `true` si la ruta empieza con uno de los prefijos de `LIB_PREFIXES`. No mira si el archivo existe.
  *
+ * Por qué: un módulo genérico de lib no nombra motores en ningún lenguaje (FR-042). `ignoredEngines` usa esta
+ * decisión para no tolerar ningún nombre ahí, y `scan.ts` la usa para revisar los `.toml` de esas carpetas, que no
+ * son código y de otro modo quedan fuera del control.
  * Complejidad: O(1) (lista fija de prefijos).
  */
 export function inLibFolder(relativePath: string): boolean {

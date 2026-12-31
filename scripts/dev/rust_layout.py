@@ -113,7 +113,11 @@ def test_binaries(workspace):
 
 
 def listed(executable, ignored):
-    """Nombres de las pruebas de un binario (las ignoradas si `ignored`). Errores: RuntimeError si el binario falla."""
+    """Nombres de las pruebas de un binario (las ignoradas si `ignored`).
+
+    Errores: RuntimeError si el binario sale con error. subprocess.TimeoutExpired si no termina en LIST_TIMEOUT_S: no se
+    captura aquí ni en check-rust.py, así que el control sale con traceback (no con código 2).
+    """
     args = [executable, "--list", "--format", "terse"] + (["--ignored"] if ignored else [])
     done = subprocess.run(args, capture_output=True, text=True, timeout=LIST_TIMEOUT_S, check=False)
     if done.returncode != 0:
