@@ -2,12 +2,13 @@
 // (build de producción) y gallery.spec.ts (configuración `gallery`). Los builds los arma una sola vez global-setup.ts,
 // uno detrás del otro, en `builtBrowserDir(<configuración>)`; cada prueba los sirve con `page.route` bajo un origen
 // inventado, con la CSP estricta del WebView de Tauri: no levanta servidor ni usa red.
-import { spawnSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, extname, join, normalize } from 'node:path';
 
 import type { Page, Route } from '@playwright/test';
+
+import { runBounded } from '../../support/bounded-spawn.ts';
 
 const require = createRequire(import.meta.url);
 // @angular/cli no exporta su binario: se ubica desde su package.json, como en scripts/component-tests.ts.
@@ -16,6 +17,11 @@ const NG = join(dirname(require.resolve('@angular/cli/package.json')), 'bin/ng.j
 const BUILDS_DIR = join(import.meta.dirname, '../../../reports/playwright/builds');
 // Nonce fijo: va en la cabecera y en el atributo ngCspNonce del raíz, como hace Tauri con el suyo.
 const NONCE = 'dbm-prueba-csp';
+/**
+ * Tope de cada `ng build`, en milisegundos (3 minutos, L-018): un build sano tarda segundos; uno colgado se corta, se
+ * mata su grupo de procesos y global-setup.ts falla con la salida, en vez de colgar la corrida.
+ */
+export const NG_BUILD_TIMEOUT_MS = 180_000;
 /** CSP del WebView de Tauri (012 FR-004): sin `unsafe-eval` ni `unsafe-inline`; los estilos de Angular van con nonce. */
 const STRICT_CSP = [
   "default-src 'self'",
@@ -54,13 +60,15 @@ export interface BuildResult {
  * @param configuration - Configuración de `build` (`production`, `gallery`).
  * @param outputPath - Carpeta de salida; los archivos quedan en `<outputPath>/browser`.
  * @returns El código de `ng build` y su salida (stdout y stderr juntos).
- * Efectos: corre `ng build` en un proceso hijo y espera a que termine: bloquea el hilo de la prueba durante la compilación
- * (segundos). Escribe en `outputPath`. No lanza si el build falla: el código llega en `status`, que es `null` si el
- * proceso no pudo arrancar o lo mató una señal.
+ * @throws SpawnTimeoutError si `ng build` no termina dentro de `NG_BUILD_TIMEOUT_MS`; su grupo de procesos ya fue matado.
+ * @throws SpawnFailureError si el proceso no pudo arrancar.
+ * Efectos: corre `ng build` en un proceso hijo con `runBounded` y espera a que termine: bloquea el hilo durante la
+ * compilación (segundos, con tope `NG_BUILD_TIMEOUT_MS`). Escribe en `outputPath`. No lanza si el build termina con
+ * error: el código llega en `status`, que es `null` si lo mató una señal.
  */
 export function buildRenderer(configuration: string, outputPath: string): BuildResult {
   const args = [NG, 'build', '--configuration', configuration, '--output-path', outputPath];
-  const build = spawnSync(process.execPath, args, { encoding: 'utf8' });
+  const build = runBounded(process.execPath, args, { timeoutMs: NG_BUILD_TIMEOUT_MS });
   return { status: build.status, output: `${build.stdout}\n${build.stderr}` };
 }
 

@@ -14,7 +14,10 @@ const BUILDS = ['production', 'gallery'] as const;
  *
  * @throws {Error} Si un `ng build` termina con un código distinto de 0, o si una configuración de `NO_WARNINGS` escribe
  * `WARNING`; el mensaje trae la salida del build.
- * Efectos: corre `ng build` por cada configuración (bloquea mientras compila) y escribe en `buildOutputDir`.
+ * @throws SpawnTimeoutError si un `ng build` pasa el tope `NG_BUILD_TIMEOUT_MS` de static-build.ts (3 minutos); el
+ * mensaje trae el comando y la cola de su salida, y no corre ninguna prueba.
+ * Efectos: corre `ng build` por cada configuración (bloquea mientras compila, con ese tope) y escribe en
+ * `buildOutputDir`.
  */
 export default function globalSetup(): void {
   for (const configuration of BUILDS) {
