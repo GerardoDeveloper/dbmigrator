@@ -1,113 +1,92 @@
-// Prueba de arquitectura de NC-001.9 (001 T059, Art. V): un caso de uso que escribe en una base sin llamar a
-// OperationAuthorizer.authorize, o descartando su resultado, es un hallazgo; uno que lo llama, o que solo lee, no.
-// Los fixtures viven en un árbol temporal con una copia de src/backend y de los tsconfig del repositorio (los puertos
-// reales) y node_modules enlazado, para que el compilador los resuelva igual que en el repo. El árbol se analiza una
-// sola vez: armar el programa de TypeScript es lo caro.
-import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+// Control operation-authorization de check:forbidden (001 T059, NC-001.9): lo que el compilador no ve. Todo miembro de
+// una interfaz marcada con DatabaseMutationPort declara `permit: Permit<'acción'>` al final; la marca va solo en el
+// extends de una interfaz; fuera de application/policies/ y de tests/support/ ninguna aserción fabrica un permiso ni
+// le quita el tipo a un puerto marcado. El árbol se analiza una sola vez: armar el programa de TypeScript es lo caro.
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { checkOperationAuthorization } from '../../../scripts/check-forbidden/operation-authorization.ts';
 import type { Violation } from '../../../scripts/check-forbidden/types.ts';
 
+import { lineOf, makeAuthorizationTree, removeAuthorizationTrees } from './authorization-tree.ts';
 import { REPO_ROOT } from './fixture-tree.ts';
 
-const USE_CASES = 'src/backend/application/use-cases/fixture';
-const PORTS = 'src/backend/application/ports/FixturePorts.ts';
+const PORTS_FILE = 'src/backend/application/ports/FixturePorts.ts';
+const PORTS = `import type { DatabaseMutationPort } from '@application/ports/DatabaseMutationPort';
+import type { DatabaseMutationPort as Marker } from '@application/ports/DatabaseMutationPort';
+import type { OperationAction, Permit } from '@application/ports/OperationAuthorizer';
 
-const FIXTURE_PORTS = `import type { DatabaseMutationPort } from '@application/ports/DatabaseMutationPort';
-
-export interface TableWriter extends DatabaseMutationPort {
-  insertRows(table: string, signal: AbortSignal): Promise<void>;
-  truncate: (table: string) => Promise<void>;
+export interface GoodWriter extends DatabaseMutationPort {
+  insertRows(table: string, signal: AbortSignal, permit: Permit<'write'>): Promise<void>;
+  truncate: (table: string, permit: Permit<'truncate'>) => Promise<void>;
+  put(table: string, permit: Permit<'write'>): Promise<void>;
+  put(table: string, rows: number, permit: Permit<'write'>): Promise<void>;
 }
-export interface StagingWriter extends TableWriter {
-  swap(table: string): Promise<void>;
+export interface Cleaner extends DatabaseMutationPort {
+  cleanup(): Promise<void>;
+  permitFirst(permit: Permit<'delete'>, table: string): Promise<void>;
+  optionalPermit(table: string, permit?: Permit<'delete'>): Promise<void>;
+  otherName(table: string, grant: Permit<'rename'>): Promise<void>;
+  anyAction(table: string, permit: Permit<OperationAction>): Promise<void>;
+  readonly label: string;
+  capabilities(): { readonly bulk: boolean };
 }
-export interface TableReader {
+export interface InheritsGood extends GoodWriter {
+  swap(table: string, permit: Permit<'rename'>): Promise<void>;
+}
+export interface InheritsCleaner extends Cleaner {
+  drop(table: string, permit: Permit<'delete'>): Promise<void>;
+}
+interface Closable {
+  close(): Promise<void>;
+}
+type WriterAndClosable = GoodWriter & Closable;
+export interface ComposedWriter extends WriterAndClosable {
+  swap(table: string, permit: Permit<'rename'>): Promise<void>;
+}
+export interface RenamedMarker extends Marker {
+  drop(table: string): Promise<void>;
+}
+export type AliasWriter = DatabaseMutationPort & { drop(): Promise<void> };
+export class ClassWriter implements DatabaseMutationPort {
+  drop(): Promise<void> {
+    return Promise.resolve();
+  }
+}
+export interface Reader {
   countRows(table: string): Promise<bigint>;
 }
-export class DirectWriter implements DatabaseMutationPort {
-  dropTable(table: string): Promise<void> {
-    return Promise.resolve(void table);
-  }
-}
-export interface LooksLikeAuthorizer {
-  authorize(request: unknown, signal: AbortSignal): Promise<boolean>;
-}
 `;
 
-// Encabezado común de los casos de uso: imports y la firma del método que ejecuta.
-const HEADER = `import type { AuthorizationRequest, OperationAuthorizer } from '@application/ports/OperationAuthorizer';
-import type { DirectWriter, LooksLikeAuthorizer, StagingWriter, TableReader, TableWriter } from '@application/ports/FixturePorts';
+const FORGE_HEADER = `import type { Permit } from '@application/ports/OperationAuthorizer';
+import type { GoodWriter } from '@application/ports/FixturePorts';
+import type { ProfileId } from '@domain/value-objects/Identifier';
+import type { Result } from '@shared/result';
 
-export class UseCase {
-  constructor(
-    private readonly authorizer: OperationAuthorizer,
-    private readonly writer: TableWriter,
-    private readonly staging: StagingWriter,
-    private readonly reader: TableReader,
-    private readonly direct: DirectWriter,
-    private readonly fake: LooksLikeAuthorizer,
-  ) {}
-
-  async execute(request: AuthorizationRequest, signal: AbortSignal): Promise<unknown> {
-    void [this.authorizer, this.writer, this.staging, this.reader, this.direct, this.fake, request, signal];
+type Alias = Permit<'write'>;
+export const sink: unknown[] = [];
+export function forge(writer: GoodWriter): void {
 `;
-const FOOTER = '  }\n}\n';
-const useCase = (body: string): string => `${HEADER}${body}${FOOTER}`;
+const forge = (body: string): string => `${FORGE_HEADER}${body}}\n`;
+const USE_CASES = 'src/backend/application/use-cases/fixture';
 
-// Cuerpo de cada caso de uso; el nombre dice qué hace. La primera línea del cuerpo sigue al encabezado.
-const BODY_LINE = HEADER.split('\n').length;
-const USE_CASE_BODIES: Readonly<Record<string, string>> = {
-  'WritesWithoutAuthorizer.ts': "    return this.writer.insertRows('t', signal);\n",
-  'WritesWithAuthorizer.ts':
-    '    const permit = await this.authorizer.authorize(request, signal);\n' +
-    '    if (!permit.ok) {\n      return permit;\n    }\n' +
-    "    return this.writer.insertRows('t', signal);\n",
-  'ReadsOnly.ts': "    return this.reader.countRows('t');\n",
-  'DiscardsAuthorization.ts':
-    '    await this.authorizer.authorize(request, signal);\n' + "    return this.writer.insertRows('t', signal);\n",
-  'VoidsAuthorization.ts':
-    '    void this.authorizer.authorize(request, signal);\n' + "    return this.writer.truncate('t');\n",
-  'DestructuredWrite.ts': "    const { truncate } = this.writer;\n    return truncate('t');\n",
-  'BracketWrite.ts': "    return this.writer['insertRows']('t', signal);\n",
-  'CallWrite.ts': "    return this.writer.insertRows.call(this.writer, 't', signal);\n",
-  'CallbackWrite.ts': "    return ['a', 'b'].map(this.writer.truncate);\n",
-  'InheritedWrite.ts': "    return this.staging.swap('t');\n",
-  'ClassWrite.ts': "    return this.direct.dropTable('t');\n",
-  'LookalikeAuthorizer.ts':
-    '    const permitted = await this.fake.authorize(request, signal);\n' +
-    "    return permitted ? this.writer.truncate('t') : undefined;\n",
-  'AuthorizesThenDelegates.ts':
-    '    const permit = await this.authorizer.authorize(request, signal);\n' +
-    '    return permit.ok ? this.write(signal) : permit;\n  }\n\n' +
-    "  private async write(signal: AbortSignal): Promise<void> {\n    await this.writer.insertRows('t', signal);\n",
-  'NotCompiling.ts': '    return this.writer.missingMethod();\n',
+const ASSERTIONS: Readonly<Record<string, string>> = {
+  [`${USE_CASES}/ForgeAs.ts`]: forge("  sink.push({} as Permit<'write'>, writer);\n"),
+  [`${USE_CASES}/ForgeResult.ts`]: forge("  sink.push({} as Result<Permit<'write'>, never>, writer);\n"),
+  [`${USE_CASES}/ForgeAlias.ts`]: forge('  sink.push({} as unknown as Alias, writer);\n'),
+  [`${USE_CASES}/ForgeNever.ts`]: forge('  sink.push({} as never, writer);\n'),
+  [`${USE_CASES}/ForgeAngle.ts`]: forge("  sink.push(<Permit<'write'>>{}, writer);\n"),
+  [`${USE_CASES}/CastPort.ts`]: forge('  sink.push(writer as unknown as { drop(): Promise<void> });\n'),
+  [`${USE_CASES}/Brands.ts`]: forge("  sink.push('x' as ProfileId, [1] as const, writer);\n"),
+  ['src/backend/application/policies/FixtureMint.ts']: forge("  sink.push({} as Permit<'write'>, writer);\n"),
+  ['tests/support/fixture-permit.ts']: forge("  sink.push({} as Permit<'write'>, writer);\n"),
+  ['tests/unit/fixture-forge.ts']: forge("  sink.push({} as Permit<'write'>, {} as never, writer);\n"),
 };
 
-let root = '';
 let findings: readonly Violation[] = [];
-
-/** Escribe un archivo del árbol temporal, con sus carpetas. */
-function write(relativePath: string, content: string): void {
-  const target = join(root, relativePath);
-  mkdirSync(dirname(target), { recursive: true });
-  writeFileSync(target, content);
-}
-
-/** Arma un árbol con los puertos reales y los fixtures indicados. */
-function makeRepoCopy(): string {
-  const copy = mkdtempSync(join(tmpdir(), 'dbm-authorization-'));
-  cpSync(join(REPO_ROOT, 'src/backend'), join(copy, 'src/backend'), { recursive: true });
-  for (const config of ['tsconfig.base.json', 'tsconfig.node.json']) {
-    cpSync(join(REPO_ROOT, config), join(copy, config));
-  }
-  symlinkSync(join(REPO_ROOT, 'node_modules'), join(copy, 'node_modules'), 'dir');
-  return copy;
-}
 
 /** Corre el control sobre `target` y devuelve lo que informa. */
 function check(target: string): Violation[] {
@@ -118,90 +97,99 @@ function check(target: string): Violation[] {
   return reported;
 }
 
-const findingOf = (file: string): Violation | undefined => findings.find((v) => v.file === `${USE_CASES}/${file}`);
+const at = (file: string, text: string, content: string): string => `${file}:${String(lineOf(content, text))}`;
+const portAt = (text: string): string => at(PORTS_FILE, text, PORTS);
+const rulesAt = (rule: string): string[] =>
+  findings.filter((v) => v.rule === rule).map((v) => `${v.file}:${String(v.line)}`);
 
 beforeAll(() => {
-  root = makeRepoCopy();
-  write(PORTS, FIXTURE_PORTS);
-  for (const [file, body] of Object.entries(USE_CASE_BODIES)) {
-    write(`${USE_CASES}/${file}`, useCase(body));
-  }
-  write(`${USE_CASES}/nested/deeper/NestedWrite.ts`, useCase("    return this.writer.truncate('t');\n"));
-  write(`${USE_CASES}/Declarations.d.ts`, 'export declare const ignored: number;\n');
-  findings = check(root);
+  findings = check(makeAuthorizationTree({ [PORTS_FILE]: PORTS, ...ASSERTIONS }));
 });
 
 afterAll(() => {
-  rmSync(root, { recursive: true, force: true });
+  removeAuthorizationTrees();
 });
 
-describe('the architecture check rejects a use case that writes without the authorizer', () => {
-  it.each([
-    'WritesWithoutAuthorizer.ts',
-    'DiscardsAuthorization.ts',
-    'VoidsAuthorization.ts',
-    'DestructuredWrite.ts',
-    'BracketWrite.ts',
-    'CallWrite.ts',
-    'CallbackWrite.ts',
-    'InheritedWrite.ts',
-    'ClassWrite.ts',
-    'LookalikeAuthorizer.ts',
-    'nested/deeper/NestedWrite.ts',
-  ])('reports %s', (file) => {
-    expect(findingOf(file)).toMatchObject({ rule: 'write-without-authorization' });
-    expect(findingOf(file)?.message).toContain('OperationAuthorizer');
+describe('every member of a mutation port declares the permit', () => {
+  it('reports each member without a last required permit of one action, and nothing else', () => {
+    expect(rulesAt('mutation-member-without-permit')).toStrictEqual([
+      portAt('cleanup()'),
+      portAt('permitFirst('),
+      portAt('optionalPermit('),
+      portAt('otherName('),
+      portAt('anyAction('),
+      portAt('readonly label'),
+      portAt('capabilities()'),
+      portAt('interface ComposedWriter'),
+      portAt('drop(table: string): Promise<void>'),
+    ]);
   });
 
-  it('points at the first write of the file', () => {
-    expect(findingOf('WritesWithoutAuthorizer.ts')?.line).toBe(BODY_LINE);
-    expect(findingOf('DiscardsAuthorization.ts')?.line).toBe(BODY_LINE + 1);
-  });
-
-  it('reports a use case that does not compile instead of passing it', () => {
-    expect(findingOf('NotCompiling.ts')).toMatchObject({ rule: 'use-case-does-not-compile', line: BODY_LINE });
-  });
-});
-
-describe('the architecture check accepts a use case that calls the authorizer or does not write', () => {
-  it.each(['WritesWithAuthorizer.ts', 'AuthorizesThenDelegates.ts', 'ReadsOnly.ts'])('passes %s', (file) => {
-    expect(findingOf(file)).toBeUndefined();
-  });
-
-  it('reports nothing else: no port, declaration file or other file of the tree', () => {
-    expect(findings.map((v) => v.file).toSorted()).toStrictEqual(
-      [
-        'BracketWrite.ts',
-        'CallWrite.ts',
-        'CallbackWrite.ts',
-        'ClassWrite.ts',
-        'DestructuredWrite.ts',
-        'DiscardsAuthorization.ts',
-        'InheritedWrite.ts',
-        'LookalikeAuthorizer.ts',
-        'NotCompiling.ts',
-        'VoidsAuthorization.ts',
-        'WritesWithoutAuthorizer.ts',
-        'nested/deeper/NestedWrite.ts',
-      ].map((file) => `${USE_CASES}/${file}`),
+  it('tells how to fix it', () => {
+    expect(findings.find((v) => v.rule === 'mutation-member-without-permit')?.message).toContain(
+      "permit: Permit<'acción'>",
     );
   });
 });
 
-describe('the architecture check on the repository', () => {
-  it('finds no use case of the repository writing without the authorizer', () => {
+describe('the marker only goes in the extends of an interface', () => {
+  it('reports the marker in an alias and in a class', () => {
+    expect(rulesAt('mutation-marker-outside-interface')).toStrictEqual([
+      portAt('DatabaseMutationPort & {'),
+      portAt('DatabaseMutationPort {\n  drop()'),
+    ]);
+  });
+});
+
+describe('nobody outside the authorizer and the test doubles forges a permit', () => {
+  it('reports assertions to a permit, to a type that holds one, to an alias of one and to never', () => {
+    expect(rulesAt('permit-forged')).toStrictEqual(
+      [
+        [`${USE_CASES}/ForgeAlias.ts`, '{} as unknown as Alias'],
+        [`${USE_CASES}/ForgeAngle.ts`, "<Permit<'write'>>{}"],
+        [`${USE_CASES}/ForgeAs.ts`, "{} as Permit<'write'>"],
+        [`${USE_CASES}/ForgeNever.ts`, '{} as never'],
+        [`${USE_CASES}/ForgeResult.ts`, "{} as Result<Permit<'write'>, never>"],
+        ['tests/unit/fixture-forge.ts', "{} as Permit<'write'>"],
+      ].map(([file = '', text = '']) => at(file, text, ASSERTIONS[file] ?? '')),
+    );
+  });
+
+  it('reports a cast that strips the permit off a mutation port', () => {
+    expect(rulesAt('mutation-port-cast')).toStrictEqual([
+      at(`${USE_CASES}/CastPort.ts`, 'writer as unknown', ASSERTIONS[`${USE_CASES}/CastPort.ts`] ?? ''),
+    ]);
+  });
+});
+
+describe('the control on the repository', () => {
+  it('finds nothing in the repository', () => {
     expect(check(REPO_ROOT)).toStrictEqual([]);
   });
 
-  it('fails loudly instead of passing when the marker port is gone', () => {
-    const copy = makeRepoCopy();
+  it('skips a tree without ports, where nothing can take a permit', () => {
+    const bare = mkdtempSync(join(tmpdir(), 'dbm-authorization-bare-'));
     try {
-      rmSync(join(copy, 'src/backend/application/ports/DatabaseMutationPort.ts'));
-      mkdirSync(join(copy, USE_CASES), { recursive: true });
-      writeFileSync(join(copy, USE_CASES, 'Any.ts'), 'export const any = 1;\n');
-      expect(() => check(copy)).toThrow(/DatabaseMutationPort/u);
+      mkdirSync(join(bare, 'src/backend/lib/clamp'), { recursive: true });
+      mkdirSync(join(bare, 'src/backend/application'), { recursive: true });
+      writeFileSync(join(bare, 'src/backend/application/a.ts'), 'export const a = {} as never;\n');
+      writeFileSync(join(bare, 'src/backend/lib/clamp/clamp.ts'), 'export const clamp = (n: number): number => n;\n');
+
+      expect(check(bare)).toStrictEqual([]);
     } finally {
-      rmSync(copy, { recursive: true, force: true });
+      rmSync(bare, { recursive: true, force: true });
     }
+  });
+
+  it.each([
+    ['DatabaseMutationPort', 'src/backend/application/ports/DatabaseMutationPort.ts'],
+    ['Permit', 'src/backend/application/ports/OperationAuthorizer.ts'],
+  ])('fails loudly instead of passing when %s is gone', (name, file) => {
+    const copy = makeAuthorizationTree({});
+    rmSync(join(copy, file));
+    mkdirSync(join(copy, USE_CASES), { recursive: true });
+    writeFileSync(join(copy, USE_CASES, 'Any.ts'), 'export const any = 1;\n');
+
+    expect(() => check(copy)).toThrow(new RegExp(name, 'u'));
   });
 });

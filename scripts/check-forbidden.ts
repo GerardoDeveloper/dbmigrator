@@ -2,8 +2,9 @@
 // salida por consola a stdout, directivas que apagan el compilador, desactivaciones de ESLint sin justificación o
 // configuración de ESLint en comentarios, nombres de motores fuera de plugins/drivers o dentro de una carpeta lib (en
 // el código o en la ruta), enlaces simbólicos que salen del repositorio, un driver sin su ADR, o un módulo de
-// src/backend/lib/ sin pruebas propias o sin README.md, o un archivo suelto fuera de un módulo (015 T033), o un caso de
-// uso que escribe en una base sin pasar por OperationAuthorizer (001 T059, NC-001.9). Uso: node
+// src/backend/lib/ sin pruebas propias o sin README.md, o un archivo suelto fuera de un módulo (015 T033), o un puerto
+// que escribe en una base con un miembro sin el permiso de OperationAuthorizer, o un permiso fabricado con una aserción
+// de tipo (001 T059, NC-001.9). Uso: node
 // scripts/check-forbidden.ts [--root <dir>]. Salida: 0 sin violaciones; 1 con la lista «archivo:línea: [regla] mensaje»
 // en stderr.
 import { resolve } from 'node:path';
