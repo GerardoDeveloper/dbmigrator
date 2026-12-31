@@ -12,6 +12,7 @@
     "ng": "ng",
     "dev": "bash scripts/dev/pending.sh dev \"012 T001 y T002 (shell Tauri y sidecars core y engine) y 015 T003/T028\"",
     "dev:web": "ng serve",
+    "dev:gallery": "ng serve --configuration gallery",
     "build": "bash scripts/dev/build.sh",
     "typecheck": "node scripts/typecheck.ts tsconfig.node.json tsconfig.web.json tsconfig.tooling.json",
     "lint": "eslint . --max-warnings=0",

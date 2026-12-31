@@ -1,0 +1,112 @@
+// Build del renderer servido desde el disco para las pruebas de Playwright (010 T002, T004 y T016). Lo usan csp.spec.ts
+// (build de producción) y gallery.spec.ts (configuración `gallery`). Cada prueba arma su build en su carpeta de salida y
+// lo sirve con `page.route` bajo un origen inventado, con la CSP estricta del WebView de Tauri: no levanta servidor ni
+// usa red.
+import { spawnSync } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { dirname, extname, join, normalize } from 'node:path';
+
+import type { Page, Route } from '@playwright/test';
+
+const require = createRequire(import.meta.url);
+// @angular/cli no exporta su binario: se ubica desde su package.json, como en scripts/component-tests.ts.
+const NG = join(dirname(require.resolve('@angular/cli/package.json')), 'bin/ng.js');
+// Nonce fijo: va en la cabecera y en el atributo ngCspNonce del raíz, como hace Tauri con el suyo.
+const NONCE = 'dbm-prueba-csp';
+/** CSP del WebView de Tauri (012 FR-004): sin `unsafe-eval` ni `unsafe-inline`; los estilos de Angular van con nonce. */
+const STRICT_CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  `style-src 'self' 'nonce-${NONCE}'`,
+  "font-src 'self'",
+  "img-src 'self' data:",
+  "connect-src 'self'",
+  "object-src 'none'",
+  "base-uri 'none'",
+].join('; ');
+const CONTENT_TYPES: Readonly<Record<string, string>> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.woff2': 'font/woff2',
+};
+const HTTP_NOT_FOUND = 404;
+// Lo que cuenta como ruido en la consola: errores, advertencias y `console.assert` fallidos.
+const NOISY_CONSOLE_TYPES: ReadonlySet<string> = new Set(['error', 'warning', 'assert']);
+// Código que corre en la página. Va como texto porque las pruebas se compilan sin los tipos del DOM
+// (tsconfig.tooling.json). Cada violación de la CSP se escribe en la consola, donde la junta collectProblems.
+const REPORT_VIOLATIONS = `document.addEventListener('securitypolicyviolation', (event) => {
+  console.error('CSP: ' + event.violatedDirective + ' ' + event.blockedURI);
+});`;
+
+/** Lo que devuelve `ng build`: el código de salida y todo lo que escribió. */
+export interface BuildResult {
+  readonly status: number | null;
+  readonly output: string;
+}
+
+/**
+ * Compila el renderer con una configuración de angular.json en una carpeta propia.
+ *
+ * @param configuration - Configuración de `build` (`production`, `gallery`).
+ * @param outputPath - Carpeta de salida; los archivos quedan en `<outputPath>/browser`.
+ * @returns El código de `ng build` y su salida (stdout y stderr juntos).
+ */
+export function buildRenderer(configuration: string, outputPath: string): BuildResult {
+  const args = [NG, 'build', '--configuration', configuration, '--output-path', outputPath];
+  const build = spawnSync(process.execPath, args, { encoding: 'utf8' });
+  return { status: build.status, output: `${build.stdout}\n${build.stderr}` };
+}
+
+/**
+ * Arma el manejador de `page.route` que responde cada pedido con un archivo del build.
+ *
+ * @param browserDir - Carpeta `browser` del build.
+ * @param rootTag - Etiqueta del componente raíz (`dbm-root`, `dbm-gallery`): recibe el nonce en `ngCspNonce`.
+ * @returns El manejador. El documento sale con la CSP estricta; un archivo que no existe o que sale de la carpeta, con
+ * 404.
+ */
+export function serveBuild(browserDir: string, rootTag: string): (route: Route) => Promise<void> {
+  return async (route: Route): Promise<void> => {
+    const path = new URL(route.request().url()).pathname;
+    const file = normalize(join(browserDir, path === '/' ? 'index.html' : path));
+    const body = file.startsWith(browserDir) ? await readFile(file).catch(() => null) : null;
+    if (body === null) {
+      await route.fulfill({ status: HTTP_NOT_FOUND });
+      return;
+    }
+    const contentType = CONTENT_TYPES[extname(file)] ?? 'application/octet-stream';
+    if (path !== '/') {
+      await route.fulfill({ body, contentType });
+      return;
+    }
+    const html = body.toString('utf8').replace(`<${rootTag}>`, `<${rootTag} ngCspNonce="${NONCE}">`);
+    await route.fulfill({ body: html, contentType, headers: { 'content-security-policy': STRICT_CSP } });
+  };
+}
+
+/**
+ * Registra en una lista los errores, las advertencias, los `console.assert` fallidos, las excepciones sin atrapar, los
+ * pedidos fallidos y las violaciones de la CSP de la página.
+ *
+ * @param page - Página antes de navegar.
+ * @returns La lista, que se llena mientras la página vive.
+ */
+export async function collectProblems(page: Page): Promise<string[]> {
+  const problems: string[] = [];
+  page.on('console', (message) => {
+    if (NOISY_CONSOLE_TYPES.has(message.type())) {
+      problems.push(message.text());
+    }
+  });
+  page.on('pageerror', (error) => problems.push(String(error)));
+  page.on('requestfailed', (request) => problems.push(`falló ${request.url()}`));
+  page.on('response', (response) => {
+    if (!response.ok()) {
+      problems.push(`${String(response.status())} ${response.url()}`);
+    }
+  });
+  await page.addInitScript({ content: REPORT_VIOLATIONS });
+  return problems;
+}

@@ -1,0 +1,56 @@
+{
+  "title": "Galería de componentes",
+  "intro": "Cada componente de shared-ui en sus estados, en el tema del sistema. Es solo para desarrollo y pruebas: no entra en la app.",
+  "nav": "Componentes",
+  "sections": {
+    "button": "Botón",
+    "skeleton": "Skeleton",
+    "focusFallback": "Respaldo de foco",
+    "problemMessage": "Mensaje de problema",
+    "emptyState": "Estado vacío",
+    "loadingState": "Estado de carga",
+    "errorState": "Estado de error",
+    "appShell": "Layout base"
+  },
+  "button": {
+    "primary": "Guardar cambios",
+    "secondary": "Probar conexión",
+    "disabled": "Exportar reporte"
+  },
+  "skeleton": {
+    "one": "Una línea",
+    "three": "Tres líneas"
+  },
+  "focusFallback": {
+    "intro": "Reintentar, Cancelar y Cargar de nuevo quitan la parte que tiene el foco: el foco pasa al recuadro y no se pierde."
+  },
+  "problem": {
+    "title": "No pudimos conectar con el origen",
+    "what": "La conexión a la base de origen se cortó.",
+    "why": "Puede ser que el servidor no esté encendido o que la red no llegue.",
+    "action": "Revisá que el servidor esté encendido y probá la conexión de nuevo.",
+    "dismiss": "Cerrar mensaje"
+  },
+  "empty": {
+    "message": "Todavía no tenés conexiones. Creá la primera para empezar.",
+    "cancelled": "Cancelaste la carga. No hay tablas para mostrar.",
+    "action": "Nueva conexión",
+    "reload": "Cargar de nuevo"
+  },
+  "loading": {
+    "message": "Leyendo el esquema: 120 de 450 tablas",
+    "cancel": "Cancelar",
+    "cancelled": "Pediste cancelar la carga."
+  },
+  "error": {
+    "retry": "Reintentar",
+    "retried": "Pediste reintentar.",
+    "detailLabel": "Ver detalle técnico",
+    "copy": "Copiar detalle",
+    "detail": "connect ECONNREFUSED 127.0.0.1:5432 (código 08001)",
+    "copied": "Copiaste el detalle técnico."
+  },
+  "appShell": {
+    "intro": "Esta página está armada con dbm-app-shell: el enlace para saltar al contenido, la barra superior y la navegación colapsable."
+  }
+}
