@@ -11,7 +11,7 @@ Lo que está entre las marcas lo escribe `npm run test:inventory`. No se edita a
 <!-- inventario:inicio -->
 Generado por `npm run test:inventory` (§16.7); no editar a mano entre las marcas.
 
-Símbolos: 28 · con prueba: 28 · excepciones: 0 · sin prueba: 0
+Símbolos: 38 · con prueba: 38 · excepciones: 0 · sin prueba: 0
 
 | Símbolo | Declaración | Pruebas que lo referencian |
 |---|---|---|
@@ -24,13 +24,23 @@ Símbolos: 28 · con prueba: 28 · excepciones: 0 · sin prueba: 0
 | `RuleListAuthorizer.authorize` | `src/backend/application/policies/RuleListAuthorizer.ts:103` | `tests/unit/application/policies/RuleListAuthorizer.adversarial.test.ts`<br>`tests/unit/application/policies/RuleListAuthorizer.logger.test.ts`<br>`tests/unit/application/policies/RuleListAuthorizer.permit.adversarial.test.ts`<br>`tests/unit/application/policies/RuleListAuthorizer.permit.test.ts`<br>`tests/unit/application/policies/RuleListAuthorizer.request.test.ts`<br>`tests/unit/application/policies/RuleListAuthorizer.test.ts` |
 | `isEnvironment` | `src/backend/domain/types/Environment.ts:29` | `tests/unit/domain/types/Environment.test.ts` |
 | `parseIdentifier` | `src/backend/domain/value-objects/Identifier.ts:80` | `tests/unit/domain/value-objects/Identifier.adversarial.test.ts`<br>`tests/unit/domain/value-objects/Identifier.test.ts`<br>`tests/unit/infrastructure/system/UuidV7IdGenerator.test.ts`<br>`tests/unit/support/test-doubles.test.ts` |
+| `decodeEngineCommand` | `src/backend/engine-host/protocol.ts:68` | `tests/unit/engine-host/protocol.adversarial.test.ts`<br>`tests/unit/engine-host/protocol.test.ts` |
+| `decodeEngineEvent` | `src/backend/engine-host/protocol.ts:72` | `tests/unit/engine-host/protocol.adversarial.test.ts`<br>`tests/unit/engine-host/protocol.test.ts` |
 | `SystemClock.now` | `src/backend/infrastructure/system/SystemClock.ts:19` | `tests/unit/infrastructure/system/SystemClock.test.ts` |
 | `createSystemIdGenerator` | `src/backend/infrastructure/system/UuidV7IdGenerator.ts:65` | `tests/unit/infrastructure/system/UuidV7IdGenerator.adversarial.test.ts`<br>`tests/unit/infrastructure/system/UuidV7IdGenerator.test.ts` |
 | `UuidV7IdGenerator.next` | `src/backend/infrastructure/system/UuidV7IdGenerator.ts:45` | `tests/unit/infrastructure/system/UuidV7IdGenerator.test.ts` |
 | `raceAbort` | `src/backend/lib/abort/index.ts:24` | `tests/unit/application/policies/RuleListAuthorizer.permit.adversarial.test.ts`<br>`tests/unit/lib/abort/abort.test.ts` |
 | `createUuidV7Generator` | `src/backend/lib/uuid/index.ts:66` | `tests/unit/lib/uuid/uuid.test.ts` |
-| `err` | `src/backend/shared/result.ts:37` | `tests/unit/shared/result.test.ts` |
-| `ok` | `src/backend/shared/result.ts:22` | `tests/unit/application/policies/RuleListAuthorizer.permit.adversarial.test.ts`<br>`tests/unit/application/policies/RuleListAuthorizer.permit.test.ts`<br>`tests/unit/shared/result.test.ts` |
+| `declaredPath` | `src/backend/main/ipc/declaredPath.ts:10` | `tests/unit/main/ipc/declaredPath.test.ts` |
+| `pathSegments` | `src/backend/main/ipc/declaredPath.ts:23` | `tests/unit/main/ipc/declaredPath.test.ts` |
+| `isolateLogger` | `src/backend/main/ipc/isolatedLogger.ts:6` | `tests/unit/main/ipc/isolatedLogger.test.ts` |
+| `createIpcRouter` | `src/backend/main/ipc/router.ts:26` | `tests/unit/main/ipc/router.adversarial.test.ts`<br>`tests/unit/main/ipc/router.test.ts` |
+| `ipcFailure` | `src/backend/main/ipc/safeHandler.ts:37` | `tests/unit/main/ipc/router.test.ts`<br>`tests/unit/main/ipc/safeHandler.test.ts` |
+| `safeHandler` | `src/backend/main/ipc/safeHandler.ts:42` | `tests/unit/main/ipc/safeHandler.adversarial.test.ts`<br>`tests/unit/main/ipc/safeHandler.test.ts` |
+| `isIpcChannel` | `src/backend/shared/contracts/ipc.ts:83` | `tests/unit/shared/contracts/ipc.test.ts` |
+| `isIpcErrorCode` | `src/backend/shared/contracts/ipc.ts:78` | `tests/unit/shared/contracts/ipc.test.ts` |
+| `err` | `src/backend/shared/result.ts:37` | `tests/unit/main/ipc/safeHandler.adversarial.test.ts`<br>`tests/unit/main/ipc/safeHandler.test.ts`<br>`tests/unit/shared/result.test.ts` |
+| `ok` | `src/backend/shared/result.ts:22` | `tests/unit/application/policies/RuleListAuthorizer.permit.adversarial.test.ts`<br>`tests/unit/application/policies/RuleListAuthorizer.permit.test.ts`<br>`tests/unit/main/ipc/router.adversarial.test.ts`<br>`tests/unit/main/ipc/router.test.ts`<br>`tests/unit/main/ipc/safeHandler.adversarial.test.ts`<br>`tests/unit/main/ipc/safeHandler.test.ts`<br>`tests/unit/shared/result.test.ts` |
 | `CatalogLoader.getTranslation` | `src/frontend/app/i18n/catalog-loader.ts:43` | `src/frontend/app/i18n/catalog-loader.spec.ts` |
 | `IcuTranspiler.onLangChanged` | `src/frontend/app/i18n/icu-transpiler.ts:89` | `src/frontend/app/i18n/icu-transpiler.spec.ts` |
 | `IcuTranspiler.transpile` | `src/frontend/app/i18n/icu-transpiler.ts:71` | `src/frontend/app/i18n/icu-transpiler.adversarial.spec.ts`<br>`src/frontend/app/i18n/icu-transpiler.spec.ts` |

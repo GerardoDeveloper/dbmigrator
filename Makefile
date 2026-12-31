@@ -35,7 +35,7 @@ help: ## Lista los targets
 	  test-aws 'Prueba de humo contra AWS Emulator, nunca AWS real (015 T021)' \
 	  aws-emulator-up 'Levanta AWS Emulator en 127.0.0.1:9297 (015 T021)' \
 	  dev 'App de escritorio con tauri dev y los sidecars core y engine (pendiente: 012 T001-T002, 015 T003/T028)' \
-	  dev-web 'Angular en 127.0.0.1:4200, todavía sin IPC simulado (llega con 001 T031): npm ci y npm run dev:web (015 T022)' \
+	  dev-web 'Angular en 127.0.0.1:4200, todavía sin IPC simulado (nace con 001 T020): npm ci y npm run dev:web (015 T022)' \
 	  bench 'Benchmarks: npm ci y npm run test:bench; avisa si todavía no hay benchmarks (los primeros: 007 T027)' \
 	  db-up 'Levanta PostgreSQL, MySQL, MariaDB y SQL Server 2022 de prueba' \
 	  docs 'Genera la documentación (pendiente: 015 T020)' \
@@ -114,7 +114,7 @@ test-tla:
 	@bash scripts/dev/pending.sh $@ "015 T034 (tla-ts 0.0.22 y modelos en src/backend/tla-tsTest/)"
 dev:
 	@bash scripts/dev/pending.sh $@ "012 T001 y T002 (src/backend/shell/ y los sidecars core y engine) y 015 T003/T028 (noVNC)"
-# Servidor de Angular (015 T022); el IPC simulado todavía no existe y llega con 001 T031. Escucha en 0.0.0.0:4200 dentro
+# Servidor de Angular (015 T022); el IPC simulado todavía no existe y nace con 001 T020. Escucha en 0.0.0.0:4200 dentro
 # del contenedor, porque el puerto publicado llega por la interfaz del contenedor y no por su loopback; afuera se publica solo en 127.0.0.1:4200 (servicio
 # `dev` de docker/compose.yaml, con --service-ports). `npm run dev:web` fuera de Docker sigue en localhost.
 dev-web:
