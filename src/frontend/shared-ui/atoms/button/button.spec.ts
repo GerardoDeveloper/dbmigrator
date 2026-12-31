@@ -84,6 +84,16 @@ describe('dbm-button (átomo)', () => {
     expect(fixture.componentInstance.presses()).toBe(2);
   });
 
+  it('teclado: dos activaciones seguidas (click con detail 0) emiten dos veces', async () => {
+    const { fixture, button } = await render();
+
+    // Enter o Espacio sobre un <button> llegan como click con detail 0: cada uno es una activación.
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
+
+    expect(fixture.componentInstance.presses()).toBe(2);
+  });
+
   it('deshabilitado no emite pressed y lo anuncia con aria-disabled', async () => {
     const { fixture, button } = await render({ disabled: true });
 

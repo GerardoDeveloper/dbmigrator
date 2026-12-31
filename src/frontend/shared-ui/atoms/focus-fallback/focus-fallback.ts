@@ -7,17 +7,17 @@ import { DestroyRef, Directive, ElementRef, inject, input } from '@angular/core'
  * (`[dbmFocusFallback]="raiz"`, con `tabindex="-1"` si no es enfocable). Si la parte tenía el foco al destruirse, el foco
  * pasa a ese elemento sin desplazar la vista; si el foco ya estaba en otro lado, no lo toca.
  *
- * Porqué se decide en una microtarea después de cada `focusout`: la parte deja de tener el foco cuando el foco ya no
- * está adentro y el nodo que lo perdió sigue en el documento. Medido en Chromium, quitar el nodo con foco dispara un
- * `focusout` durante la remoción (nodo todavía conectado, `activeElement` en `<body>`), igual que un clic en una zona no
- * enfocable; recién después de la remoción el nodo aparece desconectado. Al cambiar de ventana el `focusout` deja
- * `activeElement` adentro, así que la parte lo sigue teniendo.
+ * Porqué se decide en una microtarea después de cada `focusout`: la parte deja de tener el foco cuando, terminado el
+ * turno, el foco ya no está adentro. Medido en Chromium, quitar el nodo con foco dispara un `focusout` durante la remoción
+ * (`activeElement` ya en `<body>`), y Angular destruye la parte en ese mismo turno, antes de la microtarea: el respaldo
+ * todavía ve que la parte tenía el foco. Al cambiar de ventana el `focusout` deja `activeElement` adentro, así que la parte
+ * lo sigue teniendo.
  */
 @Directive({
   selector: '[dbmFocusFallback]',
   host: {
-    '(focusin)': 'holdsFocus = true',
-    '(focusout)': 'onFocusOut($event)',
+    '(focusin)': 'onFocusIn()',
+    '(focusout)': 'onFocusOut()',
   },
 })
 export class FocusFallback {
@@ -37,16 +37,24 @@ export class FocusFallback {
   }
 
   /**
-   * Después del `focusout`, decide si el foco salió de la parte o si se quitó el nodo que lo tenía.
+   * Marca que la parte tiene el foco.
    *
-   * @param event - El `focusout`; su `target` es el nodo que perdió el foco.
-   * Efectos: encola una microtarea que actualiza `holdsFocus`.
+   * Efectos: pone `holdsFocus` en `true`.
    */
-  protected onFocusOut(event: FocusEvent): void {
-    const lostBy = event.target instanceof Node ? event.target : this.element.nativeElement;
+  protected onFocusIn(): void {
+    this.holdsFocus = true;
+  }
+
+  /**
+   * Después del `focusout`, decide si el foco salió de la parte.
+   *
+   * Efectos: encola una microtarea que actualiza `holdsFocus`. Si la parte se destruye en el mismo turno, `restoreFocus`
+   * corre antes que la microtarea y todavía ve el valor de `focusin`.
+   */
+  protected onFocusOut(): void {
     queueMicrotask(() => {
       const host = this.element.nativeElement;
-      this.holdsFocus = host.contains(host.ownerDocument.activeElement) || !lostBy.isConnected;
+      this.holdsFocus = host.contains(host.ownerDocument.activeElement);
     });
   }
 

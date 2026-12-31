@@ -22,8 +22,9 @@ const THEME_VAR = /var\(\s*(--(?:dbm|mat-sys)-[\w-]+)/gu;
 const COMMENT = /\/\*[\s\S]*?\*\//gu;
 const STRING = /'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"/gu;
 const IMPORTANT = /!\s*important\b/gu;
-// Un var() con su respaldo opcional: se reemplaza por el respaldo, que se revisa como el resto del valor.
-const VAR_CALL = /var\(\s*--[\w-]+\s*(?:,([^()]*))?\)/gu;
+// Piezas que cambian la profundidad de paréntesis: la apertura de un var() con su nombre y su coma opcional, o un
+// paréntesis suelto. withoutVars las recorre una sola vez para dejar solo el respaldo, que se revisa como el resto.
+const VAR_PIECE = /var\(\s*--[\w-]+\s*,?|[()]/gu;
 // Piezas de un valor, en orden: un «#…» (color hexadecimal), un número con su unidad, o una palabra (función si sigue
 // «(»). Lo demás (comas, barras, operadores, paréntesis de cierre) no lleva color ni tamaño.
 const TOKEN = /(#[\w]*)|([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)([a-z%]*)|(-{0,2}[a-z_][\w-]*)(\()?/gu;
@@ -125,7 +126,7 @@ function componentStyles(file: string): string[] {
  * @returns Pares archivo relativo → texto CSS.
  * Efectos: lee del disco cada archivo de `src/frontend` que no sea de prueba. Porqué se excluyen los `.spec`: sus estilos
  * no llegan al build, así que no pueden romper la UI que se entrega.
- * Complejidad: O(f); f = archivos de src/frontend.
+ * Complejidad: O(b) en tiempo y memoria; b = bytes leídos de src/frontend (cada archivo se lee y se parsea una vez).
  */
 export function frontendStyles(): [string, string][] {
   const styles: [string, string][] = [];
@@ -137,7 +138,9 @@ export function frontendStyles(): [string, string][] {
     if (STYLE_SHEET.test(file)) {
       styles.push([relative, readFileSync(file, 'utf8')]);
     } else if (TS_SOURCE.test(file)) {
-      styles.push(...componentStyles(file).map((css): [string, string] => [relative, css]));
+      for (const css of componentStyles(file)) {
+        styles.push([relative, css]);
+      }
     }
   }
   return styles;
@@ -146,18 +149,24 @@ export function frontendStyles(): [string, string][] {
 /**
  * Cambia cada var() de un valor por su respaldo (o por nada), también las anidadas: el respaldo se revisa igual.
  *
- * @param value - Valor CSS.
- * @returns El valor sin var().
- * Complejidad: O(c·p); c = largo del valor, p = profundidad de var() anidados.
+ * @param value - Valor CSS, en minúsculas.
+ * @returns El valor sin var(): cada apertura y su paréntesis de cierre quedan como un espacio.
+ * Complejidad: O(c) en tiempo y O(p) en memoria; c = largo del valor, p = profundidad de paréntesis.
  */
 function withoutVars(value: string): string {
-  let current = value;
-  let previous = '';
-  while (current !== previous) {
-    previous = current;
-    current = current.replace(VAR_CALL, (_call, fallback?: string) => ` ${fallback ?? ''} `);
-  }
-  return current;
+  // Un elemento por paréntesis abierto: `true` si lo abrió un var(), cuyo cierre también se quita.
+  const openedByVar: boolean[] = [];
+  return value.replace(VAR_PIECE, (piece) => {
+    if (piece === '(') {
+      openedByVar.push(false);
+      return piece;
+    }
+    if (piece === ')') {
+      return openedByVar.pop() === true ? ' ' : piece;
+    }
+    openedByVar.push(true);
+    return ' ';
+  });
 }
 
 /**
@@ -213,10 +222,10 @@ function wordProblem(word: string, isCall: boolean, at: Declaration): string | u
  * @param value - Valor, sin comentarios.
  * @param at - Propiedad y contexto de la declaración.
  * @returns Un texto por problema.
- * Complejidad: O(c·p); c = largo del valor, p = profundidad de var() anidados.
+ * Complejidad: O(c); c = largo del valor.
  */
 function valueProblems(value: string, at: Declaration): string[] {
-  const text = withoutVars(value.replace(STRING, ' ').replace(IMPORTANT, ' ')).toLowerCase();
+  const text = withoutVars(value.replace(STRING, ' ').replace(IMPORTANT, ' ').toLowerCase());
   const problems: (string | undefined)[] = [];
   for (const [, hex, number, unit = '', word = '', call] of text.matchAll(TOKEN)) {
     if (hex !== undefined) {
@@ -235,7 +244,7 @@ function valueProblems(value: string, at: Declaration): string[] {
  *
  * @param text - Texto CSS sin comentarios.
  * @returns Un texto por problema.
- * Complejidad: O(c·p); c = largo del texto, p = profundidad de var() anidados.
+ * Complejidad: O(c); c = largo del texto.
  */
 function declarationProblems(text: string): string[] {
   const problems: string[] = [];
@@ -266,7 +275,7 @@ function declarationProblems(text: string): string[] {
  * @param css - Texto CSS.
  * @param defined - Propiedades que define el tema.
  * @returns Un texto por problema.
- * Complejidad: O(c·p); c = largo del texto, p = profundidad de var() anidados.
+ * Complejidad: O(c); c = largo del texto.
  */
 export function styleProblems(css: string, defined: ReadonlySet<string>): string[] {
   const text = css.replace(COMMENT, ' ');

@@ -157,7 +157,7 @@ describe('dbm-loading-state (molécula)', () => {
     expect(rendered.fixture.componentInstance.cancels()).toBe(2);
   });
 
-  it('sin cancelLabel no hay botón cancelar', () => {
+  it('con cancelLabel vacío no hay botón cancelar', () => {
     const rendered = render();
     rendered.fixture.componentInstance.cancelLabel.set('');
     advance(rendered, SLOW_LOADING_MS);

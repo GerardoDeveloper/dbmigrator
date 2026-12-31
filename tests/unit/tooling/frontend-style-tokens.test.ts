@@ -53,6 +53,9 @@ describe('estilos del renderer: solo tokens del tema (§27.2)', () => {
     ],
     ['ancho con nombre fuera de un borde', '.a { font-size: medium; }'],
     ['función de color en una propiedad propia', '.a { --tint: hsl(0 0% 0%); }'],
+    ['color con nombre en un respaldo anidado', '.a { color: var(--dbm-color-text, var(--dbm-color-border, red)); }'],
+    ['tamaño suelto dentro de un calc() de respaldo', '.a { gap: var(--dbm-space-2, calc(2 * 13px)); }'],
+    ['var() en mayúsculas con color de respaldo', '.a { color: VAR(--dbm-color-text, red); }'],
   ])('rechaza: %s', async (_name, css) => {
     expect(styleProblems(css, await themeNames())).not.toEqual([]);
   });
@@ -71,6 +74,7 @@ describe('estilos del renderer: solo tokens del tema (§27.2)', () => {
     ['selector con pseudoclase', '.a:last-child:not(:first-child) { color: currentColor; }'],
     ['comentario con un color', '/* antes era #fff y 13px */ .a { color: var(--dbm-color-text); }'],
     ['cadena con # y números', ".a::before { content: '#1 de 13px'; }"],
+    ['respaldo con calc() y tokens', '.a { gap: var(--dbm-space-2, calc(var(--dbm-space-1) * 2)); }'],
     [
       'borde con color de sistema en colores forzados',
       '@media (forced-colors: active) { .a { border: thin solid CanvasText; } }',

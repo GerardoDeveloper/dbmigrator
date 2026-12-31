@@ -20,7 +20,7 @@ const DEFAULT_LINES = 3;
  *   muestra desde `SLOW_LOADING_MS` y se anuncia con `aria-live="polite"` (§27.8). La región existe desde el principio,
  *   vacía, para que el lector de pantalla anuncie el texto cuando llega. El ritmo de cambios (≤ 4/s, §27.9) es de quien
  *   la usa.
- * - `cancelLabel`: texto del botón cancelar, ya traducido. Vacío (por defecto), no hay botón.
+ * - `cancelLabel` (obligatoria): texto del botón cancelar, ya traducido. Vacío, no hay botón.
  * - `cancelRequested`: se emite al activar «Cancelar».
  * El temporizador arranca al crearse y se limpia al destruirse. Si el botón desaparece con el foco, el foco queda en la
  * molécula.
@@ -77,8 +77,11 @@ const DEFAULT_LINES = 3;
 export class LoadingState {
   /** Qué se está haciendo, ya traducido. Se muestra cuando la carga pasa de `SLOW_LOADING_MS`. */
   readonly message = input('');
-  /** Texto del botón cancelar, ya traducido; vacío, sin botón. */
-  readonly cancelLabel = input('');
+  /**
+   * Texto del botón cancelar, ya traducido. Obligatorio, porque toda carga se puede cancelar (§27.4, §27.9); vacío, sin
+   * botón.
+   */
+  readonly cancelLabel = input.required<string>();
   /** Se emite al activar «Cancelar». */
   readonly cancelRequested = output();
 
