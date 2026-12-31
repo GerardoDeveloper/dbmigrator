@@ -131,6 +131,7 @@ Un paquete npm corre sus scripts de instalación solo si está en `dev/npm-insta
 - Toda prueba lleva al menos una aserción. La exige sola `vitest/expect-expect` (`eslint.config.js`), que no se apaga. Cuentan `expect`, `expectTypeOf`, `assertType`, `assert`, `fc.assert` y `bench`, escritas en el cuerpo de la prueba, sin envolver. Una propiedad de fast-check cuenta con `fc.assert`. Un benchmark compara su resultado con `expect`, por ejemplo contra su umbral.
 - La escala de una función (que su costo crezca como dice su documentación) no la mide el lint. Se prueba con una prueba de escala: ver [`documentation/pruebas.md`](../documentation/pruebas.md#pruebas-de-escala).
 - Los benchmarks se corren con `npm run test:bench`. El script elige la variante `bench (bench)` que Vitest 5 crea para cada proyecto; `--project bench` no elige ninguna.
+- Toda prueba que lance un proceso, también las de los controles, usa `runBounded` de [`tests/support/bounded-spawn.ts`](../tests/support/bounded-spawn.ts). Al vencer el tope mata el grupo entero y falla con el comando y la salida, en vez de dejar colgado el hilo de Vitest.
 
 ## Reglas de sintaxis (`no-restricted-syntax`)
 
