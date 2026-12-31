@@ -19,9 +19,9 @@ README = "README.md"
 # Tauri y su runtime (ventanas y WebView): un crate genérico no los usa (FR-042).
 TAURI_RUNTIME = frozenset({"tauri", "wry", "tao"})
 TAURI_PREFIXES = ("tauri-", "tauri_")
-# Drivers de motores: los nombres de motor de scripts/check-forbidden/engine-names.ts (la misma lista, en el mismo orden;
-# tests/unit/tooling/check-rust.hidden.test.ts compara las dos) y los crates de Rust que hablan con varios motores. Un
-# crate genérico no habla con ninguna base (Art. II, FR-042).
+# Drivers de motores: los nombres de motor de scripts/check-forbidden/engine-names.ts (la misma lista; la prueba
+# tests/unit/tooling/check-rust.hidden.test.ts compara las dos ordenadas) y los crates de Rust que hablan con varios
+# motores. Un crate genérico no habla con ninguna base (Art. II, FR-042).
 ENGINE_NAMES = ("postgresql", "postgres", "mysql", "mariadb", "mssql", "sql server", "oracledb", "oracle", "sqlite",
                 "mongodb", "mongo", "db2", "informix", "sybase", "sap ase", "teradata", "hana", "firebird", "dbase",
                 "foxpro", "aurora", "azure sql")
@@ -102,7 +102,11 @@ def declared(package, target):
 
 
 def path_names(packages, hop, start):
-    """Nombres del camino más corto de `start` al prohibido: completo, o los primeros SHOWN_HOPS, «…» y el prohibido.
+    """Nombres del camino más corto de `start` al prohibido, separados por « → ».
+
+    Parámetros: packages, paquetes por id; hop, siguiente paso por paquete (ver next_hops); start, id del crate genérico.
+    Retorna: el camino completo si tiene como mucho SHOWN_HOPS paquetes antes del prohibido. Si no, los primeros
+    SHOWN_HOPS, «…» y el prohibido, para que el mensaje no crezca con el grafo (015 FR-045).
 
     Complejidad: O(SHOWN_HOPS), sin importar el largo del camino.
     """
@@ -117,10 +121,14 @@ def path_names(packages, hop, start):
 
 
 def check_reach(metadata, generic, report):
-    """Informa cada crate genérico que alcanza un paquete prohibido, con el camino.
+    """Agrega al informe una violación por cada crate genérico que alcanza un paquete prohibido, con el camino.
 
-    Los crates de la app son los miembros que no están en `generic`. Complejidad: O(V + E + g·SHOWN_HOPS) tiempo y
-    O(V + E) memoria; V = paquetes, E = aristas, g = crates genéricos.
+    Parámetros: metadata, salida de `cargo metadata --locked`; generic, miembros que están dentro de crates/; report,
+    informe de check-rust.py. Los crates de la app son los miembros que no están en `generic`. La regla y el motivo
+    salen de forbidden_kind (Tauri, app o motor). Efectos: solo escribe en `report`. Un crate genérico que no alcanza
+    ningún prohibido no genera nada.
+
+    Complejidad: O(V + E + g·SHOWN_HOPS) tiempo y O(V + E) memoria; V = paquetes, E = aristas, g = crates genéricos.
     """
     packages = {p["id"]: p for p in metadata["packages"]}
     app_ids = {p["id"] for p in members(metadata)} - {p["id"] for p in generic}

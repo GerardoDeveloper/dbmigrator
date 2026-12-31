@@ -98,14 +98,23 @@ def doc_flags(fragment, mode):
             print(name)
 
 
-# Complejidad: O(t) tiempo, O(1) memoria además del JSON de cargo; t = destinos de los miembros.
 def doc_packages(workspace):
+    """Imprime el nombre de cada miembro con biblioteca (lib, rlib, dylib o proc-macro) y pruebas de documentación.
+
+    Parámetros: workspace, carpeta con el Cargo.toml raíz. Efectos: escribe un nombre por línea en stdout. Sin ningún
+    miembro con biblioteca, no imprime nada: verify-rust.sh avisa y omite `cargo test --doc`, porque cargo falla con
+    «no library targets» en un workspace solo con binarios. Errores: RuntimeError si cargo metadata falla.
+
+    Complejidad: O(t) tiempo, O(1) memoria además del JSON de cargo; t = destinos de los miembros.
+    """
     for package in members(cargo_metadata(workspace)):
         if any(target.get("doctest") and LIB_KINDS & set(target["kind"]) for target in package["targets"]):
             print(package["name"])
 
 
-# Subcomandos que imprimen un resultado en stdout en lugar de un informe de violaciones.
+# Subcomandos que imprimen un resultado en stdout en lugar de un informe de violaciones. Cada valor es (cantidad de
+# argumentos después del subcomando, función). La función recibe los argumentos y el informe (que no usa). main()
+# devuelve 0 si termina sin error, sin mirar el informe: lo que imprimen no son violaciones, va a stdout. Con error, 2.
 PRINTERS = {
     "doc-flags": (2, lambda fragment, mode, _report: doc_flags(fragment, mode)),
     "doc-packages": (1, lambda workspace, _report: doc_packages(workspace)),

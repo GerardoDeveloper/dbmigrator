@@ -4,6 +4,16 @@
 // («excelente»); detectarlos daría falsos positivos en todo el código. Sus plugins viven igual en plugins/ y drivers/.
 // «pg» (el paquete de PostgreSQL) es demasiado corto para buscarlo dentro de un texto: solo cuenta como identificador
 // o como nombre de módulo completo (ver namesPg).
+/**
+ * Nombres de motores de base de datos que no pueden aparecer en `src/` fuera de los plugins y los drivers.
+ *
+ * Es la lista fuente de TypeScript. Su copia en Python (`ENGINE_NAMES` de `scripts/dev/rust_layout.py`, que
+ * `check-rust.py` usa para los crates de Rust) no se mantiene sola: `tests/unit/tooling/check-rust.hidden.test.ts`
+ * compara las dos listas ordenadas y falla si difieren. Un cambio acá va con el mismo cambio allá.
+ *
+ * Por qué: un nombre de motor fuera de plugins y drivers rompe la separación de capas (Art. II, FR-042). El orden de
+ * la lista no importa; la prueba compara sin orden.
+ */
 export const ENGINE_NAMES: readonly string[] = [
   'postgresql',
   'postgres',

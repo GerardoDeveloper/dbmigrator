@@ -10,6 +10,11 @@
 #     código no los apaga) y cargo test --doc.
 # Las banderas de rustc de la configuración de cargo (~/.cargo o CARGO_HOME) no cuentan: CARGO_ENCODED_RUSTFLAGS vacío las
 # reemplaza, para que un --cap-lints no apague los lints; las del repo las rechaza check-rust.py.
+# Entorno: de las variables de cargo, rustc, rustup y clippy (CARGO*, RUST*, CLIPPY*, __CARGO*) solo pasan, por lista
+#   de lo permitido, CARGO_HOME, CARGO_TARGET_DIR, CARGO_NET_OFFLINE, CARGO_HTTP_CAINFO, CARGO_HTTP_PROXY y RUSTUP_HOME;
+#   el resto se borra. El proxy y la CA del sistema (HTTPS_PROXY, SSL_CERT_FILE) no son de esas familias y pasan.
+# Documentación: `cargo test --doc` corre solo en los miembros con biblioteca (los que nombra `check-rust.py
+#   doc-packages`). Un workspace sin ninguno (solo binarios, como el shell) no falla: imprime un AVISO y omite ese paso.
 # Salida: 0 si todo pasa; 1 si algún paso falla (corre todos y los lista al final); 2 si los argumentos no sirven.
 set -uo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd) || exit 1
