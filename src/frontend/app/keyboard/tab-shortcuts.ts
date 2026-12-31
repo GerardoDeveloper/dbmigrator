@@ -39,7 +39,9 @@ class TabGroups {
    *
    * @param group - El organismo y su elemento.
    * @param owner - `DestroyRef` del grupo.
-   * Complejidad: O(1) (once registros).
+   * @throws {RangeError} Si el catálogo inyectado no tiene alguno de los atajos de pestañas.
+   * Efectos: once altas en `KeyboardShortcuts` (`Ctrl+1`…`Ctrl+9`, `Ctrl+Tab` y `Ctrl+Shift+Tab`), todas con la
+   * misma baja que el `owner`. Complejidad: O(1) (once registros).
    */
   add(group: TabGroup, owner: DestroyRef): void {
     this.groups.add(group);
@@ -109,6 +111,14 @@ function onlyPrimary(groups: readonly TabGroup[]): TabGroup | undefined {
  */
 @Directive({ selector: 'dbm-tabs[dbmTabShortcuts]' })
 export class TabShortcuts {
+  /**
+   * Da de alta el grupo del `dbm-tabs` donde está la directiva en `TabGroups`.
+   *
+   * Porqué en el constructor: los atajos tienen que existir antes del primer `keydown` y viven lo mismo que el grupo.
+   * La baja la hace el `DestroyRef` de la directiva, así que no hay un `ngOnDestroy` que llamar.
+   *
+   * Efectos: el alta de once registros (ver `TabGroups.add`). Complejidad: O(1).
+   */
   constructor() {
     inject(TabGroups).add(
       { tabs: inject(Tabs), element: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement },

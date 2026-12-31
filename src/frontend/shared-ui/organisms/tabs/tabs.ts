@@ -122,6 +122,15 @@ export class Tabs {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly document = inject(DOCUMENT);
 
+  /**
+   * Registra el efecto que mantiene el foco visible cuando cambia la pestaña activa.
+   *
+   * Contrato: el efecto corre en cada cambio de `active`, antes de que Angular actualice la vista. Así el panel que se
+   * oculta todavía tiene el foco, y `keepFocusVisible` puede pasarlo a la lista sin que se pierda.
+   *
+   * Efectos: puede mover el foco a la lista; no toca el DOM ni el estado de las pestañas. Complejidad: O(t·p) por
+   * cambio; t = pestañas, p = profundidad del foco.
+   */
   constructor() {
     // Un efecto de componente corre antes de refrescar la vista: el panel que se va a ocultar todavía tiene el foco.
     effect(() => {
@@ -225,6 +234,9 @@ export class Tabs {
 
   /**
    * Activa la habilitada vecina de la activa.
+   *
+   * Efectos: activa la pestaña y le pone el foco (`activate`). No hace nada si no hay activa, porque sin activa no hay
+   * ninguna habilitada. Complejidad: O(t); t = pestañas.
    *
    * @param step - `1` siguiente, `-1` anterior.
    * @returns `false` si no hay ninguna habilitada.

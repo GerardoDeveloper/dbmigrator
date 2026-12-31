@@ -56,7 +56,22 @@ export class KeyboardShortcuts {
   // Pila de registros por atajo: actúa el último que su ámbito permite (el de la vista más reciente).
   private readonly entries = new Map<string, Entry[]>();
 
+  /**
+   * Engancha la escucha de `keydown` en la fase de captura del documento y la quita al destruirse el servicio.
+   *
+   * Porqué la fase de captura: un componente que corta la propagación en su elemento no le puede quitar a la parada
+   * de emergencia (FR-012, H-06).
+   *
+   * Efectos: un `addEventListener` sobre `document`, que `onDestroy` libera. Complejidad: O(1).
+   */
   constructor() {
+    /**
+     * Pasa cada `keydown` del documento a `dispatch`.
+     *
+     * Porqué la misma referencia en el alta y en la baja: `removeEventListener` solo quita la función que se agregó.
+     *
+     * @param event - El `keydown`.
+     */
     const listener = (event: KeyboardEvent): void => {
       this.dispatch(event);
     };
@@ -84,6 +99,15 @@ export class KeyboardShortcuts {
     const stack = this.entries.get(id) ?? [];
     const entry: Entry = { handler, element: registration.element };
     let registered = true;
+    /**
+     * Quita este registro de la pila. Es idempotente: una segunda llamada no toca la pila.
+     *
+     * Porqué se busca la posición al momento de quitarlo: otros registros del mismo atajo pueden haberse dado de baja
+     * antes y haber movido los demás. `registered` evita quitar dos veces, así que `indexOf` siempre encuentra el
+     * registro.
+     *
+     * Complejidad: O(h); h = registros del mismo atajo.
+     */
     const unregister = (): void => {
       if (registered) {
         registered = false;

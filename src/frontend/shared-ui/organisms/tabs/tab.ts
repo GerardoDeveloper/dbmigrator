@@ -22,6 +22,14 @@ export class Tab {
   /** `id` del panel. */
   readonly panelId: string;
 
+  /**
+   * Fija los `id` de la pestaña y de su panel con el generador del CDK.
+   *
+   * Porqué el generador del CDK y no un contador propio: los `id` tienen que ser únicos en todo el documento, porque
+   * `aria-controls` y `aria-labelledby` los buscan por `id`, y otro `dbm-tabs` en la pantalla no puede reusarlos.
+   *
+   * Efectos: consume un `id` del generador (prefijo `dbm-tab-`). Complejidad: O(1).
+   */
   constructor() {
     const id = inject(_IdGenerator).getId('dbm-tab-');
     this.tabId = id;

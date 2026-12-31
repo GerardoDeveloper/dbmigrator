@@ -12,6 +12,9 @@ variables (`var()` y `light-dark()`). El resto del contexto está en `CLAUDE.md`
 - `app/app.ts`: el componente raíz (`dbm-root`). Arma el layout base con `dbm-app-shell`, el aviso de error inesperado y
   el título de la ventana. Ver [Layout base](#layout-base).
 - `app/errors/`: el manejo global de errores del renderer. Ver [Manejo de errores](#manejo-de-errores).
+- `app/keyboard/`: el catálogo único de atajos (`shortcuts.ts`), el servicio `KeyboardShortcuts` y el puente que conecta
+  `dbm-tabs` con los atajos (`tab-shortcuts.ts`). Ver [Atajos de teclado](#atajos-de-teclado). Hoy solo las pestañas
+  registran manejadores; la pantalla «Ayuda → Atajos» y la parada de emergencia llegan después (ver esa sección).
 - `app/i18n/`: Transloco con el catálogo de `src/backend/shared/i18n/`, mensajes ICU y `es-AR` por defecto. Ver
   [`../backend/shared/i18n/README.md`](../backend/shared/i18n/README.md).
 - `app/theme.ts` y `app/theme/`: los tokens de diseño. `theme.ts` es la única fuente de tokens.
@@ -20,6 +23,8 @@ variables (`var()` y `light-dark()`). El resto del contexto está en `CLAUDE.md`
 - `shared-ui/atoms/`: `dbm-button` (variante `primary` o `secondary`), `dbm-skeleton` y la directiva `dbmFocusFallback`.
 - `shared-ui/molecules/`: `dbm-problem-message` (§27.4), `dbm-empty-state` y `dbm-loading-state`.
 - `shared-ui/organisms/error-state/`: `dbm-error-state`, el estado de error completo (§27.4).
+- `shared-ui/organisms/tabs/`: `dbm-tabs` y la directiva `dbmTab`, las pestañas numeradas (010 FR-013). Ver
+  [Pestañas numeradas](#pestañas-numeradas).
 - `shared-ui/templates/app-shell/`: la plantilla `dbm-app-shell` del layout base (§27.3).
 - `features/` está vacío (solo `.gitkeep`). Llega con las features de UI. Ver [Componentes de shared-ui](#componentes-de-shared-ui).
 - `gallery/`: la galería de componentes, solo para desarrollo y pruebas. No entra en el build de la app. Ver
@@ -182,6 +187,7 @@ esa regla y dejarlo escrito acá.
 - `molecules/loading-state/`: `dbm-loading-state`. Ver la misma sección.
 - `templates/app-shell/`: el layout base de arriba.
 - `organisms/error-state/`: `dbm-error-state`, el estado de error completo. Ver la misma sección.
+- `organisms/tabs/`: `dbm-tabs` y `dbmTab`, las pestañas numeradas. Ver [Pestañas numeradas](#pestañas-numeradas).
 
 Cada nivel compone solo los niveles inferiores, y ningún componente de `shared-ui` conoce el dominio ni inyecta stores o
 Facades. `loading-state` usa `skeleton`, `focus-fallback` y `button`; `error-state` usa `problem-message`, `button` y
@@ -325,6 +331,131 @@ Lo que la página tiene que hacer:
 
 Vale lo mismo para una directiva o un pipe (sin el `OnPush`; un pipe se puede probar con `new`). Las reglas exactas están en [`scripts/README.md`](../../scripts/README.md#componentes-de-shared-ui-fr-041).
 
+## Atajos de teclado
+
+El catálogo único está en `app/keyboard/shortcuts.ts` (`SHORTCUTS`). El servicio `KeyboardShortcuts`
+(`app/keyboard/keyboard-shortcuts.ts`) despacha los `keydown` del documento a los manejadores registrados. Porqué un solo
+catálogo: la lista de ayuda y el código salen de la misma fuente, y dos atajos con la misma combinación no pueden convivir
+(el servicio lanza `RangeError` al armar su índice).
+
+Cada atajo tiene un `id`, que también es la clave de su descripción en `keyboard.shortcuts.<id>` de
+`src/backend/shared/i18n/es-AR.json`; una combinación (la tecla por `code` y `ctrl`, `alt`, `shift`); un ámbito (`page` o
+`global`); y, si corresponde, `repeatable`.
+
+Reglas que aplica el servicio:
+
+- La combinación es exacta y se reconoce por `KeyboardEvent.code`, así no depende de la distribución del teclado.
+  `Ctrl+2` no dispara con `Ctrl+Shift+2` ni con `Ctrl+Alt+2`.
+- `Meta` y `AltGraph` nunca disparan un atajo. Así `AltGr+2` («@» en teclados latinos) no cambia de pestaña: en Windows
+  llega como `Ctrl+Alt` y en Linux como `AltGraph`.
+- Un atajo `page` no actúa durante la composición de texto (`isComposing`) y, con un modal abierto, solo actúa dentro del
+  modal. Un atajo `global` actúa siempre (FR-012, H-06).
+- Una tecla mantenida solo repite los atajos con `repeatable: true` (hoy, `Ctrl+Tab` y `Ctrl+Shift+Tab`). Los demás se
+  capturan sin llamar al manejador, así «Siguiente» no salta pasos.
+
+### Registrar un manejador
+
+El patrón es el de `TabGroups.add` (`app/keyboard/tab-shortcuts.ts`), que tiene su prueba en `tab-shortcuts.spec.ts`.
+El dueño (`owner`) es un `DestroyRef`, y el elemento (`element`) es el del propio componente:
+
+```ts
+// `search` es un id del catálogo. `abrirBuscador()` es un método de ejemplo del componente.
+const shortcuts = inject(KeyboardShortcuts);
+const owner = inject(DestroyRef);
+const element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
+shortcuts.register(
+  'search',
+  () => {
+    this.abrirBuscador();
+    return true;
+  },
+  { owner, element },
+);
+```
+
+`register` devuelve la baja. No hace falta llamarla: al destruirse `owner`, el registro se quita solo. Llamarla más de una
+vez no hace nada.
+
+- **`element`**: con un modal abierto, un atajo `page` solo actúa sobre los registros cuyo `element` está dentro del modal
+  de más arriba. Sin `element`, un registro no actúa mientras hay un modal abierto. Porqué: el diálogo acota la
+  interacción, y un atajo de la página no debe tocar lo que queda detrás.
+- **Lo que devuelve el manejador**: `true` significa que actuó. El servicio hace `preventDefault` y la tecla no sigue.
+  `false` significa que no actuó (por ejemplo, `Ctrl+5` en un grupo de tres pestañas). La tecla sigue su curso y el
+  navegador o el campo la reciben.
+- El manejador recibe el modal de más arriba (o `null` si no hay ninguno, o si el atajo es `global`).
+- Si un atajo tiene varios registros, actúa el último que su ámbito permite (la vista más reciente).
+
+### Cómo sumar un atajo
+
+1. Agregá el `id` al tipo `ShortcutId` y su entrada a `SHORTCUTS` en `shortcuts.ts`. La combinación no puede repetir otra
+   de ningún ámbito, y no debe pisar `Ctrl+C`, `Ctrl+V`, `Ctrl+X`, `Ctrl+Z`, `Ctrl+Y` ni `Ctrl+A`, que son de la edición de
+   texto (FR-012). Como el catálogo no valida los `id`, revisá que sean únicos.
+2. Agregá `keyboard.shortcuts.<id>` en `es-AR.json`. Si hace falta un número, usá `{n, number}` (como
+   `keyboard.shortcuts.goToTab`).
+3. Registrá el manejador en el componente, como arriba.
+4. Declará el atajo en el control: en el componente, exponé `ariaKeyShortcuts(shortcutById('<id>').combo)` para
+   `aria-keyshortcuts`, y `shortcutText(combo, translate)` para el tooltip. Son las funciones de `key-combo.ts` y
+   `shortcuts.ts`.
+
+### Parada de emergencia (pendiente)
+
+La parada de emergencia no está en el catálogo todavía. La suma `009 T011` como atajo `global`, con la tecla por defecto
+`Ctrl+Shift+F12`. Para eso, el token `SHORTCUT_CATALOG` (en `keyboard-shortcuts.ts`) ya es el punto de entrada: por
+defecto vale `SHORTCUTS` y 009 T011 le agrega ese atajo. El servicio valida la combinación contra toda la lista. Hoy
+`SHORTCUT_CATALOG` no tiene ese atajo, así que ningún control lo registra.
+
+### Qué falta y qué no hace el navegador
+
+- La pantalla «Ayuda → Atajos» y `Shift+F1` son de `010 T018`, Etapa 6. Hoy no hay manejador para `F1`, `Shift+F1` ni los
+  de página (`Ctrl+Enter`, `Alt+←`, `Ctrl+K`, `Ctrl+,`). Solo las pestañas registran manejadores.
+- En `make dev-web` (Chrome), el navegador puede quedarse con `Ctrl+1`…`Ctrl+9` antes que la página (NC-010.5). Por eso la
+  prueba de pestañas (`tests/e2e/gallery-tabs.spec.ts`) despacha las teclas desde Playwright, que llegan a la página. En el
+  WebView de Tauri no hay pestañas del navegador que usen `Ctrl+dígito`.
+
+## Pestañas numeradas
+
+`dbm-tabs` (`shared-ui/organisms/tabs/`) es el organismo de pestañas con número visible y atajo `Ctrl+N` (010 FR-013). Es
+agnóstico: no conoce el servicio de atajos. La conexión con los atajos la hace la directiva `dbmTabShortcuts`, que está en
+`app/keyboard/tab-shortcuts.ts`. Sin ella, el grupo no responde a `Ctrl+N` ni a `Ctrl+Tab`.
+
+```ts
+// En el componente de la página. `TAB_KEY_SHORTCUTS` y `TabShortcuts` salen de `app/keyboard/tab-shortcuts.ts`; ajustá la
+// ruta relativa a tu archivo. `keys` declara el aria-keyshortcuts de las pestañas 1 a 9, desde el catálogo.
+readonly keys = TAB_KEY_SHORTCUTS;
+```
+
+```html
+<!-- Las claves de ejemplo no existen en es-AR.json: agregalas antes de usarlas. Ver gallery/tabs-demo.ts. -->
+<dbm-tabs dbmTabShortcuts primary [label]="'connections.tabs' | transloco" [keyShortcuts]="keys">
+  <ng-template dbmTab [label]="'connections.general' | transloco">…</ng-template>
+  <ng-template dbmTab [label]="'connections.security' | transloco">…</ng-template>
+  <ng-template dbmTab [label]="'connections.proxy' | transloco" disabled>…</ng-template>
+</dbm-tabs>
+```
+
+Para usarlo, la página importa `Tabs` (`dbm-tabs`), `Tab` (`dbmTab`) y `TabShortcuts`, los tres desde sus archivos. Las
+etiquetas llegan ya traducidas.
+
+- **Contenido**: cada `<ng-template dbmTab [label]="…">` es una pestaña, y su contenido es el panel. Los paneles quedan
+  vivos y solo se ocultan, así lo tipeado no se pierde al cambiar de pestaña.
+- **Número y atajo**: solo las primeras 9 pestañas llevan número visible y `Ctrl+1`…`Ctrl+9`. La 10 en adelante se alcanza
+  con las flechas o con `Ctrl+Tab`.
+- **Teclado**: las flechas, `Inicio` y `Fin` mueven el foco sin activar. `Enter`, `Espacio` o el clic activan. Solo la
+  pestaña activa queda en el orden de `Tab`.
+- **`primary`**: `Ctrl+N` y `Ctrl+Tab` van al grupo que tiene el foco (el más interno, si hay anidados). Si el foco no
+  está en ningún grupo, van al grupo `primary`. Debe haber a lo sumo uno por página. Con dos, ningún grupo responde a la
+  tecla cuando el foco está fuera de los grupos, y el código no avisa.
+- **Pestaña deshabilitada**: el atributo `disabled` la saca del clic, de `Enter`, de `Ctrl+N` y de las flechas. Si la
+  pestaña activa se deshabilita, la activa pasa a la primera habilitada. Si el foco estaba en su panel, y ese panel queda
+  oculto, el foco pasa a la lista (WCAG 2.4.3). Si `Ctrl+N` apunta a una pestaña deshabilitada, la tecla sigue su curso.
+- **Con un modal abierto**: solo cuentan los grupos que están dentro del modal, igual que con los atajos de página.
+- **Ejemplo de uso**: `gallery/tabs-demo.ts` arma dos grupos de este tipo, con una pestaña deshabilitada y uno de once
+  pestañas. Su prueba E2E es `tests/e2e/gallery-tabs.spec.ts`.
+
+Qué hay hoy: `dbm-tabs` solo lo usan la galería y las pruebas. Las pantallas de 002, 003 y 006 lo van a adoptar en sus
+propias tareas de UI.
+
 ## Control de estilos sueltos
 
 §27.2 prohíbe colores y tamaños sueltos en los componentes. `tests/unit/tooling/style-tokens.ts` es el verificador, y
@@ -389,7 +520,7 @@ La galería (`gallery/`) muestra cada componente de `shared-ui/` en sus estados,
 ojo y con axe-core antes de usarlo en una feature. Es solo de desarrollo y pruebas.
 
 - **Qué muestra**: una sección por carpeta de `shared-ui/` (`button`, `skeleton`, `focus-fallback`, `problem-message`,
-  `empty-state`, `loading-state`, `error-state` y `app-shell`). Además, `state-flow.ts` recorre error → carga → vacío →
+  `empty-state`, `loading-state`, `error-state`, `app-shell` y `tabs`). Además, `state-flow.ts` recorre error → carga → vacío →
   carga, como lo haría una página, con la [política de foco](#política-de-foco-de-una-página) de la página.
 - **Cómo se corre**: `make dev-gallery`, dentro de Docker, en `http://127.0.0.1:4200`. Usa el mismo puerto que `make dev-web`, así que no corren a la vez. Fuera de Docker, `npm run dev:gallery` (`ng serve --configuration gallery`), con `npm ci` previo.
 - **No entra en el build de la app**: `ng build` compila `src/frontend/main.ts` a `dist/frontend`. La configuración
