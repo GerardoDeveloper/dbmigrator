@@ -1,16 +1,18 @@
 // Configuración del proyecto (001 T001 a T003, T006 y T008): versiones exactas, Node fijado, estructura, scripts
 // de §5.1 traducidos con supersede.md y umbrales de §16.8 cableados.
-import { existsSync, readFileSync } from 'node:fs';
+import { chmodSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import * as prettier from 'prettier';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 
 import { LAYER_THRESHOLDS } from '../../../scripts/quality-thresholds.ts';
 import { VITEST_PROJECTS } from '../../../scripts/vitest-projects.ts';
 import config from '../../../vitest.config.ts';
 import { runBounded } from '../../support/bounded-spawn.ts';
-import { REPO_ROOT } from './fixture-tree.ts';
+import { makeTree, removeTrees, REPO_ROOT } from './fixture-tree.ts';
+
+afterAll(removeTrees);
 
 const read = (file: string): string => readFileSync(join(REPO_ROOT, file), 'utf8');
 const json = (file: string): Record<string, unknown> => JSON.parse(read(file)) as Record<string, unknown>;
@@ -100,8 +102,64 @@ describe('package.json scripts (§5.1, NC-001.5)', () => {
     expect(command).not.toMatch(/electron|cross-env|docker compose/);
   });
 
-  it.each(['dev', 'build', 'test:e2e', 'dist:win', 'dist:linux'])('%s fails with the pending-task message', (name) => {
+  it.each(['dev', 'test:e2e', 'dist:win', 'dist:linux'])('%s fails with the pending-task message', (name) => {
     expect(pkg.scripts[name]).toMatch(/^bash scripts\/dev\/pending\.sh \S+ ".+"$/);
+  });
+
+  // build se habilita con el shell (012 T001): sin src/backend/shell/Cargo.toml sigue pendiente; con él, compila la UI y
+  // después el shell en release, en ese orden y sin seguir si falla la UI.
+  describe('build (012 T001)', () => {
+    const BUILD = join(REPO_ROOT, 'scripts/dev/build.sh');
+    // ng y cargo falsos: anotan sus argumentos en calls.txt; FAIL_NG=1 hace fallar a ng.
+    const FAKE = '#!/bin/sh\necho "$(basename "$0") $*" >> calls.txt\n[ "$(basename "$0")" != ng ] || [ -z "$FAIL_NG" ] || exit 4\n';
+
+    function fakeTree(withShell: boolean): string {
+      const root = makeTree({
+        'bin/ng': FAKE,
+        'bin/cargo': FAKE,
+        ...(withShell ? { 'src/backend/shell/Cargo.toml': '[package]\nname = "s"\n' } : {}),
+      });
+      chmodSync(join(root, 'bin/ng'), 0o755);
+      chmodSync(join(root, 'bin/cargo'), 0o755);
+      return root;
+    }
+
+    const run = (root: string, env: NodeJS.ProcessEnv = {}): ReturnType<typeof runBounded> =>
+      runBounded('/bin/bash', [BUILD], {
+        cwd: root,
+        env: { ...process.env, PATH: `${join(root, 'bin')}:${process.env['PATH'] ?? ''}`, ...env },
+      });
+
+    it('is the build script', () => {
+      expect(pkg.scripts['build']).toBe('bash scripts/dev/build.sh');
+    });
+
+    it('fails with the pending-task message while there is no shell, and builds nothing', () => {
+      const root = fakeTree(false);
+      const result = run(root);
+
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain('lo habilita 012 T001');
+      expect(existsSync(join(root, 'calls.txt'))).toBe(false);
+    });
+
+    it('builds the UI and then the release shell with the custom protocol when the shell exists', () => {
+      const root = fakeTree(true);
+      const result = run(root);
+
+      expect(result.status).toBe(0);
+      expect(readFileSync(join(root, 'calls.txt'), 'utf8')).toBe(
+        'ng build\ncargo build --release --locked --manifest-path src/backend/shell/Cargo.toml --features tauri/custom-protocol\n',
+      );
+    });
+
+    it('does not build the shell when the UI build fails', () => {
+      const root = fakeTree(true);
+      const result = run(root, { FAIL_NG: '1' });
+
+      expect(result.status).toBe(4);
+      expect(readFileSync(join(root, 'calls.txt'), 'utf8')).toBe('ng build\n');
+    });
   });
 
   it('has a script for every Vitest project', () => {

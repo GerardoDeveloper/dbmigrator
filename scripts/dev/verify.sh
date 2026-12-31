@@ -7,10 +7,12 @@
 # verify` y, en la raíz, el control de documentación `check:docs` (scripts/dev/check-docs.sh, 015 T008) como pasos propios:
 # si falla uno, el otro igual se informa. `SKIP_DOCS=1` omite check:docs con un AVISO (solo el árbol de un experto;
 # en CI es falla, NC-015.9) y el mensaje final dice que la verificación NO es completa.
+# Con Cargo.toml, corre scripts/dev/verify-rust.sh en la raíz de cada workspace (y check:docs, su parte --docs).
 # Siempre corre: actionlint, terraform (fmt, init sin backend, validate), shellcheck, el control de lecciones (FR-032),
-# las pruebas de npm-run.sh, check-docs.sh y e2e-web.sh, la prueba de la guarda de AWS, los bloqueos de publicación y firma
-# de .claude/settings.json (FR-031) y su prueba, el pin de Chromium (T022) y su prueba y el control de Spec-kit (FR-040). gitleaks y zizmor corren si la imagen los trae; si falta el binario,
-# avisan y se omiten.
+# las pruebas de npm-run.sh, check-docs.sh y e2e-web.sh, la prueba de la guarda de AWS, las licencias de cargo-deny contra
+# ci.yml, los bloqueos de publicación y firma de .claude/settings.json (FR-031) y su prueba, el pin de Chromium (T022) y su
+# prueba y el control de Spec-kit (FR-040). gitleaks y zizmor corren si la imagen los trae; si falta el binario, avisan y se
+# omiten.
 # No incluye `spikes/` (son exploraciones, no producto). No escribe en el repo: terraform trabaja sobre una copia temporal.
 # Salida: 0 si todo pasa, 1 si algún control falla (se listan al final); cada control corre aunque falle uno anterior.
 set -uo pipefail
@@ -104,6 +106,24 @@ run_gradle_roots() {
   [ "$any" -eq 1 ] || echo "AVISO: omitido Java (Gradle check): no hay build.gradle* (todavía no existe esa parte del producto)"
 }
 
+# find_rust_roots: imprime, una por línea, la carpeta de cada Cargo.toml del producto que no tiene otro Cargo.toml en una carpeta
+# padre: la raíz del workspace (src/backend/shell/). Por qué no cada Cargo.toml: los crates de crates/ y app-crates/ son
+# miembros del workspace, y cargo los revisa todos desde la raíz con --workspace; correrlo en cada uno repetiría el trabajo.
+# Complejidad: O(c·p); c = Cargo.toml del producto, p = profundidad de su ruta.
+find_rust_roots() {
+  local file dir up
+  while IFS= read -r file; do
+    [ -n "$file" ] || continue
+    dir=$(dirname "$file"); up=$(dirname "$dir")
+    while [ "$up" != "." ] && [ "$up" != "/" ]; do
+      [ ! -f "$up/Cargo.toml" ] || continue 2
+      up=$(dirname "$up")
+    done
+    [ "$dir" = . ] || [ ! -f ./Cargo.toml ] || continue
+    echo "$dir"
+  done < <(find_manifests Cargo.toml | sort)
+}
+
 # require_manifests: con el producto empezado, exige package.json en la raíz y el manifiesto de cada pila cuyo directorio
 # existe (go.mod en src/backend/drivers/go, Cargo.toml en src/backend/shell, build.gradle* en src/backend/drivers/jvm).
 # Retorno: 0 si no falta ninguno o si todavía no hay src/; 1 listando los que faltan.
@@ -170,10 +190,27 @@ ts_parts() {
 # Partes del producto: cada una corre solo si existe su manifiesto y, si no, avisa (o falla, con src/ ya creado).
 if product_started; then step "manifiestos esperados del producto" require_manifests; fi
 ts_parts
+# El shell Tauri embebe la UI al compilar (generate_context! lee frontendDist de tauri.conf.json, dist/frontend/browser):
+# sin ella, clippy y cargo test del shell no compilan. Se compila UNA vez acá, antes de check:docs y verify-rust.sh, que
+# compilan el shell; los pasos de Rust en paralelo (fmt y deny) no la necesitan y no la esperan más que esto.
+if [ -f src/backend/shell/Cargo.toml ]; then
+  if [ -z "$root_npm_failed" ] && [ -f package.json ]; then
+    step "UI de Angular para el shell (ng build, 012 T001)" npx --no-install ng build
+  else
+    echo "AVISO: no se compila la UI para el shell: falló npm ci o no hay package.json (los pasos de Rust del shell fallan)"
+  fi
+fi
+mapfile -t rust_roots < <(find_rust_roots)
+rust_args=()
+for dir in "${rust_roots[@]}"; do rust_args+=(--rust-root "$dir"); done
 docs_ok=0
-step "documentación (check:docs, 015 T008)" bash scripts/dev/check-docs.sh ${root_npm_failed:+--npm-failed} && docs_ok=1
+step "documentación (check:docs, 015 T008)" bash scripts/dev/check-docs.sh ${root_npm_failed:+--npm-failed} "${rust_args[@]}" \
+  && docs_ok=1
 run_in_dirs "Go (vet, golangci-lint, test)" go.mod bash -c 'go vet ./... && golangci-lint run ./... && go test ./...'
-run_in_dirs "Rust (clippy, test)" Cargo.toml bash -c 'cargo clippy --all-targets -- -D warnings && cargo test'
+for dir in "${rust_roots[@]}"; do
+  step "Rust (fmt, deny, clippy, test y controles de crates, 015 T033d/T036d) en $dir" bash scripts/dev/verify-rust.sh "$dir"
+done
+[ "${#rust_roots[@]}" -gt 0 ] || echo "AVISO: omitido Rust (fmt, deny, clippy, test): no hay Cargo.toml (todavía no existe esa parte del producto)"
 run_gradle_roots
 
 if [ -d .github/workflows ]; then step "actionlint" actionlint; else echo "AVISO: omitido actionlint: no hay .github/workflows"; fi
@@ -182,6 +219,8 @@ step "shellcheck (scripts/ y docker/)" shell_lint
 # gitleaks con la configuración del repo (.gitleaks.toml), sobre la historia como en ci.yml (secrets-scan).
 optional_tool gitleaks gitleaks git --config .gitleaks.toml --redact --no-banner --exit-code 1 .
 optional_tool zizmor zizmor --min-severity medium .github/workflows
+step "licencias de cargo-deny iguales a allow-licenses de ci.yml (011 T032)" \
+  python3 scripts/dev/check-rust.py licenses .github/workflows/ci.yml scripts/rust/deny.toml
 step "prueba de la guarda de AWS (scripts/ci/aws-guard.sh)" bash scripts/ci/test-aws-guard.sh
 step "lecciones aprendidas (CLAUDE.md)" python3 scripts/dev/check-lessons.py CLAUDE.md
 step "prueba del control de lecciones" bash scripts/dev/test-check-lessons.sh

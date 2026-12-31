@@ -89,8 +89,9 @@ Batch readBatch(Chunk chunk, CancellationSignal signal) throws SourceReadExcepti
 pub async fn read_batch(&mut self, chunk: &Chunk) -> Result<Option<Batch>, DriverError> {
 ```
 
-- `#![deny(missing_docs)]` (público) **y** `clippy::missing_docs_in_private_items` (privado); `clippy::missing_errors_doc`, `clippy::missing_panics_doc` y `clippy::undocumented_unsafe_blocks` en `deny`. Todo `unsafe` lleva `// SAFETY:` con la razón.
+- Lints de documentación: `missing_docs` (público) **y** `clippy::missing_docs_in_private_items` (privado), más `clippy::missing_errors_doc`, `clippy::missing_panics_doc` y `clippy::undocumented_unsafe_blocks`. En la tabla de `scripts/rust/workspace-lints.toml` van en `warn`: `make verify` los apaga y `check:docs` los sube a `forbid` (con `--all-targets`). Todo `unsafe` lleva `// SAFETY:` con la razón.
 - Los ejemplos `///` se ejecutan como *doctests* en `cargo test`.
+- Estos lints de documentación ya se exigen en `make verify`: `scripts/dev/check-docs.sh --rust-root <raíz>` corre `scripts/dev/verify-rust.sh --docs`, que los sube a `forbid` desde `scripts/rust/workspace-lints.toml`.
 
 ## Documentación de nivel superior (también obligatoria)
 

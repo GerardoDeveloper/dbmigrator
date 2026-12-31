@@ -15,6 +15,7 @@ Corren con Node 24.21.0 directamente, sin paso de compilación: `node scripts/<a
 | `check-forbidden/test-apis.ts` | Piezas de `check-forbidden.ts`. Decide qué nombres de un archivo son APIs de prueba de Vitest: los importados de `'vitest'`, los armados con `.extend(...)` sobre ellos, el contexto que recibe el callback de una prueba y, en un archivo de prueba, los de siempre. `code-rules.ts` (la misma carpeta) usa esa lista para las reglas de consola y de modificadores de prueba. No es un comando. | — |
 | `check-forbidden/member-chain.ts` | Piezas de `check-forbidden.ts`. Lee cadenas de accesos y llamadas («describe.skip.each», «test.extend({})»): el nombre de un miembro, el identificador inicial y los paréntesis que envuelven una expresión. `code-rules.ts` y `test-apis.ts` (la misma carpeta) lo usan. No es un comando. | — |
 | `check-forbidden/lib-modules.ts` | Piezas de `check-forbidden.ts`. Revisa `src/backend/lib/`: cada subcarpeta es un módulo, con su `README.md` con texto y una prueba propia con un caso, y no hay archivos sueltos. Ver «Módulos genéricos de `lib`». No es un comando. | — |
+| `check-forbidden/engine-names.ts` | Piezas de `check-forbidden.ts`: `ENGINE_NAMES`, la lista de motores que no pueden nombrarse fuera de `plugins/` y `drivers/` (y de las carpetas lib), y la búsqueda con límites de palabra. Es la lista fuente en TypeScript; su copia en Python (`dev/rust_layout.py`) la compara una prueba (`tests/unit/tooling/check-rust.hidden.test.ts`). No es un comando. |
 | `check-forbidden/operation-authorization.ts` | Piezas de `check-forbidden.ts`: control de NC-001.9 (ADR-0034). Revisa `src/backend` y `tests` con el compilador de TypeScript y marca: `mutation-member-without-permit` (miembro de una interfaz que extiende `DatabaseMutationPort` y no toma `permit: Permit<'acción'>` como último parámetro obligatorio; también lo marca un dato, no solo un método); `mutation-marker-outside-interface` (la marca usada fuera del `extends` de una interfaz: alias, intersección, clase o restricción); `application-type-assertion` (aserción de tipo en `src/backend/application/`, salvo `as const` y `policies/`); `permit-forged` (aserción que fabrica un `Permit` fuera de `policies/` y `tests/support/`; `never` o `any` solo en `src/backend`); `mutation-port-widened` (un puerto marcado que se asigna, se pasa o se devuelve como tipo sin la marca, donde hay un tipo esperado). Límites: no ve un puerto que escribe sin extender la marca; un `Pick` de un puerto pierde la marca; un `x as T` con `T` genérico fuera de `application/`; un `declare` que promete un `Permit`; dentro de `policies/` y `tests/support/` no mira las aserciones; un adaptador que ignora el permiso. Sin archivos en `src/backend/application/ports/` no arma ningún programa. Lo corre `npm run check:forbidden`. | — |
 | `check-forbidden/operation-authorization-types.ts` | Piezas de `operation-authorization.ts`: preguntas sobre tipos (si un tipo lleva la marca, si un miembro toma el permiso de una acción, si un tipo contiene un `Permit`). Usa el verificador de TypeScript, no el texto. No es un comando. | — |
 | `test-inventory.ts` | Lista los símbolos exportados y los métodos públicos de `src/`, busca las pruebas que los nombran y reescribe la tabla entre las marcas de `documentation/TEST_MATRIX.md`. Su lógica está en `test-inventory/`. | `npm run test:inventory` |
@@ -49,17 +50,59 @@ Corren con Node 24.21.0 directamente, sin paso de compilación: `node scripts/<a
 
 **Parámetros de tipo.** Se documentan con `@typeParam`. `@template` es de JSDoc y `tsdoc/syntax` lo rechaza.
 
+## Workspace de Rust
+
+**Cuándo corre.** `verify.sh` busca las raíces de workspace: cada `Cargo.toml` del producto que no tiene otro `Cargo.toml` en una carpeta padre (hoy, `src/backend/shell/`). Por cada una corre `verify-rust.sh` y `check-docs.sh --rust-root`. Sin ningún `Cargo.toml`, avisa que omite Rust. Con `src/` ya creado, si existe `src/backend/shell/` y falta su `Cargo.toml`, `make verify` falla.
+
+**Qué corre sin `--docs`** (`make verify`): `cargo fmt --check` y `cargo deny` (en paralelo), `check-rust.py check`, `cargo clippy` con advertencias como error (los lints de documentación van en `allow`, así que no bloquean acá), `cargo test --tests` y `check-rust.py tests`.
+
+**Qué corre con `--docs`** (dentro de `check:docs`): `cargo clippy` con los lints de documentación en `forbid` y `cargo test --doc`. Un `#[allow]` en el código no los apaga.
+
+**`SKIP_DOCS=1`** omite solo la parte `--docs`, porque `check-docs.sh` sale antes de llegar a las raíces de Rust. El resto de los controles de Rust corre igual.
+
+**Configuración permitida (`check`).** Es una lista de lo permitido, no de lo prohibido. En el workspace y en sus carpetas padre dentro del repo, todo archivo que cargo, clippy, rustfmt o rustup leen está prohibido, salvo `rust-toolchain.toml`. Ese archivo solo puede tener `[toolchain]` con `channel` igual al `RUST_VERSION` de `docker/dev/tools.lock`, y además `components` y `profile`. Un `.cargo/config` o `config.toml`, `clippy.toml` o `rustfmt.toml` hace fallar el control: puede cambiar banderas o apagar un lint. `[workspace] exclude` también falla.
+
+**Miembros y grafo (`check`).** Todo `Cargo.toml` del shell es miembro del workspace, sin `exclude` ni workspaces anidados, y cada paquete propio lleva `publish = false`. Las dependencias salen del grafo de `cargo metadata --locked` (así que hace falta el `Cargo.lock` al día), más las declaradas por `path`. Un crate de `crates/` no puede alcanzar Tauri, `wry` ni `tao`, un crate de la app ni un driver de motor, ni directo ni transitivo.
+
+**Licencias (`licenses`).** Las licencias de `scripts/rust/deny.toml` tienen que ser iguales a `allow-licenses` de `.github/workflows/ci.yml`. Una excepción por crate tampoco puede permitir una licencia que CI no permite. `verify.sh` lo corre siempre.
+
+**Compilación de la UI.** `verify.sh` compila la UI de Angular una vez (`ng build`) antes de los controles de Rust, si existe `src/backend/shell/Cargo.toml`. `tauri::generate_context!` lee `dist/frontend/browser`, y sin esa carpeta clippy y `cargo test` no compilan. `npm run build` (`scripts/dev/build.sh`) hace ese paso y después el `cargo build --release` del shell.
+
+**Un crate nuevo** cumple esto:
+
+1. Si es genérico (un módulo de `lib`, FR-042), va en `src/backend/shell/crates/<nombre>/` y es miembro del workspace. Los crates de la app van fuera de `crates/` (por ejemplo, `app-crates/`).
+2. Tiene su `Cargo.toml` con `publish = false`. `check-rust.py check` lo exige.
+3. Su `[lints]` trae solo `workspace = true`. `check-rust.py` exige esa tabla exacta.
+4. No tiene `deny.toml` propio: `verify-rust.sh` usa `scripts/rust/deny.toml`.
+5. El `Cargo.lock` del workspace va commiteado. Los comandos corren con `--locked`, así que sin lock al día fallan.
+6. Tiene `README.md` con texto y al menos una prueba que corra (`#[test]` en el crate o en su `tests/`), sin `#[ignore]`.
+7. No depende de `tauri`, `wry` ni `tao`, ni de un crate de la app, ni directa ni renombrada ni heredada del workspace.
+
+**`#[doc(hidden)]` (`check`).** Se rechaza en todo `.rs` del workspace (regla `doc-hidden`). El atributo saca el ítem de la documentación, y así `missing_docs` no lo pide. También cuenta dentro de `cfg_attr(…, doc(hidden))`. El control es léxico (`dev/rust_hidden.py`) y ante la duda rechaza: documentá el ítem en lugar de ocultarlo.
+
+**Tabla de lints.** Copiá `scripts/rust/workspace-lints.toml` tal cual en el `Cargo.toml` del workspace: las tablas `[workspace.lints.rust]` y `[workspace.lints.clippy]`. `check-rust.py check` falla si falta una clave o si su nivel difiere. El workspace puede sumar lints, pero solo en `deny` o `forbid`. Si cambia la fuente, cambiá también el `Cargo.toml` en el mismo cambio, o el control falla.
+
 ## Shell y Python
 
 | Archivo | Qué hace | Cómo se corre |
 |---|---|---|
-| `dev/verify.sh` | Controles de la etapa: actionlint, terraform, shellcheck, lecciones, instalación de npm, guarda de AWS, Spec-kit, archivos congelados y, si hay `package.json`, `npm run verify`. | `make verify` |
+| `dev/verify.sh` | Controles de la etapa: actionlint, terraform, shellcheck, lecciones, instalación de npm, guarda de AWS, Spec-kit, archivos congelados y, si hay `package.json`, `npm run verify`. Si existe el shell de Tauri, compila la UI una vez antes de Rust. Por cada raíz de Rust corre `verify-rust.sh` (ver «Workspace de Rust»). | `make verify` |
+| `dev/build.sh` | Compila la UI de Angular (`ng build`) y, después, el shell Tauri en release (`cargo build --release --locked`). Sin `src/backend/shell/Cargo.toml` falla con el aviso de tarea pendiente (`pending.sh`). | `npm run build` |
 | `dev/npm-run.sh` | Instala con `npm ci --ignore-scripts` y, si se le pasa un nombre, corre ese script de npm. | `make test-unit` (usa `npm-run.sh test`) |
 | `dev/npm-install-scripts.allow` | Lista de paquetes que sí pueden correr sus scripts de instalación. Lo lee `npm-run.sh`. | No se corre: lo consume `npm-run.sh` |
 | `dev/check-lessons.py` | Valida la sección «Lecciones aprendidas» de `CLAUDE.md`. | `python3 scripts/dev/check-lessons.py CLAUDE.md` |
 | `dev/check-speckit.sh` | Revisa la instalación versionada de Spec-kit. | Lo corre `make verify` |
 | `dev/check-frozen.sh` | Verifica los hashes de los archivos congelados de la especificación. | Lo corre `make verify` |
-| `dev/check-docs.sh` | Control de documentación de `make verify`: corre `npm run check:docs`, rechaza `SKIP_DOCS` en CI y, con `SKIP_DOCS=1` fuera de CI, se omite con un aviso. Su guarda lee todo `.github/` salvo los `.md`. | Lo corre `make verify`; `make verify SKIP_DOCS=1` lo omite |
+| `dev/check-docs.sh` | Control de documentación de `make verify`: corre `npm run check:docs`, rechaza `SKIP_DOCS` en CI y, con `SKIP_DOCS=1` fuera de CI, se omite con un aviso. Con `--rust-root <carpeta>` (una por workspace de Rust) corre además `verify-rust.sh --docs` ahí, y `SKIP_DOCS=1` omite esa parte también. Su guarda lee todo `.github/` salvo los `.md`. | Lo corre `make verify`; `make verify SKIP_DOCS=1` lo omite |
+| `dev/verify-rust.sh` | Controles de un workspace de Rust, en la carpeta de su `Cargo.toml`. Sin `--docs`: `cargo fmt --check`, `cargo deny`, `check-rust.py check`, `cargo clippy` con advertencias como error (los lints de documentación apagados), `cargo test` y `check-rust.py tests`. Con `--docs`: `cargo clippy` con los lints de documentación en `forbid` y `cargo test --doc` (solo en los miembros con biblioteca; sin ninguno, imprime un AVISO). El entorno pasa por una lista de variables permitidas (CARGO_HOME, CARGO_TARGET_DIR, CARGO_NET_OFFLINE, CARGO_HTTP_CAINFO, CARGO_HTTP_PROXY, RUSTUP_HOME); las demás de cargo, rustc, rustup y clippy se borran. | Lo corre `verify.sh` por cada raíz de Rust; `check-docs.sh --rust-root` lo corre con `--docs`. Uso: `bash scripts/dev/verify-rust.sh <carpeta con Cargo.toml>` |
+| `dev/check-rust.py` | Controles del workspace. `check <workspace> <lints.toml>`: `[workspace.lints]` trae la tabla de `scripts/rust/workspace-lints.toml` entera e igual y solo suma lints en `deny` o `forbid`; cada miembro tiene `[lints] workspace = true`; la configuración de cargo, clippy, rustfmt y rustup sigue la lista permitida; el grafo y `crates/` siguen las reglas de «Workspace de Rust». `tests <workspace>`: compila las pruebas y falla si un crate de `crates/` no tiene ninguna prueba que corra o si hay una `#[ignore]`. `doc-flags <lints.toml> allow` o `forbid`: imprime las banderas de los lints de documentación. `licenses <ci.yml> <deny.toml>`: las licencias de `deny.toml` son las de `allow-licenses` de `ci.yml`. Sale con 2 si un tope se agota o una forma no sirve. Rechaza `#[doc(hidden)]` (regla `doc-hidden`, ver «Workspace de Rust»). | Lo llama `verify-rust.sh` (`check`, `tests`, `doc-flags`) y `verify.sh` (`licenses`). Uso: `python3 scripts/dev/check-rust.py check <workspace> scripts/rust/workspace-lints.toml` |
+| `dev/rust_hidden.py` | Piezas de `check-rust.py check`: busca `#[doc(hidden)]` en los `.rs` del workspace con un analizador léxico, no con el parser de rustc (L-010). Reconoce comentarios anidados, cadenas, bytes, crudas, caracteres, lifetimes e identificadores crudos. Rechaza todo atributo que nombre `doc` y después `hidden`, también dentro de `cfg_attr`. No es un comando. |
+| `dev/rust_manifests.py` | Lectura de los manifiestos para `check-rust.py`: `cargo metadata --locked` (el grafo que cargo resuelve, con las dependencias), un lector de TOML para las tablas de lints y de las configuraciones, y el informe de violaciones. No es un comando. |
+| `dev/rust_config.py` | Piezas de `check-rust.py check`: la lista permitida de configuración de cargo, clippy, rustfmt y rustup (`rust-toolchain.toml` con el canal de `tools.lock`), `[workspace] exclude` y que todo `Cargo.toml` del workspace sea miembro. No es un comando. |
+| `dev/rust_layout.py` | Piezas de `check-rust.py`: revisa `crates/` (cada subcarpeta es un crate miembro con `README.md` con texto; no hay archivos sueltos; ningún crate depende de Tauri, `wry`, `tao` ni de un crate de la app ni de un driver), el grafo (`publish = false`, paquetes locales que son miembros) y las pruebas (`tests`). No es un comando. |
+| `dev/rust_licenses.py` | Piezas de `check-rust.py licenses`: lee `allow-licenses` de `ci.yml` sin parser de YAML y compara con `deny.toml`. No es un comando. |
+| `rust/workspace-lints.toml` | Fuente única de `[workspace.lints]`, con las tablas `rust` y `clippy`. `forbid` rige siempre; `warn` son los lints de documentación, que `check:docs` sube a `forbid`. Se copia tal cual en el `Cargo.toml` del workspace. No es un comando. |
+| `rust/deny.toml` | Configuración de `cargo-deny`: una vulnerabilidad de RustSec, un crate retirado (`yanked`) o sin mantenimiento hace fallar; las licencias son las de `allow-licenses` de `ci.yml`; sin comodines de versión; solo crates.io. `verify-rust.sh` la pasa con `--config`, así el workspace no lleva copia propia. No es un comando. |
 | `dev/e2e-web.sh` | Prueba web en Chromium (015 T022, FR-030). Antes de levantar nada, falla si el puerto de `DBM_WEB_BASE_URL` ya está ocupado: un servidor ajeno no puede pasar por el suyo, y también falla si el host no se resuelve (la dirección está mal). Pasa al servidor el puerto de `DBM_WEB_BASE_URL` (`--port`), así `ng serve` escucha donde la prueba lo busca. Después levanta `npm run dev:web` en su propio grupo de procesos, espera a que responda, corre `npm run test:e2e:web` y siempre baja el servidor (SIGTERM y, si hace falta, SIGKILL). El log del servidor queda en `reports/dev-web/server.log`. Exige `DBM_CHROMIUM`, así que solo corre en la imagen `e2e`. | `make test-e2e-web`. `npm run test:e2e:web` solo corre Playwright: no levanta el servidor. |
 | `dev/test-e2e-web-oracle-adversarial.sh` | Prueba del oráculo de `tests/e2e/web-shell.spec.ts`. Sirve cuatro páginas, cada una con una falla sembrada (`console.assert` fallido, error de consola a 1,5 s de la carga, rechazo sin atrapar, worker que escribe un error, lanza y pide un recurso inexistente), y exige que la prueba del renderer falle en cada una. Si una pasa, el oráculo no detecta esa falla. Exige `DBM_CHROMIUM` (sale con 2 si falta). | Lo corre `make test-e2e-web` después de `dev/e2e-web.sh`. `make verify` no lo corre. |
 | `dev/test-e2e-web.sh` | Prueba de `e2e-web.sh` con proyectos npm falsos: servidor que responde, falta de Chromium y log del servidor. | Lo corre `make verify` |
@@ -95,6 +138,8 @@ Corren con Node 24.21.0 directamente, sin paso de compilación: `node scripts/<a
 - `check-claude-deny.py` y `check-chromium-pin.py`: `2` si los argumentos están mal; `1` si hay una falla o no se puede leer un archivo.
 - `e2e-web.sh`: el código de `npm run test:e2e:web`. Sale con `1` si falta `DBM_CHROMIUM`, si `DBM_WEB_BASE_URL` no es `http(s)://host[:puerto]/`, si su host no se resuelve, si el puerto de `DBM_WEB_BASE_URL` ya está ocupado, si falla `npm ci` o si el servidor muere o no responde a tiempo; en esos casos las pruebas no corren.
 - `test-e2e-web-oracle-adversarial.sh`: `0` si la prueba del renderer falla en los cuatro casos sembrados; `1` si alguno pasa; `2` si falta `DBM_CHROMIUM`.
+- `verify-rust.sh`: `0` si todo pasa; `1` si falla un paso (los corre todos y los lista al final); `2` si la carpeta no tiene `Cargo.toml`.
+- `check-rust.py`: `0` sin violaciones; `1` con violaciones en stderr; `2` si un argumento o archivo no sirve, cargo falla o se agota un tope (`cargo metadata` o un `--list` de prueba). En ese caso muestra las violaciones halladas hasta ahí y un mensaje, sin traceback.
 - `aws-guard.sh`: `3` si rechaza el destino.
 - `pending.sh`: siempre `1`, a propósito.
 - `vitest-project.ts`: `1` si el proyecto no existe; si existe, el código que devuelve Vitest.
@@ -120,7 +165,7 @@ Una excepción que ya no corresponde a ningún símbolo hace fallar el control: 
 1. Decidí el lenguaje de su driver (Go o Java) con `documentation/specs/011-drivers-nativos-go-rust/asignacion-de-lenguajes.md`.
 2. Escribí su ADR en `documentation/adr/drivers/<motor>.md` antes de codificar. Lo escribe `doc-writer-arquitectura`. Sin ese archivo, `check:forbidden` falla con `driver-without-adr`.
 3. Creá la carpeta `src/backend/drivers/<go|jvm>/<motor>/`.
-4. Si el nombre del motor no debe aparecer fuera de `plugins/` y `drivers/`, agregalo a `ENGINE_NAMES` en `check-forbidden/engine-names.ts`.
+4. Si el nombre del motor no debe aparecer fuera de `plugins/` y `drivers/`, agregalo a `ENGINE_NAMES` en `check-forbidden/engine-names.ts` y, en el mismo cambio, a `ENGINE_NAMES` de `dev/rust_layout.py`. Son dos copias de la misma lista; `tests/unit/tooling/check-rust.hidden.test.ts` falla si difieren.
 
 ## Sumar un paquete a la lista de scripts de instalación
 
@@ -157,7 +202,7 @@ Cada subcarpeta directa de `src/backend/lib/` es un módulo. Para pasar `check:f
 
 Si `src/backend/lib/` o `tests/` existe y no se puede leer (un permiso, o un archivo en lugar de la carpeta), `check:forbidden` falla. Solo se tolera que no exista: cualquier otro error sube, porque ocultarlo daría el control por cumplido sin haberlo revisado.
 
-El control de carpetas por módulo, hoy, solo mira `src/backend/lib/` (TypeScript). Las carpetas lib de Go, Java y Rust lo traen con su primer manifiesto. El control de nombres de motor ya cubre las cuatro.
+El control de carpetas por módulo cubre `src/backend/lib/` (TypeScript, `check-forbidden/lib-modules.ts`) y los crates de `src/backend/shell/crates/` (Rust, `dev/rust_layout.py`, dentro de `check-rust.py check`). Las carpetas lib de Go y Java lo traen con su primer manifiesto. El control de nombres de motor ya cubre las cuatro.
 
 ## Dependencias con override
 

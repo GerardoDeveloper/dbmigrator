@@ -187,6 +187,24 @@ describe('check:forbidden rejects engine names in the lib folders of the four la
     expect(result.stderr).toMatch(new RegExp(`${file}:\\d+: \\[engine-name-outside-plugins\\]`, 'u'));
   });
 
+  it('fails when the Cargo.toml of a generic crate declares an engine driver', () => {
+    const file = 'src/backend/shell/crates/frame/Cargo.toml';
+    const result = check({
+      ...GOOD_MODULE,
+      [file]: '[package]\nname = "frame"\n\n[dependencies]\ntokio-postgres = "0.7"\n',
+    });
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(`${file}:5: [engine-name-outside-plugins]`);
+  });
+
+  it('does not read .toml files outside the lib folders (control)', () => {
+    const result = check({ ...GOOD_MODULE, 'src/backend/shell/Cargo.toml': '[dependencies]\npostgres = "0.19"\n' });
+
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+  });
+
   it.each([
     'src/backend/drivers/go/internal/lib/mysql/conn.go',
     'src/backend/drivers/jvm/lib/oracle/Conn.java',

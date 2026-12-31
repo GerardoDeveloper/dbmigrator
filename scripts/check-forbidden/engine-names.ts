@@ -4,7 +4,17 @@
 // («excelente»); detectarlos daría falsos positivos en todo el código. Sus plugins viven igual en plugins/ y drivers/.
 // «pg» (el paquete de PostgreSQL) es demasiado corto para buscarlo dentro de un texto: solo cuenta como identificador
 // o como nombre de módulo completo (ver namesPg).
-const ENGINE_NAMES: readonly string[] = [
+/**
+ * Nombres de motores de base de datos que no pueden aparecer en `src/` fuera de los plugins y los drivers.
+ *
+ * Es la lista fuente de TypeScript. Su copia en Python (`ENGINE_NAMES` de `scripts/dev/rust_layout.py`, que
+ * `check-rust.py` usa para los crates de Rust) no se mantiene sola: `tests/unit/tooling/check-rust.hidden.test.ts`
+ * compara las dos listas ordenadas y falla si difieren. Un cambio acá va con el mismo cambio allá.
+ *
+ * Por qué: un nombre de motor fuera de plugins y drivers rompe la separación de capas (Art. II, FR-042). El orden de
+ * la lista no importa; la prueba compara sin orden.
+ */
+export const ENGINE_NAMES: readonly string[] = [
   'postgresql',
   'postgres',
   'mysql',
@@ -165,6 +175,22 @@ const LIB_PREFIXES: readonly string[] = [
   'src/backend/shell/crates/',
 ];
 
+/**
+ * Indica si un archivo está dentro de una carpeta lib de alguno de los cuatro lenguajes.
+ *
+ * @param relativePath - Ruta del archivo desde la raíz, con barras «/», ya normalizada (sin `./` ni `..`): una ruta
+ * sin normalizar no empieza con el prefijo y da `false`.
+ * @returns `true` si la ruta empieza con uno de los prefijos de `LIB_PREFIXES`. No mira si el archivo existe.
+ *
+ * Por qué: un módulo genérico de lib no nombra motores en ningún lenguaje (FR-042). `ignoredEngines` usa esta
+ * decisión para no tolerar ningún nombre ahí, y `scan.ts` la usa para revisar los `.toml` de esas carpetas, que no
+ * son código y de otro modo quedan fuera del control.
+ * Complejidad: O(1) (lista fija de prefijos).
+ */
+export function inLibFolder(relativePath: string): boolean {
+  return LIB_PREFIXES.some((prefix) => relativePath.startsWith(prefix));
+}
+
 // El almacén propio de la app es SQLite (§5, feature 002, T042): solo ese nombre y solo en esas dos carpetas.
 const APP_STORE_PREFIXES: readonly string[] = [
   'src/backend/infrastructure/app-db/',
@@ -185,7 +211,7 @@ const APP_STORE_ENGINES: ReadonlySet<string> = new Set(['sqlite']);
  * Complejidad: O(1) (listas fijas de prefijos).
  */
 export function ignoredEngines(relativePath: string): ReadonlySet<string> | undefined {
-  if (LIB_PREFIXES.some((prefix) => relativePath.startsWith(prefix))) {
+  if (inLibFolder(relativePath)) {
     return NO_NAMES;
   }
   const inSrc = relativePath.startsWith('src/');

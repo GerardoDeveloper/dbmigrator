@@ -1,0 +1,48 @@
+# Configuración de cargo-deny para el workspace de Rust (011 T032, 015 T027), fuente única: scripts/dev/verify-rust.sh la
+# pasa con --config, así el workspace (src/backend/shell/, de 012 T001) no lleva una copia propia.
+# Licencias: exactamente las de `allow-licenses` de .github/workflows/ci.yml (NC-001.13, NC-014.2); scripts/dev/check-rust.py
+# falla si las dos listas difieren. Una licencia nueva la decide Gerardo: no se agrega sin su decisión en DECISIONS.md.
+
+[graph]
+# Todas las features: una dependencia opcional también tiene que cumplir.
+all-features = true
+
+[advisories]
+# Avisos de RustSec: una vulnerabilidad o un crate sin mantenimiento hace fallar; también una versión retirada (yanked).
+yanked = "deny"
+ignore = []
+
+[licenses]
+allow = [
+  "MIT",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "Apache-2.0",
+  "ISC",
+  "Zlib",
+  "0BSD",
+  "MPL-2.0",
+  "Unicode-3.0",
+  "CC0-1.0",
+  "OFL-1.1",
+  "Python-2.0",
+  "GPL-2.0-only WITH Classpath-exception-2.0",
+]
+# Una licencia de la lista que ningún crate usa no es un error: la lista es la del proyecto, no la de este workspace.
+unused-allowed-license = "allow"
+
+[licenses.private]
+# Los crates propios no se publican (publish = false): su licencia la fija el repositorio, no crates.io.
+ignore = true
+
+[bans]
+# Sin comodines de versión («*») en dependencias del registro; los path del propio workspace sí los permiten.
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+# Solo crates.io: un registro o un repositorio git desconocido hace fallar.
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

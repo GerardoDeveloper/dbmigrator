@@ -15,6 +15,18 @@ RUST_VERSION=1.97.0
 # Manifiesto del canal (channel-rust-<versión>.toml): lista el SHA-256 de cada componente que instala rustup. Fijar su hash
 # fija por transitividad el compilador, clippy y rustfmt (FR-014). Contrastado con el .sha256 que publica static.rust-lang.org.
 RUST_MANIFEST_SHA256=3804d2666f7c12ce64205baa69b6be52f910b45b158091013264beb7aa1de7f5
+# cargo-deny (011 T032, 015 T027): licencias, fuentes, comodines de versión y avisos de seguridad de las dependencias del
+# shell (scripts/rust/deny.toml; las versiones duplicadas solo avisan, no hacen fallar).
+# Binario musl oficial del release de github.com/EmbarkStudios/cargo-deny (estático: no depende del glibc de la imagen).
+# Hashes del 2026-12-31, calculados sobre la descarga y contrastados con el .sha256 que publica cada release.
+CARGO_DENY_VERSION=0.22.3
+CARGO_DENY_SHA256_amd64=f035cdae94653ba549241b4ef9e442b35649e9f7f5c1ee462381571763a9ff8c
+CARGO_DENY_SHA256_arm64=7058ed596d0c395c793f8b9da2a5f9c1701bcf80988bead0e3774b30fc15b68d
+# tomli: lector de TOML para el python3 del sistema (3.10, sin tomllib), que usa scripts/dev/check-rust.py para leer los
+# Cargo.toml (015 T033d, T036d). Rueda pura de PyPI (py3-none-any, sin dependencias); hash del 2026-12-31, contrastado con el
+# sha256 que publica pypi.org/pypi/tomli/2.5.0/json.
+TOMLI_VERSION=2.5.0
+TOMLI_SHA256=32a7b79ac57a2e83670ce329ccf675798bc5a2094783a63676866b70503f2e2b
 
 # Go se baja como módulo golang.org/toolchain del proxy de módulos (go.dev y dl.google.com no están en la lista del proxy de agentes).
 # 1.27.x según 011 plan.md y supersede.md (antes 1.26.12, sin motivo registrado). Hashes del 2026-12-19: zip bajado con
