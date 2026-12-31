@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { Logger } from '@application/ports/Logger';
 import { createIpcRouter, type IpcHandlers } from '@main/ipc/router';
-import { IPC_ERROR_CODES, type IpcResponse } from '@shared/contracts/ipc';
+import { type IpcResponse } from '@shared/contracts/ipc';
 import { ok } from '@shared/result';
 
 import { RecordingLogger } from '../../../support/logger';
@@ -81,7 +81,7 @@ describe('router adversarial', () => {
 
     expect(result).toStrictEqual({
       ok: false,
-      error: { code: IPC_ERROR_CODES.unknownChannel, message: 'Unknown IPC channel' },
+      error: { code: 'IPC_UNKNOWN_CHANNEL', message: 'Unknown IPC channel' },
     });
     expect(calls.count).toBe(0);
     expect(JSON.stringify(logger.entries)).not.toContain(name.slice(0, 20));
@@ -107,7 +107,7 @@ describe('router adversarial', () => {
     const { router, calls } = build();
     const result = await router.dispatch(channel, {}, live());
 
-    expect(result).toMatchObject({ ok: false, error: { code: IPC_ERROR_CODES.unknownChannel } });
+    expect(result).toMatchObject({ ok: false, error: { code: 'IPC_UNKNOWN_CHANNEL' } });
     expect(calls.count).toBe(0);
   });
 
@@ -117,7 +117,7 @@ describe('router adversarial', () => {
     const { router, calls } = build();
     const result = await router.dispatch('app:getInfo', {}, controller.signal);
 
-    expect(result).toMatchObject({ ok: false, error: { code: IPC_ERROR_CODES.aborted } });
+    expect(result).toMatchObject({ ok: false, error: { code: 'IPC_ABORTED' } });
     expect(calls.count).toBe(0);
   });
 
@@ -127,7 +127,7 @@ describe('router adversarial', () => {
     const pending = router.dispatch('app:getInfo', {}, controller.signal);
     controller.abort();
 
-    await expect(pending).resolves.toMatchObject({ ok: false, error: { code: IPC_ERROR_CODES.aborted } });
+    await expect(pending).resolves.toMatchObject({ ok: false, error: { code: 'IPC_ABORTED' } });
   });
 
   it('rejects a raw bigint inside the response without leaking it', async () => {
@@ -135,7 +135,7 @@ describe('router adversarial', () => {
     const { router } = build(new RecordingLogger(), () => Promise.resolve(ok(bad)));
     const result = await router.dispatch('app:getInfo', {}, live());
 
-    expect(result).toMatchObject({ ok: false, error: { code: IPC_ERROR_CODES.invalidResponse } });
+    expect(result).toMatchObject({ ok: false, error: { code: 'IPC_INVALID_RESPONSE' } });
     expect(() => JSON.stringify(result)).not.toThrow();
   });
 

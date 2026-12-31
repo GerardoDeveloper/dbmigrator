@@ -29,12 +29,21 @@ describe('declaredPath', () => {
     expect(declaredPath(Schema, path)).toBe(expected);
   });
 
+  it('reaches a declared numeric object key from a handler field path', () => {
+    const Numbered = z.strictObject({ '0': z.strictObject({ name: z.string() }) });
+    expect(declaredPath(Numbered, pathSegments('0.name'))).toBe('0.name');
+    expect(declaredPath(Numbered, ['0', 'name'])).toBe('0.name');
+    expect(declaredPath(Numbered, pathSegments('1.name'))).toBeUndefined();
+  });
+
   it('never returns a segment the schema does not declare (property)', async () => {
     const declared = new Set(['tls', 'mode', 'tags', 'label', 'extras']);
     await fc.assert(
       fc.property(fc.array(fc.oneof(fc.string(), fc.nat())), (path) => {
         const kept = declaredPath(Schema, path);
-        return kept === undefined || kept.split('.').every((segment) => declared.has(segment) || /^\d+$/u.test(segment));
+        return (
+          kept === undefined || kept.split('.').every((segment) => declared.has(segment) || /^\d+$/u.test(segment))
+        );
       }),
       PROPERTY_PARAMS,
     );

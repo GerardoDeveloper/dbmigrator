@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import { createIpcRouter, type IpcHandlers } from '@main/ipc/router';
 import { ipcFailure } from '@main/ipc/safeHandler';
-import { IPC_ERROR_CODES, type IpcResponse } from '@shared/contracts/ipc';
+import { type IpcResponse } from '@shared/contracts/ipc';
 import { ok } from '@shared/result';
 
 import { RecordingLogger } from '../../../support/logger';
@@ -44,21 +44,29 @@ describe('createIpcRouter', () => {
     const { router: subject, calls } = router();
 
     expect(await subject.dispatch('app:getInfo', { password: 'x' }, signal())).toStrictEqual(
-      ipcFailure(IPC_ERROR_CODES.invalidRequest),
+      ipcFailure('IPC_INVALID_REQUEST'),
     );
     expect(calls.count).toBe(0);
   });
 
-  it.each<unknown>(['__proto__', 'constructor', 'toString', 'hasOwnProperty', 'plugins:list', '', 42, null, undefined, {}])(
-    'rejects the channel %j without calling any handler or citing it',
-    async (channel) => {
-      const { router: subject, calls, logger } = router();
+  it.each<unknown>([
+    '__proto__',
+    'constructor',
+    'toString',
+    'hasOwnProperty',
+    'plugins:list',
+    '',
+    42,
+    null,
+    undefined,
+    {},
+  ])('rejects the channel %j without calling any handler or citing it', async (channel) => {
+    const { router: subject, calls, logger } = router();
 
-      expect(await subject.dispatch(channel, {}, signal())).toStrictEqual(ipcFailure(IPC_ERROR_CODES.unknownChannel));
-      expect(calls.count).toBe(0);
-      expect(logger.entries).toStrictEqual([{ level: 'warn', msg: 'ipc channel rejected', fields: undefined }]);
-    },
-  );
+    expect(await subject.dispatch(channel, {}, signal())).toStrictEqual(ipcFailure('IPC_UNKNOWN_CHANNEL'));
+    expect(calls.count).toBe(0);
+    expect(logger.entries).toStrictEqual([{ level: 'warn', msg: 'ipc channel rejected', fields: undefined }]);
+  });
 
   it('rejects every string outside the map (property)', async () => {
     const { router: subject, calls } = router();
@@ -67,7 +75,7 @@ describe('createIpcRouter', () => {
         fc.string().filter((name) => name !== 'app:getInfo'),
         async (name) => {
           const result = await subject.dispatch(name, {}, signal());
-          return !result.ok && result.error.code === IPC_ERROR_CODES.unknownChannel;
+          return !result.ok && result.error.code === 'IPC_UNKNOWN_CHANNEL';
         },
       ),
       PROPERTY_PARAMS,

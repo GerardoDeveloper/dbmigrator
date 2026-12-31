@@ -8,10 +8,10 @@ import {
   AppInfo,
   BigIntString,
   IPC_CONTRACT,
-  IPC_ERROR_CODES,
   IPC_ERROR_MESSAGES,
   isIpcChannel,
   isIpcErrorCode,
+  type IpcErrorCode,
 } from '@shared/contracts/ipc';
 
 import { PROPERTY_PARAMS } from '../../../support/property';
@@ -21,7 +21,11 @@ const ABOVE_2_53 = '9007199254740993';
 const VALID_INFO = {
   version: '0.1.0',
   os: { platform: 'linux', release: '6.8.0', arch: 'x64' },
-  dataPaths: { userData: '/home/u/.local/share/dbmigrator', logs: '/home/u/.local/share/dbmigrator/logs', temp: '/tmp' },
+  dataPaths: {
+    userData: '/home/u/.local/share/dbmigrator',
+    logs: '/home/u/.local/share/dbmigrator/logs',
+    temp: '/tmp',
+  },
   secretsBackend: 'os_keystore',
 } as const;
 
@@ -33,7 +37,12 @@ describe('IPC_CONTRACT', () => {
 
   it('would catch a schema that JSON Schema cannot represent (control)', () => {
     expect(() => z.toJSONSchema(z.strictObject({ count: z.bigint() }))).toThrow();
-    expect(() => z.toJSONSchema(z.string().transform((value) => value.length), { io: 'output' })).toThrow();
+    expect(() =>
+      z.toJSONSchema(
+        z.string().transform((value) => value.length),
+        { io: 'output' },
+      ),
+    ).toThrow();
   });
 
   it('declares only app:getInfo for now', () => {
@@ -122,20 +131,37 @@ describe('AppInfo', () => {
   });
 });
 
+// Los códigos que el borde usa por nombre, escritos como literales tipados: uno mal escrito no compila.
+const NAMED_CODES: readonly IpcErrorCode[] = [
+  'IPC_UNKNOWN_CHANNEL',
+  'IPC_INVALID_REQUEST',
+  'IPC_INVALID_RESPONSE',
+  'IPC_ABORTED',
+  'IPC_INTERNAL',
+];
+
 describe('IPC error list', () => {
   it('gives every named code a fixed, non-empty message', () => {
-    for (const code of Object.values(IPC_ERROR_CODES)) expect(IPC_ERROR_MESSAGES[code].length).toBeGreaterThan(0);
-    expect(new Set(Object.values(IPC_ERROR_CODES))).toStrictEqual(new Set(Object.keys(IPC_ERROR_MESSAGES)));
+    for (const code of NAMED_CODES) expect(IPC_ERROR_MESSAGES[code].length).toBeGreaterThan(0);
+    expect(new Set(NAMED_CODES)).toStrictEqual(new Set(Object.keys(IPC_ERROR_MESSAGES)));
   });
 
   it.each(Object.keys(IPC_ERROR_MESSAGES))('accepts the listed code %s', (code) => {
     expect(isIpcErrorCode(code)).toBe(true);
   });
 
-  it.each<unknown>(['__proto__', 'toString', 'ipc_internal', 'IPC_INTERNAL ', '', 7, null, undefined, {}, new String('IPC_INTERNAL')])(
-    'rejects %j as error code',
-    (value) => {
-      expect(isIpcErrorCode(value)).toBe(false);
-    },
-  );
+  it.each<unknown>([
+    '__proto__',
+    'toString',
+    'ipc_internal',
+    'IPC_INTERNAL ',
+    '',
+    7,
+    null,
+    undefined,
+    {},
+    new String('IPC_INTERNAL'),
+  ])('rejects %j as error code', (value) => {
+    expect(isIpcErrorCode(value)).toBe(false);
+  });
 });

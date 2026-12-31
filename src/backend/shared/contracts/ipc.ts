@@ -14,11 +14,14 @@ const MAX_PATH_LENGTH = 4096;
 /**
  * Entero de 64 bits como texto decimal, en forma canónica: sin ceros a la izquierda, sin `+` ni `-0`.
  *
- * Contrato: acepta `0` o un número de hasta 20 dígitos (cubre el rango de `uint64`), con `-` opcional.
+ * Contrato: acepta `0` o un número de hasta 20 dígitos, con `-` opcional. Es una forma, no un rango: 20 dígitos
+ * alcanzan para `uint64`, pero no rechazan un valor fuera de `int64`/`uint64`; ese rango lo valida quien lo usa.
  * Porqué: los `bigint` cruzan el IPC como texto para no perder precisión por encima de 2^53. La forma canónica da una
  * sola representación por valor, así dos pedidos iguales no se ven distintos. Nunca se convierte con `Number()`.
  */
-export const BigIntString = z.string().regex(new RegExp(`^(?:0|-?[1-9][0-9]{0,${String(MAX_INTEGER_DIGITS - 1)}})$`, 'u'));
+export const BigIntString = z
+  .string()
+  .regex(new RegExp(`^(?:0|-?[1-9][0-9]{0,${String(MAX_INTEGER_DIGITS - 1)}})$`, 'u'));
 
 const EmptyRequest = z.strictObject({});
 
@@ -86,19 +89,6 @@ export const IPC_ERROR_MESSAGES = {
 
 /** Código de error del IPC: unión literal de las claves de `IPC_ERROR_MESSAGES`. */
 export type IpcErrorCode = keyof typeof IPC_ERROR_MESSAGES;
-
-/**
- * Nombres cortos de los códigos de `IPC_ERROR_MESSAGES`, para escribir `IPC_ERROR_CODES.aborted` en lugar de la cadena.
- *
- * Porqué: `satisfies Record<string, IpcErrorCode>` hace que un código mal escrito falle al compilar, no en ejecución.
- */
-export const IPC_ERROR_CODES = {
-  unknownChannel: 'IPC_UNKNOWN_CHANNEL',
-  invalidRequest: 'IPC_INVALID_REQUEST',
-  invalidResponse: 'IPC_INVALID_RESPONSE',
-  aborted: 'IPC_ABORTED',
-  internal: 'IPC_INTERNAL',
-} as const satisfies Record<string, IpcErrorCode>;
 
 /**
  * Error esperado que devuelve un handler: el código de la lista cerrada y, si aplica, la ruta del campo.

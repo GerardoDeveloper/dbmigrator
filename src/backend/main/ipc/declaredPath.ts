@@ -10,11 +10,11 @@ const INDEX = /^(?:0|[1-9][0-9]*)$/u;
  * Devuelve la parte de `path` que el esquema declara, como ruta con puntos (`items.0.name`).
  *
  * Recorre el esquema segmento a segmento y corta en el primero que no declara. Solo atraviesa claves propias de un
- * objeto y de un arreglo, con índice numérico; un registro, una unión o una tupla cortan la ruta.
+ * objeto (como texto o como número, así una clave numérica declarada se alcanza también desde un `fieldPath` de
+ * handler) e índices numéricos de un arreglo; un registro, una unión o una tupla cortan la ruta.
  *
  * Porqué: en un registro la clave es un dato del usuario, y puede ser el secreto mismo. No debe cruzar el IPC.
- * Límites: una clave que contiene `.` no se puede representar, porque la ruta se separa por puntos. Y desde un
- * `fieldPath` de handler, `pathSegments` lee `'0'` como índice, así que una clave de objeto numérica no se alcanza.
+ * Límite: una clave que contiene `.` no se puede representar, porque la ruta se separa por puntos.
  *
  * Complejidad: O(d) tiempo y memoria; d = segmentos de la ruta.
  *
@@ -22,9 +22,9 @@ const INDEX = /^(?:0|[1-9][0-9]*)$/u;
  * @param path - Segmentos de la ruta: claves o índices numéricos, en el orden del esquema.
  * @returns La ruta declarada, o `undefined` si ni el primer segmento está declarado.
  */
-export function declaredPath(schema: z.core.$ZodType, path: readonly PropertyKey[]): string | undefined {
+export function declaredPath(schema: z.ZodType, path: readonly PropertyKey[]): string | undefined {
   const kept: string[] = [];
-  let current = schema;
+  let current: unknown = schema;
   for (const segment of path) {
     const child = childOf(current, segment);
     if (child === undefined) break;
@@ -37,7 +37,8 @@ export function declaredPath(schema: z.core.$ZodType, path: readonly PropertyKey
 /**
  * Separa una ruta con puntos en segmentos. Los que tienen forma de índice quedan como número.
  *
- * Porqué: así `declaredPath` busca un índice en un arreglo, y nunca lo busca como clave de un objeto.
+ * Porqué: así `declaredPath` busca un índice en un arreglo; contra un objeto, el número vale solo si la clave
+ * numérica está declarada.
  *
  * Complejidad: O(n) tiempo y memoria; n = largo de `fieldPath`.
  *
@@ -45,27 +46,28 @@ export function declaredPath(schema: z.core.$ZodType, path: readonly PropertyKey
  * @returns Segmentos en orden. Un segmento vacío queda como cadena vacía.
  */
 export function pathSegments(fieldPath: string): PropertyKey[] {
-  // Un segmento con forma de índice se lee como número para que solo valga contra un arreglo.
+  // Un segmento con forma de índice se lee como número: vale contra un arreglo y contra una clave numérica declarada.
   return fieldPath.split('.').map((segment) => (INDEX.test(segment) ? Number(segment) : segment));
 }
 
 /**
  * Devuelve el esquema hijo que declara `segment`, o `undefined` si el padre no lo declara.
  *
- * Solo mira objetos con la clave propia (`Object.hasOwn`, para que `constructor` no cuente) y arreglos con índice
- * numérico. Porqué: sin esa guarda, una clave heredada del prototipo pasaría como declarada.
+ * Solo mira objetos (`z.ZodObject`, por su `shape`) con la clave propia (`Object.hasOwn`, para que `constructor` no
+ * cuente) y arreglos (`z.ZodArray`, por su `element`) con índice numérico. Usa solo la API pública de Zod 4.
+ * Porqué: sin esa guarda, una clave heredada del prototipo pasaría como declarada.
  *
  * @param schema - Esquema padre. Puede venir envuelto en `optional`, `nullable` o `default`.
  * @param segment - Clave o índice del segmento.
  * @returns El esquema del hijo, o `undefined` si el padre no lo declara.
  */
-function childOf(schema: z.core.$ZodType, segment: PropertyKey): z.core.$ZodType | undefined {
+function childOf(schema: unknown, segment: PropertyKey): unknown {
   const inner = unwrap(schema);
-  if (inner instanceof z.core.$ZodObject && typeof segment === 'string') {
-    const shape = inner._zod.def.shape;
-    return Object.hasOwn(shape, segment) ? shape[segment] : undefined;
+  if (inner instanceof z.ZodObject && typeof segment !== 'symbol') {
+    const key = String(segment);
+    return Object.hasOwn(inner.shape, key) ? inner.shape[key] : undefined;
   }
-  if (inner instanceof z.core.$ZodArray && typeof segment === 'number') return inner._zod.def.element;
+  if (inner instanceof z.ZodArray && typeof segment === 'number') return inner.element;
   return undefined;
 }
 
@@ -78,14 +80,10 @@ function childOf(schema: z.core.$ZodType, segment: PropertyKey): z.core.$ZodType
  * @param schema - Esquema que puede venir envuelto.
  * @returns El esquema interior, sin los tres envoltorios.
  */
-function unwrap(schema: z.core.$ZodType): z.core.$ZodType {
+function unwrap(schema: unknown): unknown {
   let current = schema;
-  while (
-    current instanceof z.core.$ZodOptional ||
-    current instanceof z.core.$ZodNullable ||
-    current instanceof z.core.$ZodDefault
-  ) {
-    current = current._zod.def.innerType;
+  while (current instanceof z.ZodOptional || current instanceof z.ZodNullable || current instanceof z.ZodDefault) {
+    current = current.unwrap();
   }
   return current;
 }

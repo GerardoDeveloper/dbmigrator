@@ -11,7 +11,7 @@ Lo que está entre las marcas lo escribe `npm run test:inventory`. No se edita a
 <!-- inventario:inicio -->
 Generado por `npm run test:inventory` (§16.7); no editar a mano entre las marcas.
 
-Símbolos: 48 · con prueba: 48 · excepciones: 0 · sin prueba: 0
+Símbolos: 49 · con prueba: 49 · excepciones: 0 · sin prueba: 0
 
 | Símbolo | Declaración | Pruebas que lo referencian |
 |---|---|---|
@@ -32,13 +32,14 @@ Símbolos: 48 · con prueba: 48 · excepciones: 0 · sin prueba: 0
 | `raceAbort` | `src/backend/lib/abort/index.ts:24` | `tests/unit/application/policies/RuleListAuthorizer.permit.adversarial.test.ts`<br>`tests/unit/lib/abort/abort.test.ts` |
 | `createUuidV7Generator` | `src/backend/lib/uuid/index.ts:66` | `tests/unit/lib/uuid/uuid.test.ts` |
 | `declaredPath` | `src/backend/main/ipc/declaredPath.ts:25` | `tests/unit/main/ipc/declaredPath.test.ts` |
-| `pathSegments` | `src/backend/main/ipc/declaredPath.ts:47` | `tests/unit/main/ipc/declaredPath.test.ts` |
-| `isolateLogger` | `src/backend/main/ipc/isolatedLogger.ts:20` | `tests/unit/main/ipc/isolatedLogger.test.ts` |
-| `createIpcRouter` | `src/backend/main/ipc/router.ts:61` | `tests/unit/main/ipc/router.adversarial.test.ts`<br>`tests/unit/main/ipc/router.test.ts` |
-| `ipcFailure` | `src/backend/main/ipc/safeHandler.ts:69` | `tests/unit/main/ipc/router.test.ts`<br>`tests/unit/main/ipc/safeHandler.test.ts` |
+| `pathSegments` | `src/backend/main/ipc/declaredPath.ts:48` | `tests/unit/main/ipc/declaredPath.test.ts` |
+| `isolateLogger` | `src/backend/main/ipc/isolatedLogger.ts:20` | `tests/unit/main/ipc/isolatedLogger.test.ts`<br>`tests/unit/main/ipc/safeHandler.test.ts` |
+| `createIpcRouter` | `src/backend/main/ipc/router.ts:60` | `tests/unit/main/ipc/router.adversarial.test.ts`<br>`tests/unit/main/ipc/router.test.ts` |
+| `guardHandler` | `src/backend/main/ipc/safeHandler.ts:116` | `tests/unit/main/ipc/safeHandler.test.ts` |
+| `ipcFailure` | `src/backend/main/ipc/safeHandler.ts:68` | `tests/unit/main/ipc/router.test.ts`<br>`tests/unit/main/ipc/safeHandler.test.ts` |
 | `safeHandler` | `src/backend/main/ipc/safeHandler.ts:93` | `tests/unit/main/ipc/safeHandler.adversarial.test.ts`<br>`tests/unit/main/ipc/safeHandler.test.ts` |
-| `isIpcChannel` | `src/backend/shared/contracts/ipc.ts:152` | `tests/unit/shared/contracts/ipc.test.ts` |
-| `isIpcErrorCode` | `src/backend/shared/contracts/ipc.ts:139` | `tests/unit/shared/contracts/ipc.test.ts` |
+| `isIpcChannel` | `src/backend/shared/contracts/ipc.ts:142` | `tests/unit/shared/contracts/ipc.test.ts` |
+| `isIpcErrorCode` | `src/backend/shared/contracts/ipc.ts:129` | `tests/unit/shared/contracts/ipc.test.ts` |
 | `err` | `src/backend/shared/result.ts:37` | `tests/unit/main/ipc/safeHandler.adversarial.test.ts`<br>`tests/unit/main/ipc/safeHandler.test.ts`<br>`tests/unit/shared/result.test.ts` |
 | `ok` | `src/backend/shared/result.ts:22` | `tests/unit/application/policies/RuleListAuthorizer.permit.adversarial.test.ts`<br>`tests/unit/application/policies/RuleListAuthorizer.permit.test.ts`<br>`tests/unit/main/ipc/router.adversarial.test.ts`<br>`tests/unit/main/ipc/router.test.ts`<br>`tests/unit/main/ipc/safeHandler.adversarial.test.ts`<br>`tests/unit/main/ipc/safeHandler.test.ts`<br>`tests/unit/shared/result.test.ts` |
 | `AppErrorHandler.handleError` | `src/frontend/app/errors/app-error-handler.ts:78` | `src/frontend/app/errors/app-error-handler.adversarial.spec.ts`<br>`src/frontend/app/errors/app-error-handler.spec.ts` |

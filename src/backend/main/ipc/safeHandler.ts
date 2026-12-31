@@ -9,7 +9,6 @@ import type { Logger } from '@application/ports/Logger';
 import { ABORTED, raceAbort } from '@lib/abort';
 import type { Result } from '@shared/result';
 import {
-  IPC_ERROR_CODES,
   IPC_ERROR_MESSAGES,
   isIpcErrorCode,
   type IpcErrorCode,
@@ -79,7 +78,8 @@ export function ipcFailure(code: IpcErrorCode, fieldPath?: string): Failure {
  * payload.
  *
  * Porqué: el borde es la única frontera entre el renderer y el dominio. El origen del pedido no se valida acá: lo valida
- * el relay del shell (NC-012.5).
+ * el relay del shell (NC-012.5). Es la entrada para un llamador suelto; el router, que ya aisló su logger, usa
+ * `guardHandler` para no aislarlo dos veces.
  *
  * Efectos: escribe avisos en el logger aislado (`isolateLogger`). No hace E/S propia ni guarda estado entre llamadas.
  *
@@ -95,14 +95,36 @@ export function safeHandler<Req extends z.ZodType, Res extends z.ZodType>(
   handler: IpcHandler<z.output<Req>, z.output<Res>>,
   logger: Logger,
 ): SafeIpcHandler<z.output<Res>> {
-  const log = isolateLogger(logger);
+  return guardHandler(contract, handler, isolateLogger(logger));
+}
+
+/**
+ * Igual que `safeHandler`, pero con un logger que el llamador ya aisló con `isolateLogger`.
+ *
+ * Contrato: `log` no lanza. Si lanzara, el aviso del `catch` podría hacer rechazar al handler devuelto.
+ * Porqué: el router aísla su logger una sola vez y lo comparte entre sus canales y su propio aviso.
+ *
+ * Efectos: escribe avisos en `log`. No hace E/S propia ni guarda estado entre llamadas.
+ *
+ * @typeParam Req - Esquema Zod del pedido.
+ * @typeParam Res - Esquema Zod de la respuesta.
+ * @param contract - Esquemas de pedido y de respuesta del canal.
+ * @param handler - Handler de dominio del canal.
+ * @param log - Logger ya aislado.
+ * @returns Handler que recibe el payload sin validar y devuelve siempre un `IpcResult`.
+ */
+export function guardHandler<Req extends z.ZodType, Res extends z.ZodType>(
+  contract: IpcContractEntry<Req, Res>,
+  handler: IpcHandler<z.output<Req>, z.output<Res>>,
+  log: Logger,
+): SafeIpcHandler<z.output<Res>> {
   return async (payload, signal) => {
     try {
       return await run(contract, handler, { payload, signal, log });
     } catch {
       // Un handler que lanza, o una señal o un resultado hostil: se registra sin el error, que puede citar el payload.
       log.error('ipc handler threw');
-      return ipcFailure(IPC_ERROR_CODES.internal);
+      return ipcFailure('IPC_INTERNAL');
     }
   };
 }
@@ -142,14 +164,14 @@ async function run<Req extends z.ZodType, Res extends z.ZodType>(
   handler: IpcHandler<z.output<Req>, z.output<Res>>,
   call: Call,
 ): Promise<IpcResult<z.output<Res>>> {
-  if (call.signal.aborted) return ipcFailure(IPC_ERROR_CODES.aborted);
+  if (call.signal.aborted) return ipcFailure('IPC_ABORTED');
   const request = parse(contract.request, call.payload);
   if (!request.ok) {
     call.log.warn('ipc request rejected');
-    return ipcFailure(IPC_ERROR_CODES.invalidRequest, request.fieldPath);
+    return ipcFailure('IPC_INVALID_REQUEST', request.fieldPath);
   }
   const outcome = await raceAbort(invoke(handler, request.value, call.signal), call.signal);
-  if (outcome === ABORTED) return ipcFailure(IPC_ERROR_CODES.aborted);
+  if (outcome === ABORTED) return ipcFailure('IPC_ABORTED');
   return settle(contract, outcome, call.log);
 }
 
@@ -199,16 +221,20 @@ function settle<Req extends z.ZodType, Res extends z.ZodType>(
   log: Logger,
 ): IpcResult<z.output<Res>> {
   // Cada propiedad se lee una sola vez: un getter no puede validar un valor y entregar otro.
-  const ok: unknown = isObject(outcome) ? Reflect.get(outcome, 'ok') : undefined;
-  if (ok === false && isObject(outcome)) return handlerFailure(contract.request, Reflect.get(outcome, 'error'), log);
-  if (ok !== true || !isObject(outcome)) {
+  if (!isObject(outcome)) {
     log.error('ipc handler result malformed');
-    return ipcFailure(IPC_ERROR_CODES.internal);
+    return ipcFailure('IPC_INTERNAL');
+  }
+  const ok: unknown = Reflect.get(outcome, 'ok');
+  if (ok === false) return handlerFailure(contract.request, Reflect.get(outcome, 'error'), log);
+  if (ok !== true) {
+    log.error('ipc handler result malformed');
+    return ipcFailure('IPC_INTERNAL');
   }
   const response = parse(contract.response, Reflect.get(outcome, 'value'));
   if (response.ok) return { ok: true, data: response.value };
   log.error('ipc response rejected');
-  return ipcFailure(IPC_ERROR_CODES.invalidResponse);
+  return ipcFailure('IPC_INVALID_RESPONSE');
 }
 
 /**
@@ -224,12 +250,12 @@ function settle<Req extends z.ZodType, Res extends z.ZodType>(
  * @param log - Logger aislado para los avisos.
  * @returns El fallo con código y ruta declarada, o `IPC_INTERNAL`.
  */
-function handlerFailure(request: z.core.$ZodType, error: unknown, log: Logger): Failure {
+function handlerFailure(request: z.ZodType, error: unknown, log: Logger): Failure {
   // Del error del handler solo se toman el código, si es de la lista, y la ruta, filtrada contra el pedido.
   const code: unknown = isObject(error) ? Reflect.get(error, 'code') : undefined;
   if (!isObject(error) || !isIpcErrorCode(code)) {
     log.error('ipc handler error rejected');
-    return ipcFailure(IPC_ERROR_CODES.internal);
+    return ipcFailure('IPC_INTERNAL');
   }
   const rawPath: unknown = Reflect.get(error, 'fieldPath');
   return ipcFailure(code, typeof rawPath === 'string' ? declaredPath(request, pathSegments(rawPath)) : undefined);

@@ -8,7 +8,7 @@ import { z } from 'zod';
 
 import type { Logger } from '@application/ports/Logger';
 import { safeHandler, type IpcHandler } from '@main/ipc/safeHandler';
-import { IPC_ERROR_CODES, type IpcHandlerError } from '@shared/contracts/ipc';
+import { type IpcHandlerError } from '@shared/contracts/ipc';
 import { err, ok } from '@shared/result';
 
 import { RecordingLogger } from '../../../support/logger';
@@ -95,7 +95,7 @@ describe('safeHandler adversarial: dependencias que fallan', () => {
   ])('maps a handler that rejects with %s to IPC_INTERNAL without echo', async (_case, reason) => {
     const { result, serialized } = await call({ name: 'ada' }, () => Promise.reject(reason as Error));
 
-    expect(result).toStrictEqual({ ok: false, error: { code: IPC_ERROR_CODES.internal, message: 'Internal error' } });
+    expect(result).toStrictEqual({ ok: false, error: { code: 'IPC_INTERNAL', message: 'Internal error' } });
     expect(serialized).not.toContain(SECRET);
   });
 
@@ -104,7 +104,7 @@ describe('safeHandler adversarial: dependencias que fallan', () => {
       throw new Error(SECRET);
     });
 
-    expect(result).toMatchObject({ ok: false, error: { code: IPC_ERROR_CODES.internal } });
+    expect(result).toMatchObject({ ok: false, error: { code: 'IPC_INTERNAL' } });
     expect(serialized).not.toContain(SECRET);
   });
 
@@ -196,7 +196,7 @@ describe('safeHandler adversarial: payload hostil', () => {
   it('cuts the field path at a record key even under an array index', async () => {
     const { result, serialized } = await call({ name: 'ada', extras: { [SECRET]: [1, 'x'] } });
 
-    expect(result).toMatchObject({ ok: false, error: { code: IPC_ERROR_CODES.invalidRequest, fieldPath: 'extras' } });
+    expect(result).toMatchObject({ ok: false, error: { code: 'IPC_INVALID_REQUEST', fieldPath: 'extras' } });
     expect(serialized).not.toContain(SECRET);
   });
 
@@ -294,7 +294,7 @@ describe('safeHandler adversarial: error esperado del handler', () => {
     // El handler arma el mensaje con lo que recibió (o con `e.message` de un driver): no tiene que llegar al renderer.
     const quoting: IpcHandler<Request, Response> = (request) =>
       Promise.resolve(
-        err({ code: IPC_ERROR_CODES.invalidRequest, message: `bad password ${request.password ?? ''}` } as IpcHandlerError),
+        err({ code: 'IPC_INVALID_REQUEST', message: `bad password ${request.password ?? ''}` } as IpcHandlerError),
       );
     const { serialized } = await call({ name: 'ada', password: SECRET }, quoting);
 
@@ -303,7 +303,7 @@ describe('safeHandler adversarial: error esperado del handler', () => {
 
   it('does not forward a handler fieldPath that is a record key (user data)', async () => {
     const quoting: IpcHandler<Request, Response> = () =>
-      Promise.resolve(err({ code: IPC_ERROR_CODES.invalidRequest, fieldPath: `extras.${SECRET}` }));
+      Promise.resolve(err({ code: 'IPC_INVALID_REQUEST', fieldPath: `extras.${SECRET}` }));
     const { serialized } = await call({ name: 'ada' }, quoting);
 
     expect(serialized).not.toContain(SECRET);
@@ -325,7 +325,7 @@ describe('safeHandler adversarial: cancelación', () => {
     rejectLate(new Error(SECRET));
     await Promise.resolve();
 
-    expect(result).toMatchObject({ ok: false, error: { code: IPC_ERROR_CODES.aborted } });
+    expect(result).toMatchObject({ ok: false, error: { code: 'IPC_ABORTED' } });
     expect(serialized).not.toContain(SECRET);
   });
 

@@ -77,7 +77,7 @@ export const EngineEvent = z.discriminatedUnion('type', [
       code: z
         .string()
         .max(MAX_ERROR_CODE_LENGTH)
-        .regex(/^[A-Z][A-Z0-9_]*$/),
+        .regex(/^[A-Z][A-Z0-9_]*$/u),
     }),
   ),
 ]);
@@ -152,7 +152,8 @@ function decode<S extends z.ZodType>(schema: S, raw: unknown): Result<z.output<S
   // Un solo `try`: una trampa de Proxy o un getter que lanza en cualquier nivel es un mensaje inválido.
   try {
     const own = ownDataFields(raw);
-    if (own === undefined || !Object.hasOwn(own, 'protocolVersion')) return err({ code: PROTOCOL_ERROR_CODES.invalidMessage });
+    if (own === undefined || !Object.hasOwn(own, 'protocolVersion'))
+      return err({ code: PROTOCOL_ERROR_CODES.invalidMessage });
     // La versión se mira antes que el resto: un mensaje de otra versión no se interpreta con estos esquemas.
     if (own['protocolVersion'] !== PROTOCOL_VERSION) return err({ code: PROTOCOL_ERROR_CODES.unsupportedVersion });
     const parsed = schema.safeParse(own);

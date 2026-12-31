@@ -1,11 +1,10 @@
 // Router IPC de `core` (001 T031, §12.1 ajustado por NC-012.5): una tabla `canal → handler envuelto en safeHandler`,
 // armada una vez desde el mapa único del contrato. Exige un handler por canal (lo comprueba el compilador), rechaza
 // cualquier otro nombre sin citarlo, incluidos los de la cadena de prototipos (`__proto__`, `constructor`), y nunca
-// lanza ni rechaza: `safeHandler` no rechaza y el único aviso propio va por el logger aislado.
+// lanza ni rechaza: `guardHandler` no rechaza y el único aviso propio va por el logger, aislado una sola vez.
 import type { Logger } from '@application/ports/Logger';
 import {
   IPC_CONTRACT,
-  IPC_ERROR_CODES,
   isIpcChannel,
   type IpcChannel,
   type IpcRequest,
@@ -14,7 +13,7 @@ import {
 } from '@shared/contracts/ipc';
 
 import { isolateLogger } from './isolatedLogger';
-import { ipcFailure, safeHandler, type IpcHandler, type SafeIpcHandler } from './safeHandler';
+import { guardHandler, ipcFailure, type IpcHandler, type SafeIpcHandler } from './safeHandler';
 
 /**
  * Un handler de dominio por canal del contrato.
@@ -55,7 +54,7 @@ export interface IpcRouter {
  * Complejidad: O(c) tiempo y memoria; c = canales del contrato.
  *
  * @param handlers - Un handler por canal del contrato.
- * @param logger - Logger del borde; se aísla antes de usarse.
+ * @param logger - Logger del borde; se aísla una sola vez acá y lo comparten todos los canales.
  * @returns El router listo para despachar.
  */
 export function createIpcRouter(handlers: IpcHandlers, logger: Logger): IpcRouter {
@@ -72,13 +71,13 @@ export function createIpcRouter(handlers: IpcHandlers, logger: Logger): IpcRoute
       if (handler !== undefined) return handler(payload, signal);
       // Sin citar el nombre recibido: viene del renderer.
       log.warn('ipc channel rejected');
-      return Promise.resolve(ipcFailure(IPC_ERROR_CODES.unknownChannel));
+      return Promise.resolve(ipcFailure('IPC_UNKNOWN_CHANNEL'));
     },
   };
 }
 
 /**
- * Envuelve el handler de un canal en `safeHandler`, atado al esquema de ese mismo canal.
+ * Envuelve el handler de un canal con `guardHandler`, atado al esquema de ese mismo canal.
  *
  * Porqué: el parámetro genérico `C` mantiene en el tipo el mismo canal para el contrato y para el handler.
  *
@@ -90,5 +89,5 @@ export function createIpcRouter(handlers: IpcHandlers, logger: Logger): IpcRoute
  */
 function bind<C extends IpcChannel>(channel: C, handler: IpcHandlers[C], logger: Logger): SafeIpcHandler<unknown> {
   // Genérico en `C` para que el contrato y el handler queden atados al mismo canal cuando el mapa tenga varios.
-  return safeHandler(IPC_CONTRACT[channel], handler, logger);
+  return guardHandler(IPC_CONTRACT[channel], handler, logger);
 }
