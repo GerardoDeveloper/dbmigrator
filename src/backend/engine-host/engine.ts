@@ -74,6 +74,7 @@ export async function runEngine(parts: EngineParts, signal: AbortSignal): Promis
  * Arranca el latido y lo frena cuando el destino de `core` se cierra.
  *
  * Porqué: sin destino no tiene sentido latir. El cierre de stdin, que termina la escucha, es el que cierra el ciclo.
+ * Si `core` no lee, cada latido nuevo cancela el anterior que sigue esperando `drain`, así queda a lo sumo uno en espera.
  *
  * Efectos: crea un temporizador repetitivo a través de `parts.timer` y envía tramas (E/S). Complejidad: O(1) tiempo y
  * memoria por latido.
@@ -87,10 +88,11 @@ function beatUntilClosed(parts: EngineParts, signal: AbortSignal): Heartbeat {
   /**
    * Envía un `Heartbeat`. Si el destino ya no existe, deja de latir; cualquier otra falla no lo frena.
    *
-   * Porqué: un `FRAME_SINK_CLOSED` es definitivo, pero otro error (por ejemplo, la señal cancelada) no lo es.
+   * Porqué: un `FRAME_SINK_CLOSED` es definitivo, pero otro error (por ejemplo, la señal cancelada) no lo es. Antes de
+   * enviar, cancela el latido anterior si todavía espera `drain`: el latido que sigue reemplaza al que no salió.
    *
    * Errores: no devuelve nada ni lanza; el resultado del envío solo cambia el estado de parada.
-   * Efectos: E/S. Complejidad: O(1) tiempo y memoria. No reintenta.
+   * Efectos: E/S. Complejidad: O(1) tiempo y memoria. No reintenta: un latido que no sale se reemplaza por el siguiente.
    */
   const beat = async (): Promise<void> => {
     if (state.closed) return;

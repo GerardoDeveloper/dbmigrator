@@ -10,7 +10,23 @@ import { claimStdout } from '@infrastructure/system/StdoutGuard';
 // FR-008 da 2 s desde el cierre de stdin: 1 s para vaciar stdout deja el resto para cerrar `engine`.
 const FLUSH_DEADLINE_MS = 1000;
 
-// Se cumple con `true` cuando todo lo escrito en `stream` salió, o con `false` si vence `deadlineMs` antes.
+/**
+ * Espera a que todo lo escrito en `stream` salga del proceso, con un plazo.
+ *
+ * Porqué: `process.exitCode` deja que Node termine solo cuando la tubería se vacía. Si el shell dejó de leer stdout,
+ * eso no pasa nunca. Este plazo es la salida de respaldo: al vencer, `index` llama a `process.exit` (012 FR-008).
+ *
+ * Contrato: la escritura vacía se encola detrás de lo ya escrito, así que su callback corre cuando salió todo lo
+ * anterior. El temporizador está `unref`: no mantiene vivo al proceso.
+ *
+ * Errores: no lanza. Un error de escritura no cambia el resultado: el callback se llama igual.
+ *
+ * Efectos: escribe 0 bytes en `stream` (E/S). Complejidad: O(1) tiempo y memoria.
+ *
+ * @param stream - Flujo de salida del protocolo, el stdout tomado por `claimStdout`.
+ * @param deadlineMs - Plazo en milisegundos. `FLUSH_DEADLINE_MS` en producción.
+ * @returns `true` si todo salió antes del plazo; `false` si el plazo venció primero.
+ */
 function flushed(stream: Writable, deadlineMs: number): Promise<boolean> {
   return new Promise((resolve) => {
     // El temporizador no retiene el proceso: si la tubería se vacía antes, Node termina solo.

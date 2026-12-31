@@ -14,15 +14,30 @@ import { ipcFailure } from './ipc/safeHandler';
 import { RequestSlots } from './request-slots';
 import { SHELL_PROTOCOL_VERSION, type CoreReply, type ShellCommand } from './shell-protocol';
 
-// Pedidos del shell atendidos a la vez. Acota la memoria a este número de pedidos y respuestas en tránsito.
+/**
+ * Pedidos del shell que `core` atiende a la vez. Un pedido que excede este tope recibe `IPC_INTERNAL`.
+ *
+ * Porqué: acota la memoria a este número de pedidos y respuestas en tránsito, sin importar cuántos mande el shell.
+ */
 const MAX_REQUESTS_IN_FLIGHT = 8;
-// Rechazos esperando que el shell lea: 64 de unos 200 B son ~13 KiB, por debajo del highWaterMark de 16 KiB de stdout.
+/**
+ * Rechazos que `core` puede tener esperando que el shell lea. Pasado este tope, el pedido se descarta sin respuesta.
+ *
+ * Porqué: 64 respuestas de unos 200 B son unos 13 KiB, por debajo del `highWaterMark` de 16 KiB de stdout. Así los
+ * rechazos caben en el búfer sin que `core` espere `drain`.
+ */
 const MAX_PENDING_REJECTIONS = 64;
-/** Envíos al shell que pueden esperar `drain` a la vez: cada pedido en curso y cada rechazo pendiente. */
+/**
+ * Envíos al shell que pueden esperar `drain` a la vez: cada pedido en curso y cada rechazo pendiente (8 + 64 = 72).
+ *
+ * Porqué: `main/composition-root.ts` lo usa para subir el tope de listeners de stdout, así ningún envío pendiente
+ * dispara el aviso de posible fuga de Node.
+ */
 export const MAX_PENDING_SHELL_SENDS = MAX_REQUESTS_IN_FLIGHT + MAX_PENDING_REJECTIONS;
 // Lo que recibe un pedido que excede el tope: el genérico de la lista cerrada, sin código propio en el contrato IPC.
 const OVER_LIMIT = ipcFailure('IPC_INTERNAL');
 
+/** Pedido del shell ya validado por el protocolo: canal, payload sin validar y `messageId` para la respuesta. */
 type ShellRequest = Extract<ShellCommand, { readonly type: 'Request' }>;
 
 // Pedidos en curso y rechazos esperando envío, con la señal que los cancela al cerrar. `dropping` evita un aviso por
@@ -66,14 +81,21 @@ export const CORE_EXIT_CODES: Readonly<Record<CoreExit, number>> = {
  * Corre `core` hasta un `Shutdown` del shell, el cierre de su stdin o un canal roto. Cierra `engine` al salir.
  *
  * Contrato: cada `Request` del shell se atiende con el router y su resultado vuelve como `Response`, con el `requestId`
- * igual al `messageId` del pedido. Los pedidos se atienden de a uno: el siguiente espera a que el anterior responda.
+ * igual al `messageId` del pedido. Hay hasta 8 pedidos en curso (`MAX_REQUESTS_IN_FLIGHT`). El que excede ese tope
+ * recibe `IPC_INTERNAL` (hasta 64 rechazos pendientes de envío). Si el shell no lee y esos 64 también quedan
+ * pendientes, el pedido se descarta sin respuesta. Por eso el shell necesita un tope de espera por pedido. `core`
+ * nunca deja de leer el canal, así ve el `Shutdown` y el cierre de stdin aunque haya tareas trabadas.
+ *
+ * Al cerrar, `core` cierra `engine` primero. Los pedidos que terminan mientras `engine` cierra se contestan; los que
+ * siguen después se cancelan sin respuesta.
  *
  * Errores: no lanza por una falla de canal; devuelve `channel-failed` si el canal del shell se rompió. Una falla del
  * canal de `engine` solo se registra y no cambia el resultado. Si la respuesta no se puede enviar (destino cerrado), no
  * se reporta: el ciclo sigue hasta el cierre de stdin.
  *
- * Efectos: lanza `engine`; escribe respuestas en el shell (E/S). Memoria O(1) por pedido: no hay cola. Idempotencia:
- * no; es un ciclo por proceso. No reinicia `engine`: la supervisión es de 012 T005.
+ * Efectos: lanza `engine`; escribe respuestas en el shell (E/S). Memoria acotada: como mucho 72 envíos pendientes
+ * (8 pedidos y 64 rechazos), sin importar cuántos mensajes lleguen. Complejidad: O(1) por mensaje. Idempotencia: no; es
+ * un ciclo por proceso. No reinicia `engine`: la supervisión es de 012 T005.
  *
  * @param parts - Canal del shell, lanzador de `engine`, router, generador de ids y logger.
  * @param signal - Cancela la escucha del shell.
@@ -115,6 +137,22 @@ export async function runCore(parts: CoreParts, signal: AbortSignal): Promise<Co
   return state.shutdown ? 'shutdown' : 'input-closed';
 }
 
+/**
+ * Admite un `Request` del shell: lo atiende si hay cupo, o contesta `IPC_INTERNAL` si no lo hay.
+ *
+ * Porqué: `core` no frena la lectura del shell con una cola. Con los 8 cupos llenos, responde el error genérico. Con
+ * los rechazos también llenos, el shell no está leyendo: descarta el pedido sin respuesta.
+ *
+ * Errores: no lanza ni devuelve nada. El resultado del envío del rechazo no se mira: si el destino está cerrado, el
+ * ciclo termina por el cierre de stdin.
+ *
+ * Efectos: arranca una tarea (`answer`) o un envío de rechazo. Escribe un aviso `warn` al empezar cada racha de
+ * descartes, no por cada pedido. Complejidad: O(1) tiempo y memoria.
+ *
+ * @param parts - Canal del shell, router, generador de ids y logger.
+ * @param admission - Cupos de respuestas y rechazos, con la señal que los cancela al cerrar.
+ * @param command - Pedido del shell ya validado.
+ */
 function admit(parts: CoreParts, admission: Admission, command: ShellRequest): void {
   if (admission.answers.tryAdmit(() => answer(parts, command, admission.signal))) return;
   const replied = admission.rejections.tryAdmit(async () => {
@@ -125,6 +163,21 @@ function admit(parts: CoreParts, admission: Admission, command: ShellRequest): v
   admission.dropping = !replied;
 }
 
+/**
+ * Atiende un pedido con el router y envía su `Response` al shell.
+ *
+ * Contrato: si la señal se cancela antes de que el router responda, no envía nada. Un pedido cancelado queda sin
+ * respuesta. `core` no depende de que el handler atienda la señal: deja de esperarlo al cancelarse.
+ *
+ * Errores: no lanza. Una falla del envío no se reporta (ver `admit`).
+ *
+ * Efectos: E/S sobre el canal del shell, a través del router. Complejidad: O(1) tiempo y memoria, más lo que cueste el
+ * handler del canal.
+ *
+ * @param parts - Router, canal del shell, generador de ids.
+ * @param command - Pedido del shell ya validado.
+ * @param signal - Cancela el pedido; se corta al cerrar `core`.
+ */
 async function answer(parts: CoreParts, command: ShellRequest, signal: AbortSignal): Promise<void> {
   const { channel, request } = command.payload;
   // `core` no depende de que el handler atienda la señal: al cancelarse, deja de esperarlo.

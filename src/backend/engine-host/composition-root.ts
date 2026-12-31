@@ -33,8 +33,8 @@ export interface EngineStdio {
  * Porqué: es el único lugar donde se eligen las implementaciones reales. Sin registro de plugins: eso llega con 001
  * T015 (b) y 004 T002.
  *
- * Efectos: agrega un listener de error a `output` y crea el reloj del sistema. No lee bytes del azar hasta que se
- * genera un id. Complejidad: O(1).
+ * Efectos: agrega un listener de error a `output` y a `diagnostics` (un EPIPE de `core` no tira el proceso: se pierde el
+ * dato, no el ciclo) y crea el reloj del sistema. No lee bytes del azar hasta que se genera un id. Complejidad: O(1).
  *
  * @param stdio - Tuberías del proceso: stdin, el stdout del protocolo y stderr.
  * @returns Las partes listas para `runEngine`.

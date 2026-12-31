@@ -5,6 +5,20 @@
 
 const ALLOWED_WITH_VALUE: ReadonlySet<string> = new Set(['--import']);
 
+/**
+ * Filtra las opciones de Node de `core` que pasan a `engine`: solo las de la lista permitida (hoy, `--import`).
+ *
+ * Porqué: `--inspect*`, `--heapsnapshot-*`, `--cpu-prof` y `--report-*` abrirían un depurador o volcarían memoria del
+ * proceso que habla con los motores, con sus credenciales. Por eso no se pasa `execArgv` entero.
+ *
+ * Contrato: acepta la forma `--opción=valor` y la de dos tokens (`--opción valor`). Una opción permitida sin valor al
+ * final se descarta. El orden de las opciones que quedan es el de `execArgv`.
+ *
+ * Errores: no lanza. Efectos: ninguno. Complejidad: O(a) tiempo y memoria; a = largo de `execArgv`.
+ *
+ * @param execArgv - Opciones de Node con que arrancó `core` (`process.execArgv`).
+ * @returns Las opciones permitidas, listas para anteponerlas a la ruta de `engine`.
+ */
 export function engineNodeOptions(execArgv: readonly string[]): string[] {
   const kept: string[] = [];
   for (let index = 0; index < execArgv.length; index += 1) {

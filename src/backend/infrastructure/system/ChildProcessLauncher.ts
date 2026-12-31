@@ -38,8 +38,9 @@ export interface LaunchedChild {
  * EPIPE al escribir en `input` se ignora; el final del hijo lo informa `exited`.
  *
  * Efectos: crea un proceso del sistema (E/S y procesos). Su stderr se lee siempre: un búfer lleno bloquearía al hijo.
- * Se copia a `diagnostics` sin cerrarlo (`end: false`) y con contrapresión. Complejidad: O(1) tiempo y memoria; el costo
- * de los datos lo paga cada tubería.
+ * Se copia a `diagnostics` sin cerrarlo (`end: false`) y con contrapresión. Si `diagnostics` falla, el stderr del hijo
+ * sigue leyéndose y descartándose (ver `keepDraining`); eso no cambia el resultado. Complejidad: O(1) tiempo y memoria;
+ * el costo de los datos lo paga cada tubería.
  *
  * @param launch - Programa, argumentos y entorno completo del hijo.
  * @param diagnostics - Destino del stderr del hijo; no se cierra cuando el hijo termina.
@@ -55,8 +56,16 @@ export function launchChild(launch: ChildLaunch, diagnostics: Writable): Launche
   // hijo lo informa `exited`.
   child.stdin.on('error', () => undefined);
   child.stderr.pipe(diagnostics, { end: false });
-  // Si el destino de diagnóstico falla (EPIPE), `pipe` lo suelta y pausa la lectura: el stderr del hijo se sigue
-  // leyendo y se descarta, porque un búfer lleno bloquearía al hijo (FR-005 (c)).
+  /**
+   * Corta la copia del stderr del hijo al destino de diagnóstico y sigue leyéndolo para descartarlo.
+   *
+   * Porqué: si el destino falla (EPIPE), `pipe` lo suelta y pausa la lectura. Un stderr sin leer llena su búfer y bloquea
+   * al hijo. Por eso el stderr se sigue leyendo y se descarta (012 FR-005 (c)). El hijo sigue corriendo: que el
+   * diagnóstico se pierda no es una falla del canal.
+   *
+   * Efectos: cambia el modo de lectura de `child.stderr`; no hace E/S propia. Complejidad: O(1) tiempo y memoria.
+   * Se engancha con `once` en `diagnostics` y se quita al cerrarse el hijo, así corre como mucho una vez.
+   */
   const keepDraining = (): void => {
     child.stderr.unpipe(diagnostics);
     child.stderr.resume();

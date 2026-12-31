@@ -52,12 +52,14 @@ ancho del largo es un cambio de contrato entre `core`, `engine` y el shell (012 
 - `FrameDecoder`: `push(trozo)`, `next()` hasta `ok(undefined)` y `finish()` al cerrarse la fuente. Trozos de cualquier
   tamaño; entrega una copia de cada carga.
 - `readFrames(fuente, formato, { onFrame, signal })`: lee una fuente asincrónica, espera a `onFrame` antes de pedir más
-  bytes y termina con `ok` en un borde de trama o con el primer error.
+  bytes y termina con `ok` en un borde de trama o con el primer error. La señal corta también la espera de `onFrame`:
+  un consumidor colgado no deja la lectura sin salida.
 - `FrameWriter(destino, formato).write(carga, signal)`: escribe cabecera y carga juntas; si el destino pide `drain`,
   espera antes de escribir.
 
 Errores, siempre como valor y solo con código: `FRAME_BAD_MAGIC`, `FRAME_TOO_LARGE`, `FRAME_TRUNCATED`,
-`FRAME_ABORTED` y, al escribir, `FRAME_SINK_CLOSED`. Un `FrameFormat` con una marca vacía o un máximo fuera de rango
+`FRAME_ABORTED` y `FRAME_SOURCE_FAILED` (la fuente rechazó al entregar un trozo; el motivo se descarta porque puede citar
+bytes). Al escribir, además, `FRAME_TOO_LARGE` si la carga supera el tope y `FRAME_SINK_CLOSED`. Un `FrameFormat` con una marca vacía o un máximo fuera de rango
 lanza `RangeError`: es un error de configuración, no un caso esperado.
 
 ## Qué no hace

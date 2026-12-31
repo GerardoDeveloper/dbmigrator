@@ -44,11 +44,13 @@ const OPTIONS = {
 /**
  * Valida los argumentos de arranque que el shell pasa por `argv`.
  *
- * Porqué: ninguno es secreto. Las credenciales nunca viajan por `argv` (012 FR-006). Un argumento de más, uno que falta
- * o uno mal formado corta el arranque. El error de `parseArgs` cita el argumento recibido, así que se descarta.
+ * Porqué: ninguno es secreto. Las credenciales nunca viajan por `argv` (012 FR-006). Un argumento de más, uno que falta,
+ * uno repetido o uno mal formado corta el arranque. Repetido se rechaza porque `parseArgs` se queda con el último valor
+ * y eso esconde un error del shell. `engine-entry` tiene que ser una ruta absoluta: una relativa dependería de la carpeta
+ * desde donde el shell lanza `core`. El error de `parseArgs` cita el argumento recibido, así que se descarta.
  *
- * Errores: `CORE_INVALID_ARGS` si `parseArgs` rechaza el `argv` (opción desconocida, opción sin valor, posicional) o si
- * Zod rechaza algún valor. Nunca incluye lo recibido.
+ * Errores: `CORE_INVALID_ARGS` si `parseArgs` rechaza el `argv` (opción desconocida, opción sin valor, posicional), si
+ * una opción aparece dos veces, si `engine-entry` no es absoluta o si Zod rechaza algún valor. Nunca incluye lo recibido.
  *
  * Efectos: ninguno; no hace E/S. Complejidad: O(a) tiempo y memoria; a = cantidad de argumentos.
  *
@@ -79,10 +81,35 @@ export function parseCoreArgs(argv: readonly string[]): Result<CoreArgs, CoreArg
   };
 }
 
+/**
+ * Parsea `argv` con `parseArgs` en modo estricto y con los tokens, para ver también las opciones repetidas.
+ *
+ * Porqué: `strict` rechaza lo desconocido y `tokens` deja ver cada aparición de una opción. Los nombres vienen de
+ * `OPTIONS`, así que no hay alias ni posicionales.
+ *
+ * Errores: lanza el error de `parseArgs` si el `argv` no cumple el modo estricto. Quien llama lo captura y lo
+ * descarta, porque ese error cita el argumento recibido.
+ *
+ * Efectos: ninguno. Complejidad: O(a) tiempo y memoria; a = cantidad de argumentos.
+ *
+ * @param argv - Argumentos sin el ejecutable ni el script.
+ * @returns Valores y tokens que devuelve `parseArgs`.
+ */
 function parseStrict(argv: readonly string[]) {
   return parseArgs({ args: [...argv], options: OPTIONS, strict: true, allowPositionals: false, tokens: true });
 }
 
+/**
+ * Dice si alguna opción aparece más de una vez en los tokens de `parseArgs`.
+ *
+ * Porqué: `parseArgs` se queda con el último valor de una opción repetida. Acá una repetida es un argumento de más, y
+ * el arranque se rechaza.
+ *
+ * Errores: no lanza. Efectos: ninguno. Complejidad: O(a) tiempo; O(a) memoria para el conjunto de nombres vistos.
+ *
+ * @param tokens - Tokens de `parseArgs` con `tokens: true`.
+ * @returns `true` si una opción aparece dos veces o más; `false` si cada una aparece como mucho una vez.
+ */
 function hasRepeatedOption(tokens: ReturnType<typeof parseStrict>['tokens']): boolean {
   // `parseArgs` se queda con el último valor de una opción repetida; acá una repetida es un argumento de más.
   const seen = new Set<string>();

@@ -60,8 +60,9 @@ export interface CoreProcess {
  * Errores: no lanza por argumentos inválidos. Devuelve `CORE_STARTUP_FAILED` (2) y registra `core startup rejected`, sin
  * citar lo recibido.
  *
- * Efectos: lanza `engine` (a través de `runCore`), E/S sobre el shell y stderr. Idempotencia: no; un proceso, una corrida.
- * Complejidad: O(1) tiempo y memoria para el arranque.
+ * Efectos: agrega un listener de error a stderr antes de escribir nada, así un EPIPE no tira el proceso: se pierde el
+ * diagnóstico, no el canal. Lanza `engine` (a través de `runCore`) y hace E/S sobre el shell y stderr. Idempotencia:
+ * no; un proceso, una corrida. Complejidad: O(1) tiempo y memoria para el arranque.
  *
  * @param proc - Lo que `core` toma de su proceso: argumentos, entorno, tuberías y datos del SO.
  * @param signal - Cancela el ciclo de vida.
@@ -95,7 +96,9 @@ export async function startCore(proc: CoreProcess, signal: AbortSignal): Promise
  * Errores: `CORE_INVALID_ARGS` si `parseCoreArgs` rechaza los argumentos; `CORE_UNSUPPORTED_PLATFORM` si `buildAppInfo`
  * no reconoce el SO.
  *
- * Efectos: agrega un listener de error a `stdout`. Complejidad: O(1) tiempo y memoria.
+ * Efectos: agrega un listener de error a `stdout` (un EPIPE del shell no tira el proceso; el cierre lo informa el fin de
+ * stdin) y sube el tope de listeners de `stdout` a `MAX_PENDING_SHELL_SENDS` más 10, el margen que Node da por defecto.
+ * Complejidad: O(1) tiempo y memoria.
  *
  * @param proc - Lo que `core` toma de su proceso.
  * @param logger - Logger de `core`.
@@ -141,10 +144,13 @@ function createCoreParts(
 }
 
 /**
- * Lanza `engine` con el mismo Node y las mismas opciones de Node que `core` (`execArgv`), por tuberías estándar.
+ * Lanza `engine` con el mismo ejecutable de Node que `core`, por tuberías estándar. De `execArgv` pasa solo lo que
+ * `engineNodeOptions` permite (hoy, `--import`), no las opciones de depuración ni de volcado.
  *
  * Porqué: el entorno del hijo sale de `minimalEnv` con la lista blanca: nunca hereda el de `core` ni `NODE_OPTIONS`
  * (012 FR-006). Su stderr va al de `core`, para que los diagnósticos salgan por un solo lugar.
+ *
+ * Errores: no lanza por un programa que no arranca; eso llega como `spawnFailed` en `exited` (ver `launchChild`).
  *
  * Efectos: crea un proceso (E/S y procesos) y un canal de eventos sobre sus tuberías. Complejidad: O(1) tiempo y memoria.
  *

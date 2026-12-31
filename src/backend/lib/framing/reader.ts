@@ -10,7 +10,11 @@ export interface FrameReadAborted {
   readonly code: 'FRAME_ABORTED';
 }
 
-/** La fuente falló al entregar un trozo (por ejemplo, EIO o ECONNRESET en la tubería). */
+/**
+ * La fuente rechazó al entregar un trozo (por ejemplo, EIO o ECONNRESET en la tubería). Solo lleva el código.
+ *
+ * Porqué: el motivo del rechazo se descarta a propósito, porque puede citar bytes recibidos.
+ */
 export interface FrameSourceFailed {
   readonly code: 'FRAME_SOURCE_FAILED';
 }
@@ -36,7 +40,8 @@ export interface FrameConsumer<E> {
  * lectura termina con ese error. Termina con `ok` solo en un borde de trama: un corte a mitad de trama es
  * `FRAME_TRUNCATED`. Si `onFrame` lanza, la promesa rechaza con esa excepción; este módulo no la captura.
  *
- * Errores: `FRAME_ABORTED` si `consumer.signal` se cancela, también mientras espera un trozo. Los códigos de
+ * Errores: `FRAME_ABORTED` si `consumer.signal` se cancela, también mientras espera un trozo o mientras `onFrame` no
+ * termina. `FRAME_SOURCE_FAILED` si la fuente rechaza al entregar un trozo (el motivo se descarta). Los códigos de
  * `FrameDecoder` y el `err` que devuelva el consumidor.
  *
  * Efectos: lee de `source` (E/S). Al terminar libera el iterador sin esperarlo (ver `release`).
@@ -102,6 +107,20 @@ async function deliver<E>(
   }
 }
 
+/**
+ * Pide el siguiente trozo al iterador de la fuente y convierte su rechazo en `SOURCE_FAILED`.
+ *
+ * Porqué: `new Promise` vuelve un `throw` sincrónico de `next` en el mismo rechazo que un rechazo asincrónico. Así
+ * `readFrames` trata las dos fallas igual, y el motivo no sale.
+ *
+ * Errores: no lanza ni rechaza: un fallo de la fuente, sincrónico o asincrónico, devuelve `SOURCE_FAILED`.
+ *
+ * Efectos: pide un trozo a la fuente (E/S). Complejidad: O(1) tiempo y memoria extra por trozo; el costo lo paga la
+ * fuente.
+ *
+ * @param iterator - Iterador de la fuente, todavía abierto.
+ * @returns El siguiente paso del iterador, o `SOURCE_FAILED` si la fuente falló.
+ */
 function pull(iterator: AsyncIterator<Uint8Array>): Promise<IteratorResult<Uint8Array> | typeof SOURCE_FAILED> {
   // `new Promise` convierte también un `throw` sincrónico de `next` en el mismo valor tipado.
   return new Promise<IteratorResult<Uint8Array>>((resolve) => {

@@ -81,7 +81,10 @@ export class StderrLogger implements Logger {
   /**
    * Escribe una línea JSON con la hora UTC, el nivel, el proceso y el mensaje.
    *
-   * Porqué: la hora es del log, no un dato migrado. `Date` solo se usa para el formato ISO en UTC (Art. III).
+   * Porqué: la hora es del log, no un dato migrado. `Date` solo se usa para el formato ISO en UTC (Art. III). Un reloj
+   * inválido no debe tumbar el proceso por un aviso: la línea sale con `ts: null`.
+   *
+   * Errores: no lanza por un reloj inválido. Los errores del destino son de quien lo arma (ver `startCore`).
    *
    * Efectos: llama una vez a `write` (E/S). Complejidad: O(m) tiempo y memoria; m = largo de `msg`.
    *

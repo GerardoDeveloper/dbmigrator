@@ -20,7 +20,11 @@ export interface ChannelFailure {
   readonly code: ChannelFailureCode;
 }
 
-/** Error de un envío: los de `FrameWriter` o un mensaje que no tiene forma JSON (un `bigint` o un ciclo). */
+/**
+ * Error de un envío: los de `FrameWriter` (`FRAME_TOO_LARGE`, `FRAME_SINK_CLOSED`, `FRAME_ABORTED`) o
+ * `CHANNEL_UNENCODABLE`, si el mensaje no tiene forma JSON (un `bigint`, un ciclo o un getter que lanza). Solo lleva el
+ * código: el mensaje no se cita, porque puede traer datos.
+ */
 export type ChannelSendError = FrameWriteError | { readonly code: 'CHANNEL_UNENCODABLE' };
 
 /** Qué hace la escucha después de un mensaje: seguir leyendo o terminar con `ok`. */
@@ -50,9 +54,11 @@ export interface MessageChannel<In, Out> {
   /**
    * Envía un mensaje al otro extremo.
    *
+   * Errores: `CHANNEL_UNENCODABLE` si el mensaje no se puede serializar a JSON, y los códigos de escritura de `FrameWriter`.
+   *
    * @param message - Mensaje ya tipado de salida.
    * @param signal - Cancela la espera de `drain`.
-   * @returns `ok` cuando la trama quedó en el búfer del destino; `err` con el código de escritura.
+   * @returns `ok` cuando la trama quedó en el búfer del destino; `err` con el código de la falla.
    */
   send(message: Out, signal: AbortSignal): Promise<Result<void, ChannelSendError>>;
 }
@@ -98,9 +104,9 @@ export class FramedJsonChannel<In, Out> implements MessageChannel<In, Out> {
    * Contrato: `onMessage` devuelve `'stop'` para terminar con `ok`; después de eso no se vuelve a leer. No hay
    * resincronización: una trama o un mensaje inválido termina la escucha.
    *
-   * Errores: `err` con `FRAME_BAD_MAGIC`, `FRAME_TOO_LARGE`, `FRAME_TRUNCATED` o `FRAME_ABORTED` (de `lib/framing`), o
-   * `CHANNEL_INVALID_JSON` o `CHANNEL_INVALID_MESSAGE`. Si `onMessage` lanza, la promesa rechaza con esa excepción: este
-   * método no la captura. El error nunca incluye el contenido recibido.
+   * Errores: `err` con `FRAME_BAD_MAGIC`, `FRAME_TOO_LARGE`, `FRAME_TRUNCATED`, `FRAME_ABORTED` o `FRAME_SOURCE_FAILED`
+   * (de `lib/framing`), o `CHANNEL_INVALID_JSON` o `CHANNEL_INVALID_MESSAGE`. Si `onMessage` lanza, la promesa rechaza con
+   * esa excepción: este método no la captura. El error nunca incluye el contenido recibido.
    *
    * Efectos: lee de `input` (E/S). Complejidad: O(b) tiempo, b = bytes leídos; memoria acotada por el tope de trama.
    *
@@ -134,9 +140,12 @@ export class FramedJsonChannel<In, Out> implements MessageChannel<In, Out> {
    * Envía un mensaje como trama: lo serializa a JSON en UTF-8 y lo escribe con contrapresión.
    *
    * Porqué: los `bigint` no tienen forma JSON. Van como `string` decimal, nunca como número (Art. III). `JSON.stringify`
-   * lanza con ellos y con los ciclos; esa excepción sale de este método de forma síncrona, no como `err`.
+   * lanza con ellos y con los ciclos; el método lo atrapa y devuelve `CHANNEL_UNENCODABLE`, así el llamador no tiene que
+   * poner un `try` por cada envío.
    *
-   * Errores: `FRAME_TOO_LARGE` si el JSON supera el tope; `FRAME_SINK_CLOSED` y `FRAME_ABORTED` como en `FrameWriter.write`.
+   * Errores: `CHANNEL_UNENCODABLE` si `JSON.stringify` lanza (no escribe nada); `FRAME_TOO_LARGE` si el JSON supera el
+   * tope; `FRAME_SINK_CLOSED` y `FRAME_ABORTED` como en `FrameWriter.write`. No lanza por un mensaje que no se puede
+   * serializar.
    *
    * Efectos: escribe en `output` (E/S). Complejidad: O(n) tiempo y memoria; n = bytes del mensaje serializado.
    *
@@ -163,6 +172,9 @@ export class FramedJsonChannel<In, Out> implements MessageChannel<In, Out> {
    *
    * Errores: `CHANNEL_INVALID_JSON` si el texto no es UTF-8 válido o no es JSON; `CHANNEL_INVALID_MESSAGE` si `decode`
    * lo rechaza. Nunca incluye el texto.
+   *
+   * Porqué del BOM: el decodificador tiene `ignoreBOM: true`, así un BOM inicial queda en el texto y `JSON.parse` lo
+   * rechaza. Así el canal no acepta un mensaje que el shell (serde) también rechazaría.
    *
    * Efectos: ninguno. Complejidad: O(n) tiempo y memoria; n = tamaño de la carga.
    *
