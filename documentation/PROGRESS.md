@@ -667,3 +667,20 @@
   verify: todos los controles que corresponden a esta etapa pasaron (ver los AVISO de lo omitido)
   ```
 - Menores que dejó la revisión, sin corregir: los modelos largos de prueba se podrían juntar (suman unos 2 minutos con 2 núcleos)
+
+### 2026-12-31 · ODD · Las pruebas de `test-tla` dejaban sin CPU al resto en CI
+- Defecto: el CI de `f13592f` falló en `check-forbidden.operation-authorization.adversarial.test.ts` con `HookTimeoutError: Hook timed out in 10000ms` (2244 pruebas pasaron). En local pasaba
+- Causa: tres archivos nuevos lanzaban unas 50 corridas reales de `tla-ts` (258 s en CI, unos 6,5 s de CPU cada una), y el tope de los ganchos seguía en 10 s aunque el de las pruebas es de 30 s
+- Corrección: esas pruebas usan un `tla-ts` falso con salidas reales copiadas; con el verdadero quedan 11 corridas en `test-tla.real.test.ts`. `hookTimeout` pasa a 30 s. Ninguna comprobación se perdió
+- Con 2 núcleos y cobertura: 13,9 s más 36,9 s; la prueba que fallaba tarda 4,2 s. `taskset -c 0,1 npm run test:coverage`, código 0
+- Agentes: expert-platform-ops (Opus 5.5) · code-reviewer (Fable 5.1): sin bloqueantes; queda sumar un caso real del tope de tiempo · orquestó Opus 5.6 (**Desvío**) · Intentos: 1 · Reescritura: no
+- Comando: `bash scripts/dev/verify.sh`. Código de salida: 0
+
+  ```
+   Test Files  145 passed (145)
+        Tests  2274 passed (2274)
+     Duration  110.82s
+   Test Files  24 passed (24)
+        Tests  333 passed (333)
+  verify: todos los controles que corresponden a esta etapa pasaron (ver los AVISO de lo omitido)
+  ```
