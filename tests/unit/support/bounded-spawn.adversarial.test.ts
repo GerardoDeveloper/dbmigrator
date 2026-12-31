@@ -47,8 +47,7 @@ describe('runBounded (adversarial)', () => {
   // Valor límite: con timeout 0 spawnSync no pone tope. Un tope de 0 ms tiene que cortar (o rechazarse), nunca
   // convertirse en «sin límite» y devolver un resultado de un hijo que tardó lo que quiso.
   it('never turns timeoutMs 0 into an unbounded run', () => {
-    const run = (): unknown =>
-      runBounded(NODE, ['-e', 'setTimeout(() => process.exit(0), 800);'], { timeoutMs: 0 });
+    const run = (): unknown => runBounded(NODE, ['-e', 'setTimeout(() => process.exit(0), 800);'], { timeoutMs: 0 });
 
     expect(run).toThrow();
   });
@@ -146,7 +145,7 @@ describe('runBounded (adversarial)', () => {
   // Unicode difícil: bytes no UTF-8 salen como U+FFFD (pérdida documentada por la codificación utf8), y NUL, BOM,
   // combinantes y RTL pasan sin tocarse.
   it('decodes invalid UTF-8 as U+FFFD and keeps NUL, BOM, combining marks and RTL', () => {
-    const script = "process.stdout.write(Buffer.from([0xff, 0x00, 0xef, 0xbb, 0xbf, 0x65, 0xcc, 0x81, 0xd7, 0x90]))";
+    const script = 'process.stdout.write(Buffer.from([0xff, 0x00, 0xef, 0xbb, 0xbf, 0x65, 0xcc, 0x81, 0xd7, 0x90]))';
     const run = runBounded(NODE, ['-e', script]);
 
     expect(run.stdout).toBe('\uFFFD\u0000\uFEFFe\u0301\u05D0');
