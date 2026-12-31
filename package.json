@@ -68,6 +68,7 @@
     "eslint": "10.17.0",
     "eslint-plugin-jsdoc": "65.11.0",
     "eslint-plugin-tsdoc": "0.5.4",
+    "fast-check": "5.0.1",
     "husky": "9.1.7",
     "jsdom": "31.3.0",
     "knip": "6.57.0",
