@@ -3,11 +3,13 @@ import { ChangeDetectionStrategy, Component, computed, input, model, viewChild, 
 /**
  * Plantilla del layout base de §27.3: barra superior, barra lateral colapsable, contenido y barra de acciones fija.
  *
- * Agnóstica: todo el contenido llega por ranuras y los textos llegan ya traducidos por entradas.
+ * Contrato: todo el contenido llega por ranuras (`ng-content`) y los textos ya traducidos por entradas. No inyecta
+ * stores ni servicios.
  * - `[dbmShellTop]`: barra superior (landmark `banner`).
  * - `[dbmShellNav]`: entradas de la barra lateral (dentro del landmark `navigation`).
  * - contenido sin selector: el cuerpo de la vista (dentro de `main`).
- * - `[dbmShellActions]`: barra de acciones fija al pie del contenido; sin nada proyectado no se dibuja.
+ * - `[dbmShellActions]`: barra de acciones fija al pie del contenido; sin nada proyectado queda con `display: none` (`:empty`).
+ *
  * Una sola por documento: `contentId` es el destino del enlace «Saltar al contenido».
  */
 @Component({
@@ -146,17 +148,33 @@ export class AppShell {
   /** Barra lateral colapsada. */
   readonly collapsed = model(false);
 
-  /** `id` del contenido de la barra lateral, que controla el botón. */
+  /**
+   * `id` del contenido de la barra lateral, que el botón de alternar declara en `aria-controls`.
+   *
+   * Se deriva de `contentId`: si ese `id` es único en el documento, este también lo es. Complejidad: O(1).
+   */
   protected readonly navContentId = computed(() => `${this.contentId()}-nav`);
 
   private readonly content = viewChild.required<ElementRef<HTMLElement>>('content');
 
-  /** Pone el foco en el contenido, por ejemplo después de cerrar un aviso que tenía el foco. */
+  /**
+   * Pone el foco en el `main` del contenido. Sirve para cerrar un aviso que tenía el foco sin dejarlo en un elemento
+   * que desaparece.
+   *
+   * Porqué se puede enfocar: el `main` tiene `tabindex="-1"`, así que acepta foco por código sin entrar en el orden de Tab.
+   *
+   * Efectos: cambia el foco del DOM. Errores: lanza si la vista todavía no existe (`viewChild.required`).
+   */
   focusContent(): void {
     this.content().nativeElement.focus();
   }
 
-  /** Alterna la barra lateral. */
+  /**
+   * Alterna la barra lateral entre desplegada y colapsada.
+   *
+   * Efectos: invierte `collapsed` (`model`), que el padre puede enlazar con `[(collapsed)]`. No es idempotente: cada
+   * llamada invierte el estado. Lo dispara el botón «Menú» con su clic.
+   */
   protected toggle(): void {
     this.collapsed.update((collapsed) => !collapsed);
   }

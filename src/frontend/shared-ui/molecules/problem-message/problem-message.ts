@@ -1,6 +1,10 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
-/** Textos de un problema según el patrón de error de §27.4, ya traducidos por quien usa la molécula. */
+/**
+ * Textos de un problema según el patrón de error de §27.4, ya traducidos por quien usa la molécula.
+ *
+ * `title` es el encabezado; cada `*Label` es el término de la lista y su par (`what`, `why`, `action`) es la descripción.
+ */
 export interface ProblemText {
   readonly title: string;
   readonly whatLabel: string;
@@ -14,8 +18,11 @@ export interface ProblemText {
 /**
  * Molécula que muestra un problema con «Qué pasó / Por qué puede ser / Qué hacer» (§27.4).
  *
- * Agnóstica: recibe los textos ya traducidos por `text` y las acciones por `ng-content`. No fija `role` ni nivel de
- * encabezado: quien la usa decide si es un aviso (`role="alert"`) o un mensaje en línea.
+ * Contrato: recibe los textos por la entrada `text` (obligatoria) y las acciones por `ng-content`, dentro de un bloque que
+ * se oculta si está vacío. No tiene efectos, no guarda estado y es `OnPush`.
+ *
+ * Porqué no fija `role` ni nivel de encabezado: quien la usa decide si es un aviso (`role="alert"`, como en `App`) o un
+ * mensaje en línea. El estado se lee en texto (título y tres partes), no solo en el color del borde (§27.8).
  */
 @Component({
   selector: 'dbm-problem-message',
@@ -66,6 +73,6 @@ export interface ProblemText {
   `,
 })
 export class ProblemMessage {
-  /** Textos del problema. */
+  /** Textos del problema, ya traducidos. Obligatoria: sin ella no hay nada que mostrar. Cambiar el objeto redibuja todo. */
   readonly text = input.required<ProblemText>();
 }

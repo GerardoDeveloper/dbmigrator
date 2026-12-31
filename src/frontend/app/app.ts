@@ -15,10 +15,15 @@ interface ErrorTexts {
 }
 
 /**
- * Componente raíz del renderer: el layout base (§27.3) con el contenido inicial y el aviso de error inesperado.
+ * Componente raíz del renderer (`dbm-root`): el layout base de §27.3 con la navegación de hoy, el título y el aviso de
+ * error inesperado.
  *
- * Es la composición de la app, no una página de feature: conecta el estado del aviso (`UnexpectedErrorNotice`) y los
- * textos del catálogo con la plantilla `dbm-app-shell`. La navegación tiene solo la entrada de lo que existe hoy.
+ * Es la composición de la app, no una página de feature. Conecta el estado del aviso (`UnexpectedErrorNotice`) y los
+ * textos del catálogo con la plantilla `dbm-app-shell`. La navegación tiene solo «Inicio»; las vistas de cada feature van
+ * en `features/<feature>/pages/`, no acá.
+ *
+ * Contrato: el aviso se ve solo si la raíz ya dibujó (`markRendered`, en `afterNextRender`). Antes, el manejador de
+ * errores usa el aviso de arranque fallido (ver `AppErrorHandler`).
  */
 @Component({
   selector: 'dbm-root',
@@ -78,7 +83,13 @@ export class App {
   private readonly shell = viewChild.required(AppShell);
   private readonly errorTexts = toSignal(inject(TranslocoService).selectTranslateObject<ErrorTexts>('errors'));
 
-  /** Textos del aviso en el idioma activo. */
+  /**
+   * Textos del aviso en el idioma activo: los de `errors.unexpected` junto con los rótulos de `errors.labels`.
+   *
+   * Es `undefined` hasta que el catálogo de `errors` emite; mientras tanto la plantilla no dibuja el aviso.
+   * Porqué un solo objeto: `ProblemMessage` recibe todos los textos juntos, ya traducidos.
+   * Complejidad: O(1); se recalcula solo cuando cambian los textos del catálogo.
+   */
   protected readonly problem = computed<ProblemText | undefined>(() => {
     const texts = this.errorTexts();
     if (texts === undefined) {
@@ -88,7 +99,12 @@ export class App {
     return { ...unexpected, whatLabel: labels.what, whyLabel: labels.why, actionLabel: labels.action };
   });
 
-  /** Fija el título de la ventana desde el catálogo y marca el primer dibujo de la raíz para el manejador de errores. */
+  /**
+   * Fija el título de la ventana desde el catálogo y marca el primer dibujo de la raíz para el manejador de errores.
+   *
+   * Efectos: se suscribe al título del idioma activo; la suscripción se corta al destruir la raíz (`takeUntilDestroyed`).
+   * Registra un `afterNextRender` que llama a `UnexpectedErrorNotice.markRendered()` una sola vez por instancia.
+   */
   constructor() {
     const title = inject(Title);
     inject(TranslocoService)
@@ -102,7 +118,12 @@ export class App {
     });
   }
 
-  /** Cierra el aviso y deja el foco en el contenido, para que no quede en un botón que ya no existe. */
+  /**
+   * Cierra el aviso y mueve el foco al contenido.
+   *
+   * Porqué: el botón «Cerrar aviso» que tenía el foco desaparece con el aviso; sin mover el foco, este quedaría en el
+   * inicio del documento. Efectos: oculta el aviso y cambia el foco del DOM. Idempotente.
+   */
   protected dismiss(): void {
     this.notice.dismiss();
     this.shell().focusContent();

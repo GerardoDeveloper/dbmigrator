@@ -10,8 +10,16 @@ export const BOOT_FAILURE_CLASS = 'dbm-boot-failure';
 /**
  * Reemplaza la página por el aviso de arranque fallido, con «Qué pasó / Por qué puede ser / Qué hacer».
  *
- * Por qué reemplaza en vez de sumar: una interfaz que arrancó a medias puede mostrar estados falsos; es más seguro
- * dejarla fuera de la vista y pedir que se vuelva a abrir. Idempotente: si el aviso ya está, no hace nada.
+ * Porqué reemplaza en vez de sumar: una interfaz que arrancó a medias puede mostrar estados falsos; es más seguro
+ * dejarla fuera de la vista y pedir que se vuelva a abrir.
+ *
+ * Contrato: los textos salen de `errors.boot` y `errors.labels` del catálogo es-AR, importado de forma estática. Así
+ * el aviso no depende de que Transloco ni de un trozo del catálogo hayan cargado. No registra nada: quien llama escribe
+ * la línea de diagnóstico.
+ *
+ * Efectos: reemplaza todo el `body` (también `dbm-root`). Idempotente: si el aviso ya está, no toca el DOM.
+ *
+ * Errores: no lanza con el catálogo actual; las claves están fijadas por la prueba de paridad.
  *
  * @param doc - Documento de la ventana.
  * @returns `true` si lo dibujó ahora; `false` si ya estaba.
@@ -41,12 +49,16 @@ export function showBootFailure(doc: Document): boolean {
 }
 
 /**
- * Crea un par término/descripción con `textContent` (nunca HTML).
+ * Crea un par término y descripción de la lista del aviso. No los inserta: quien llama los agrega en un solo paso.
  *
- * @param doc - Documento.
- * @param label - Término.
- * @param value - Descripción.
- * @returns Los dos elementos.
+ * Porqué `textContent`: el texto del catálogo se muestra tal cual; un `<` no se convierte en HTML.
+ *
+ * Efectos: ninguno fuera de crear los nodos. Complejidad: O(1).
+ *
+ * @param doc - Documento donde se crean los nodos.
+ * @param label - Término (el `dt`).
+ * @param value - Descripción (el `dd`).
+ * @returns Los dos elementos, en orden `[dt, dd]`.
  */
 function term(doc: Document, label: string, value: string): [HTMLElement, HTMLElement] {
   const dt = doc.createElement('dt');
