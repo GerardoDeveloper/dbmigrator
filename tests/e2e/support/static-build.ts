@@ -21,7 +21,7 @@ const NONCE = 'dbm-prueba-csp';
  * Tope de cada `ng build`, en milisegundos (3 minutos, L-018): un build sano tarda segundos; uno colgado se corta, se
  * mata su grupo de procesos y global-setup.ts falla con la salida, en vez de colgar la corrida.
  */
-export const NG_BUILD_TIMEOUT_MS = 180_000;
+const NG_BUILD_TIMEOUT_MS = 180_000;
 /** CSP del WebView de Tauri (012 FR-004): sin `unsafe-eval` ni `unsafe-inline`; los estilos de Angular van con nonce. */
 const STRICT_CSP = [
   "default-src 'self'",

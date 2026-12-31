@@ -720,3 +720,8 @@
   Running 20 tests using 2 workers
     20 passed (27.6s)
   ```
+
+### 2026-12-31 · ODD · `knip` en rojo en el CI tras 010 T016
+- Causa: `NG_BUILD_TIMEOUT_MS` se exportaba sin uso (f0dc4ef). Entró después del `verify` completo y no se volvió a correr entero (L-023). El control que reproduce el fallo es `knip`
+- Arreglo: sin `export` (177e866, expert-frontend-angular, Opus 5.5). Orquestó Opus 5.6 (**Desvío**)
+- Comando: `npm run verify`. Código de salida: 0. `2491 passed (2491)` y `438 passed (438)`
