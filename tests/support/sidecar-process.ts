@@ -23,6 +23,16 @@ export interface SidecarExit {
   readonly signal: NodeJS.Signals | null;
 }
 
+/** Precargas y entorno opcionales del sidecar. */
+export interface SidecarExtra {
+  readonly preloads?: readonly string[];
+  readonly env?: Readonly<Record<string, string>>;
+}
+
+function isPreloadList(extra: readonly string[] | SidecarExtra): extra is readonly string[] {
+  return Array.isArray(extra);
+}
+
 export class Sidecar {
   readonly #child: ChildProcessWithoutNullStreams;
   readonly #writer: FrameWriter;
@@ -33,9 +43,16 @@ export class Sidecar {
   readonly exited: Promise<SidecarExit>;
   readonly framing: Promise<string>;
 
-  constructor(entry: string, args: readonly string[], preloads: readonly string[] = []) {
-    const imports = [SIDECAR_HOOKS, ...preloads].flatMap((file) => ['--import', file]);
-    this.#child = spawn(process.execPath, [...imports, entry, ...args], { detached: true, env: {}, stdio: 'pipe' });
+  // `extra`: las precargas, o un objeto con precargas y el entorno del sidecar (vacío si no se pasa).
+  constructor(entry: string, args: readonly string[], extra: readonly string[] | SidecarExtra = []) {
+    const options: SidecarExtra = isPreloadList(extra) ? { preloads: extra } : extra;
+    const env = options.env ?? {};
+    const imports = [SIDECAR_HOOKS, ...(options.preloads ?? [])].flatMap((file) => ['--import', file]);
+    this.#child = spawn(process.execPath, [...imports, entry, ...args], {
+      detached: true,
+      env: { ...env },
+      stdio: 'pipe',
+    });
     this.#child.stdin.on('error', () => undefined);
     this.#child.stderr.on('data', (chunk: Buffer) => {
       this.#stderr += chunk.toString('utf8');
@@ -68,6 +85,11 @@ export class Sidecar {
 
   sendRaw(bytes: Uint8Array): void {
     this.#child.stdin.write(bytes);
+  }
+
+  // Cierra el extremo de lectura de stderr: las escrituras siguientes del sidecar a stderr dan EPIPE (test-breaker).
+  closeStderr(): void {
+    this.#child.stderr.destroy();
   }
 
   closeInput(): void {
