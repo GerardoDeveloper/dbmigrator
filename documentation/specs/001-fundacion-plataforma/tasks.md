@@ -54,7 +54,7 @@ description: "Lista de tareas de la feature 001 — Fundación de la plataforma"
 ### Implementación
 - [ ] T018 [US1] Extender `src/backend/main/index.ts` (entrypoint del sidecar `core`, que crea 012 T002: arranque ordenado y cableado del relay con el shell) y crear `security.ts` (validación de canal y payload). La ventana, el protocolo propio de la aplicación que sirve el *build* y su CSP son del shell Rust (`src/backend/shell/`, feature 012 FR-004 y T001), no de `core`
 - [ ] T019 [US1] Extender `src/backend/engine-host/main.ts` (entrypoint del sidecar `engine`, que crea 012 T002) y crear `heartbeat.ts` (latido cada 2 s)
-- [ ] T020 [US1] Crear `src/frontend/app/tauri-bridge.ts` (único módulo que importa `@tauri-apps/api`) exponiendo la API mínima *(reemplaza el preload; ver feature 012 T004)*
+- [ ] T020 [US1] Crear `src/frontend/app/tauri-bridge.ts` (único módulo que importa `@tauri-apps/api`) exponiendo la API mínima *(reemplaza el preload; ver feature 012 T004)*. Con el cliente nace el simulador mínimo del IPC para `make dev-web`, que reemplaza al puente por `fileReplacements` en la configuración `development` de `angular.json`, empieza con `app:getInfo` y suma cada canal posterior en la tarea de ese canal (RI-15) (ajustado 2026-12-31, contratos de 001)
 - [ ] T021 [US1] Extender `angular.json` (renderer; lo crea T001) y los entrypoints de `core` y `engine-host` (los crea 012 T002), y sumar el de los workers: empaquetado de NC-001.3 (ver feature 012) (ajustado 2026-12-29, segundo Analyze, ER-37)
 - [ ] T022 [US1] Ejecutar los tests de T016–T017 y confirmar que pasan; registrar la salida de `make verify` en `documentation/PROGRESS.md`
 
@@ -71,7 +71,7 @@ description: "Lista de tareas de la feature 001 — Fundación de la plataforma"
 ### Implementación
 - [ ] T025 [US2] Dos partes (ajustado 2026-12-29, segundo Analyze, ER-37). **(a)** Crear `src/backend/engine-host/protocol.ts` (mensajes Zod versionados, §12.2), con T024: va **antes** de la Fase 1 de 012, porque 012 T003 lo extiende (como después 007 T003). **(b)** Implementar `src/backend/main/supervisor/EngineSupervisor.ts` (lanzar, heartbeat a 2 s, 30 s sin latido = colgado, máx. 3 reinicios en 30 min; §15.4). Si al reiniciar hay lotes en `sent_unacked` o sin `CommitState` final, el Run pasa a `commit_uncertain` y no se reanuda automáticamente (NC-001.14, NC-007.14, NC-011.7). Si todos están en estado final, el supervisor pide `running|throttled|validating → resuming → running`, sin pasar por `recovery_required` (NC-007.22); test primero con el `COMMIT` en vuelo y con todos los lotes finales
 - [ ] T026 [US2] Resincronizar la UI cuando el WebView se cierra o se cuelga: el shell (`src/backend/shell/`, supervisión de 012 FR-001/T005) recrea la ventana y `core` reenvía el último *snapshot* del Run por el relay (`src/backend/main/ipc/`). Prueba: E2E que mata el WebView y verifica que el Run en curso no se interrumpe (SC-006)
-- [ ] T027 [US2] Implementar escritor único y `Ack` crítico (stub de `TraceWriter` hasta la feature 002) en `src/backend/main/` *(depende de 002)*
+- [ ] T027 [US2] Implementar escritor único y `Ack` crítico (stub de `TraceWriter` hasta la feature 002) en `src/backend/main/` *(depende de 002)*. Agrega el mensaje `CriticalTraceEvent` a `src/backend/engine-host/protocol.ts` (ajustado 2026-12-31, contratos de 001)
 
 ---
 
@@ -83,7 +83,7 @@ description: "Lista de tareas de la feature 001 — Fundación de la plataforma"
 
 ### Implementación
 - [ ] T030 [US3] Aplicar el hardening de la feature 012 (capacidades mínimas, CSP, navegación, instancia única) en `src/backend/shell/` y verificación de integridad de sidecars (NC-012.4)
-- [ ] T031 [US3] Implementar `src/backend/shared/contracts/ipc.ts` (mapa único), `src/backend/main/ipc/router.ts` y `safeHandler` (valida request/response; el origen lo valida el relay del shell). Suma cada canal al simulador mínimo del IPC que entrega 015 T022 (`make dev-web`) (RI-15). Ningún `bigint` cruza el IPC: los esquemas lo declaran como *string* decimal (FR-014), con su prueba de un valor mayor que 2^53 que llega sin perder dígitos y de un `bigint` sin convertir que el esquema rechaza (ajustado 2026-12-29, tercer Analyze)
+- [ ] T031 [US3] Implementar `src/backend/shared/contracts/ipc.ts` (mapa único), `src/backend/main/ipc/router.ts` y `safeHandler` (valida request/response; el origen lo valida el relay del shell). El simulador mínimo del IPC (`make dev-web`) nace con el cliente en T020, no acá; los canales posteriores a `app:getInfo` los suma al simulador la tarea de cada uno (RI-15) (ajustado 2026-12-31, contratos de 001). Ningún `bigint` cruza el IPC: los esquemas lo declaran como *string* decimal (FR-014), con su prueba de un valor mayor que 2^53 que llega sin perder dígitos y de un `bigint` sin convertir que el esquema rechaza (ajustado 2026-12-29, tercer Analyze)
 - [ ] T032 [US3] Documentar en `documentation/SECURITY.md` el estado de cada control de la tabla FR-004 (feature 012)
 
 ---
@@ -119,7 +119,7 @@ description: "Lista de tareas de la feature 001 — Fundación de la plataforma"
 ## Fase 9: Historia 7 — Logging (P3)
 
 - [ ] T045 [P] [US7] Test: redacción de `password|secret|token|connectionString|*.password` en `tests/unit/infrastructure/logging/redact.test.ts`. El adaptador de `Logger` copia uno por uno solo los campos de `LogFields` y nunca serializa el objeto recibido, porque el tipo no impide que una variable traiga claves de más; una prueba pasa `{ runId, password }` y comprueba que la clave no aparece en la salida (ajustado 2026-12-31, test-breaker de T011).
-- [ ] T046 [US7] Implementar `src/backend/infrastructure/logging/`, que usa `src/backend/lib/redaction/` para la redacción de secretos (hallazgo 9) (pino, rotación 10 MB/diaria, un archivo por proceso y por Run, canal de logs del renderer con límite de tasa)
+- [ ] T046 [US7] Implementar `src/backend/infrastructure/logging/`, que usa `src/backend/lib/redaction/` para la redacción de secretos (hallazgo 9) (pino, rotación 10 MB/diaria, un archivo por proceso y por Run, canal de logs del renderer con límite de tasa). Por ese canal, el manejador global de errores de T014 manda los errores inesperados al log del backend, y el canal se suma al simulador de T020 (ajustado 2026-12-31, contratos de 001)
 
 ---
 
