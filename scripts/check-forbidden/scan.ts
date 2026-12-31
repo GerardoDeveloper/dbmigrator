@@ -40,7 +40,16 @@ export interface ScannedFile {
   readonly absolutePath: string;
 }
 
-// Código de cualquier lenguaje, o un manifiesto .toml de una carpeta lib.
+/**
+ * Indica si un archivo se revisa por contenido: código de cualquier lenguaje del repositorio, o un manifiesto `.toml`
+ * dentro de una carpeta lib. Los demás `.toml` son configuración y no se revisan.
+ *
+ * @param extension - Extensión del archivo, con el punto (por ejemplo `.ts`).
+ * @param path - Ruta del archivo con `/` como separador, relativa a la raíz del repositorio.
+ * @returns `true` si `scanFile` tiene que leer y revisar las líneas del archivo.
+ *
+ * Complejidad: O(l); l = largo de la ruta (la búsqueda en el conjunto de extensiones es O(1)).
+ */
 const isScannedCode = (extension: string, path: string): boolean =>
   CODE_EXTENSIONS.has(extension) || (extension === LIB_MANIFEST_EXTENSION && inLibFolder(path));
 
