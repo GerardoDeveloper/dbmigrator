@@ -2,7 +2,7 @@
 
 > Para quién: quien necesite saber qué cambió después del tercer Analyze (2026-12-29) en retención, claves, vaciado de tablas, filas rechazadas, programación e incremental, y por qué. Supone haber leído `.specify/memory/constitution.md` (Arts. I, IV, VI y VII), `.specify/memory/supersede.md`, ADR-0031 y ADR-0019.
 
-**Estado**: Propuesto · **Decisor**: Gerardo aprobó corregir los 36 hallazgos. Las NC nuevas quedan pendientes de que las ratifique.
+**Estado**: Aceptado (Gerardo, 2026-12-31) · **Decisor**: Gerardo aprobó corregir los 36 hallazgos (2026-12-29) y ratificó las 8 NC nuevas y los ajustes (2026-12-31).
 
 ## Contexto
 

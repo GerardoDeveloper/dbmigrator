@@ -454,3 +454,29 @@
   ✓ unit tests/unit/domain/run/RunStatus.test.ts (8 tests)
   ```
 - Pendiente: nada
+
+### 2026-12-31 · 015/T022 (cierre) y 001/T034 (mínimos) · Respuestas de Gerardo a cuatro tarjetas
+- Etapa: 1 (Linux x64)
+- Agente: expert-platform-ops (`agent/010-t002-t004`, commits 3cbad71 y 1e21c8c) · Revisó: code-reviewer («cambios»: 2 importantes y 5 menores; corregidos y comprobados por el orquestador) · Rompió: no aplica, son datos de configuración con una prueba que los pone en rojo
+- Documentó: doc-writer-arquitectura (Sonnet) y doc-writer (Haiku)
+- Equipo (FR-044): Opus 5.5 el experto, Fable 5.1 code-reviewer. **Desvío**: orquestó Opus 5.6. Rondas de devolución: 1
+- Qué se hizo: cinco bloqueos de firma más en `.claude/settings.json` (los aplicó el orquestador con la aprobación de Gerardo); mínimos de `lib`, `shared`, `main` y `engine-host`; OFL-1.1 y Python-2.0 en la lista de CI.
+- Decisiones: NC-001.13 (ajuste), NC-001.15 y NC-001.16
+- Comando: `bash scripts/dev/verify.sh` en la imagen `dev`, sin `SKIP_DOCS`, con la red del anfitrión y espejo de Terraform (L-001)
+- Código de salida: 0. **Cierra 015 T022**, que el 2026-12-29 solo tenía rojo el control de firma
+- Intentos del ciclo de autocorrección: 1 por falla
+- Reescritura: no
+- Salida:
+  ```
+   Test Files  49 passed (49)     Tests  1036 passed (1036)
+   Test Files  10 passed (10)     Tests  227 passed (227)
+     ok: documentación (check:docs, 015 T008)
+     ok: bloqueos de publicación y firma (.claude/settings.json, 015 FR-031)
+  verify: todos los controles que corresponden a esta etapa pasaron (ver los AVISO de lo omitido)
+  ```
+- Pendiente: 001 T034 sigue abierta por `make test-mutation`
+
+## 2026-12-31 — Ratificación de las reglas del tercer Analyze
+- Gerardo eligió «Sí, aprobar todas»: 8 NC nuevas ratificadas, ajustes aprobados y ADR-0032 aceptado. Detalle y recuento (225 NC, 106 pendientes) en `DECISIONS.md`.
+- Solo cambian marcas de estado y registros: `make verify` no se corrió en local, lo corre CI.
+- Controles corridos (código 0): `check-frozen.sh`, `check-speckit.sh` y `check-lessons.py`.

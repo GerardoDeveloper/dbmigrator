@@ -25,14 +25,14 @@ La Etapa 1 arranca en Linux x64 con las brechas N0 abiertas (decisión de Gerard
 
 ## Correcciones del Analyze (2026-12-28, ADR-0030)
 
-Las NC citadas están pendientes de ratificación por Gerardo.
+Las NC citadas están pendientes de ratificación por Gerardo, salvo NC-001.16, que él ya eligió el 2026-12-31.
 
 - **Integridad**: en una tabla que el Run no creó, nunca se trunca ni se borra por rango (NC-007.20). `staging_swap` valida el *staging* antes del intercambio (NC-007.21). Pausa y reinicio no son recuperación (NC-007.22). El lote lleva `generation` (NC-007.23).
 - **Validación**: cubos con tope (NC-008.9) y el tipo canónico lo fija el plan (NC-008.10).
 - **Incremental y destino existente**: último delta del corte, deriva con clave por cadena, `delta_apply` destructiva y estados de la cadena (NC-017.12 a 15). La app no puede frenar escrituras ajenas: la persona confirma que detuvo el otro sistema (NC-019.15).
 - **Plataforma**: una sola derivación de la contraseña maestra, scrypt + AES-256-GCM en `core` (NC-003.6). El filtro SQL libre rechaza las subconsultas (NC-006.9). `targetMode` es `derived` o `existing`.
 - **CLI**: no hay `run pause`; `run status` y `schedule list` solo leen; un Run vivo se controla con señales (NC-016.18, 16.19).
-- **Calidad**: *mutation score* de 70 % en Go, Java y Rust (80 % en `lib`; NC-015.8). La documentación llega en la misma fusión que el código (NC-015.9).
+- **Calidad**: *mutation score* de 70 % en Go, Java y Rust (80 % en `lib`; NC-015.8). En TypeScript, `lib` y `shared` piden 95 % de líneas, 90 % de ramas y 80 % de *mutation score*; `main` y `engine-host`, 85 %, 80 % y 70 % (NC-001.16, elegida por Gerardo el 2026-12-31). La documentación llega en la misma fusión que el código (NC-015.9).
 - **Informix** va con Informix JDBC y plugin propio, sin DRDA.
 
 ## Correcciones del segundo Analyze (2026-12-29, ADR-0031, aceptado)
@@ -55,9 +55,9 @@ Gerardo aceptó el ADR entero el 2026-12-29. Sus NC quedaron ratificadas, inclui
 - **Snapshot de SQL Server** (005 US3 AC3): se conserva en `paused`, `commit_uncertain`, `recovery_required` y `manual_intervention_required`; se borra al completar, fallar, cancelar o revertir. Si falta al reanudar (siempre desde `failed` o `cancelled`), la persona decide.
 - **CLI y programación** (NC-016.19 y 016.20): `run start` usa `--plan` o `--schedule`, nunca los dos. Una ocurrencia perdida (`missed`) no frena la serie; `SCHEDULE_INVALIDATED` sí (también por cambio de identidad o de huella del destino). `run cancel` cancela una ocurrencia; `schedule cancel`, la serie (una `once` cancelada queda `cancelled`). Los comandos de solo consulta no escriben nada.
 
-## Correcciones del tercer Analyze (2026-12-29, ADR-0032, propuesto)
+## Correcciones del tercer Analyze (2026-12-29, ADR-0032, aceptado)
 
-Las NC nuevas están pendientes de ratificación por Gerardo.
+Gerardo ratificó las 8 NC nuevas y los ajustes el 2026-12-31.
 
 - **Run abierto** (NC-002.13): no terminal y ya empezado (de `preflight` en adelante), en `manual_intervention_required` o `rollback_failed`, o con un lote `uncertain` o `partial` sin resolver; o parte de una cadena de 017 no terminal, o `failed` o `cancelled` con el backup sin descartar.
 - **Retención y rotación** (NC-002.13): los 90 días corren desde el fin del Run y nunca purgan uno abierto. Un Run cerrado pierde todo su `batch` (antes se marca `batch_purged_at`) y ya no se reanuda ni se reprocesa. La rotación se rechaza con trabajo abierto, un Run en curso, una comparación en curso o `paused`, o con *triggers*, restricciones, `_dbm_stage_*`, `_dbm_old_*`, `_dbm_bak_*` o filas del ledger sin resolver (un ledger vacío no frena); un `scheduled` pasa a `cancelled` (`trace_rotated`) y se recrea en el archivo nuevo, adonde se copian el plan, la versión, el *endpoint* y el operador de toda programación `active`. Una rotación cortada se termina o se deshace al arrancar. Un Run purgado tampoco se revalida. Las claves HMAC y de datos de un Run abierto no se borran. La reanudación de cualquier Run `failed` o `cancelled` se puede descartar (`results:discardResume`, `resume_discarded_at`); con lotes inciertos, eso lo cierra. En un Run que ya no se puede reanudar, y en `rolled_back`, los lotes pendientes y `partial` se descartan, los inciertos se comprueban y «reactivar» se ofrece siempre. Un Run completado o `rolled_back` no deja filas en el ledger; si ese borrado falla, `dropOldTables` lo reintenta, también dentro de la retención.

@@ -82,7 +82,7 @@ dbmigrator/
 
 ## Fases de diseño
 
-- **Fase 0 (investigación)**: `research.md` ya contiene las decisiones de stack y alternativas (el original eligió Electron+Node; la feature 012 lo reemplaza por Tauri + sidecar Node). NC-001.1 a NC-001.13 están resueltas (ver `spec.md`); no queda nada pendiente.
+- **Fase 0 (investigación)**: `research.md` ya contiene las decisiones de stack y alternativas (el original eligió Electron+Node; la feature 012 lo reemplaza por Tauri + sidecar Node). NC-001.1 a NC-001.16 están resueltas (ver `spec.md`); no queda nada pendiente.
 - **Fase 1 (diseño)**: `data-model.md` (identificadores, estados, esquema canónico, valores canónicos, App DB), `contracts/` (Zod e IPC), `quickstart.md`.
 
 ## Seguimiento de complejidad
