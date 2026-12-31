@@ -25,14 +25,23 @@ export interface LogFields {
 }
 
 /**
+ * `F` tal cual, con toda clave fuera de `LogFields` forzada a `never`: un objeto con una clave de más no compila,
+ * aunque llegue en una variable (donde TypeScript no chequea propiedades de más y basta una clave en común con el tipo
+ * débil `LogFields` para que sea asignable).
+ */
+export type ExactLogFields<F extends LogFields> = F & Record<Exclude<keyof F, keyof LogFields>, never>;
+
+/**
  * Logger estructurado. Patrón: puerto de un Adapter (Art. XVIII), porque pino y los archivos de log son tecnología
  * externa. Un adaptador nunca escribe en `stdout`, que en `core` y `engine` es solo del protocolo (012 FR-005).
  *
- * `msg` es un texto fijo del código: los datos variables van en `fields`, nunca interpolados en el mensaje.
+ * `msg` es un texto fijo del código: los datos variables van en `fields`, nunca interpolados en el mensaje. La firma
+ * genérica exacta es la primera barrera contra un objeto con claves fuera de §13; la copia campo por campo del
+ * adaptador (contrato de `LogFields`) sigue siendo obligatoria, porque un `as` elude cualquier tipo.
  */
 export interface Logger {
-  debug(msg: string, fields?: LogFields): void;
-  info(msg: string, fields?: LogFields): void;
-  warn(msg: string, fields?: LogFields): void;
-  error(msg: string, fields?: LogFields): void;
+  debug<F extends LogFields>(msg: string, fields?: ExactLogFields<F>): void;
+  info<F extends LogFields>(msg: string, fields?: ExactLogFields<F>): void;
+  warn<F extends LogFields>(msg: string, fields?: ExactLogFields<F>): void;
+  error<F extends LogFields>(msg: string, fields?: ExactLogFields<F>): void;
 }
