@@ -21,6 +21,9 @@ const CAPPER_SCRIPT = '#!/bin/sh\nexec "$@" --cap-lints=allow\n';
 // Uso inútil de vec! (clippy::useless_vec, del grupo perf, en forbid): la falla sembrada.
 const USELESS_VEC = '\n/// Largo.\n#[must_use]\npub fn len() -> usize {\n    let v = &vec![1, 2, 3];\n    v.len()\n}\n';
 const PERF_VIOLATION = { [`${FRAME}/src/lib.rs`]: FRAME_LIB + USELESS_VEC };
+// CA propia del árbol de prueba. Tiene que existir: cargo (openssl-probe) reemplaza SSL_CERT_FILE por la CA del sistema
+// cuando apunta a un archivo que no está, así que una ruta del entorno de quien corre la prueba la haría depender de él.
+const SEEDED_CA = 'seeded-ca.crt';
 const TRIPLE = process.arch === 'arm64' ? 'AARCH64_UNKNOWN_LINUX_GNU' : 'X86_64_UNKNOWN_LINUX_GNU';
 // Un workspace como el shell real de 012 T001: un solo paquete, solo con binario.
 const BIN_ONLY: Readonly<Record<string, string>> = {
@@ -116,11 +119,12 @@ describe('verify-rust.sh: the environment cannot loosen the checks (allow-list)'
   it(
     'keeps the cache folders, the proxy and the CA, and drops the clippy configuration (positive control)',
     () => {
-      const root = workspace({});
+      const root = workspace({ [SEEDED_CA]: 'CA de prueba\n' });
+      const ca = join(root, SEEDED_CA);
 
       const result = verifyRust(root, [], {
         HTTPS_PROXY: 'http://proxy.invalid:3128',
-        SSL_CERT_FILE: '/opt/dbm/ca.crt',
+        SSL_CERT_FILE: ca,
         CLIPPY_CONF_DIR: join(root, 'clippy'),
         CLIPPY_ARGS: '-Aclippy::all',
       });
@@ -128,7 +132,7 @@ describe('verify-rust.sh: the environment cannot loosen the checks (allow-list)'
       expect(result.stderr).not.toContain('FALLA');
       expect(result.status).toBe(0);
       const env = readFileSync(join(root, 'deny-env.txt'), 'utf8').split('\n');
-      for (const kept of ['HTTPS_PROXY=http://proxy.invalid:3128', 'SSL_CERT_FILE=/opt/dbm/ca.crt', 'CARGO_NET_OFFLINE=true']) {
+      for (const kept of ['HTTPS_PROXY=http://proxy.invalid:3128', `SSL_CERT_FILE=${ca}`, 'CARGO_NET_OFFLINE=true']) {
         expect(env).toContain(kept);
       }
       expect(env).toContain(`CARGO_TARGET_DIR=${join(root, 'target')}`);
