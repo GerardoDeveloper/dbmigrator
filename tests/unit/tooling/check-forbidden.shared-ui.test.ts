@@ -32,8 +32,11 @@ export class Chip {
 }
 `;
 
-// La prueba con su anfitrión, como button.spec.ts: el átomo se usa como lo usaría una página.
-const specOf = (imports: string, body = "it('renders', () => {\n  expect(Chip).toBeDefined();\n});"): string =>
+// La prueba con su anfitrión, como button.spec.ts: el átomo se usa como lo usaría una página, y el caso renderiza el
+// anfitrión con TestBed.createComponent.
+const RENDER_HOST =
+  "it('renders', () => {\n  expect(TestBed.createComponent(ChipHost).nativeElement).toBeTruthy();\n});";
+const specOf = (imports: string, body = RENDER_HOST, hosted = 'Chip'): string =>
   `import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
@@ -43,15 +46,13 @@ ${imports}
 @Component({
   selector: 'dbm-chip-host',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Chip],
+  imports: [${hosted}],
   template: '<dbm-chip tone="danger">Quitar</dbm-chip>',
 })
 class ChipHost {}
 
 describe('Chip', () => {
   ${body}
-  void TestBed;
-  void ChipHost;
 });
 `;
 
@@ -87,6 +88,24 @@ describe('check:forbidden accepts a shared-ui component with its isolated test',
     expect(result.status).toBe(0);
   });
 
+  it.each([
+    [
+      'TestBed.createComponent on the class itself',
+      specOf(
+        "import { Chip } from './chip';",
+        "it('renders', () => {\n  expect(TestBed.createComponent(Chip)).toBeTruthy();\n});",
+      ),
+    ],
+    ['a host that imports a namespace member', specOf("import * as chip from './chip';", RENDER_HOST, 'chip.Chip')],
+    ['a host that imports it through an export * barrel', specOf("import { Chip } from './index';")],
+  ])('counts a spec that renders the class with %s', (_label, spec) => {
+    const barrel = { 'src/frontend/shared-ui/atoms/chip/index.ts': "export * from './chip';\n" };
+    const result = check({ [ATOM]: CHIP, [ATOM_SPEC]: spec, ...barrel });
+
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+  });
+
   it('counts an adversarial spec as well as the main one', () => {
     const spec = 'src/frontend/shared-ui/atoms/chip/chip.adversarial.spec.ts';
 
@@ -105,7 +124,11 @@ describe('check:forbidden accepts a shared-ui component with its isolated test',
     const molecule =
       "import { Component } from '@angular/core';\nimport { Chip } from '../../atoms/chip/chip';\n" +
       "@Component({ selector: 'dbm-tag-list', imports: [Chip], template: '<ng-content />' })\nexport class TagList {}\n";
-    const moleculeSpec = specOf("import { TagList } from './tag-list';\nimport { Chip } from '../../atoms/chip/chip';");
+    const moleculeSpec = specOf(
+      "import { TagList } from './tag-list';\nimport { Chip } from '../../atoms/chip/chip';",
+      RENDER_HOST,
+      'TagList, Chip',
+    );
     const files = {
       [ATOM]: CHIP,
       [ATOM_SPEC]: GOOD_SPEC,
@@ -137,6 +160,32 @@ describe('check:forbidden rejects a shared-ui component without its isolated tes
     [
       'a spec that only re-exports it',
       { [ATOM_SPEC]: specOf("export { Chip } from './chip';\nconst Chip = class {};") },
+    ],
+    [
+      'a host that is never created',
+      {
+        [ATOM_SPEC]: specOf(
+          "import { Chip } from './chip';",
+          "it('has a host', () => {\n  expect(ChipHost).toBeDefined();\n});",
+        ),
+      },
+    ],
+    [
+      'a component built with new next to an empty host',
+      {
+        [ATOM_SPEC]: specOf(
+          "import { Chip } from './chip';",
+          "it('builds', () => {\n  expect(TestBed.createComponent(ChipHost)).toBeTruthy();\n  expect(new Chip()).toBeTruthy();\n});",
+          '',
+        ),
+      },
+    ],
+    [
+      'a barrel of another folder',
+      {
+        'src/frontend/shared-ui/atoms/other/index.ts': "export { Chip } from '../chip/chip';\n",
+        [ATOM_SPEC]: specOf("import { Chip } from '../other/index';"),
+      },
     ],
     ['a spec without cases', { [ATOM_SPEC]: specOf("import { Chip } from './chip';", 'void Chip;') }],
     ['a .test.ts that ng test does not run', { 'src/frontend/shared-ui/atoms/chip/chip.test.ts': GOOD_SPEC }],
@@ -178,6 +227,55 @@ describe('check:forbidden rejects a shared-ui component without its isolated tes
 
     expect(result.stderr).toContain('ENOTDIR');
     expect(result.status).not.toBe(0);
+  });
+});
+
+describe('check:forbidden asks the same of shared-ui directives and pipes', () => {
+  const DIRECTIVE =
+    "import { Directive } from '@angular/core';\n\n@Directive({ selector: '[dbmAutofocus]' })\nexport class Autofocus {}\n";
+  const PIPE =
+    "import { Pipe } from '@angular/core';\n\n@Pipe({ name: 'dbmUpper' })\nexport class Upper {\n" +
+    '  transform(value: string): string {\n    return value.toUpperCase();\n  }\n}\n';
+  const directiveFile = 'src/frontend/shared-ui/atoms/autofocus/autofocus.ts';
+  const pipeFile = 'src/frontend/shared-ui/atoms/upper/upper.ts';
+  const directiveSpec = 'src/frontend/shared-ui/atoms/autofocus/autofocus.spec.ts';
+  const pipeSpec = 'src/frontend/shared-ui/atoms/upper/upper.spec.ts';
+  const builds = (name: string): string =>
+    `it('builds', () => {\n  expect(new ${name}().transform('a')).toBe('A');\n});`;
+
+  it.each([
+    [
+      'a directive in the imports of a created host',
+      {
+        [directiveFile]: DIRECTIVE,
+        [directiveSpec]: specOf("import { Autofocus } from './autofocus';", RENDER_HOST, 'Autofocus'),
+      },
+    ],
+    [
+      'a pipe in the imports of a created host',
+      { [pipeFile]: PIPE, [pipeSpec]: specOf("import { Upper } from './upper';", RENDER_HOST, 'Upper') },
+    ],
+    [
+      'a pipe that the spec instantiates and calls',
+      { [pipeFile]: PIPE, [pipeSpec]: specOf("import { Upper } from './upper';", builds('Upper'), '') },
+    ],
+  ])('passes with %s', (_label, files: Record<string, string>) => {
+    const result = check(files);
+
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+  });
+
+  it('fails for a directive that its spec only instantiates', () => {
+    const spec = specOf(
+      "import { Autofocus } from './autofocus';",
+      "it('builds', () => {\n  expect(new Autofocus()).toBeTruthy();\n});",
+      '',
+    );
+    const result = check({ [directiveFile]: DIRECTIVE, [directiveSpec]: spec });
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(`${directiveFile}:3: [${RULE}] directiva de shared-ui`);
   });
 });
 

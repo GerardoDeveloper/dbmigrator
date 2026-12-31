@@ -1,166 +1,173 @@
-// Componentes de shared-ui con su prueba aislada (015 FR-041, SC-011, T032(c)): cada clase con @Component de
-// src/frontend/shared-ui/ tiene, en su misma carpeta, un *.spec.ts que corre `ng test` (angular.json, test.include),
-// que importa esa clase de su archivo con un import de valor y que tiene al menos un caso. Que exista un .spec.ts no
-// alcanza: una prueba que no importa el componente no lo prueba, y una página que lo usa no es una prueba aislada.
-// Se lee con el parser de TypeScript (L-010), no con expresiones regulares.
+// Piezas de shared-ui con su prueba aislada (015 FR-041, SC-011, T032(c)): cada clase con @Component, @Directive o
+// @Pipe de src/frontend/shared-ui/ tiene, en su misma carpeta, un *.spec.ts que corre `ng test` (angular.json,
+// test.include), que la importa de su archivo (o del barrel de la carpeta) con un import de valor, que la renderiza
+// (ver shared-ui-specs.ts; un pipe también puede instanciarse) y que tiene al menos un caso. Una página que la usa no es
+// una prueba aislada. Los helpers de prueba (*.testing.ts) no son piezas del producto. Se lee con el parser (L-010).
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, matchesGlob, posix } from 'node:path';
 
 import ts from 'typescript';
 
 import { toPosixPath, walkFiles } from '../tooling/files.ts';
-import { codeContextOf } from './test-apis.ts';
-import { isTestCase, valueImportOf } from './test-cases.ts';
+import { DEFAULT_EXPORT, exercisedBy, IMPORT_EXTENSION, importTarget } from './shared-ui-specs.ts';
 import type { Report } from './types.ts';
 
 const SHARED_UI_DIR = 'src/frontend/shared-ui';
 /** Mismo patrón que `include` de la opción `test` de angular.json: lo que corre `ng test` (component-tests.ts). */
 export const COMPONENT_SPECS = 'src/frontend/**/*.spec.ts';
 const SPEC_SUFFIX = '.spec.ts';
-// Archivos de prueba o de medición: no declaran componentes del producto.
-const TEST_SUFFIX = /\.(?:test|spec|bench)\.[cm]?ts$/u;
+// Archivos de prueba, de medición o helpers de prueba: no declaran piezas del producto.
+const TEST_SUFFIX = /\.(?:test|spec|bench|testing)\.[cm]?ts$/u;
 const TS_SOURCE = /\.[cm]?ts$/u;
-// Extensión opcional de un especificador («./button», «./button.ts» o «./button.js» apuntan al mismo archivo).
-const IMPORT_EXTENSION = /\.[cm]?[jt]s$/u;
-// Alias del renderer en tsconfig.base.json («@renderer/*» → src/frontend/*).
-const RENDERER_ALIAS = '@renderer/';
-const FRONTEND_DIR = 'src/frontend/';
-// Nombre de lo que importa un import por defecto, y comodín de un import de todo el módulo («* as m», import()).
-const DEFAULT_EXPORT = 'default';
-const WHOLE_MODULE = '*';
 const RULE = 'shared-ui-component-without-test';
+// Decoradores de Angular que declaran una pieza reutilizable, con el nombre que usa el mensaje.
+const DECORATORS: ReadonlyMap<string, string> = new Map([
+  ['Component', 'componente'],
+  ['Directive', 'directiva'],
+  ['Pipe', 'pipe'],
+]);
+const PIPE = 'Pipe';
 
-/** Una clase con `@Component` de shared-ui: su nombre exportado y la línea donde se declara. */
-interface ComponentClass {
+/** Una clase decorada de shared-ui: nombre local, decorador, línea y nombres con que la exporta su archivo. */
+interface Piece {
   readonly name: string;
+  readonly decorator: string;
   readonly line: number;
+  readonly exports: string[];
 }
 
-/** Lo que hay en una carpeta de shared-ui: los componentes de cada archivo y las pruebas de componentes. */
+/** Lo que hay en una carpeta: piezas por archivo, pruebas y reexportaciones (barrel) hacia otros archivos. */
 interface Folder {
-  readonly components: Map<string, readonly ComponentClass[]>;
+  readonly pieces: Map<string, readonly Piece[]>;
   readonly specs: string[];
+  /** `<barrel>#<nombre>` → `<archivo>#<nombre>` por cada `export { a as b } from './x'`. */
+  readonly reexports: Map<string, string>;
+  /** `<barrel>` → archivos de cada `export * from './x'`. */
+  readonly stars: Map<string, string[]>;
 }
 
 /**
- * Indica si una clase lleva el decorador `@Component(…)` de Angular, por su nombre.
+ * Decorador de Angular que declara la clase como pieza, por su nombre.
  *
  * @param node - Declaración de clase de nivel superior.
- * @returns `true` si algún decorador es una llamada a `Component`. Un alias de `Component` no se ve: lo rechaza ESLint.
+ * @returns `Component`, `Directive` o `Pipe`, o `undefined`. Un alias del decorador no se ve: lo rechaza ESLint.
  */
-function isComponent(node: ts.ClassDeclaration): boolean {
-  return (ts.getDecorators(node) ?? []).some(
-    ({ expression }) =>
-      ts.isCallExpression(expression) &&
-      ts.isIdentifier(expression.expression) &&
-      expression.expression.text === 'Component',
-  );
+function decoratorOf(node: ts.ClassDeclaration): string | undefined {
+  for (const { expression } of ts.getDecorators(node) ?? []) {
+    if (ts.isCallExpression(expression) && ts.isIdentifier(expression.expression)) {
+      const name = expression.expression.text;
+      if (DECORATORS.has(name)) {
+        return name;
+      }
+    }
+  }
+  return undefined;
+}
+
+/** Destino de las exportaciones de un archivo: sus alias locales, por nombre local, y su carpeta. */
+interface Exports {
+  readonly file: string;
+  readonly local: Map<string, string[]>;
+  readonly folder: Folder;
 }
 
 /**
- * Clases con `@Component` declaradas en el nivel superior de un archivo.
+ * Lista de un Map, creada vacía la primera vez.
+ *
+ * @param map - Map de listas.
+ * @param key - Clave.
+ * @returns La lista guardada en `key`, para sumarle elementos sin copiarla.
+ */
+function listOf(map: Map<string, string[]>, key: string): string[] {
+  const list = map.get(key) ?? [];
+  map.set(key, list);
+  return list;
+}
+
+/**
+ * Anota los nombres de `export { A as B }` (alias locales) o de `export { A as B } from './x'` (reexportaciones).
+ *
+ * @param clause - Lista de nombres exportados.
+ * @param target - Archivo reexportado sin extensión, o `undefined` si la exportación es local.
+ * @param out - Destino.
+ */
+function addNamedExports(clause: ts.NamedExports, target: string | undefined, out: Exports): void {
+  for (const element of clause.elements.filter((e) => !e.isTypeOnly)) {
+    const original = (element.propertyName ?? element.name).text;
+    if (target === undefined) {
+      listOf(out.local, original).push(element.name.text);
+    } else {
+      out.folder.reexports.set(`${out.file}#${element.name.text}`, `${target}#${original}`);
+    }
+  }
+}
+
+/**
+ * Anota una exportación de valor de un archivo: local o reexportación hacia otro archivo del renderer.
+ *
+ * @param node - Declaración `export …` del archivo.
+ * @param path - Ruta del archivo, relativa a la raíz y con «/», para resolver el especificador.
+ * @param out - Destino. `export * as m from` y las reexportaciones de paquetes no aportan.
+ */
+function addExport(node: ts.ExportDeclaration, path: string, out: Exports): void {
+  const from = node.moduleSpecifier;
+  const target = from !== undefined && ts.isStringLiteral(from) ? importTarget(from.text, path) : undefined;
+  if (node.isTypeOnly || (from !== undefined && target === undefined)) {
+    return;
+  }
+  const clause = node.exportClause;
+  if (clause === undefined && target !== undefined) {
+    listOf(out.folder.stars, out.file).push(target);
+  } else if (clause !== undefined && ts.isNamedExports(clause)) {
+    addNamedExports(clause, target, out);
+  }
+}
+
+/**
+ * Pieza que declara una sentencia de nivel superior, si es una clase con `@Component`, `@Directive` o `@Pipe`.
+ *
+ * @param statement - Sentencia de nivel superior.
+ * @param file - Archivo parseado, para la línea.
+ * @returns La pieza con su línea, desde 1, y su exportación directa (`default` para `export default class`).
+ */
+function pieceOf(statement: ts.Statement, file: ts.SourceFile): Piece | undefined {
+  const decorator = ts.isClassDeclaration(statement) ? decoratorOf(statement) : undefined;
+  if (decorator === undefined || !ts.isClassDeclaration(statement)) {
+    return undefined;
+  }
+  const name = statement.name?.text ?? DEFAULT_EXPORT;
+  const flags = ts.getCombinedModifierFlags(statement);
+  const direct = (flags & ts.ModifierFlags.Default) === 0 ? name : DEFAULT_EXPORT;
+  const line = file.getLineAndCharacterOfPosition(statement.getStart(file)).line + 1;
+  return { name, decorator, line, exports: (flags & ts.ModifierFlags.Export) === 0 ? [] : [direct] };
+}
+
+/**
+ * Piezas declaradas en el nivel superior de un archivo, con sus nombres exportados; anota sus reexportaciones.
  *
  * @param path - Ruta del archivo, relativa a la raíz y con «/».
  * @param text - Contenido del archivo.
- * @returns Cada componente con su nombre (`default` si es `export default class` sin nombre) y su línea, desde 1.
+ * @param folder - Carpeta del archivo; recibe sus reexportaciones.
+ * @returns Cada pieza con su línea y sus nombres exportados, directos o por `export { A as B }`.
  *
- * Complejidad: O(s), s = sentencias de nivel superior; un componente no se declara anidado.
+ * Complejidad: O(s), s = sentencias de nivel superior; una pieza no se declara anidada.
  */
-function componentsOf(path: string, text: string): ComponentClass[] {
+function piecesOf(path: string, text: string, folder: Folder): Piece[] {
   const file = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
-  const found: ComponentClass[] = [];
+  const out: Exports = { file: path.replace(IMPORT_EXTENSION, ''), local: new Map(), folder };
+  const found: Piece[] = [];
   for (const statement of file.statements) {
-    if (ts.isClassDeclaration(statement) && isComponent(statement)) {
-      const line = file.getLineAndCharacterOfPosition(statement.getStart(file)).line + 1;
-      found.push({ name: statement.name?.text ?? DEFAULT_EXPORT, line });
+    const piece = pieceOf(statement, file);
+    if (ts.isExportDeclaration(statement)) {
+      addExport(statement, path, out);
+    } else if (piece !== undefined) {
+      found.push(piece);
     }
+  }
+  for (const piece of found) {
+    piece.exports.push(...(out.local.get(piece.name) ?? []));
   }
   return found;
-}
-
-/**
- * Archivo al que apunta un especificador, sin extensión, si es del renderer.
- *
- * @param specifier - Texto del especificador del import.
- * @param fromPath - Ruta de la prueba, relativa a la raíz y con «/».
- * @returns La ruta relativa a la raíz sin extensión, para una ruta relativa o el alias `@renderer/`; `undefined` para un
- * paquete u otro alias.
- */
-function importTarget(specifier: string, fromPath: string): string | undefined {
-  if (specifier.startsWith('.')) {
-    return posix.join(posix.dirname(fromPath), specifier).replace(IMPORT_EXTENSION, '');
-  }
-  return specifier.startsWith(RENDERER_ALIAS)
-    ? `${FRONTEND_DIR}${specifier.slice(RENDERER_ALIAS.length)}`.replace(IMPORT_EXTENSION, '')
-    : undefined;
-}
-
-/**
- * Nombres que traen los enlaces de un import: `*` para `* as m` y cada especificador sin `type`.
- *
- * @param bindings - Enlaces del import (`{ a, b as c }` o `* as m`), si los tiene.
- * @returns Los nombres exportados que se cargan, con su nombre original (`b` en `b as c`).
- */
-function boundNames(bindings: ts.NamedImportBindings | undefined): string[] {
-  if (bindings === undefined) {
-    return [];
-  }
-  if (ts.isNamespaceImport(bindings)) {
-    return [WHOLE_MODULE];
-  }
-  return bindings.elements.filter((element) => !element.isTypeOnly).map((e) => (e.propertyName ?? e.name).text);
-}
-
-/**
- * Claves `<archivo sin extensión>#<nombre>` de lo que carga un nodo, si es un import de valor de un archivo del renderer.
- *
- * @param node - Nodo del árbol de la prueba, de cualquier tipo.
- * @param path - Ruta de la prueba, relativa a la raíz y con «/», para resolver los imports relativos.
- * @returns Una clave por nombre cargado: `default` por un import por defecto, `*` por `* as m` o por un `import()`
- * dinámico, y el nombre de cada especificador sin `type`. Vacío para un `import './x'` sin nombres, una reexportación
- * (no usa el componente), un paquete u otro alias.
- */
-function importKeys(node: ts.Node, path: string): string[] {
-  const specifier = ts.isExportDeclaration(node) ? undefined : valueImportOf(node);
-  const target = specifier === undefined ? undefined : importTarget(specifier, path);
-  if (target === undefined) {
-    return [];
-  }
-  if (!ts.isImportDeclaration(node)) {
-    return [`${target}#${WHOLE_MODULE}`];
-  }
-  const clause = node.importClause;
-  const names = clause?.name === undefined ? [] : [DEFAULT_EXPORT];
-  names.push(...boundNames(clause?.namedBindings));
-  return names.map((name) => `${target}#${name}`);
-}
-
-/**
- * Clases que una prueba importa, como claves `<archivo sin extensión>#<nombre>`, si la prueba tiene al menos un caso.
- *
- * @param path - Ruta de la prueba, relativa a la raíz y con «/».
- * @param text - Contenido de la prueba.
- * @returns Las claves de lo importado; vacío si la prueba no declara ningún caso. Una reexportación no cuenta: no usa
- * el componente.
- *
- * Complejidad: O(c), c = nodos del árbol; un solo recorrido con pila explícita, sin recursión.
- */
-function testedBy(path: string, text: string): ReadonlySet<string> {
-  const file = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, false, ts.ScriptKind.TS);
-  const apis = codeContextOf(file).testApis;
-  const imported = new Set<string>();
-  let hasCase = false;
-  const pending: ts.Node[] = [file];
-  for (let node = pending.pop(); node !== undefined; node = pending.pop()) {
-    hasCase ||= isTestCase(node, apis);
-    for (const key of importKeys(node, path)) {
-      imported.add(key);
-    }
-    ts.forEachChild(node, (child) => {
-      pending.push(child);
-    });
-  }
-  return hasCase ? imported : new Set();
 }
 
 /**
@@ -184,10 +191,10 @@ function assertReadable(dir: string): void {
 }
 
 /**
- * Agrupa por carpeta los componentes y las pruebas de componentes de shared-ui.
+ * Agrupa por carpeta las piezas, las pruebas y las reexportaciones de shared-ui.
  *
  * @param root - Raíz absoluta del repositorio.
- * @returns Las carpetas con algún componente o prueba, por ruta relativa. Lee y parsea cada fuente una vez.
+ * @returns Las carpetas con algún archivo, por ruta relativa. Lee y parsea cada fuente una vez.
  *
  * Complejidad: O(f + c), f = archivos de shared-ui y c = nodos de nivel superior de las fuentes.
  */
@@ -197,11 +204,11 @@ function foldersOf(root: string): ReadonlyMap<string, Folder> {
   for (const absolutePath of walkFiles(join(root, SHARED_UI_DIR))) {
     const path = toPosixPath(root, absolutePath);
     const dir = posix.dirname(path);
-    const folder: Folder = folders.get(dir) ?? { components: new Map(), specs: [] };
+    const folder: Folder = folders.get(dir) ?? { pieces: new Map(), specs: [], reexports: new Map(), stars: new Map() };
     if (path.endsWith(SPEC_SUFFIX) && matchesGlob(path, COMPONENT_SPECS)) {
       folder.specs.push(path);
     } else if (TS_SOURCE.test(path) && !TEST_SUFFIX.test(path)) {
-      folder.components.set(path, componentsOf(path, readFileSync(absolutePath, 'utf8')));
+      folder.pieces.set(path, piecesOf(path, readFileSync(absolutePath, 'utf8'), folder));
     }
     folders.set(dir, folder);
   }
@@ -209,39 +216,75 @@ function foldersOf(root: string): ReadonlyMap<string, Folder> {
 }
 
 /**
- * Informa cada componente de una carpeta que ninguna prueba de esa carpeta importa.
+ * Suma las claves que ejercita una prueba y, para las que nombran un barrel de la carpeta, la clave a la que reexporta.
  *
- * @param root - Raíz absoluta del repositorio, para leer las pruebas.
- * @param folder - Componentes y pruebas de la carpeta.
- * @param report - Destino de las violaciones, una por componente sin prueba.
- *
- * Complejidad: O(c + k), c = nodos de las pruebas y k = componentes; una búsqueda en un Set por componente.
+ * @param keys - Claves `<archivo sin extensión>#<nombre>` importadas por la prueba.
+ * @param folder - Carpeta, con sus reexportaciones; se sigue un solo salto, sin resolver cadenas de barrels.
+ * @param into - Destino.
  */
-function checkFolder(root: string, folder: Folder, report: Report): void {
-  const tested = new Set<string>();
-  for (const spec of folder.specs) {
-    for (const key of testedBy(spec, readFileSync(join(root, spec), 'utf8'))) {
-      tested.add(key);
+function addResolved(keys: Iterable<string>, folder: Folder, into: Set<string>): void {
+  for (const key of keys) {
+    into.add(key);
+    const renamed = folder.reexports.get(key);
+    if (renamed !== undefined) {
+      into.add(renamed);
+    }
+    const hash = key.lastIndexOf('#');
+    for (const target of folder.stars.get(key.slice(0, hash)) ?? []) {
+      into.add(`${target}${key.slice(hash)}`);
     }
   }
-  for (const [file, components] of folder.components) {
+}
+
+/**
+ * Mensaje de una pieza sin prueba aislada.
+ *
+ * @param piece - Pieza informada.
+ * @returns El texto, con el nombre exportado que tiene que importar la prueba.
+ */
+function missingTest({ name, decorator, exports }: Piece): string {
+  const how = decorator === PIPE ? 'lo renderice o lo instancie' : 'lo renderice';
+  return (
+    `${DECORATORS.get(decorator) ?? decorator} de shared-ui sin prueba aislada: falta un *${SPEC_SUFFIX} en su ` +
+    `carpeta que importe ${exports[0] ?? name} de este archivo, ${how} (con createComponent, directo o en los ` +
+    `imports de un anfitrión) y tenga al menos un caso (015 FR-041)`
+  );
+}
+
+/**
+ * Informa cada pieza de una carpeta que ninguna prueba de esa carpeta renderiza (ni instancia, si es un pipe).
+ *
+ * @param root - Raíz absoluta del repositorio, para leer las pruebas.
+ * @param folder - Piezas, pruebas y reexportaciones de la carpeta.
+ * @param report - Destino de las violaciones, una por pieza sin prueba.
+ *
+ * Complejidad: O(c + k), c = nodos de las pruebas y k = piezas; búsquedas en Set y Map.
+ */
+function checkFolder(root: string, folder: Folder, report: Report): void {
+  const rendered = new Set<string>();
+  const instantiated = new Set<string>();
+  for (const spec of folder.specs) {
+    const exercised = exercisedBy(spec, readFileSync(join(root, spec), 'utf8'));
+    addResolved(exercised.rendered, folder, rendered);
+    addResolved(exercised.instantiated, folder, instantiated);
+  }
+  for (const [file, pieces] of folder.pieces) {
     const target = file.replace(IMPORT_EXTENSION, '');
-    for (const { name, line } of components) {
-      if (!tested.has(`${target}#${name}`) && !tested.has(`${target}#${WHOLE_MODULE}`)) {
-        const message =
-          `componente de shared-ui sin prueba aislada: falta un *${SPEC_SUFFIX} en su carpeta que importe ` +
-          `${name} de este archivo y tenga al menos un caso (015 FR-041)`;
-        report({ file, line, rule: RULE, message });
+    for (const piece of pieces) {
+      const keys = piece.exports.map((exported) => `${target}#${exported}`);
+      const pipe = piece.decorator === PIPE && keys.some((key) => instantiated.has(key));
+      if (!pipe && !keys.some((key) => rendered.has(key))) {
+        report({ file, line: piece.line, rule: RULE, message: missingTest(piece) });
       }
     }
   }
 }
 
 /**
- * Revisa que cada componente de src/frontend/shared-ui/ tenga su prueba aislada en su carpeta.
+ * Revisa que cada componente, directiva y pipe de src/frontend/shared-ui/ tenga su prueba aislada en su carpeta.
  *
  * @param root - Raíz absoluta del repositorio.
- * @param report - Destino de las violaciones, una por componente sin prueba.
+ * @param report - Destino de las violaciones, una por pieza sin prueba.
  *
  * Efectos: lee solo src/frontend/shared-ui/; si la carpeta no existe, no informa nada.
  * Complejidad: O(f + c), f = archivos de shared-ui y c = nodos de sus fuentes y pruebas; cada archivo se lee una vez.

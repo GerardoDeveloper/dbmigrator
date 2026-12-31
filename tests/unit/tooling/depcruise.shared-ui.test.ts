@@ -43,6 +43,8 @@ const TARGETS = [
   'src/frontend/app/tauri-bridge.ts',
   'src/frontend/app/i18n/translate.ts',
   'src/backend/shared/result.ts',
+  'src/backend/shared/contracts/ipc.ts',
+  `${UI}/atoms/button/button.testing.ts`,
 ];
 
 const allowed = (from: string, to: string): Case => ({ from, to, rule: undefined });
@@ -69,15 +71,28 @@ const CASES: readonly Case[] = [
   denied(TEMPLATE, 'src/frontend/features/runs/pages/runs-page', 'shared-ui-agnostic'),
   denied(ATOM, 'src/frontend/features/runs/runs.store', 'shared-ui-agnostic'),
   denied(MOLECULE, '@renderer/app/i18n/translate', 'shared-ui-agnostic'),
+  // Ni src/backend/shared: los contratos de IPC son del dominio de la migración y los textos llegan por input().
+  denied(ATOM, '@shared/result', 'shared-ui-agnostic'),
+  denied(ORGANISM, 'src/backend/shared/contracts/ipc', 'shared-ui-agnostic'),
   denied(ATOM, '@ngrx/signals', 'shared-ui-no-ngrx'),
   denied(TEMPLATE, '@ngrx/store', 'shared-ui-no-ngrx'),
-  // Permitidos: su nivel y los de abajo, Angular, Material, CDK y src/backend/shared.
+  // Un helper de prueba solo lo importan pruebas, benchmarks y otros helpers; ni el componente ni una página.
+  denied(ATOM, `${UI}/atoms/button/button.testing`, 'testing-helpers-only-in-tests'),
+  denied(
+    'src/frontend/features/runs/pages/list-page.ts',
+    `${UI}/atoms/button/button.testing`,
+    'testing-helpers-only-in-tests',
+  ),
+  allowed(`${UI}/atoms/button/button.spec.ts`, `${UI}/atoms/button/button.testing`),
+  allowed(`${UI}/atoms/button/button.adversarial.spec.ts`, `${UI}/atoms/button/button.testing`),
+  allowed(`${UI}/atoms/icon/icon.testing.ts`, `${UI}/atoms/button/button.testing`),
+  allowed(`${UI}/atoms/button/button.bench.ts`, `${UI}/atoms/button/button.testing`),
+  // Permitidos: su nivel y los de abajo, Angular, Material y CDK.
   allowed(ATOM, `${UI}/atoms/button/button-variant`),
   allowed(ATOM, `${UI}/atoms/icon/icon`),
   allowed(ATOM, '@angular/core'),
   allowed(ATOM, '@angular/material/button'),
   allowed(ATOM, '@angular/cdk/a11y'),
-  allowed(ATOM, '@shared/result'),
   allowed(MOLECULE, `${UI}/atoms/icon/icon`),
   allowed(MOLECULE, `${UI}/molecules/field/field`),
   allowed(ORGANISM, `${UI}/molecules/field/field`),
@@ -90,8 +105,9 @@ const CASES: readonly Case[] = [
   allowed('src/frontend/features/runs/pages/list-page.ts', `${UI}/templates/shell/shell`),
 ];
 
-// Archivo propio de cada caso, junto al que importa, para que cada import tenga su línea de resultados.
-const caseFile = (c: Case, index: number): string => c.from.replace(/\.ts$/u, `-${String(index)}.ts`);
+// Archivo propio de cada caso, junto al que importa, para que cada import tenga su línea de resultados. El número va
+// antes del primer punto del nombre, para no romper sufijos como .spec.ts o .testing.ts.
+const caseFile = (c: Case, index: number): string => c.from.replace(/([^/.]+)(\.[^/]*)$/u, `$1-${String(index)}$2`);
 
 // Especificador como lo escribe Angular: paquete o alias tal cual, y ruta relativa sin extensión.
 function specifier(c: Case, index: number): string {

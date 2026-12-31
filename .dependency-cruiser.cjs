@@ -202,14 +202,21 @@ module.exports = {
       { pathNot: TLA_MODELS },
       { path: TLA_MODELS },
     ]),
-    // Atomic Design (015 FR-041, SC-011): shared-ui es agnóstica. Dentro de src/ importa solo shared-ui y
-    // src/backend/shared (lista de lo permitido): ni features (páginas, Facades, stores), ni app (tauri-bridge,
-    // servicios), ni el resto del renderer; y ningún paquete de NgRx.
+    // Atomic Design (015 FR-041, SC-011): shared-ui es agnóstica. Dentro de src/ importa solo shared-ui (lista de lo
+    // permitido): ni features (páginas, Facades, stores), ni app (tauri-bridge, servicios), ni el resto del renderer, ni
+    // src/backend/shared (contratos de IPC: no conoce migraciones; los textos le llegan por input()); y nada de NgRx.
     forbid([
       'shared-ui-agnostic',
-      'shared-ui no conoce features, Facades, stores ni tauri-bridge: solo shared-ui y src/backend/shared (015 FR-041).',
+      'shared-ui no conoce features, Facades, stores, tauri-bridge ni contratos: solo shared-ui (015 FR-041).',
       { path: SHARED_UI },
-      { path: '^src/', pathNot: [SHARED_UI, layer('shared')] },
+      { path: '^src/', pathNot: SHARED_UI },
+    ]),
+    // Un helper de prueba (*.testing.ts, p. ej. un anfitrión compartido) no pide spec propio: solo lo importan pruebas.
+    forbid([
+      'testing-helpers-only-in-tests',
+      'Un *.testing.ts es código de prueba: solo lo importan pruebas, benchmarks u otros *.testing.ts (015 T032).',
+      { path: '^src/', pathNot: '\\.(?:spec|test|bench|testing)\\.[cm]?ts$' },
+      { path: '\\.testing\\.[cm]?ts$' },
     ]),
     forbid([
       'shared-ui-no-ngrx',

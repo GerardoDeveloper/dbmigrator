@@ -1,8 +1,9 @@
 // OnPush en todo componente (015 FR-041, SC-011, T032 (b)): el equivalente de la regla
-// `prefer-on-push-component-change-detection` de angular-eslint, en selectores de `no-restricted-syntax` porque
-// angular-eslint no está instalado (sin dependencias nuevas). En Angular 22 OnPush es el valor por defecto y la
-// alternativa se llama `Eager` (`Default` queda como alias obsoleto); igual se exige escribirlo, para que un cambio del
-// valor por defecto o un `Eager` no pasen callados y para que la revisión lo vea en el decorador.
+// `prefer-on-push-component-change-detection` de angular-eslint, en selectores de `no-restricted-syntax`. Es propia
+// porque la de angular-eslint 22.9.0 deja pasar un `@Component` sin `changeDetection`, uno con las opciones en una
+// variable y uno con un spread. En Angular 22 OnPush es el valor por defecto y la alternativa se llama `Eager`
+// (`Default` queda como alias obsoleto); igual se exige escribirlo, para que un cambio del valor por defecto o un
+// `Eager` no pasen callados y para que la revisión lo vea en el decorador.
 
 interface RestrictedSyntax {
   readonly selector: string;
