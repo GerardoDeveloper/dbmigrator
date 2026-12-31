@@ -99,6 +99,8 @@ export function launchChild(launch: ChildLaunch, diagnostics: Writable): Launche
      * Efectos: E/S de procesos (envía una señal). Complejidad: O(1) tiempo y memoria.
      */
     kill: () => {
+      // Sin pid el hijo no arrancó, pero Node conserva el manejador hasta el `error`: la señal iría al pid 0 (el grupo).
+      if (child.pid === undefined) return;
       // Una señal que no se pudo enviar llega como `error` y el listener de arriba la ignora: el final lo da `exited`.
       child.kill('SIGKILL');
     },
