@@ -81,9 +81,9 @@ Símbolos: 106 · con prueba: 106 · excepciones: 0 · sin prueba: 0
 | `isIpcErrorCode` | `src/backend/shared/contracts/ipc.ts:129` | `tests/unit/shared/contracts/ipc.test.ts` |
 | `err` | `src/backend/shared/result.ts:37` | `tests/unit/main/ipc/safeHandler.adversarial.test.ts`<br>`tests/unit/main/ipc/safeHandler.test.ts`<br>`tests/unit/shared/result.test.ts` |
 | `ok` | `src/backend/shared/result.ts:22` | `tests/unit/application/policies/RuleListAuthorizer.permit.adversarial.test.ts`<br>`tests/unit/application/policies/RuleListAuthorizer.permit.test.ts`<br>`tests/unit/main/ipc/router.adversarial.test.ts`<br>`tests/unit/main/ipc/router.test.ts`<br>`tests/unit/main/ipc/safeHandler.adversarial.test.ts`<br>`tests/unit/main/ipc/safeHandler.test.ts`<br>`tests/unit/shared/result.test.ts` |
-| `chartTheme` | `src/frontend/app/charts/chart-theme.ts:20` | `src/frontend/app/charts/chart-theme.spec.ts` |
-| `preferredColorScheme` | `src/frontend/app/charts/color-scheme.ts:19` | `src/frontend/app/charts/color-scheme.spec.ts` |
-| `provideCharts` | `src/frontend/app/charts/provide-charts.ts:24` | `src/frontend/app/charts/provide-charts.spec.ts` |
+| `chartTheme` | `src/frontend/app/charts/chart-theme.ts:20` | `src/frontend/app/charts/chart-theme.spec.ts`<br>`src/frontend/app/charts/charts.adversarial.spec.ts` |
+| `preferredColorScheme` | `src/frontend/app/charts/color-scheme.ts:19` | `src/frontend/app/charts/charts.adversarial.spec.ts`<br>`src/frontend/app/charts/color-scheme.spec.ts` |
+| `provideCharts` | `src/frontend/app/charts/provide-charts.ts:32` | `src/frontend/app/charts/provide-charts.spec.ts` |
 | `AppErrorHandler.handleError` | `src/frontend/app/errors/app-error-handler.ts:78` | `src/frontend/app/errors/app-error-handler.adversarial.spec.ts`<br>`src/frontend/app/errors/app-error-handler.spec.ts` |
 | `writeDiagnostic` | `src/frontend/app/errors/app-error-handler.ts:35` | `src/frontend/app/errors/app-error-handler.spec.ts` |
 | `showBootFailure` | `src/frontend/app/errors/boot-failure.ts:27` | `src/frontend/app/errors/app-error-handler.adversarial.spec.ts`<br>`src/frontend/app/errors/boot-failure.spec.ts` |
@@ -113,7 +113,7 @@ Símbolos: 106 · con prueba: 106 · excepciones: 0 · sin prueba: 0
 | `toneOf` | `src/frontend/app/theme/palettes.ts:128` | `src/frontend/app/theme.spec.ts` |
 | `materialShape` | `src/frontend/app/theme/scales.ts:124` | `src/frontend/app/theme.spec.ts` |
 | `materialTypography` | `src/frontend/app/theme/scales.ts:95` | `src/frontend/app/theme.spec.ts` |
-| `provideIcons` | `src/frontend/shared-ui/atoms/icon/icon.ts:27` | `src/frontend/shared-ui/atoms/icon/icon.spec.ts` |
+| `provideIcons` | `src/frontend/shared-ui/atoms/icon/icon.ts:27` | `src/frontend/shared-ui/atoms/icon/icon.adversarial.spec.ts`<br>`src/frontend/shared-ui/atoms/icon/icon.spec.ts` |
 | `moveTarget` | `src/frontend/shared-ui/organisms/tabs/tab-order.ts:48` | `src/frontend/shared-ui/organisms/tabs/tab-order.spec.ts` |
 | `nextEnabled` | `src/frontend/shared-ui/organisms/tabs/tab-order.ts:29` | `src/frontend/shared-ui/organisms/tabs/tab-order.spec.ts` |
 | `Tabs.activateNext` | `src/frontend/shared-ui/organisms/tabs/tabs.ts:177` | `src/frontend/shared-ui/organisms/tabs/tabs.adversarial.spec.ts`<br>`src/frontend/shared-ui/organisms/tabs/tabs.spec.ts` |

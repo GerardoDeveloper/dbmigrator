@@ -3,12 +3,26 @@
 // una directiva escriben un texto con letras. Qué cuenta como texto visible lo decide template-text.ts; la lista blanca
 // es la de símbolos y números (un texto sin letras pasa).
 //
-// Límites (la revisión los cubre): no sigue un texto que llega por una propiedad de la clase (`label = 'Hola'` y
-// `{{ label }}`), ni los argumentos de una llamada (`{{ format('Hola') }}`), ni lo que escribe un manejador de eventos;
-// de `@HostBinding` mira solo un inicializador literal, no un getter.
+// También marca, en una clase con `@Component` o `@Directive`, un campo de nombre de texto (`label`, `title`, `message`)
+// que arranca con un literal con letras, aunque sea dentro de `input('…')`, `model('…')` o `signal('…')`, y el texto de
+// `content` en los `styles` en línea.
+//
+// Límites (la revisión los cubre): no sigue valores entre variables (`label = LABEL`, ni un campo de otro nombre que la
+// plantilla muestra), ni los argumentos de una llamada (`{{ format('Hola') }}`), ni lo que escribe un manejador de
+// eventos; de `@HostBinding` mira solo un inicializador literal, no un getter. Un `@let` cuenta solo donde la plantilla
+// muestra su nombre, buscado por nombre sin ámbitos (una variable de `@for` con el mismo nombre se toma por el `@let`).
+// El `value` de un `<input>` cuenta solo con un `type` fijo de botón. Las hojas .css y .scss no pasan por ESLint.
 import type { Rule } from 'eslint';
 
-import { bindingTexts, hasLetters, isTextName, templateTexts, type TemplateTexts } from './template-text.ts';
+import { cssContentTexts } from './css-content.ts';
+import {
+  bindingTexts,
+  hasLetters,
+  isTextBinding,
+  isTextName,
+  templateTexts,
+  type TemplateTexts,
+} from './template-text.ts';
 
 // Un nodo del AST de ESTree sin el enlace al padre: lo que reciben las funciones de abajo y `context.report`.
 type Node = Rule.Node extends infer T ? (T extends unknown ? Omit<T, 'parent'> : never) : never;
@@ -26,6 +40,10 @@ const QUOTE_MAX = 60;
 const METADATA =
   'Decorator > CallExpression[callee.name=/^(Component|Directive)$/] > ObjectExpression > :matches(Property, SpreadElement)';
 const HOST_BINDING = "Decorator > CallExpression[callee.name='HostBinding']";
+// La llamada del decorador de una clase de Angular cuyos campos se revisan (al salir de cada campo, ver `create`).
+const ANGULAR_CLASS = 'Decorator > CallExpression[callee.name=/^(Component|Directive)$/]';
+// Funciones de señales cuyo primer argumento es el valor inicial del campo (`input('Guardar')`).
+const SIGNAL_FACTORIES: ReadonlySet<string> = new Set(['input', 'model', 'signal']);
 
 /**
  * Nombre de la clave de una propiedad de objeto, si está escrita (identificador o literal).
@@ -117,7 +135,8 @@ function checkTemplate(context: Rule.RuleContext, value: Node): void {
  */
 function checkHostEntry(context: Rule.RuleContext, key: string, value: Node): void {
   const bound = /^\[(?<target>.+)\]$/u.exec(key)?.groups?.['target'];
-  if (!isTextName(bound ?? key) || key.startsWith('(')) {
+  const shown = bound === undefined ? isTextName(key) : isTextBinding(bound);
+  if (!shown || key.startsWith('(')) {
     return;
   }
   const literal = literalString(value, context.sourceCode);
@@ -158,6 +177,82 @@ function checkHost(context: Rule.RuleContext, host: Node): void {
 }
 
 /**
+ * Revisa los `styles` en línea de un `@Component`: el texto que dibuja `content` (ver css-content.ts).
+ *
+ * Porqué un estilo que no es literal no se marca: no muestra texto por sí mismo, y el control de estilos (style-tokens.ts)
+ * ya exige literales.
+ *
+ * @param context - Contexto de la regla.
+ * @param value - Valor de `styles`: una cadena o un arreglo de cadenas.
+ */
+function checkStyles(context: Rule.RuleContext, value: Node): void {
+  const sheets = value.type === 'ArrayExpression' ? value.elements : [value];
+  for (const sheet of sheets) {
+    const literal =
+      sheet === null || sheet.type === 'SpreadElement' ? undefined : literalString(sheet, context.sourceCode);
+    if (sheet !== null && literal !== undefined) {
+      reportTexts(context, sheet, { texts: cssContentTexts(literal.text), errors: [], start: literal.start });
+    }
+  }
+}
+
+/**
+ * Valor inicial de un campo: el inicializador, o el primer argumento si es `input(…)`, `model(…)` o `signal(…)`.
+ *
+ * @param value - Inicializador del campo.
+ * @returns El nodo del valor inicial, o `undefined` si la llamada no tiene argumento.
+ */
+function initialValue(value: Node): Node | undefined {
+  const isFactory =
+    value.type === 'CallExpression' && value.callee.type === 'Identifier' && SIGNAL_FACTORIES.has(value.callee.name);
+  if (!isFactory) {
+    return value;
+  }
+  const [first] = value.arguments;
+  return first === undefined || first.type === 'SpreadElement' ? undefined : first;
+}
+
+/**
+ * Revisa un campo de una clase con `@Component` o `@Directive`: un campo de nombre de texto (`label`, `title`,
+ * `message`; ver `isTextName`) que arranca con un literal con letras, también dentro de `input('…')`, `model('…')` o
+ * `signal('…')`. No sigue valores entre variables.
+ *
+ * @param context - Contexto de la regla.
+ * @param member - Campo de la clase.
+ */
+function checkField(context: Rule.RuleContext, member: Rule.Node): void {
+  if (member.type !== 'PropertyDefinition' || !member.value) {
+    return;
+  }
+  const name = fieldName(member.key);
+  const initial = name !== undefined && isTextName(name) ? initialValue(member.value) : undefined;
+  const literal = initial === undefined ? undefined : literalString(initial, context.sourceCode);
+  if (initial !== undefined && literal !== undefined && hasLetters(literal.text)) {
+    reportTexts(context, initial, { texts: [{ offset: 0, text: literal.text }], errors: [], start: literal.start });
+  }
+}
+
+/**
+ * Nombre escrito de un campo de clase: identificador, `#privado` o cadena literal.
+ *
+ * @param key - Clave del campo.
+ * @returns El nombre, o `undefined` si la clave es computada.
+ */
+function fieldName(key: Node): string | undefined {
+  return key.type === 'PrivateIdentifier' ? key.name : (identifierName(key) ?? literalValue(key));
+}
+
+/**
+ * Indica si un nodo es la llamada `Component(…)` de un decorador.
+ *
+ * @param call - Nodo que contiene el objeto de metadatos.
+ * @returns `true` si es `Component(…)`; `false` para `Directive(…)` o cualquier otro.
+ */
+function isComponentCall(call: Rule.Node | null | undefined): boolean {
+  return call?.type === 'CallExpression' && call.callee.type === 'Identifier' && call.callee.name === 'Component';
+}
+
+/**
  * Revisa una propiedad o un spread de los metadatos de `@Component` o `@Directive`.
  *
  * @param context - Contexto de la regla.
@@ -172,11 +267,11 @@ function checkMetadata(context: Rule.RuleContext, node: Rule.Node): void {
     return;
   }
   const key = keyName(node);
-  const call = node.parent.parent;
-  const isComponent =
-    call?.type === 'CallExpression' && call.callee.type === 'Identifier' && call.callee.name === 'Component';
+  const isComponent = isComponentCall(node.parent.parent);
   if (key === 'template' && isComponent) {
     checkTemplate(context, node.value);
+  } else if (key === 'styles' && isComponent) {
+    checkStyles(context, node.value);
   } else if (key === 'host') {
     checkHost(context, node.value);
   }
@@ -258,12 +353,25 @@ const NO_LITERAL_TEXT: Rule.RuleModule = {
         },
       };
     }
+    // ESLint visita los decoradores de una clase antes que su cuerpo, y los de un campo antes de salir de él: al salir de
+    // un campo ya se sabe si su clase es de Angular y si el campo tiene `@HostBinding` (que revisa `checkHostBinding`).
+    const angularClasses = new WeakSet<object>();
+    const hostBound = new WeakSet<object>();
     return {
       [METADATA]: (node: Rule.Node) => {
         checkMetadata(context, node);
       },
       [HOST_BINDING]: (node: Rule.Node) => {
         checkHostBinding(context, node);
+        hostBound.add(node.parent?.parent ?? node);
+      },
+      [ANGULAR_CLASS]: (node: Rule.Node) => {
+        angularClasses.add(node.parent?.parent ?? node);
+      },
+      'PropertyDefinition:exit': (node: Rule.Node) => {
+        if (angularClasses.has(node.parent?.parent ?? node) && !hostBound.has(node)) {
+          checkField(context, node);
+        }
       },
     };
   },

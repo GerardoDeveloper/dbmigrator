@@ -17,7 +17,9 @@ const DARK_QUERY = '(prefers-color-scheme: dark)';
  * @returns La señal de solo lectura con el esquema actual.
  */
 export function preferredColorScheme(): Signal<ColorScheme> {
-  const query = inject(DOCUMENT).defaultView?.matchMedia(DARK_QUERY);
+  const view = inject(DOCUMENT).defaultView;
+  // Una ventana sin `matchMedia` (fuera del navegador, o un doble de prueba) vale claro, igual que sin ventana.
+  const query = typeof view?.matchMedia === 'function' ? view.matchMedia(DARK_QUERY) : undefined;
   const scheme = signal<ColorScheme>(query?.matches === true ? 'dark' : 'light');
   if (query !== undefined) {
     const onChange = (event: MediaQueryListEvent): void => {

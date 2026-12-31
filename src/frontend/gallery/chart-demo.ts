@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
-import { NgxEchartsDirective } from 'ngx-echarts';
 
+import { ChartHost } from '../app/charts/chart-host';
 import { chartTheme } from '../app/charts/chart-theme';
 import { preferredColorScheme } from '../app/charts/color-scheme';
-import { CHART_INIT_OPTIONS, provideCharts, type ChartOptions } from '../app/charts/provide-charts';
+import { CHART_INIT_OPTIONS, type ChartOptions } from '../app/charts/provide-charts';
 import { GALLERY_TEXT } from './gallery-text';
 
 const text = GALLERY_TEXT.chart;
@@ -30,12 +30,11 @@ const OPTIONS: ChartOptions = {
 @Component({
   selector: 'dbm-gallery-chart-demo',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgxEchartsDirective],
-  providers: [provideCharts()],
+  imports: [ChartHost],
   template: `
     <p>{{ text.intro }}</p>
     <div
-      echarts
+      dbmChart
       class="chart"
       role="img"
       data-testid="gallery-chart"
