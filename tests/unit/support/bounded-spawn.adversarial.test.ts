@@ -2,6 +2,7 @@
 // tope, cómo se miente sobre el resultado y a quién alcanza matar el grupo. Caja negra primero (el contrato del
 // encargo: siempre devuelve el control, SpawnTimeoutError con comando y final de la salida, SpawnFailureError si no
 // arranca, nunca un status falso) y después caja blanca sobre las ramas de bounded-spawn.ts.
+// Solo Linux: leen /proc/<pid>/stat y dependen de los grupos de procesos POSIX (process.kill(-pid)).
 import { readFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
@@ -49,7 +50,7 @@ describe('runBounded (adversarial)', () => {
   it('never turns timeoutMs 0 into an unbounded run', () => {
     const run = (): unknown => runBounded(NODE, ['-e', 'setTimeout(() => process.exit(0), 800);'], { timeoutMs: 0 });
 
-    expect(run).toThrow();
+    expect(run).toThrow(SpawnFailureError);
   });
 
   // Entradas inválidas: NaN, negativo, fraccionario o Infinity tienen que salir como un error del módulo, no como un
@@ -80,8 +81,9 @@ describe('runBounded (adversarial)', () => {
     const script = `process.stdout.write(Buffer.alloc(${String(OVER_MAX_BUFFER_BYTES)}, 'z')); process.stdout.write('FIN');`;
     const error = caught(() => runBounded(NODE, ['-e', script], { timeoutMs: 10_000 }));
 
-    expect(error).toBeInstanceOf(Error);
-    expect(String(error)).not.toContain('No se pudo correr el proceso');
+    expect(error).toBeInstanceOf(SpawnFailureError);
+    expect(String(error)).not.toContain('No arrancó el proceso');
+    expect(String(error)).toContain('más del máximo');
     expect(String(error)).toContain('zzzz');
   });
 
