@@ -535,3 +535,39 @@
 - Corrección: `tests/support/bounded-spawn.ts` corta a los 20 s, mata el grupo de procesos y falla con el comando y su salida. No reintenta
 - Agente: expert-platform-ops (Opus 5.5) · Rompió: test-breaker (9 pruebas en rojo, corregidas en el código) · Revisó: code-reviewer (aprobado; una aserción vacía, corregida) · Documentó: doc-writer
 - Verificación: la misma de la entrada anterior
+
+### 2026-12-31 · 001/T014 · Layout base y aviso de errores inesperados
+- Etapa: 1 (Linux x64), 001 Fase 2
+- Agente: expert-frontend-angular (`agent/001-t014`) · Revisó: code-reviewer («cambios» sin bloqueantes; aplicados y confirmados) · Rompió: test-breaker (5 defectos, dos altos)
+- Documentó: doc-writer (Haiku), aunque el commit de documentación lleve el trailer de quien lo integró
+- Equipo (FR-044): expertos y test-breaker Opus 5.5, code-reviewer Fable 5.1. **Desvío**: orquestó Opus 5.6; no escribió código de producto ni pruebas. Rondas de devolución: 3
+- Qué se hizo: plantilla `dbm-app-shell`, molécula `dbm-problem-message`, `AppErrorHandler` y aviso de arranque fallido. El mensaje del error no llega a la pantalla ni a la consola.
+- Una aserción cambió con autorización: la prueba describía un diseño que se dejó de lado (el diagnóstico se apagaba tras una falla; ahora reintenta)
+- Navegador: capturas en claro y oscuro a 1024×700, 1280×800 y 512×350, sin desplazamiento horizontal, axe sin violaciones
+- Comando: `bash scripts/dev/e2e-web.sh` en la imagen de E2E. Código de salida: 0 (`16 passed (11.3s)`)
+- `make verify`: el de la entrada siguiente
+- Reescritura: no
+- Pendiente: 010 T011 completa el layout
+
+### 2026-12-31 · 001/T024, T025 (a), T029 y T031 · Contrato del IPC y protocolo del motor
+- Etapa: 1 (Linux x64), paso 4 del ROADMAP
+- Agente: expert-core-ts (`agent/001-contratos`) · Revisó: code-reviewer (aprobado; 2 importantes y 6 menores, resueltos salvo uno de estilo de prueba) · Rompió: test-breaker (18 pruebas en rojo, 4 categorías)
+- Documentó: doc-writer (Haiku) y doc-writer-arquitectura (Sonnet, asignación de tareas)
+- Equipo (FR-044): expertos y test-breaker Opus 5.5, code-reviewer Fable 5.1. **Desvío**: orquestó Opus 5.6. Rondas de devolución: 3
+- Qué se hizo: `IPC_CONTRACT` con `app:getInfo`, `createIpcRouter` y `safeHandler` con errores de lista cerrada, y los mensajes del protocolo cuyo contenido ya está definido. zod 4.6.7 (MIT) pasa a dependencia directa.
+- Reescritura: sí, de `safeHandler` y `router` (FR-034): fallaban en 4 categorías, y una repetía el mensaje del *handler* con una contraseña (L-019)
+- Los commits locales se juntaron en uno: una prueba tenía un valor falso que gitleaks marcaba, y así no entró en la historia
+- Comando: `bash scripts/dev/verify.sh` en la imagen `dev`, sin `SKIP_DOCS`, con la red del anfitrión y espejo de Terraform (L-001)
+- Código de salida: 0
+- Salida:
+  ```
+   Test Files  86 passed (86)
+        Tests  1646 passed (1646)
+  Branches     : 98.95% ( 189/191 )
+  Lines        : 100% ( 338/338 )
+   Test Files  24 passed (24)
+        Tests  333 passed (333)
+     ok: documentación (check:docs, 015 T008)
+  verify: todos los controles que corresponden a esta etapa pasaron (ver los AVISO de lo omitido)
+  ```
+- Pendiente: T025 (b); el simulador del IPC, en T020

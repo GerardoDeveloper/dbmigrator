@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Prueba web en Chromium (015 T022, FR-030): comprueba que el puerto esté libre, levanta `npm run dev:web` (Angular; el IPC
-# simulado llega con 001 T031), espera a que responda, corre `npm run test:e2e:web` y siempre baja el servidor. Corre en el
+# simulado nace con 001 T020), espera a que responda, corre `npm run test:e2e:web` y siempre baja el servidor. Corre en el
 # perfil test-e2e (`make test-e2e-web`), cuya imagen trae Chromium fijado en DBM_CHROMIUM. No reemplaza a `make test-e2e`
 # (tauri-driver, 015 T011): Chromium no es el WebView.
 # Uso: e2e-web.sh   (en el directorio de package.json)
