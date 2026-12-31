@@ -11,7 +11,7 @@ Lo que está entre las marcas lo escribe `npm run test:inventory`. No se edita a
 <!-- inventario:inicio -->
 Generado por `npm run test:inventory` (§16.7); no editar a mano entre las marcas.
 
-Símbolos: 131 · con prueba: 131 · excepciones: 0 · sin prueba: 0
+Símbolos: 132 · con prueba: 132 · excepciones: 0 · sin prueba: 0
 
 | Símbolo | Declaración | Pruebas que lo referencian |
 |---|---|---|
@@ -73,10 +73,11 @@ Símbolos: 131 · con prueba: 131 · excepciones: 0 · sin prueba: 0
 | `createSystemIdGenerator` | `src/backend/infrastructure/system/UuidV7IdGenerator.ts:65` | `tests/unit/infrastructure/system/UuidV7IdGenerator.adversarial.test.ts`<br>`tests/unit/infrastructure/system/UuidV7IdGenerator.test.ts` |
 | `UuidV7IdGenerator.next` | `src/backend/infrastructure/system/UuidV7IdGenerator.ts:45` | `tests/unit/infrastructure/system/UuidV7IdGenerator.test.ts` |
 | `raceAbort` | `src/backend/lib/abort/index.ts:24` | `tests/unit/application/policies/RuleListAuthorizer.permit.adversarial.test.ts`<br>`tests/unit/infrastructure/system/ChildProcessLauncher.kill.adversarial.test.ts`<br>`tests/unit/infrastructure/system/ChildProcessLauncher.test.ts`<br>`tests/unit/lib/abort/abort.test.ts` |
-| `FrameDecoder.finish` | `src/backend/lib/framing/decoder.ts:100` | `tests/unit/lib/framing/decoder.property.test.ts`<br>`tests/unit/lib/framing/decoder.test.ts`<br>`tests/unit/lib/framing/framing.adversarial.test.ts` |
-| `FrameDecoder.next` | `src/backend/lib/framing/decoder.ts:78` | `tests/unit/lib/framing/decoder.property.test.ts`<br>`tests/unit/lib/framing/decoder.scale.test.ts`<br>`tests/unit/lib/framing/decoder.test.ts`<br>`tests/unit/lib/framing/framing.adversarial.test.ts`<br>`tests/unit/lib/framing/writer.test.ts` |
-| `FrameDecoder.push` | `src/backend/lib/framing/decoder.ts:54` | `tests/unit/lib/framing/decoder.property.test.ts`<br>`tests/unit/lib/framing/decoder.scale.test.ts`<br>`tests/unit/lib/framing/decoder.test.ts`<br>`tests/unit/lib/framing/framing.adversarial.test.ts`<br>`tests/unit/lib/framing/writer.test.ts` |
-| `FrameFormat.header` | `src/backend/lib/framing/format.ts:107` | `tests/unit/infrastructure/system/FramedJsonChannel.adversarial.test.ts`<br>`tests/unit/infrastructure/system/FramedJsonChannel.edges.test.ts`<br>`tests/unit/infrastructure/system/FramedJsonChannel.test.ts`<br>`tests/unit/lib/framing/format.test.ts`<br>`tests/unit/main/core.adversarial.test.ts`<br>`tests/unit/main/index.process.test.ts` |
+| `sanitizeFileName` | `src/backend/lib/file-name/index.ts:92` | `tests/unit/lib/file-name/file-name.adversarial.test.ts`<br>`tests/unit/lib/file-name/file-name.property.test.ts`<br>`tests/unit/lib/file-name/file-name.scale.test.ts`<br>`tests/unit/lib/file-name/file-name.test.ts` |
+| `FrameDecoder.finish` | `src/backend/lib/framing/decoder.ts:100` | `tests/unit/lib/framing/decoder.property.test.ts`<br>`tests/unit/lib/framing/decoder.test.ts`<br>`tests/unit/lib/framing/framing.adversarial.test.ts`<br>`tests/unit/lib/framing/framing.golden.test.ts` |
+| `FrameDecoder.next` | `src/backend/lib/framing/decoder.ts:78` | `tests/unit/lib/framing/decoder.property.test.ts`<br>`tests/unit/lib/framing/decoder.scale.test.ts`<br>`tests/unit/lib/framing/decoder.test.ts`<br>`tests/unit/lib/framing/framing.adversarial.test.ts`<br>`tests/unit/lib/framing/framing.golden.test.ts`<br>`tests/unit/lib/framing/writer.test.ts` |
+| `FrameDecoder.push` | `src/backend/lib/framing/decoder.ts:54` | `tests/unit/lib/framing/decoder.property.test.ts`<br>`tests/unit/lib/framing/decoder.scale.test.ts`<br>`tests/unit/lib/framing/decoder.test.ts`<br>`tests/unit/lib/framing/framing.adversarial.test.ts`<br>`tests/unit/lib/framing/framing.golden.test.ts`<br>`tests/unit/lib/framing/writer.test.ts` |
+| `FrameFormat.header` | `src/backend/lib/framing/format.ts:107` | `tests/unit/infrastructure/system/FramedJsonChannel.adversarial.test.ts`<br>`tests/unit/infrastructure/system/FramedJsonChannel.edges.test.ts`<br>`tests/unit/infrastructure/system/FramedJsonChannel.test.ts`<br>`tests/unit/lib/framing/format.test.ts`<br>`tests/unit/lib/framing/framing.golden.test.ts`<br>`tests/unit/main/core.adversarial.test.ts`<br>`tests/unit/main/index.process.test.ts` |
 | `FrameFormat.magicByteMatches` | `src/backend/lib/framing/format.ts:88` | `tests/unit/lib/framing/format.test.ts` |
 | `FrameFormat.magicLength` | `src/backend/lib/framing/format.ts:72` | `tests/unit/lib/framing/format.test.ts` |
 | `readFrames` | `src/backend/lib/framing/reader.ts:57` | `tests/unit/lib/framing/framing.adversarial.test.ts`<br>`tests/unit/lib/framing/reader.test.ts`<br>`tests/unit/main/composition-root.logging.test.ts`<br>`tests/unit/main/composition-root.test.ts` |

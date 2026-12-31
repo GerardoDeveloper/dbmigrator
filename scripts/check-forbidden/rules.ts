@@ -15,7 +15,8 @@ export type RuleId =
   | 'engine-name-outside-plugins'
   | 'symlink-outside-repo'
   | 'user-data-in-request'
-  | 'global-singleton';
+  | 'global-singleton'
+  | 'golden-vector-outside-golden';
 
 const RULE_MESSAGES: Readonly<Record<RuleId, string>> = {
   'pending-marker':
@@ -39,6 +40,9 @@ const RULE_MESSAGES: Readonly<Record<RuleId, string>> = {
   'global-singleton':
     'singleton global (015 FR-037): getInstance, campo estático mutable o estado mutable de módulo; creá la ' +
     'instancia única en el composition root e inyectala',
+  'golden-vector-outside-golden':
+    'juego de vectores dorados fuera de tests/golden/ (001 FR-028): cada suite los lee de ahí y ningún lenguaje ' +
+    'guarda copias propias',
 };
 
 /**

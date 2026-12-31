@@ -5,8 +5,9 @@ import { readFileSync } from 'node:fs';
 import { extensionOf, toPosixPath } from '../tooling/files.ts';
 import { catalogLines, isShellManifest } from './cargo-catalog.ts';
 import { engineInPath, ignoredEngines, inLibFolder } from './engine-names.ts';
+import { scanGoldenCopy } from './golden-vectors.ts';
 import { scanLines, scanPrivacyLines } from './line-rules.ts';
-import { fileReporter } from './rules.ts';
+import { fileReporter, type Hit } from './rules.ts';
 import { SCRIPT_EXTENSIONS, scanScript } from './script-scan.ts';
 import type { Report } from './types.ts';
 
@@ -45,6 +46,8 @@ const REQUEST_TEXT_EXTENSIONS: ReadonlySet<string> = new Set([
   '.example',
   '.mk',
 ]);
+// Un juego de vectores dorados es un `.json` (001 FR-028).
+const JSON_EXTENSION = '.json';
 const REQUEST_TEXT_NAMES = /(?:^|\/)(?:Dockerfile[^/]*|Containerfile|Makefile)$/u;
 
 /**
@@ -81,6 +84,34 @@ const isRequestText = (path: string): boolean =>
   REQUEST_TEXT_EXTENSIONS.has(extensionOf(path)) || REQUEST_TEXT_NAMES.test(path);
 
 /**
+ * Archivo que no es código, con lo que ya se sabe de él.
+ */
+interface ConfigText {
+  /** Ruta con `/`, relativa a la raíz del repositorio. */
+  readonly path: string;
+  /** Extensión con el punto. */
+  readonly extension: string;
+  /** Informador del archivo. */
+  readonly hit: Hit;
+}
+
+/**
+ * Revisa un archivo que no es código: la privacidad si puede armar una petición y, si es `.json`, que no sea una copia
+ * de vectores dorados.
+ *
+ * Complejidad: O(c); c = caracteres del archivo.
+ *
+ * @param absolutePath - Ruta absoluta para leerlo.
+ * @param file - Ruta relativa, extensión e informador.
+ */
+function scanConfigText(absolutePath: string, file: ConfigText): void {
+  if (!isRequestText(file.path)) return;
+  const text = readFileSync(absolutePath, 'utf8');
+  scanPrivacyLines(text, file.hit);
+  if (file.extension === JSON_EXTENSION) scanGoldenCopy(file.path, text, file.hit);
+}
+
+/**
  * Revisa un archivo: su ruta, sus líneas y, si es TS o JS, su árbol sintáctico.
  *
  * @param target - Archivo a revisar.
@@ -105,9 +136,7 @@ export function scanFile(target: ScannedFile, report: Report): void {
     return;
   }
   if (!isScannedCode(extension, path)) {
-    if (isRequestText(path)) {
-      scanPrivacyLines(readFileSync(target.absolutePath, 'utf8'), hit);
-    }
+    scanConfigText(target.absolutePath, { path, extension, hit });
     return;
   }
   const text = readFileSync(target.absolutePath, 'utf8');

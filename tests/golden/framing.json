@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "goldenSet": "framing",
+  "version": 1,
+  "description": "Tramas de lib/framing (012 FR-005, NC-012.6): marca, largo uint32 big-endian y carga. input.stream se decodifica con input.magic y input.maxPayloadBytes; expected.payloads son las cargas en orden y expected.error, el código del primer error o null. Si error es null, escribir esas cargas da exactamente stream.",
+  "vectors": [
+    {
+      "name": "empty payload",
+      "input": { "magic": "ff44424d", "maxPayloadBytes": 4, "stream": "ff44424d00000000" },
+      "expected": { "payloads": [""], "error": null }
+    },
+    {
+      "name": "payload at the maximum",
+      "input": { "magic": "ff44424d", "maxPayloadBytes": 4, "stream": "ff44424d0000000401020304" },
+      "expected": { "payloads": ["01020304"], "error": null }
+    },
+    {
+      "name": "two frames in a row",
+      "input": { "magic": "ff44424d", "maxPayloadBytes": 4, "stream": "ff44424d00000001aaff44424d00000002bbcc" },
+      "expected": { "payloads": ["aa", "bbcc"], "error": null }
+    },
+    {
+      "name": "one-byte magic",
+      "input": { "magic": "7e", "maxPayloadBytes": 4, "stream": "7e00000003000102" },
+      "expected": { "payloads": ["000102"], "error": null }
+    },
+    {
+      "name": "wrong magic byte",
+      "input": { "magic": "ff44424d", "maxPayloadBytes": 4, "stream": "ff44424e00000000" },
+      "expected": { "payloads": [], "error": "FRAME_BAD_MAGIC" }
+    },
+    {
+      "name": "length over the maximum",
+      "input": { "magic": "ff44424d", "maxPayloadBytes": 4, "stream": "ff44424d000000050102030405" },
+      "expected": { "payloads": [], "error": "FRAME_TOO_LARGE" }
+    },
+    {
+      "name": "stream cut inside the payload",
+      "input": { "magic": "ff44424d", "maxPayloadBytes": 4, "stream": "ff44424d000000030102" },
+      "expected": { "payloads": [], "error": "FRAME_TRUNCATED" }
+    },
+    {
+      "name": "stream cut inside the header after a whole frame",
+      "input": { "magic": "ff44424d", "maxPayloadBytes": 4, "stream": "ff44424d00000001aaff4442" },
+      "expected": { "payloads": ["aa"], "error": "FRAME_TRUNCATED" }
+    }
+  ]
+}
