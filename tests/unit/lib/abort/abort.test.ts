@@ -1,8 +1,8 @@
-// Espera cancelable (001 T059, NC-001.9): termina con el trabajo o con la cancelación, lo que pase primero, sin dejar
+// Espera cancelable de lib/abort (001 T059, 015 FR-042): termina con el trabajo o con la cancelación, lo que pase primero, sin dejar
 // listeners ni promesas rechazadas sueltas.
 import { describe, expect, it } from 'vitest';
 
-import { ABORTED, raceAbort } from '@application/policies/AbortRace';
+import { ABORTED, raceAbort } from '@lib/abort';
 
 const never = <T>(): Promise<T> => new Promise<T>(() => undefined);
 

@@ -7,6 +7,8 @@ import type { AuthorizationRule, RuleVerdict } from '@application/policies/Autho
 import { evaluateRule } from '@application/policies/RuleEvaluation';
 import type { ProfileId } from '@domain/value-objects/Identifier';
 
+import { RecordingLogger } from '../../../support/logger.ts';
+
 const REQUEST: AuthorizationRequest = {
   action: 'delete',
   target: { profileId: '017f22e2-79b0-7cc3-98c4-dc0c0c07398f' as ProfileId },
@@ -76,5 +78,50 @@ describe('evaluateRule', () => {
     );
 
     expect(listeners).toBe(0);
+  });
+
+  it.each<[string, AuthorizationRule['evaluate']]>([
+    [
+      'throws',
+      () => {
+        throw new Error('password=hunter2');
+      },
+    ],
+    ['rejects', () => Promise.reject(new Error('password=hunter2'))],
+  ])('warns with a fixed message, without the error, when the rule %s', async (_case, evaluate) => {
+    const logger = new RecordingLogger();
+
+    const result = await evaluateRule(rule(evaluate), 'recorded-name', {
+      request: REQUEST,
+      signal: new AbortController().signal,
+      logger,
+    });
+
+    expect(result).toStrictEqual({ rule: 'recorded-name', code: 'RULE_FAILED' });
+    expect(logger.entries).toStrictEqual([
+      { level: 'warn', msg: 'authorization rule threw; counted as a rejection', fields: undefined },
+    ]);
+  });
+
+  it('does not warn when a rule rejects or answers something malformed', async () => {
+    const logger = new RecordingLogger();
+    const signal = new AbortController().signal;
+
+    await evaluateRule(
+      rule(() => Promise.resolve({ allowed: false, code: 'NO_BACKUP' })),
+      'a',
+      {
+        request: REQUEST,
+        signal,
+        logger,
+      },
+    );
+    await evaluateRule(
+      rule(() => Promise.resolve(null as unknown as RuleVerdict)),
+      'b',
+      { request: REQUEST, signal, logger },
+    );
+
+    expect(logger.entries).toStrictEqual([]);
   });
 });

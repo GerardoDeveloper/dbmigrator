@@ -5,6 +5,7 @@
 import type { AuthorizationAuditLog, AuthorizationDecision } from '@application/ports/AuthorizationAuditLog';
 import type { Clock } from '@application/ports/Clock';
 import type { IdGenerator } from '@application/ports/IdGenerator';
+import type { Logger } from '@application/ports/Logger';
 import type {
   AuthorizationRequest,
   OperationAction,
@@ -14,12 +15,12 @@ import type {
   RejectionCode,
   RuleRejection,
 } from '@application/ports/OperationAuthorizer';
-import { raceAbort } from '@application/policies/AbortRace';
 import type { AuthorizationRule } from '@application/policies/AuthorizationRule';
 import { auditedRequestOf, copyRequest } from '@application/policies/AuthorizationRequestCopy';
 import { absentFields, freezeOwn, readOwn } from '@application/policies/OwnFields';
 import { evaluateRule } from '@application/policies/RuleEvaluation';
 import type { AuthorizationId } from '@domain/value-objects/Identifier';
+import { raceAbort } from '@lib/abort';
 import { err, ok, type Result } from '@shared/result';
 
 // Nombre de regla: minúsculas, dígitos y guiones, como `target-lock`. Queda en el registro.
@@ -28,12 +29,20 @@ const RULE_NAME = /^[a-z][a-z\d-]{0,63}$/u;
 // Prototipo del permiso: un permiso sin Run se lee `runId === undefined` aunque `Object.prototype` esté contaminado.
 const PERMIT_WITHOUT_RUN = absentFields('runId');
 
+// Aviso fijo de un registro que lanzó: el mensaje del error no se registra (puede citar rutas o datos).
+const AUDIT_THREW = 'authorization audit log threw; the decision gives no permit';
+
 /** Dependencias del autorizador, inyectadas en el composition root. */
 export interface RuleListAuthorizerDeps {
   readonly rules: readonly AuthorizationRule[];
   readonly audit: AuthorizationAuditLog;
   readonly clock: Clock;
   readonly ids: IdGenerator;
+  /**
+   * Dónde avisar que una regla o el registro lanzaron, con un mensaje fijo. Es opcional para no romper a quien arma el
+   * autorizador sin él; el composition root lo pasa siempre.
+   */
+  readonly logger?: Logger;
 }
 
 /** Resultado de las reglas: permiso, o el código de rechazo con los motivos. */
@@ -65,6 +74,7 @@ export class RuleListAuthorizer implements OperationAuthorizer {
   readonly #audit: AuthorizationAuditLog;
   readonly #clock: Clock;
   readonly #ids: IdGenerator;
+  readonly #logger: Logger | undefined;
 
   /**
    * Guarda las dependencias y una copia de la lista de reglas.
@@ -84,6 +94,7 @@ export class RuleListAuthorizer implements OperationAuthorizer {
     this.#audit = deps.audit;
     this.#clock = deps.clock;
     this.#ids = deps.ids;
+    this.#logger = deps.logger;
   }
 
   /** {@inheritDoc OperationAuthorizer.authorize} */
@@ -128,7 +139,7 @@ export class RuleListAuthorizer implements OperationAuthorizer {
       if (signal.aborted) {
         break;
       }
-      const reason = await evaluateRule(rule, name, { request, signal });
+      const reason = await evaluateRule(rule, name, { request, signal, logger: this.#logger });
       if (reason !== undefined) {
         reasons.push(reason);
       }
@@ -186,7 +197,9 @@ export class RuleListAuthorizer implements OperationAuthorizer {
       const answer = readOwn(result, 'ok');
       return answer.ok && answer.value === true;
     } catch {
-      // Una excepción del registro no se propaga con su detalle (puede citar rutas o datos): no hay permiso.
+      // Una excepción del registro no se propaga con su detalle (puede citar rutas o datos): no hay permiso, y queda
+      // un aviso fijo para que la causa no se pierda.
+      this.#logger?.warn(AUDIT_THREW);
       return false;
     }
   }
