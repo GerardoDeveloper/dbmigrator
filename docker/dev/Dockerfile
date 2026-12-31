@@ -72,6 +72,12 @@ RUN actionlint -version | sed -n 1p && terraform version | sed -n 1p && shellche
 RUN --mount=type=secret,id=extra_ca,required=false sh -c 'with-ca.sh install-tool.sh uv && with-ca.sh install-tool.sh specify' \
     && uv --version && specify version >/dev/null && echo "specify-cli instalado"
 
+# Controles de Rust (011 T032, 015 T033d y T036d): cargo-deny para las dependencias del shell y tomli para que
+# scripts/dev/check-rust.py lea los Cargo.toml con un parser de TOML (L-010). Van al final para no invalidar la caché de los
+# toolchains de arriba.
+RUN --mount=type=secret,id=extra_ca,required=false sh -c 'with-ca.sh install-tool.sh cargo-deny && with-ca.sh install-tool.sh tomli' \
+    && cargo-deny --version && python3 -I -c 'import tomli; print("tomli", tomli.__version__)'
+
 # Usuario sin privilegios (uid 1000). El HOME es de escritura general porque compose puede correr con el uid del anfitrión
 # (CI usa 1001): dentro del contenedor no hay secretos y el repo se monta aparte.
 RUN groupadd --gid 1000 dev && useradd --uid 1000 --gid 1000 --create-home --shell /bin/bash dev \

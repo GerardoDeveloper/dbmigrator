@@ -1,6 +1,7 @@
 #!/bin/sh
 # Instala un toolchain de tools.lock verificando su SHA-256 (015 FR-014).
-# Uso: install-tool.sh <node|npm|rust|go|jdk|actionlint|terraform|shellcheck|golangci-lint|gitleaks|uv|specify|chromium>
+# Uso: install-tool.sh <node|npm|rust|cargo-deny|tomli|go|jdk|actionlint|terraform|shellcheck|golangci-lint|gitleaks|uv|specify|
+#   chromium>
 # Entorno: TARGETARCH (amd64 o arm64; lo define BuildKit). Efectos: escribe en /usr/local y /opt (chromium: /opt/chromium);
 # actionlint, terraform, golangci-lint y gitleaks se compilan con el Go de `install-tool.sh go` y van a $DBM_TOOLS_OUT.
 # Errores: sale distinto de cero si la arquitectura no se soporta o si el hash no coincide.
@@ -54,6 +55,16 @@ case "$1" in
     # El manifiesto del canal tiene que ser el fijado: rustup verifica cada componente contra los hashes que lista.
     fetch-verified.sh "https://static.rust-lang.org/dist/channel-rust-${RUST_VERSION}.toml" "$RUST_MANIFEST_SHA256" "$tmp/channel.toml"
     "$tmp/rustup-init" -y --no-modify-path --profile minimal --default-toolchain "$RUST_VERSION" -c clippy -c rustfmt ;;
+  cargo-deny)
+    fetch "$GH/EmbarkStudios/cargo-deny/releases/download/${CARGO_DENY_VERSION}/cargo-deny-${CARGO_DENY_VERSION}-${RUST_A}-unknown-linux-musl.tar.gz" CARGO_DENY
+    tar -xzf "$pkg" -C /usr/local/bin --strip-components=1 "cargo-deny-${CARGO_DENY_VERSION}-${RUST_A}-unknown-linux-musl/cargo-deny" ;;
+  tomli)
+    # Rueda pura: se descomprime solo el paquete en el site-packages del python3 del sistema (no hay pip en la imagen).
+    fetch-verified.sh "https://files.pythonhosted.org/packages/py3/t/tomli/tomli-${TOMLI_VERSION}-py3-none-any.whl" "$TOMLI_SHA256" "$pkg"
+    site=$(python3 -c 'import sysconfig; print(sysconfig.get_path("purelib"))')
+    mkdir -p "$site" && unzip -q "$pkg" 'tomli/*' -d "$site"
+    installed=$(python3 -I -c 'import tomli; print(tomli.__version__)')
+    [ "$installed" = "$TOMLI_VERSION" ] || { echo "tomli $installed no coincide con tools.lock ($TOMLI_VERSION)" >&2; exit 1; } ;;
   go)
     fetch "https://proxy.golang.org/golang.org/toolchain/@v/v0.0.1-go${GO_VERSION}.linux-${GH_A}.zip" GO
     unzip -q "$pkg" -d "$tmp/go"
