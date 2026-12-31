@@ -1,4 +1,4 @@
-import { DestroyRef, inject, type Provider } from '@angular/core';
+import { DestroyRef, inject, InjectionToken, type Provider } from '@angular/core';
 import type { BarSeriesOption } from 'echarts/charts';
 import type { GridComponentOption } from 'echarts/components';
 import type { ComposeOption, EChartsInitOpts } from 'echarts/core';
@@ -11,7 +11,23 @@ export type ChartOptions = ComposeOption<BarSeriesOption | GridComponentOption>;
 export const CHART_INIT_OPTIONS: EChartsInitOpts = { renderer: 'svg' };
 
 /** Módulo diferido de ECharts que recibe `ngx-echarts`: solo usa su `init`. */
-type EchartsModule = Pick<typeof import('./echarts-setup'), 'init'>;
+export type EchartsModule = Pick<typeof import('./echarts-setup'), 'init'>;
+
+/** Carga del chunk de ECharts (`echarts-setup.ts`); por defecto, el `import()` diferido. */
+export const ECHARTS_LOADER = new InjectionToken<() => Promise<EchartsModule>>('ECHARTS_LOADER', {
+  providedIn: 'root',
+  factory: () => importEchartsSetup,
+});
+
+/**
+ * Importa el chunk diferido de ECharts y entrega solo su `init`.
+ *
+ * @returns El módulo con `init`.
+ */
+async function importEchartsSetup(): Promise<EchartsModule> {
+  const { init } = await import('./echarts-setup');
+  return { init };
+}
 
 /** Configuración de `ngx-echarts` con la carga diferida de ECharts. */
 interface ChartsConfig {
@@ -34,31 +50,37 @@ export function provideCharts(): Provider {
 }
 
 /**
- * Configuración cuya carga de ECharts no llega a `ngx-echarts` si la vista del inyector ya se destruyó.
+ * Configuración cuya carga de ECharts solo llega a `ngx-echarts` si es la última pedida y la vista sigue viva.
  *
- * Porqué: `ngx-echarts` no cancela la carga en vuelo; al llegar el módulo llamaría a `init` sobre un nodo suelto (una
- * instancia de ECharts que nadie libera) y emitiría `chartInit` sobre una directiva destruida (advertencia NG0953). Con
- * la vista destruida, la carga devuelve una promesa nueva que nunca se cumple: nadie la retiene y la recolecta el GC con
- * la directiva. Es nueva en cada carga para no acumular reacciones en una promesa compartida.
+ * Porqué: `ngx-echarts` no cancela la carga en vuelo. Si la vista se destruye, al llegar el módulo llamaría a `init`
+ * sobre un nodo suelto (una instancia que nadie libera) y emitiría `chartInit` sobre una directiva destruida (NG0953).
+ * Si pide otra carga antes de que llegue la primera (cambio de tema u opciones mientras carga), las dos llamarían a
+ * `init` sobre el mismo nodo: ECharts devuelve la instancia ya creada y `chartInit` sale dos veces con ella, con el tema
+ * de la que llegó primero. Una carga descartada devuelve una promesa nueva que nunca se cumple: nadie la retiene y la
+ * recolecta el GC; es nueva en cada carga para no acumular reacciones en una promesa compartida.
  *
  * @returns La configuración; corre en un contexto de inyección.
  */
 function cancellableCharts(): ChartsConfig {
+  const importEcharts = inject(ECHARTS_LOADER);
   let alive = true;
+  let latest = 0;
   inject(DestroyRef).onDestroy(() => {
     alive = false;
   });
   /**
-   * Carga el chunk de ECharts (`echarts-setup.ts`) y entrega solo su `init` si la vista sigue viva.
+   * Carga el chunk de ECharts y entrega su `init` si es la última carga pedida y la vista sigue viva.
    *
-   * Contrato: la promesa se cumple con `init` mientras la vista existe. Si la vista se destruye durante la carga, la
-   * promesa queda sin cumplirse a propósito (ver `cancellableCharts`).
+   * Contrato: la promesa se cumple con `init` solo para la carga más reciente mientras la vista existe; las anteriores
+   * y las que llegan con la vista destruida quedan sin cumplirse a propósito (ver `cancellableCharts`).
    *
-   * @returns El módulo con `init`, o una promesa que nunca se cumple si la vista ya se destruyó.
+   * @returns El módulo con `init`, o una promesa que nunca se cumple si la carga quedó descartada.
    */
   const load = async (): Promise<EchartsModule> => {
-    const { init } = await import('./echarts-setup');
-    return alive ? { init } : new Promise<never>(() => undefined);
+    latest += 1;
+    const ticket = latest;
+    const echarts = await importEcharts();
+    return alive && ticket === latest ? echarts : new Promise<never>(() => undefined);
   };
   return { echarts: load };
 }

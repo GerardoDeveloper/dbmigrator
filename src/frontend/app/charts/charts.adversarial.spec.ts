@@ -16,7 +16,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChartHost } from './chart-host';
 import { chartTheme } from './chart-theme';
 import { preferredColorScheme } from './color-scheme';
-import { CHART_INIT_OPTIONS, type ChartOptions } from './provide-charts';
+import { init } from './echarts-setup';
+import { CHART_INIT_OPTIONS, type ChartOptions, ECHARTS_LOADER, type EchartsModule } from './provide-charts';
 
 // jsdom no trae ResizeObserver, que ngx-echarts exige al iniciar: el doble no observa nada.
 class NoopResizeObserver {
@@ -97,7 +98,53 @@ function chartElement(root: HTMLElement): HTMLElement {
   return element;
 }
 
+/** Carga de ECharts que el test controla: cada pedido queda en vuelo hasta que el test lo resuelve. */
+class GatedLoader {
+  private readonly pending: ((module: EchartsModule) => void)[] = [];
+  get requests(): number {
+    return this.pending.length;
+  }
+  readonly load = (): Promise<EchartsModule> =>
+    new Promise<EchartsModule>((resolve) => {
+      this.pending.push(resolve);
+    });
+  resolve(index: number): void {
+    this.pending[index]?.({ init });
+  }
+}
+
 describe('gráficos (adversarial)', () => {
+  // Dos cargas en vuelo de verdad: la del arranque (tema claro) sigue pendiente cuando el cambio de esquema pide la
+  // segunda (tema oscuro). Se prueba que lleguen en orden y al revés: en los dos casos gana la última pedida.
+  it.each([
+    { order: 'en orden', sequence: [0, 1] },
+    { order: 'al revés', sequence: [1, 0] },
+  ])('dos cargas de ECharts en vuelo que llegan $order dejan una sola instancia, con el tema nuevo', async ({ sequence }) => {
+    const loader = new GatedLoader();
+    TestBed.configureTestingModule({ providers: [{ provide: ECHARTS_LOADER, useValue: loader.load }] });
+    const emit = vi.spyOn(OutputEmitterRef.prototype, 'emit');
+    const fixture = TestBed.createComponent(ThemedChart);
+    fixture.detectChanges();
+    const element = chartElement(fixture.nativeElement as HTMLElement);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    query.change(true);
+    fixture.detectChanges();
+    await settle();
+    expect(loader.requests).toBe(2);
+
+    for (const index of sequence) {
+      loader.resolve(index);
+      await settle();
+    }
+
+    const option = getInstanceByDom(element)?.getOption() as { color?: unknown } | undefined;
+    expect(option?.color).toEqual(chartTheme('dark')['color']);
+    // Una sola llamada a init sobre el nodo: chartInit se emite una vez y con la instancia que vive en el elemento.
+    expect(emit.mock.calls).toHaveLength(1);
+    expect(emit.mock.calls[0]?.[0]).toBe(getInstanceByDom(element));
+    fixture.destroy();
+  });
+
   it('destruir la vista mientras ECharts carga no deja una instancia viva ni emite sobre la directiva destruida', async () => {
     const emit = vi.spyOn(OutputEmitterRef.prototype, 'emit');
     const fixture = TestBed.createComponent(ThemedChart);

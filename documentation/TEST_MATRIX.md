@@ -83,7 +83,7 @@ Símbolos: 106 · con prueba: 106 · excepciones: 0 · sin prueba: 0
 | `ok` | `src/backend/shared/result.ts:22` | `tests/unit/application/policies/RuleListAuthorizer.permit.adversarial.test.ts`<br>`tests/unit/application/policies/RuleListAuthorizer.permit.test.ts`<br>`tests/unit/main/ipc/router.adversarial.test.ts`<br>`tests/unit/main/ipc/router.test.ts`<br>`tests/unit/main/ipc/safeHandler.adversarial.test.ts`<br>`tests/unit/main/ipc/safeHandler.test.ts`<br>`tests/unit/shared/result.test.ts` |
 | `chartTheme` | `src/frontend/app/charts/chart-theme.ts:20` | `src/frontend/app/charts/chart-theme.spec.ts`<br>`src/frontend/app/charts/charts.adversarial.spec.ts` |
 | `preferredColorScheme` | `src/frontend/app/charts/color-scheme.ts:19` | `src/frontend/app/charts/charts.adversarial.spec.ts`<br>`src/frontend/app/charts/color-scheme.spec.ts` |
-| `provideCharts` | `src/frontend/app/charts/provide-charts.ts:32` | `src/frontend/app/charts/provide-charts.spec.ts` |
+| `provideCharts` | `src/frontend/app/charts/provide-charts.ts:48` | `src/frontend/app/charts/provide-charts.spec.ts` |
 | `AppErrorHandler.handleError` | `src/frontend/app/errors/app-error-handler.ts:78` | `src/frontend/app/errors/app-error-handler.adversarial.spec.ts`<br>`src/frontend/app/errors/app-error-handler.spec.ts` |
 | `writeDiagnostic` | `src/frontend/app/errors/app-error-handler.ts:35` | `src/frontend/app/errors/app-error-handler.spec.ts` |
 | `showBootFailure` | `src/frontend/app/errors/boot-failure.ts:27` | `src/frontend/app/errors/app-error-handler.adversarial.spec.ts`<br>`src/frontend/app/errors/boot-failure.spec.ts` |
