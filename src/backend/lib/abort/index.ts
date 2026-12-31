@@ -1,6 +1,6 @@
 // Espera cancelable (001 T059, 015 FR-042): termina con el trabajo o con la cancelación de una `AbortSignal`, lo que
-// pase primero. Módulo genérico: no conoce la app; lo usa el autorizador de application/policies/ para no quedarse
-// colgado esperando a una regla o al registro después de que se cancela la señal.
+// pase primero. Módulo genérico: no conoce la app; sirve para no quedarse colgado esperando un trabajo después de que
+// se cancela la señal.
 
 /** Valor con el que termina la espera cuando la señal se cancela antes que el trabajo. */
 export const ABORTED: unique symbol = Symbol('aborted');

@@ -21,7 +21,7 @@ const RULE_THREW = 'authorization rule threw; counted as a rejection';
 export interface RuleEvaluationContext {
   readonly request: AuthorizationRequest;
   readonly signal: AbortSignal;
-  readonly logger?: Logger | undefined;
+  readonly logger: Logger;
 }
 
 /**
@@ -58,7 +58,7 @@ function verdictRejection(verdict: unknown, name: string): RuleRejection | undef
  *
  * @param rule - Regla a evaluar.
  * @param name - Nombre de la regla, tal como lo registró el autorizador.
- * @param context - Pedido copiado, señal de cancelación y logger opcional.
+ * @param context - Pedido copiado, señal de cancelación y logger.
  * @returns `undefined` si la regla dio permiso; si no, el rechazo con el código de la regla o `RULE_FAILED`.
  * @throws Solo si `context.logger.warn` lanza, porque el aviso no se atrapa. Las fallas de la regla no lanzan.
  *
@@ -76,7 +76,7 @@ export async function evaluateRule(
   } catch {
     // La excepción no se propaga ni su mensaje se registra: puede traer datos de la regla. Queda como rechazo, con un
     // aviso fijo para que la causa no se pierda.
-    context.logger?.warn(RULE_THREW);
+    context.logger.warn(RULE_THREW);
     return Object.freeze({ rule: name, code: RULE_FAILED });
   }
   return verdict === ABORTED ? Object.freeze({ rule: name, code: RULE_FAILED }) : verdictRejection(verdict, name);

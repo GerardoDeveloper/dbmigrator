@@ -18,7 +18,7 @@ const REQUEST: AuthorizationRequest = {
 
 const rule = (evaluate: AuthorizationRule['evaluate']): AuthorizationRule => ({ name: 'given', evaluate });
 const run = (target: AuthorizationRule, signal = new AbortController().signal): ReturnType<typeof evaluateRule> =>
-  evaluateRule(target, 'recorded-name', { request: REQUEST, signal });
+  evaluateRule(target, 'recorded-name', { request: REQUEST, signal, logger: new RecordingLogger() });
 
 describe('evaluateRule', () => {
   it('returns nothing for an exact permit, even if it also carries a code', async () => {
