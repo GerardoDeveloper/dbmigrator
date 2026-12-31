@@ -7,25 +7,21 @@ import {
   booleanAttribute,
   computed,
   contentChildren,
+  effect,
   inject,
   input,
   linkedSignal,
+  untracked,
+  viewChild,
   viewChildren,
 } from '@angular/core';
 
 import { FocusFallback } from '../../atoms/focus-fallback/focus-fallback';
 import { Tab } from './tab';
+import { TAB_MOVES, moveTarget, nextEnabled } from './tab-order';
 
 /** Cuántas pestañas llevan número visible y atajo `Ctrl+N` (FR-013): de la 10 en adelante, ninguno de los dos. */
 export const NUMBERED_TABS = 9;
-
-// Tecla de la lista de pestañas → hacia dónde va el foco (WAI-ARIA Tabs). Las flechas dan la vuelta.
-const MOVES: ReadonlyMap<string, 'next' | 'previous' | 'first' | 'last'> = new Map([
-  ['ArrowRight', 'next'],
-  ['ArrowLeft', 'previous'],
-  ['Home', 'first'],
-  ['End', 'last'],
-] as const);
 
 /**
  * Organismo de pestañas numeradas (010 FR-013), según el patrón *Tabs* de WAI-ARIA con activación manual.
@@ -35,7 +31,8 @@ const MOVES: ReadonlyMap<string, 'next' | 'previous' | 'first' | 'last'> = new M
  * activan. Solo la pestaña activa está en el orden de Tab (`tabindex` itinerante; sin ninguna habilitada, la primera,
  * para que el teclado la alcance). Las primeras `NUMBERED_TABS` muestran su número como texto. Todos los paneles quedan
  * vivos y solo se ocultan, así lo tipeado se conserva. Si la activa se deshabilita o se quita, pasa a la primera
- * habilitada; si la que se quita tenía el foco, el foco queda en la lista y no se pierde.
+ * habilitada; si la que se quita tenía el foco, o su panel lo tenía y queda oculto, el foco pasa a la lista y no se
+ * pierde (WCAG 2.4.3).
  *
  * Agnóstico (FR-011): no conoce el servicio de atajos. Expone `activateNumber`, `activateNext`, `activatePrevious` y
  * `containsFocus` para que el puente de `app/keyboard/` conecte `Ctrl+1`…`Ctrl+9` y `Ctrl+Tab`, y `primary` para que
@@ -79,6 +76,7 @@ const MOVES: ReadonlyMap<string, 'next' | 'previous' | 'first' | 'last'> = new M
       </div>
       @for (tab of tabs(); track tab) {
         <div
+          #panel
           role="tabpanel"
           class="panel"
           tabindex="0"
@@ -92,61 +90,7 @@ const MOVES: ReadonlyMap<string, 'next' | 'previous' | 'first' | 'last'> = new M
       }
     }
   `,
-  styles: `
-    :host {
-      display: block;
-      min-inline-size: 0;
-    }
-    .list {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--dbm-space-1);
-      border-block-end: thin solid var(--dbm-color-border);
-    }
-    .tab {
-      display: inline-flex;
-      align-items: center;
-      gap: var(--dbm-space-2);
-      max-inline-size: 100%;
-      min-block-size: var(--dbm-space-8);
-      padding: var(--dbm-space-1) var(--dbm-space-3);
-      border: none;
-      border-block-end: medium solid transparent;
-      background-color: transparent;
-      color: inherit;
-      font: var(--mat-sys-label-large);
-      text-align: start;
-      overflow-wrap: anywhere;
-      cursor: pointer;
-    }
-    /* La activa se marca con la barra inferior (forma, no solo color, §27.8) además de aria-selected. */
-    .tab.selected {
-      border-block-end-color: var(--dbm-color-primary);
-      color: var(--dbm-color-primary);
-    }
-    .tab[aria-disabled='true'] {
-      color: var(--dbm-color-text-muted);
-      cursor: auto;
-    }
-    .number {
-      font-variant-numeric: tabular-nums;
-      color: var(--dbm-color-text-muted);
-    }
-    .panel {
-      padding-block: var(--dbm-space-4);
-    }
-    @media (forced-colors: active) {
-      .tab {
-        border-block-end-color: Canvas;
-      }
-      .tab.selected {
-        border-block-end-color: Highlight;
-      }
-      .tab[aria-disabled='true'] {
-        color: GrayText;
-      }
-    }
-  `,
+  styleUrl: './tabs.css',
 })
 export class Tabs {
   /** Nombre accesible de la lista de pestañas, ya traducido. */
@@ -173,8 +117,20 @@ export class Tabs {
   protected readonly roving = computed(() => this.active() ?? this.tabs()[0] ?? null);
 
   private readonly buttons = viewChildren<ElementRef<HTMLButtonElement>>('tabButton');
+  private readonly panels = viewChildren<ElementRef<HTMLElement>>('panel');
+  private readonly list = viewChild<ElementRef<HTMLElement>>('list');
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly document = inject(DOCUMENT);
+
+  constructor() {
+    // Un efecto de componente corre antes de refrescar la vista: el panel que se va a ocultar todavía tiene el foco.
+    effect(() => {
+      const active = this.active();
+      untracked(() => {
+        this.keepFocusVisible(active);
+      });
+    });
+  }
 
   /**
    * Activa la pestaña N (de 1 a `NUMBERED_TABS`) y le pone el foco, como pide `Ctrl+N`.
@@ -242,18 +198,13 @@ export class Tabs {
    * Efectos: foco y `preventDefault` solo si la tecla es de navegación. Complejidad: O(t); t = pestañas.
    */
   protected onKeydown(event: KeyboardEvent): void {
-    const move = MOVES.get(event.key);
+    const move = TAB_MOVES.get(event.key);
     const modified = event.ctrlKey || event.altKey || event.metaKey || event.shiftKey;
     if (move === undefined || modified) {
       return;
     }
     event.preventDefault();
-    const enabled = this.enabled();
-    if (move === 'first' || move === 'last') {
-      this.focusTab(move === 'first' ? enabled[0] : enabled.at(-1));
-      return;
-    }
-    this.focusTab(this.nextEnabled(this.focusedIndex(), move === 'next' ? 1 : -1));
+    this.focusTab(moveTarget(this.tabs(), this.focusedIndex(), move));
   }
 
   /**
@@ -273,25 +224,6 @@ export class Tabs {
   }
 
   /**
-   * La primera pestaña habilitada a partir de una posición, en una dirección y dando la vuelta.
-   *
-   * @param from - Posición de partida (no se cuenta).
-   * @param step - `1` hacia la derecha, `-1` hacia la izquierda.
-   * @returns La pestaña, o `undefined` si no hay ninguna habilitada.
-   * Complejidad: O(t); t = pestañas.
-   */
-  private nextEnabled(from: number, step: 1 | -1): Tab | undefined {
-    const tabs = this.tabs();
-    for (let offset = 1; offset <= tabs.length; offset += 1) {
-      const tab = tabs[(((from + step * offset) % tabs.length) + tabs.length) % tabs.length];
-      if (tab !== undefined && !tab.disabled()) {
-        return tab;
-      }
-    }
-    return undefined;
-  }
-
-  /**
    * Activa la habilitada vecina de la activa.
    *
    * @param step - `1` siguiente, `-1` anterior.
@@ -300,7 +232,7 @@ export class Tabs {
   private activateRelative(step: 1 | -1): boolean {
     // Sin activa no hay ninguna habilitada (ver `active`): no hay a dónde ir.
     const current = this.active();
-    const target = current === null ? undefined : this.nextEnabled(this.tabs().indexOf(current), step);
+    const target = current === null ? undefined : nextEnabled(this.tabs(), this.tabs().indexOf(current), step);
     if (target === undefined) {
       return false;
     }
@@ -316,6 +248,23 @@ export class Tabs {
   private activate(tab: Tab): void {
     this.active.set(tab);
     this.focusTab(tab);
+  }
+
+  /**
+   * Si el foco está en un panel que no es el de la activa (va a quedar oculto), lo pasa a la lista.
+   *
+   * Porqué acá y no en `dbmFocusFallback`: esa directiva cubre la parte que desaparece; un panel oculto sigue vivo, y
+   * quien sabe que se oculta es este organismo, al cambiar la activa.
+   *
+   * @param active - La pestaña activa nueva, o `null` si no queda ninguna habilitada.
+   * Efectos: puede mover el foco a la lista. Complejidad: O(t·p); t = pestañas, p = profundidad del foco.
+   */
+  private keepFocusVisible(active: Tab | null): void {
+    const focused = this.document.activeElement;
+    const panel = this.panels().find((ref) => ref.nativeElement.contains(focused));
+    if (panel !== undefined && panel.nativeElement.id !== active?.panelId) {
+      this.list()?.nativeElement.focus({ preventScroll: true });
+    }
   }
 
   /**

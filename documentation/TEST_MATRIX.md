@@ -11,7 +11,7 @@ Lo que está entre las marcas lo escribe `npm run test:inventory`. No se edita a
 <!-- inventario:inicio -->
 Generado por `npm run test:inventory` (§16.7); no editar a mano entre las marcas.
 
-Símbolos: 100 · con prueba: 100 · excepciones: 0 · sin prueba: 0
+Símbolos: 102 · con prueba: 102 · excepciones: 0 · sin prueba: 0
 
 | Símbolo | Declaración | Pruebas que lo referencian |
 |---|---|---|
@@ -95,13 +95,13 @@ Símbolos: 100 · con prueba: 100 · excepciones: 0 · sin prueba: 0
 | `IcuTranspiler.transpile` | `src/frontend/app/i18n/icu-transpiler.ts:71` | `src/frontend/app/i18n/icu-transpiler.adversarial.spec.ts`<br>`src/frontend/app/i18n/icu-transpiler.spec.ts` |
 | `toMessageValues` | `src/frontend/app/i18n/icu-transpiler.ts:19` | `src/frontend/app/i18n/icu-transpiler.spec.ts` |
 | `provideI18n` | `src/frontend/app/i18n/provide-i18n.ts:52` | `src/frontend/app/i18n/icu-transpiler.adversarial.spec.ts`<br>`src/frontend/app/i18n/provide-i18n.spec.ts` |
-| `ariaKeyShortcuts` | `src/frontend/app/keyboard/key-combo.ts:108` | `src/frontend/app/keyboard/shortcuts.spec.ts` |
-| `comboKey` | `src/frontend/app/keyboard/key-combo.ts:55` | `src/frontend/app/keyboard/shortcuts.spec.ts` |
-| `eventComboKey` | `src/frontend/app/keyboard/key-combo.ts:69` | `src/frontend/app/keyboard/shortcuts.spec.ts` |
-| `indexShortcuts` | `src/frontend/app/keyboard/key-combo.ts:87` | `src/frontend/app/keyboard/shortcuts.spec.ts` |
-| `shortcutText` | `src/frontend/app/keyboard/key-combo.ts:122` | `src/frontend/app/keyboard/shortcuts.spec.ts` |
-| `KeyboardShortcuts.register` | `src/frontend/app/keyboard/keyboard-shortcuts.ts:62` | `src/frontend/app/keyboard/keyboard-shortcuts.spec.ts` |
-| `shortcutById` | `src/frontend/app/keyboard/shortcuts.ts:97` | `src/frontend/app/keyboard/shortcuts.spec.ts` |
+| `ariaKeyShortcuts` | `src/frontend/app/keyboard/key-combo.ts:112` | `src/frontend/app/keyboard/shortcuts.spec.ts` |
+| `comboKey` | `src/frontend/app/keyboard/key-combo.ts:59` | `src/frontend/app/keyboard/shortcuts.spec.ts` |
+| `eventComboKey` | `src/frontend/app/keyboard/key-combo.ts:73` | `src/frontend/app/keyboard/shortcuts.spec.ts` |
+| `indexShortcuts` | `src/frontend/app/keyboard/key-combo.ts:91` | `src/frontend/app/keyboard/shortcuts.spec.ts` |
+| `shortcutText` | `src/frontend/app/keyboard/key-combo.ts:126` | `src/frontend/app/keyboard/shortcuts.spec.ts` |
+| `KeyboardShortcuts.register` | `src/frontend/app/keyboard/keyboard-shortcuts.ts:80` | `src/frontend/app/keyboard/keyboard-shortcuts.adversarial.spec.ts`<br>`src/frontend/app/keyboard/keyboard-shortcuts.spec.ts` |
+| `shortcutById` | `src/frontend/app/keyboard/shortcuts.ts:98` | `src/frontend/app/keyboard/shortcuts.spec.ts` |
 | `tabShortcutId` | `src/frontend/app/keyboard/shortcuts.ts:64` | `src/frontend/app/keyboard/shortcuts.spec.ts` |
 | `applyTheme` | `src/frontend/app/theme.ts:140` | `src/frontend/app/theme.spec.ts` |
 | `provideTheme` | `src/frontend/app/theme.ts:156` | `src/frontend/app/theme.spec.ts` |
@@ -110,10 +110,12 @@ Símbolos: 100 · con prueba: 100 · excepciones: 0 · sin prueba: 0
 | `toneOf` | `src/frontend/app/theme/palettes.ts:128` | `src/frontend/app/theme.spec.ts` |
 | `materialShape` | `src/frontend/app/theme/scales.ts:124` | `src/frontend/app/theme.spec.ts` |
 | `materialTypography` | `src/frontend/app/theme/scales.ts:95` | `src/frontend/app/theme.spec.ts` |
-| `Tabs.activateNext` | `src/frontend/shared-ui/organisms/tabs/tabs.ts:201` | `src/frontend/shared-ui/organisms/tabs/tabs.spec.ts` |
-| `Tabs.activateNumber` | `src/frontend/shared-ui/organisms/tabs/tabs.ts:186` | `src/frontend/shared-ui/organisms/tabs/tabs.spec.ts` |
-| `Tabs.activatePrevious` | `src/frontend/shared-ui/organisms/tabs/tabs.ts:211` | `src/frontend/shared-ui/organisms/tabs/tabs.spec.ts` |
-| `Tabs.containsFocus` | `src/frontend/shared-ui/organisms/tabs/tabs.ts:221` | `src/frontend/shared-ui/organisms/tabs/tabs.spec.ts` |
+| `moveTarget` | `src/frontend/shared-ui/organisms/tabs/tab-order.ts:48` | `src/frontend/shared-ui/organisms/tabs/tab-order.spec.ts` |
+| `nextEnabled` | `src/frontend/shared-ui/organisms/tabs/tab-order.ts:29` | `src/frontend/shared-ui/organisms/tabs/tab-order.spec.ts` |
+| `Tabs.activateNext` | `src/frontend/shared-ui/organisms/tabs/tabs.ts:157` | `src/frontend/shared-ui/organisms/tabs/tabs.adversarial.spec.ts`<br>`src/frontend/shared-ui/organisms/tabs/tabs.spec.ts` |
+| `Tabs.activateNumber` | `src/frontend/shared-ui/organisms/tabs/tabs.ts:142` | `src/frontend/shared-ui/organisms/tabs/tabs.adversarial.spec.ts`<br>`src/frontend/shared-ui/organisms/tabs/tabs.spec.ts` |
+| `Tabs.activatePrevious` | `src/frontend/shared-ui/organisms/tabs/tabs.ts:167` | `src/frontend/shared-ui/organisms/tabs/tabs.adversarial.spec.ts`<br>`src/frontend/shared-ui/organisms/tabs/tabs.spec.ts` |
+| `Tabs.containsFocus` | `src/frontend/shared-ui/organisms/tabs/tabs.ts:177` | `src/frontend/shared-ui/organisms/tabs/tabs.spec.ts` |
 | `AppShell.focusContent` | `src/frontend/shared-ui/templates/app-shell/app-shell.ts:187` | `src/frontend/shared-ui/templates/app-shell/app-shell.adversarial.spec.ts`<br>`src/frontend/shared-ui/templates/app-shell/app-shell.spec.ts` |
 <!-- inventario:fin -->
 

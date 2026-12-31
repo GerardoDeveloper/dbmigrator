@@ -5,10 +5,19 @@ import { eventComboKey, indexShortcuts, type Shortcut } from './key-combo';
 import { SHORTCUTS } from './shortcuts';
 
 /**
- * Manejador de un atajo. Devuelve `true` si actuó; con `false` la tecla sigue su curso sin `preventDefault` (por
- * ejemplo, `Ctrl+5` en un grupo de tres pestañas).
+ * Manejador de un atajo. Recibe el diálogo modal que acota la tecla (`null` sin modal abierto o para un atajo global)
+ * y devuelve `true` si actuó; con `false` la tecla sigue su curso sin `preventDefault` (por ejemplo, `Ctrl+5` en un
+ * grupo de tres pestañas).
  */
-export type ShortcutHandler = () => boolean;
+export type ShortcutHandler = (modal: Element | null) => boolean;
+
+/** Quién registra un manejador: su `DestroyRef` y, si vive en la vista, su elemento. */
+export interface ShortcutRegistration {
+  /** Al destruirse, el registro se da de baja solo. */
+  readonly owner: DestroyRef;
+  /** Dónde vive quien registra. Con un modal abierto, un atajo de la página solo vale si este elemento está adentro. */
+  readonly element?: Element;
+}
 
 /**
  * Catálogo que usa el servicio. Por defecto, `SHORTCUTS`; 009 T011 le suma la parada de emergencia (ámbito global).
@@ -18,16 +27,24 @@ export const SHORTCUT_CATALOG = new InjectionToken<readonly Shortcut[]>('SHORTCU
   factory: () => SHORTCUTS,
 });
 
-// Un diálogo modal abierto: lo marcan así CDK Dialog y MatDialog (WAI-ARIA Dialog).
-const OPEN_MODAL = '[aria-modal="true"]';
+// Un diálogo modal: lo marcan así CDK Dialog y MatDialog (WAI-ARIA Dialog).
+const MODAL = '[aria-modal="true"]';
+
+// Un registro vivo. Es un objeto propio por alta, así la baja quita ese y no otra aparición del mismo manejador.
+interface Entry {
+  readonly handler: ShortcutHandler;
+  readonly element: Element | undefined;
+}
 
 /**
  * Despacha los `keydown` del documento a los manejadores registrados para cada atajo del catálogo.
  *
  * Reglas (FR-012): la combinación es exacta y por `code`, y `AltGr` nunca coincide (`eventComboKey`); un atajo de la
- * página no actúa con un modal abierto ni durante `isComposing`, uno global sí; `preventDefault` solo cuando un
- * manejador actuó, así una tecla sin manejador no se pierde. Escucha en la fase de captura para que un componente que
- * corta la propagación no le quite la parada de emergencia.
+ * página no actúa durante `isComposing` y, con un modal abierto, solo actúan los registrados dentro del modal de más
+ * arriba (los del propio diálogo); uno global actúa siempre. Una tecla mantenida (`repeat`) solo repite los atajos
+ * `repeatable`; en los demás se captura sin actuar, así «Siguiente» no saltea pasos. `preventDefault` solo cuando hay
+ * manejador, así una tecla sin manejador no se pierde. Escucha en la fase de captura para que un componente que corta
+ * la propagación no le quite la parada de emergencia.
  *
  * Patrón: ninguno más que el registro con baja automática; una sola instancia en el inyector raíz, sin estado estático.
  */
@@ -36,8 +53,8 @@ export class KeyboardShortcuts {
   private readonly document = inject(DOCUMENT);
   private readonly index = indexShortcuts(inject(SHORTCUT_CATALOG));
   private readonly ids = new Set([...this.index.values()].map((shortcut) => shortcut.id));
-  // Pila de manejadores por atajo: actúa el último registrado (el de la vista más reciente).
-  private readonly handlers = new Map<string, ShortcutHandler[]>();
+  // Pila de registros por atajo: actúa el último que su ámbito permite (el de la vista más reciente).
+  private readonly entries = new Map<string, Entry[]>();
 
   constructor() {
     const listener = (event: KeyboardEvent): void => {
@@ -54,26 +71,29 @@ export class KeyboardShortcuts {
    *
    * @param id - Identificador del atajo en el catálogo.
    * @param handler - Qué hace; tapa a los registrados antes hasta darse de baja.
-   * @param owner - `DestroyRef` de quien registra: al destruirse, el registro se da de baja solo.
+   * @param registration - Dueño y elemento de quien registra.
    * @returns La baja; llamarla más de una vez no hace nada.
    * @throws {RangeError} Si el catálogo no tiene ese atajo.
-   * Complejidad: O(1) al registrar; la baja es O(h); h = manejadores del mismo atajo.
+   * @throws Lo que lance `onDestroy` si el dueño ya está destruido; en ese caso no queda nada registrado.
+   * Complejidad: O(1) al registrar; la baja es O(h); h = registros del mismo atajo.
    */
-  register(id: string, handler: ShortcutHandler, owner: DestroyRef): () => void {
+  register(id: string, handler: ShortcutHandler, registration: ShortcutRegistration): () => void {
     if (!this.ids.has(id)) {
       throw new RangeError(`El atajo ${id} no está en el catálogo`);
     }
-    const stack = this.handlers.get(id) ?? [];
-    this.handlers.set(id, stack);
-    stack.push(handler);
+    const stack = this.entries.get(id) ?? [];
+    const entry: Entry = { handler, element: registration.element };
     let registered = true;
     const unregister = (): void => {
       if (registered) {
         registered = false;
-        stack.splice(stack.lastIndexOf(handler), 1);
+        stack.splice(stack.indexOf(entry), 1);
       }
     };
-    const stopWatching = owner.onDestroy(unregister);
+    // Primero el aviso de baja: con un dueño ya destruido lanza antes del alta y no queda un manejador sin dueño.
+    const stopWatching = registration.owner.onDestroy(unregister);
+    this.entries.set(id, stack);
+    stack.push(entry);
     return () => {
       stopWatching();
       unregister();
@@ -81,32 +101,82 @@ export class KeyboardShortcuts {
   }
 
   /**
-   * Busca el atajo del evento y, si su ámbito lo permite y tiene manejador, lo corre.
+   * Busca el atajo del evento y, si su ámbito le da un registro, lo corre.
    *
    * @param event - El `keydown`.
-   * Efectos: el manejador y, si actuó, `preventDefault`. Complejidad: O(1) para una tecla que no es atajo; con un
-   * atajo de la página, O(d) por la búsqueda del modal; d = nodos del documento.
+   * Efectos: el manejador y, si actuó o la tecla repetida tiene manejador, `preventDefault`. Complejidad: O(1) para
+   * una tecla que no es atajo; con uno de la página, O(d + h); d = nodos del documento (búsqueda del modal), h =
+   * registros del atajo.
    */
   private dispatch(event: KeyboardEvent): void {
     const key = eventComboKey(event);
     const shortcut = key === null ? undefined : this.index.get(key);
-    if (shortcut === undefined || !this.inScope(shortcut, event)) {
+    if (shortcut === undefined || (shortcut.scope === 'page' && event.isComposing)) {
       return;
     }
-    const handler = this.handlers.get(shortcut.id)?.at(-1);
-    if (handler?.() === true) {
+    const modal = shortcut.scope === 'page' ? this.topModal() : null;
+    const entry = this.eligible(shortcut.id, modal);
+    if (entry === undefined) {
+      return;
+    }
+    if ((event.repeat && shortcut.repeatable !== true) || entry.handler(modal)) {
       event.preventDefault();
     }
   }
 
   /**
-   * Si el ámbito del atajo le permite actuar ahora.
+   * El registro más reciente que puede actuar con el modal dado.
    *
-   * @param shortcut - El atajo.
-   * @param event - El `keydown`.
-   * @returns `true` para un atajo global; para uno de la página, solo sin composición IME y sin modal abierto.
+   * @param id - Atajo.
+   * @param modal - Modal de más arriba, o `null`.
+   * @returns Sin modal, el último registro; con modal, el último cuyo elemento está dentro del modal.
+   * Complejidad: O(h·p); h = registros del atajo, p = profundidad del DOM (por `contains`).
    */
-  private inScope(shortcut: Shortcut, event: KeyboardEvent): boolean {
-    return shortcut.scope === 'global' || (!event.isComposing && this.document.querySelector(OPEN_MODAL) === null);
+  private eligible(id: string, modal: Element | null): Entry | undefined {
+    const stack = this.entries.get(id) ?? [];
+    for (let i = stack.length - 1; i >= 0; i -= 1) {
+      const entry = stack[i];
+      if (entry !== undefined && (modal === null || (entry.element !== undefined && modal.contains(entry.element)))) {
+        return entry;
+      }
+    }
+    return undefined;
   }
+
+  /**
+   * El diálogo modal abierto de más arriba: el último visible en orden del documento (CDK apila los diálogos al final
+   * de su contenedor, y uno anidado va después del que lo contiene).
+   *
+   * @returns El modal, o `null` si no hay ninguno visible.
+   * Complejidad: O(d + m·p); d = nodos del documento, m = modales en el DOM, p = profundidad del DOM.
+   */
+  private topModal(): Element | null {
+    const modals = this.document.querySelectorAll(MODAL);
+    for (let i = modals.length - 1; i >= 0; i -= 1) {
+      const modal = modals.item(i);
+      if (isShown(modal)) {
+        return modal;
+      }
+    }
+    return null;
+  }
+}
+
+/**
+ * Si un elemento se dibuja: ni él ni un ancestro tienen `display: none` (lo que da `hidden` o una regla de CSS).
+ *
+ * Porqué no `checkVisibility()`: hace lo mismo, pero jsdom no la tiene; `getComputedStyle` existe en los dos.
+ *
+ * @param element - El elemento.
+ * @returns `false` si un diálogo quedó en el DOM pero oculto.
+ * Complejidad: O(p); p = profundidad del elemento.
+ */
+function isShown(element: Element): boolean {
+  const view = element.ownerDocument.defaultView;
+  for (let node: Element | null = element; node !== null; node = node.parentElement) {
+    if (view?.getComputedStyle(node).display === 'none') {
+      return false;
+    }
+  }
+  return true;
 }

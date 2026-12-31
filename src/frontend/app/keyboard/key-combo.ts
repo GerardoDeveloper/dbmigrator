@@ -16,13 +16,17 @@ export interface KeyCombo {
   readonly shift: boolean;
 }
 
-/** Un atajo del catálogo: su combinación, su ámbito y la clave i18n de su descripción (con sus parámetros ICU). */
+/**
+ * Un atajo del catálogo: su combinación, su ámbito, la clave i18n de su descripción (con sus parámetros ICU) y si una
+ * tecla mantenida lo repite (`repeatable`; sin el dato, no: `Ctrl+Enter` mantenido no saltea pasos).
+ */
 export interface Shortcut {
   readonly id: string;
   readonly combo: KeyCombo;
   readonly scope: ShortcutScope;
   readonly descriptionKey: string;
   readonly descriptionParams?: Readonly<Record<string, number>>;
+  readonly repeatable?: boolean;
 }
 
 /** Traduce una clave del catálogo i18n a su texto. */

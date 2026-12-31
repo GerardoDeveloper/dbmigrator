@@ -23,57 +23,82 @@ interface TabGroup {
  *
  * Regla (NC-010.6): actúa el grupo que contiene el foco (el más interno, si hay grupos anidados); si el foco no está en
  * ninguno, el único marcado `primary`. Con dos o más `primary` no actúa ninguno: es un error de la página y no hay una
- * elección segura. Sin grupo elegido, el manejador devuelve `false` y la tecla sigue su curso.
+ * elección segura. Con un modal abierto solo cuentan los grupos de adentro (FR-012: los atajos del propio diálogo). Sin
+ * grupo elegido, el manejador devuelve `false` y la tecla sigue su curso.
+ *
+ * Porqué cada grupo registra los atajos con su elemento, aunque todos eligen con la misma regla: así el servicio sabe
+ * que hay un manejador dentro del modal y se lo da, sin un ámbito nuevo.
  */
 @Injectable({ providedIn: 'root' })
 class TabGroups {
   private readonly groups = new Set<TabGroup>();
-
-  constructor() {
-    const shortcuts = inject(KeyboardShortcuts);
-    const owner = inject(DestroyRef);
-    for (const n of TAB_NUMBERS) {
-      shortcuts.register(tabShortcutId(n), () => this.target()?.activateNumber(n) ?? false, owner);
-    }
-    shortcuts.register('nextTab', () => this.target()?.activateNext() ?? false, owner);
-    shortcuts.register('previousTab', () => this.target()?.activatePrevious() ?? false, owner);
-  }
+  private readonly shortcuts = inject(KeyboardShortcuts);
 
   /**
-   * Conecta un grupo hasta que se llame a la función devuelta.
+   * Conecta un grupo y registra sus atajos hasta que se destruya su dueño.
    *
    * @param group - El organismo y su elemento.
-   * @returns La desconexión.
-   * Complejidad: O(1).
+   * @param owner - `DestroyRef` del grupo.
+   * Complejidad: O(1) (once registros).
    */
-  add(group: TabGroup): () => void {
+  add(group: TabGroup, owner: DestroyRef): void {
     this.groups.add(group);
-    return () => {
+    owner.onDestroy(() => {
       this.groups.delete(group);
-    };
+    });
+    const registration = { owner, element: group.element };
+    for (const n of TAB_NUMBERS) {
+      this.shortcuts.register(
+        tabShortcutId(n),
+        (modal) => this.target(modal)?.activateNumber(n) ?? false,
+        registration,
+      );
+    }
+    this.shortcuts.register('nextTab', (modal) => this.target(modal)?.activateNext() ?? false, registration);
+    this.shortcuts.register('previousTab', (modal) => this.target(modal)?.activatePrevious() ?? false, registration);
   }
 
   /**
    * El grupo sobre el que actúa un atajo de pestañas ahora.
    *
+   * @param modal - El modal abierto de más arriba, o `null`: con modal, solo cuentan los grupos de adentro.
    * @returns El grupo con el foco (el más interno), si no el único `primary`, si no `undefined`.
    * Complejidad: O(g·p); g = grupos conectados, p = profundidad del DOM (por `contains`).
    */
-  private target(): Tabs | undefined {
-    let focused: TabGroup | undefined;
-    let primary: TabGroup | undefined;
-    let primaries = 0;
-    for (const group of this.groups) {
-      if (group.tabs.containsFocus() && (focused === undefined || focused.element.contains(group.element))) {
-        focused = group;
-      }
-      if (group.tabs.primary()) {
-        primary = group;
-        primaries += 1;
-      }
-    }
-    return focused?.tabs ?? (primaries === 1 ? primary?.tabs : undefined);
+  private target(modal: Element | null): Tabs | undefined {
+    const groups =
+      modal === null ? [...this.groups] : [...this.groups].filter((group) => modal.contains(group.element));
+    return innermostFocused(groups)?.tabs ?? onlyPrimary(groups)?.tabs;
   }
+}
+
+/**
+ * El grupo con el foco; con grupos anidados que lo contienen, el más interno.
+ *
+ * @param groups - Los grupos candidatos.
+ * @returns El grupo, o `undefined` si el foco no está en ninguno.
+ * Complejidad: O(g·p); g = grupos, p = profundidad del DOM (por `contains`).
+ */
+function innermostFocused(groups: readonly TabGroup[]): TabGroup | undefined {
+  let focused: TabGroup | undefined;
+  for (const group of groups) {
+    if (group.tabs.containsFocus() && (focused === undefined || focused.element.contains(group.element))) {
+      focused = group;
+    }
+  }
+  return focused;
+}
+
+/**
+ * El único grupo `primary`.
+ *
+ * @param groups - Los grupos candidatos.
+ * @returns El grupo, o `undefined` si no hay ninguno o hay más de uno (error de la página, sin elección segura).
+ * Complejidad: O(g); g = grupos.
+ */
+function onlyPrimary(groups: readonly TabGroup[]): TabGroup | undefined {
+  const primaries = groups.filter((group) => group.tabs.primary());
+  return primaries.length === 1 ? primaries[0] : undefined;
 }
 
 /**
@@ -85,10 +110,9 @@ class TabGroups {
 @Directive({ selector: 'dbm-tabs[dbmTabShortcuts]' })
 export class TabShortcuts {
   constructor() {
-    const disconnect = inject(TabGroups).add({
-      tabs: inject(Tabs),
-      element: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
-    });
-    inject(DestroyRef).onDestroy(disconnect);
+    inject(TabGroups).add(
+      { tabs: inject(Tabs), element: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement },
+      inject(DestroyRef),
+    );
   }
 }

@@ -73,8 +73,9 @@ export const SHORTCUTS: readonly CatalogShortcut[] = [
   pageShortcut('settings', keys('Comma', { ctrl: true })),
   pageShortcut('help', keys('F1')),
   pageShortcut('shortcutList', keys('F1', { shift: true })),
-  pageShortcut('nextTab', keys('Tab', { ctrl: true })),
-  pageShortcut('previousTab', keys('Tab', { ctrl: true, shift: true })),
+  // Recorrer pestañas con la tecla mantenida es útil y no tiene efectos: estas dos repiten.
+  { ...pageShortcut('nextTab', keys('Tab', { ctrl: true })), repeatable: true },
+  { ...pageShortcut('previousTab', keys('Tab', { ctrl: true, shift: true })), repeatable: true },
   ...TAB_NUMBERS.map((n): CatalogShortcut => ({
     id: tabShortcutId(n),
     combo: keys(`Digit${String(n)}`, { ctrl: true }),

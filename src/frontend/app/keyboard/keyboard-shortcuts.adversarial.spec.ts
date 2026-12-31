@@ -81,7 +81,7 @@ afterEach(() => {
 describe('KeyboardShortcuts adversarial: teclado y distribución (NC-010.5)', () => {
   it('AltGr en Windows (Ctrl+Alt, AltGraph) y en Linux (AltGraph solo o con Ctrl) nunca dispara Ctrl+2', () => {
     const handler = vi.fn(() => true);
-    service().register('goToTab2', handler, owner().ref);
+    service().register('goToTab2', handler, { owner: owner().ref });
 
     const events = [
       press('Digit2', { ctrlKey: true, altKey: true, modifierAltGraph: true, key: '@' }),
@@ -96,7 +96,7 @@ describe('KeyboardShortcuts adversarial: teclado y distribución (NC-010.5)', ()
 
   it('Meta, Shift o Alt de más no coinciden con Ctrl+K (combinación exacta)', () => {
     const handler = vi.fn(() => true);
-    service().register('search', handler, owner().ref);
+    service().register('search', handler, { owner: owner().ref });
 
     press('KeyK', { ctrlKey: true, metaKey: true });
     press('KeyK', { ctrlKey: true, shiftKey: true });
@@ -110,8 +110,8 @@ describe('KeyboardShortcuts adversarial: teclado y distribución (NC-010.5)', ()
     const search = vi.fn(() => true);
     const tab = vi.fn(() => true);
     const shortcuts = service();
-    shortcuts.register('search', search, owner().ref);
-    shortcuts.register('goToTab1', tab, owner().ref);
+    shortcuts.register('search', search, { owner: owner().ref });
+    shortcuts.register('goToTab1', tab, { owner: owner().ref });
 
     press('KeyK', { ctrlKey: true, key: 'л' });
     const numpad = press('Numpad1', { ctrlKey: true, key: '1' });
@@ -123,7 +123,7 @@ describe('KeyboardShortcuts adversarial: teclado y distribución (NC-010.5)', ()
 
   it('code vacío o desconocido (teclado virtual) no dispara nada ni lanza', () => {
     const handler = vi.fn(() => true);
-    service().register('next', handler, owner().ref);
+    service().register('next', handler, { owner: owner().ref });
 
     expect(() => press('', { ctrlKey: true, key: 'Enter' })).not.toThrow();
     expect(() => press('Unidentified', { ctrlKey: true })).not.toThrow();
@@ -134,8 +134,8 @@ describe('KeyboardShortcuts adversarial: teclado y distribución (NC-010.5)', ()
     const page = vi.fn(() => true);
     const stop = vi.fn(() => true);
     const shortcuts = service();
-    shortcuts.register('goToTab1', page, owner().ref);
-    shortcuts.register('testStop', stop, owner().ref);
+    shortcuts.register('goToTab1', page, { owner: owner().ref });
+    shortcuts.register('testStop', stop, { owner: owner().ref });
 
     const composing = press('Digit1', { ctrlKey: true, isComposing: true });
     const global = press('F12', { ctrlKey: true, shiftKey: true, isComposing: true });
@@ -150,7 +150,7 @@ describe('KeyboardShortcuts adversarial: teclado y distribución (NC-010.5)', ()
 describe('KeyboardShortcuts adversarial: despacho y propagación', () => {
   it('un campo que corta la propagación no le quita el atajo (escucha en captura)', () => {
     const handler = vi.fn(() => true);
-    service().register('search', handler, owner().ref);
+    service().register('search', handler, { owner: owner().ref });
     const field = document.body.appendChild(document.createElement('input'));
     field.addEventListener('keydown', (event) => {
       event.stopPropagation();
@@ -167,7 +167,7 @@ describe('KeyboardShortcuts adversarial: despacho y propagación', () => {
     const boom = vi.fn((): boolean => {
       throw new Error('falla del manejador');
     });
-    const unregister = shortcuts.register('search', boom, owner().ref);
+    const unregister = shortcuts.register('search', boom, { owner: owner().ref });
     // jsdom informa la excepción del listener por window 'error': la atrapamos para que no ensucie la corrida.
     const onError = (event: ErrorEvent): void => {
       event.preventDefault();
@@ -177,7 +177,7 @@ describe('KeyboardShortcuts adversarial: despacho y propagación', () => {
     window.removeEventListener('error', onError);
     unregister();
     const ok = vi.fn(() => true);
-    shortcuts.register('search', ok, owner().ref);
+    shortcuts.register('search', ok, { owner: owner().ref });
 
     expect(press('KeyK', { ctrlKey: true }).defaultPrevented).toBe(true);
     expect(ok).toHaveBeenCalledTimes(1);
@@ -186,13 +186,13 @@ describe('KeyboardShortcuts adversarial: despacho y propagación', () => {
   it('un manejador que se da de baja durante el despacho igual cuenta y la siguiente tecla va al de abajo', () => {
     const shortcuts = service();
     const below = vi.fn(() => true);
-    shortcuts.register('search', below, owner().ref);
+    shortcuts.register('search', below, { owner: owner().ref });
     let unregister = (): void => undefined;
     const once = vi.fn(() => {
       unregister();
       return true;
     });
-    unregister = shortcuts.register('search', once, owner().ref);
+    unregister = shortcuts.register('search', once, { owner: owner().ref });
 
     const first = press('KeyK', { ctrlKey: true });
     press('KeyK', { ctrlKey: true });
@@ -209,10 +209,10 @@ describe('KeyboardShortcuts adversarial: despacho y propagación', () => {
     shortcuts.register(
       'search',
       () => {
-        shortcuts.register('search', late, ref);
+        shortcuts.register('search', late, { owner: ref });
         return true;
       },
-      ref,
+      { owner: ref },
     );
 
     press('KeyK', { ctrlKey: true });
@@ -224,9 +224,9 @@ describe('KeyboardShortcuts adversarial: despacho y propagación', () => {
     const shortcuts = service();
     const [a, b, c] = [owner(), owner(), owner()];
     const calls: string[] = [];
-    shortcuts.register('help', () => calls.push('a') > 0, a.ref);
-    shortcuts.register('help', () => calls.push('b') > 0, b.ref);
-    shortcuts.register('help', () => calls.push('c') > 0, c.ref);
+    shortcuts.register('help', () => calls.push('a') > 0, { owner: a.ref });
+    shortcuts.register('help', () => calls.push('b') > 0, { owner: b.ref });
+    shortcuts.register('help', () => calls.push('c') > 0, { owner: c.ref });
 
     b.destroy();
     press('F1');
@@ -246,9 +246,9 @@ describe('KeyboardShortcuts adversarial: despacho y propagación', () => {
     const shared = vi.fn(() => true);
     const middle = vi.fn(() => true);
     const [first, second, last] = [owner(), owner(), owner()];
-    shortcuts.register('help', shared, first.ref);
-    shortcuts.register('help', middle, second.ref);
-    shortcuts.register('help', shared, last.ref);
+    shortcuts.register('help', shared, { owner: first.ref });
+    shortcuts.register('help', middle, { owner: second.ref });
+    shortcuts.register('help', shared, { owner: last.ref });
 
     first.destroy();
     press('F1');
@@ -264,7 +264,7 @@ describe('KeyboardShortcuts adversarial: despacho y propagación', () => {
     const zombie = vi.fn(() => true);
 
     try {
-      shortcuts.register('search', zombie, dead.ref);
+      shortcuts.register('search', zombie, { owner: dead.ref });
     } catch {
       // Rechazar el registro está bien; lo que no puede pasar es que quede activo sin forma de darlo de baja.
     }
@@ -277,12 +277,12 @@ describe('KeyboardShortcuts adversarial: despacho y propagación', () => {
   it('la baja es idempotente y no saca a otro manejador', () => {
     const shortcuts = service();
     const keep = vi.fn(() => true);
-    shortcuts.register('search', keep, owner().ref);
+    shortcuts.register('search', keep, { owner: owner().ref });
     const gone = owner();
     const unregister = shortcuts.register(
       'search',
       vi.fn(() => true),
-      gone.ref,
+      { owner: gone.ref },
     );
 
     unregister();
@@ -296,7 +296,7 @@ describe('KeyboardShortcuts adversarial: despacho y propagación', () => {
   it('un id fuera del catálogo se rechaza, también con texto raro', () => {
     const shortcuts = service();
     for (const id of ['', 'search\u0000', '\uFEFFsearch', 'SEARCH', '__proto__', 'constructor']) {
-      expect(() => shortcuts.register(id, () => true, owner().ref)).toThrow(RangeError);
+      expect(() => shortcuts.register(id, () => true, { owner: owner().ref })).toThrow(RangeError);
     }
   });
 });
@@ -304,7 +304,7 @@ describe('KeyboardShortcuts adversarial: despacho y propagación', () => {
 describe('KeyboardShortcuts adversarial: modales (FR-012, historia 6 escenario 4)', () => {
   it('un diálogo aria-modal oculto (dejado en el DOM) no bloquea los atajos de la página', () => {
     const handler = vi.fn(() => true);
-    service().register('search', handler, owner().ref);
+    service().register('search', handler, { owner: owner().ref });
     const { dialog } = openModal();
     dialog.hidden = true;
 
@@ -315,7 +315,7 @@ describe('KeyboardShortcuts adversarial: modales (FR-012, historia 6 escenario 4
 
   it('aria-modal="false" no cuenta como modal', () => {
     const handler = vi.fn(() => true);
-    service().register('search', handler, owner().ref);
+    service().register('search', handler, { owner: owner().ref });
     openModal().dialog.setAttribute('aria-modal', 'false');
 
     press('KeyK', { ctrlKey: true });
@@ -325,7 +325,7 @@ describe('KeyboardShortcuts adversarial: modales (FR-012, historia 6 escenario 4
 
   it('con dos modales, cerrar uno sigue bloqueando; cerrar los dos libera', () => {
     const handler = vi.fn(() => true);
-    service().register('search', handler, owner().ref);
+    service().register('search', handler, { owner: owner().ref });
     const first = openModal();
     const second = openModal();
 
@@ -342,11 +342,11 @@ describe('KeyboardShortcuts adversarial: modales (FR-012, historia 6 escenario 4
     // (confirmar) al abrirse y el foco está adentro: tiene que actuar.
     const shortcuts = service();
     const page = vi.fn(() => true);
-    shortcuts.register('next', page, owner().ref);
+    shortcuts.register('next', page, { owner: owner().ref });
     const { field } = openModal();
     field.focus();
     const dialogNext = vi.fn(() => true);
-    shortcuts.register('next', dialogNext, owner().ref);
+    shortcuts.register('next', dialogNext, { owner: owner().ref, element: field });
 
     const event = press('Enter', { ctrlKey: true }, field);
 
@@ -357,7 +357,7 @@ describe('KeyboardShortcuts adversarial: modales (FR-012, historia 6 escenario 4
 
   it('el global actúa con modal abierto y composición a la vez, desde un campo del diálogo', () => {
     const stop = vi.fn(() => true);
-    service().register('testStop', stop, owner().ref);
+    service().register('testStop', stop, { owner: owner().ref });
     const { field } = openModal();
 
     const event = press('F12', { ctrlKey: true, shiftKey: true, isComposing: true }, field);

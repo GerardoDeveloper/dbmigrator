@@ -70,7 +70,7 @@ afterEach(() => {
 describe('KeyboardShortcuts: despacho (FR-012)', () => {
   it('un atajo registrado corre su manejador y hace preventDefault', () => {
     const handler = vi.fn(() => true);
-    service().register('search', handler, owner().ref);
+    service().register('search', handler, { owner: owner().ref });
 
     const event = press('KeyK', { ctrlKey: true });
 
@@ -85,7 +85,7 @@ describe('KeyboardShortcuts: despacho (FR-012)', () => {
   });
 
   it('si el manejador dice que no actuó, la tecla sigue su curso', () => {
-    service().register('goToTab3', () => false, owner().ref);
+    service().register('goToTab3', () => false, { owner: owner().ref });
 
     expect(press('Digit3', { ctrlKey: true }).defaultPrevented).toBe(false);
   });
@@ -94,7 +94,7 @@ describe('KeyboardShortcuts: despacho (FR-012)', () => {
     const handler = vi.fn(() => true);
     const shortcuts = service();
     for (const { id } of SHORTCUTS) {
-      shortcuts.register(id, handler, owner().ref);
+      shortcuts.register(id, handler, { owner: owner().ref });
     }
 
     const events = ['KeyC', 'KeyV', 'KeyX', 'KeyZ', 'KeyY', 'KeyA'].map((code) => press(code, { ctrlKey: true }));
@@ -106,7 +106,7 @@ describe('KeyboardShortcuts: despacho (FR-012)', () => {
 
   it('AltGr+2 en un campo de texto (Windows: Ctrl+Alt; Linux: AltGraph) no cambia de pestaña', () => {
     const handler = vi.fn(() => true);
-    service().register('goToTab2', handler, owner().ref);
+    service().register('goToTab2', handler, { owner: owner().ref });
     const input = document.body.appendChild(document.createElement('input'));
 
     const windows = press('Digit2', { ctrlKey: true, altKey: true, key: '@' }, input);
@@ -118,7 +118,7 @@ describe('KeyboardShortcuts: despacho (FR-012)', () => {
 
   it('con el foco en un campo, Ctrl+dígito sigue valiendo', () => {
     const handler = vi.fn(() => true);
-    service().register('goToTab2', handler, owner().ref);
+    service().register('goToTab2', handler, { owner: owner().ref });
     const input = document.body.appendChild(document.createElement('input'));
 
     expect(press('Digit2', { ctrlKey: true }, input).defaultPrevented).toBe(true);
@@ -129,8 +129,8 @@ describe('KeyboardShortcuts: despacho (FR-012)', () => {
     const first = vi.fn(() => true);
     const second = vi.fn(() => true);
     const shortcuts = service();
-    shortcuts.register('next', first, owner().ref);
-    const unregister = shortcuts.register('next', second, owner().ref);
+    shortcuts.register('next', first, { owner: owner().ref });
+    const unregister = shortcuts.register('next', second, { owner: owner().ref });
 
     press('Enter', { ctrlKey: true });
     unregister();
@@ -141,7 +141,7 @@ describe('KeyboardShortcuts: despacho (FR-012)', () => {
   });
 
   it('registrar un id que no está en el catálogo es un error de programación', () => {
-    expect(() => service().register('noExiste', () => true, owner().ref)).toThrow(RangeError);
+    expect(() => service().register('noExiste', () => true, { owner: owner().ref })).toThrow(RangeError);
   });
 });
 
@@ -150,7 +150,7 @@ describe('KeyboardShortcuts: ámbitos (FR-012, H-06)', () => {
     const handler = vi.fn(() => true);
     const shortcuts = service();
     for (const { id } of SHORTCUTS) {
-      shortcuts.register(id, handler, owner().ref);
+      shortcuts.register(id, handler, { owner: owner().ref });
     }
 
     const prevented = SHORTCUTS.map(({ combo }) =>
@@ -163,7 +163,7 @@ describe('KeyboardShortcuts: ámbitos (FR-012, H-06)', () => {
 
   it('el atajo global sí actúa durante la composición IME', () => {
     const handler = vi.fn(() => true);
-    service().register('testStop', handler, owner().ref);
+    service().register('testStop', handler, { owner: owner().ref });
 
     expect(press('F12', { ctrlKey: true, shiftKey: true, isComposing: true }).defaultPrevented).toBe(true);
     expect(handler).toHaveBeenCalledTimes(1);
@@ -173,9 +173,9 @@ describe('KeyboardShortcuts: ámbitos (FR-012, H-06)', () => {
     const page = vi.fn(() => true);
     const stop = vi.fn(() => true);
     const shortcuts = service();
-    shortcuts.register('goToTab2', page, owner().ref);
-    shortcuts.register('search', page, owner().ref);
-    shortcuts.register('testStop', stop, owner().ref);
+    shortcuts.register('goToTab2', page, { owner: owner().ref });
+    shortcuts.register('search', page, { owner: owner().ref });
+    shortcuts.register('testStop', stop, { owner: owner().ref });
     const dialog = document.body.appendChild(document.createElement('div'));
     dialog.setAttribute('role', 'dialog');
     dialog.setAttribute('aria-modal', 'true');
@@ -192,7 +192,7 @@ describe('KeyboardShortcuts: ámbitos (FR-012, H-06)', () => {
 
   it('al cerrarse el modal, los de la página vuelven a actuar', () => {
     const page = vi.fn(() => true);
-    service().register('search', page, owner().ref);
+    service().register('search', page, { owner: owner().ref });
     const dialog = document.body.appendChild(document.createElement('div'));
     dialog.setAttribute('aria-modal', 'true');
     press('KeyK', { ctrlKey: true });
@@ -204,12 +204,65 @@ describe('KeyboardShortcuts: ámbitos (FR-012, H-06)', () => {
   });
 });
 
+describe('KeyboardShortcuts: atajos del propio diálogo y tecla mantenida (FR-012)', () => {
+  it('con modal, actúa el registrado dentro del de más arriba con ese modal; al cerrarlo vuelve el de la página', () => {
+    const shortcuts = service();
+    const page = vi.fn(() => true);
+    const main = document.body.appendChild(document.createElement('main'));
+    shortcuts.register('next', page, { owner: owner().ref, element: main });
+    const [lower, upper] = [document.createElement('div'), document.createElement('div')];
+    for (const dialog of [lower, upper]) {
+      dialog.setAttribute('aria-modal', 'true');
+      document.body.append(dialog);
+    }
+    const inLower = vi.fn(() => true);
+    const inUpper = vi.fn((modal: Element | null) => modal === upper);
+    const dialogs = [owner(), owner()] as const;
+    shortcuts.register('next', inUpper, { owner: dialogs[0].ref, element: upper });
+    shortcuts.register('next', inLower, { owner: dialogs[1].ref, element: lower });
+
+    const event = press('Enter', { ctrlKey: true });
+    // Cerrar un diálogo lo quita del DOM y destruye a quien registró.
+    for (const [i, dialog] of [upper, lower].entries()) {
+      dialog.remove();
+      dialogs[i]?.destroy();
+    }
+    press('Enter', { ctrlKey: true });
+
+    expect(event.defaultPrevented).toBe(true);
+    expect([inUpper.mock.calls.length, inLower.mock.calls.length, page.mock.calls.length]).toEqual([1, 0, 1]);
+  });
+
+  it('Ctrl+Enter mantenido (repeat) no repite «Siguiente» pero se captura; Ctrl+Tab mantenido sí repite', () => {
+    const shortcuts = service();
+    const next = vi.fn(() => true);
+    const nextTab = vi.fn(() => true);
+    shortcuts.register('next', next, { owner: owner().ref });
+    shortcuts.register('nextTab', nextTab, { owner: owner().ref });
+
+    press('Enter', { ctrlKey: true });
+    const held = press('Enter', { ctrlKey: true, repeat: true });
+    press('Tab', { ctrlKey: true });
+    press('Tab', { ctrlKey: true, repeat: true });
+
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(held.defaultPrevented).toBe(true);
+    expect(nextTab).toHaveBeenCalledTimes(2);
+  });
+
+  it('una tecla repetida sin manejador no se captura', () => {
+    service();
+
+    expect(press('Enter', { ctrlKey: true, repeat: true }).defaultPrevented).toBe(false);
+  });
+});
+
 describe('KeyboardShortcuts: baja del registro', () => {
   it('al destruirse el dueño, su manejador deja de correr y la tecla no se captura', () => {
     const handler = vi.fn(() => true);
     const shortcuts = service();
     const registrant = owner();
-    shortcuts.register('settings', handler, registrant.ref);
+    shortcuts.register('settings', handler, { owner: registrant.ref });
 
     registrant.destroy();
     const event = press('Comma', { ctrlKey: true });
@@ -222,9 +275,9 @@ describe('KeyboardShortcuts: baja del registro', () => {
     const mine = vi.fn(() => true);
     const other = vi.fn(() => true);
     const shortcuts = service();
-    shortcuts.register('help', other, owner().ref);
+    shortcuts.register('help', other, { owner: owner().ref });
     const registrant = owner();
-    const unregister = shortcuts.register('help', mine, registrant.ref);
+    const unregister = shortcuts.register('help', mine, { owner: registrant.ref });
 
     unregister();
     unregister();
@@ -237,7 +290,7 @@ describe('KeyboardShortcuts: baja del registro', () => {
 
   it('al destruirse el servicio deja de escuchar el teclado', () => {
     const handler = vi.fn(() => true);
-    service().register('help', handler, owner().ref);
+    service().register('help', handler, { owner: owner().ref });
 
     TestBed.resetTestingModule();
     press('F1');
