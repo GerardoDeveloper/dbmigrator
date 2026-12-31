@@ -8,6 +8,7 @@ import { LoadingState } from '../shared-ui/molecules/loading-state/loading-state
 import { ProblemMessage } from '../shared-ui/molecules/problem-message/problem-message';
 import { ErrorState } from '../shared-ui/organisms/error-state/error-state';
 import { AppShell } from '../shared-ui/templates/app-shell/app-shell';
+import { ChartDemo } from './chart-demo';
 import { GALLERY_PROBLEM, GALLERY_TEXT, SHELL_TEXT } from './gallery-text';
 import { StateFlow } from './state-flow';
 import { TabsDemo } from './tabs-demo';
@@ -30,6 +31,7 @@ const SECTIONS: readonly GallerySection[] = [
   { id: 'gallery-loading-state', title: GALLERY_TEXT.sections.loadingState },
   { id: 'gallery-error-state', title: GALLERY_TEXT.sections.errorState },
   { id: 'gallery-tabs', title: GALLERY_TEXT.sections.tabs },
+  { id: 'gallery-chart', title: GALLERY_TEXT.sections.chart },
   { id: 'gallery-app-shell', title: GALLERY_TEXT.sections.appShell },
 ];
 
@@ -51,9 +53,10 @@ const SECTIONS: readonly GallerySection[] = [
   imports: [
     AppShell,
     Button,
+    ChartDemo,
     EmptyState,
-    Icon,
     ErrorState,
+    Icon,
     LoadingState,
     ProblemMessage,
     Skeleton,
@@ -144,6 +147,11 @@ const SECTIONS: readonly GallerySection[] = [
       <section id="gallery-tabs" aria-labelledby="gallery-tabs-title">
         <h2 id="gallery-tabs-title">{{ text.sections.tabs }}</h2>
         <dbm-gallery-tabs-demo />
+      </section>
+
+      <section id="gallery-chart" aria-labelledby="gallery-chart-title">
+        <h2 id="gallery-chart-title">{{ text.sections.chart }}</h2>
+        <dbm-gallery-chart-demo />
       </section>
 
       <section id="gallery-app-shell" aria-labelledby="gallery-app-shell-title">

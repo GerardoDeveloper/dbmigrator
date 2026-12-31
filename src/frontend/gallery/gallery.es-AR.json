@@ -12,6 +12,7 @@
     "loadingState": "Estado de carga",
     "errorState": "Estado de error",
     "tabs": "Pestañas",
+    "chart": "Gráfico",
     "appShell": "Layout base"
   },
   "button": {
@@ -73,6 +74,11 @@
     "many": "Más de nueve pestañas",
     "manyTab": "Tabla {n}",
     "manyPanel": "Contenido de la tabla {n}."
+  },
+  "chart": {
+    "intro": "Gráfico de Apache ECharts con los colores del tema. Ninguna pantalla de la app usa gráficos todavía.",
+    "description": "Filas por tabla: clientes 1.250, pedidos 980, facturas 3.400 y productos 420.",
+    "tables": ["clientes", "pedidos", "facturas", "productos"]
   },
   "appShell": {
     "intro": "Esta página está armada con dbm-app-shell: el enlace para saltar al contenido, la barra superior y la navegación colapsable."
