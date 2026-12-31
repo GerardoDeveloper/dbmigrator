@@ -131,6 +131,7 @@ Los ADR por motor (`documentation/adr/drivers/<motor>.md`) se crean en la etapa 
 | 2026-12-31 | **Tercer Analyze, ratificación**: quedan ratificadas NC-002.13, 003.7, 003.8, 007.28, 007.29, 016.21, 016.22 y 017.17, aprobados los ajustes que se le mostraron y aceptado ADR-0032 | Gerardo (tarjeta: «Sí, aprobar todas») |
 | 2026-12-31 | **ADR-0034** (Propuesto, por ratificar; 001 T059): `OperationAuthorizer.authorize` devuelve un `Permit` y todo puerto que escribe extiende `DatabaseMutationPort` y lo recibe como último parámetro. Así escribir sin autorizar no compila; el control que buscaba llamadas en el código se evadía | `expert-core-ts`, 001 T059 |
 | 2026-12-31 | **Sin reglas de autorización no se escribe** (`NO_RULES`): una lista vacía rechaza todo. Las reglas llegan con 003 T016, 006 T013 y 009 T005 | Agente, opción más segura |
+| 2026-12-31 | **Orden de 001 T015**: (a) los dos *composition roots* se escriben con 012 T002, que crea los puntos de entrada que los usan; (b) importan el registro de plugins con 004 T002, en la Etapa 3. Antes no había nada que componer. No cambia el alcance | Agente, orden de tareas |
 
 ## Aclaraciones pendientes de ratificación por Gerardo
 

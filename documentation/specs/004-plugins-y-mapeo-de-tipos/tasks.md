@@ -10,7 +10,7 @@ description: "Lista de tareas de la feature 004 — Plugins y mapeo de tipos"
 
 ## Fase 1: Preparación
 - [ ] T001 [P] Fijar la interfaz `DialectPlugin` y `DialectManifest` en `src/backend/application/ports/dialect/`, con los ajustes de NC-004.1, 004.2 y 004.8 (ya incorporados en `spec.md`). Define además el puerto genérico de preflight (propuesto: en `src/backend/application/ports/`), que implementan T023 y 005 T014 (segundo Analyze, ER-48). Los puertos que escriben, borran, truncan, renombran o alteran una base (acá y en T024) extienden `DatabaseMutationPort`, reciben `permit` como último parámetro de cada miembro (la forma de propiedad no cierra la bivarianza: la cierra el control `mutation-port-widened` de `check:forbidden`), y dejan las lecturas en otro puerto (ajustado 2026-12-31, ADR-0034). **Salida**: T005 (conformidad de `capabilities` y de `consistency.mode`) pasa con el plugin falso
-- [ ] T002 [P] Crear `src/backend/plugins/registry.ts`, `src/backend/plugins/_template` y un plugin falso en `tests/fixtures/FakeDialectPlugin.ts` (propuesto)
+- [ ] T002 [P] Crear `src/backend/plugins/registry.ts`, `src/backend/plugins/_template` y un plugin falso en `tests/fixtures/FakeDialectPlugin.ts` (propuesto). Suma el import del registro en `src/backend/main/composition-root.ts` y `src/backend/engine-host/composition-root.ts`, y con eso cierra 001 T015 (b) (ajustado 2026-12-31, orden de T015)
 
 **Salida**: el contrato y el registro compilan y `depcruise` pasa; base de SC-001 y SC-004.
 

@@ -45,9 +45,9 @@ Features **001** (plataforma), **012** (shell Tauri y sidecars Node), **015** (c
 
 1. 001 Fase 1 (T001–T009).
 2. 015 T006, la parte TS de T008, 011 T010 (con 015 T008), T033a y T036a (a) y (b) (con el esqueleto de `documentation/pruebas.md`): los controles van antes de cualquier código TS de producto.
-3. 015 T022 (autocorrección y `make dev-web`; crea también la pantalla mínima de Angular), antes de 010 T004; después 001 T036 y la parte de cobertura de T034, 010 T002 y T004 (ajustado 2026-12-29, tercer Analyze, TA-14 y TA-15), y 001 Fase 2 (T010–T015 y T059, el `OperationAuthorizer`). 015 T035, la corrida de prueba del equipo, va con la primera tarea de código de producto.
+3. 015 T022 (autocorrección y `make dev-web`; crea también la pantalla mínima de Angular), antes de 010 T004; después 001 T036 y la parte de cobertura de T034, 010 T002 y T004 (ajustado 2026-12-29, tercer Analyze, TA-14 y TA-15), y 001 Fase 2 (T010–T014 y T059, el `OperationAuthorizer`; T015 (a) va en el paso 5 y T015 (b), en la Etapa 3) (ajustado 2026-12-31, orden de T015). 015 T035, la corrida de prueba del equipo, va con la primera tarea de código de producto.
 4. 001 T029 y T031 (`ipc.ts`), y 001 T024 y T025 (a) (`protocol.ts`, que 012 T003 extiende).
-5. 015 T033d y T036d, antes del primer código Rust; después 012 Fase 1 (que crea los puntos de entrada de `core` y `engine`), 011 T011 y la parte Rust de 011 T012 y T013, y T032. Después de 012 T001, 015 T003 (noVNC) y T004 (NSIS experimental), porque necesitan la app (ajustado 2026-12-29, decisión de Gerardo: la Etapa 1 arranca en Linux x64). Los E2E de 012 FR-004 se cierran con 001 T028 y T030, no en la salida de la Fase 1.
+5. 015 T033d y T036d, antes del primer código Rust; después 012 Fase 1 (que crea los puntos de entrada de `core` y `engine`; con 012 T002 va 001 T015 (a), los dos *composition roots* sin registro de plugins) (ajustado 2026-12-31, orden de T015), 011 T011 y la parte Rust de 011 T012 y T013, y T032. Después de 012 T001, 015 T003 (noVNC) y T004 (NSIS experimental), porque necesitan la app (ajustado 2026-12-29, decisión de Gerardo: la Etapa 1 arranca en Linux x64). Los E2E de 012 FR-004 se cierran con 001 T028 y T030, no en la salida de la Fase 1.
 6. Resto de la 015, con T034 (`tla-ts` y `src/backend/tla-tsTest/`, FR-043) y 012 T018a (modelo del ciclo de vida de procesos).
 7. Resto de 010 Fases 1–2 (T001, T003, T005), con T016, las pruebas de unidad de T017 (a), el catálogo y servicio de atajos de T018 (sin la pantalla de ayuda) y, después de ellos, T019 (organismo `dbm-tabs`) (ajustado 2026-12-29, tercer Analyze, TA-26): de ellas dependen las tareas de UI de 002, 003, 006, 007 y 009.
 8. 001 Fases 3 a 9 (de T033, solo la parte (a): contract con dobles), T053, T054 (`tests/golden/`) y T060, 012 Fases 2–3, 012 T021 (updater con clave de prueba, antes de 001 T044; la clave real la custodia una persona) y 012 T022 (aviso por WebView viejo o pantalla en blanco).
@@ -72,6 +72,7 @@ De 015 T033 la Etapa 1 exige solo **T033a** y **T033d**; **T033b** (Go) se cumpl
 - **003** T013 (TLS con Toxiproxy) y T022 (confianza en el almacén del SO, TS y Go).
 - **008** T002, T004, T006, T023, T025 y T030 (codificación canónica; el tag sale del plan, NC-008.10), con 011 T025–T026 y los vectores en `tests/golden/` (001 T054, Etapa 1).
 - **001** T033 (b): contract en CI con PostgreSQL y SQLite reales.
+- **001** T015 (b), con 004 T002: los dos *composition roots* importan el registro de plugins y se marca la casilla (ajustado 2026-12-31, orden de T015).
 
 **Salida**: PostgreSQL, MySQL/MariaDB, SQLite y Oracle 12.1+ (TS) pasan la suite de conformidad; el sidecar Go levanta, responde al protocolo y muere al cerrarse `stdin`; codificación canónica idéntica en TS y Go contra `tests/golden/`.
 
