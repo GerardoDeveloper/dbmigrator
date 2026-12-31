@@ -11,10 +11,13 @@ Corren con Node 24.21.0 directamente, sin paso de compilación: `node scripts/<a
 
 | Archivo | Qué hace | Cómo se corre |
 |---|---|---|
-| `check-forbidden.ts` | Busca marcadores de pendiente, pruebas enfocadas o salteadas, salida a stdout, directivas que apagan el compilador o ESLint sin motivo, nombres de motores fuera de `plugins/` y `drivers/`, enlaces que salen del repositorio y drivers sin ADR. Su lógica está en `check-forbidden/`. | `npm run check:forbidden` |
+| `check-forbidden.ts` | Busca marcadores de pendiente, pruebas enfocadas o salteadas, salida a stdout, directivas que apagan el compilador o ESLint sin motivo, nombres de motores fuera de `plugins/` y `drivers/`, enlaces que salen del repositorio, drivers sin ADR y piezas de `shared-ui` sin prueba. Su lógica está en `check-forbidden/`. | `npm run check:forbidden` |
 | `check-forbidden/test-apis.ts` | Piezas de `check-forbidden.ts`. Decide qué nombres de un archivo son APIs de prueba de Vitest: los importados de `'vitest'`, los armados con `.extend(...)` sobre ellos, el contexto que recibe el callback de una prueba y, en un archivo de prueba, los de siempre. `code-rules.ts` (la misma carpeta) usa esa lista para las reglas de consola y de modificadores de prueba. No es un comando. | — |
 | `check-forbidden/member-chain.ts` | Piezas de `check-forbidden.ts`. Lee cadenas de accesos y llamadas («describe.skip.each», «test.extend({})»): el nombre de un miembro, el identificador inicial y los paréntesis que envuelven una expresión. `code-rules.ts` y `test-apis.ts` (la misma carpeta) lo usan. No es un comando. | — |
 | `check-forbidden/lib-modules.ts` | Piezas de `check-forbidden.ts`. Revisa `src/backend/lib/`: cada subcarpeta es un módulo, con su `README.md` con texto y una prueba propia con un caso, y no hay archivos sueltos. Ver «Módulos genéricos de `lib`». No es un comando. | — |
+| `check-forbidden/shared-ui-components.ts` | Piezas de `check-forbidden.ts`. Control `shared-ui-component-without-test`. Ver «Componentes de `shared-ui`». No es un comando. | — |
+| `check-forbidden/shared-ui-specs.ts` | Piezas de `shared-ui-components.ts`: qué clases renderiza o instancia una prueba. No es un comando. | — |
+| `check-forbidden/test-cases.ts` | Piezas comunes de `lib-modules.ts` y del control de `shared-ui`: qué es un caso de prueba y qué import carga un módulo de verdad. No es un comando. | — |
 | `check-forbidden/engine-names.ts` | Piezas de `check-forbidden.ts`: `ENGINE_NAMES`, la lista de motores que no pueden nombrarse fuera de `plugins/` y `drivers/` (y de las carpetas lib), y la búsqueda con límites de palabra. Es la lista fuente en TypeScript; su copia en Python (`dev/rust_layout.py`) la compara una prueba (`tests/unit/tooling/check-rust.hidden.test.ts`). No es un comando. |
 | `check-forbidden/operation-authorization.ts` | Piezas de `check-forbidden.ts`: control de NC-001.9 (ADR-0034). Revisa `src/backend` y `tests` con el compilador de TypeScript y marca: `mutation-member-without-permit` (miembro de una interfaz que extiende `DatabaseMutationPort` y no toma `permit: Permit<'acción'>` como último parámetro obligatorio; también lo marca un dato, no solo un método); `mutation-marker-outside-interface` (la marca usada fuera del `extends` de una interfaz: alias, intersección, clase o restricción); `application-type-assertion` (aserción de tipo en `src/backend/application/`, salvo `as const` y `policies/`); `permit-forged` (aserción que fabrica un `Permit` fuera de `policies/` y `tests/support/`; `never` o `any` solo en `src/backend`); `mutation-port-widened` (un puerto marcado que se asigna, se pasa o se devuelve como tipo sin la marca, donde hay un tipo esperado). Límites: no ve un puerto que escribe sin extender la marca; un `Pick` de un puerto pierde la marca; un `x as T` con `T` genérico fuera de `application/`; un `declare` que promete un `Permit`; dentro de `policies/` y `tests/support/` no mira las aserciones; un adaptador que ignora el permiso. Sin archivos en `src/backend/application/ports/` no arma ningún programa. Lo corre `npm run check:forbidden`. | — |
 | `check-forbidden/operation-authorization-types.ts` | Piezas de `operation-authorization.ts`: preguntas sobre tipos (si un tipo lleva la marca, si un miembro toma el permiso de una acción, si un tipo contiene un `Permit`). Usa el verificador de TypeScript, no el texto. No es un comando. | — |
@@ -33,6 +36,7 @@ Corren con Node 24.21.0 directamente, sin paso de compilación: `node scripts/<a
 | `tooling/files.ts` | Recorrido de archivos, rutas con `/` y extensiones, compartidos por los controles. No es un comando. | — |
 | `eslint/throws-type-processor.ts` | Procesador de `check:docs`. Descarta solo los avisos de `tsdoc/syntax` sobre las llaves de `@throws {Tipo}`; el resto de la sintaxis TSDoc se sigue revisando. No es un comando. | — |
 | `eslint/restricted-syntax.ts` | Selectores de `no-restricted-syntax` que arma `eslint.config.js`: identificadores fuera de ASCII, copias acumulativas (spread, `concat`, `Object.assign`, `new Set` o `new Map` de un spread, `toSorted` y similares) en bucles, callbacks y métodos por trozo de un stream, y `shift()`, `unshift()` o `splice(0, n)` en bucles. Ver «Reglas de sintaxis». No es un comando. | — |
+| `eslint/on-push.ts` | Selectores de `no-restricted-syntax` que exigen `OnPush` en cada `@Component`. Ver «Componentes de `shared-ui`». No es un comando. | — |
 | `eslint/async-throws.ts` | Decora la regla `jsdoc/require-throws` de `eslint-plugin-jsdoc` para que también mire las funciones async: una que lanza sin `@throws` falla `check:docs`. No es un comando. | — |
 
 `npm run verify` encadena lint, typecheck, `depcruise`, `knip`, `check:forbidden`, `test:coverage` (las pruebas unitarias y las nativas juntas, con los umbrales de §16.8; sin las nativas, el código que carga `better-sqlite3` contaría como 0 %), `test:components` y `test:inventory`. Ya no llama a `test` ni a `test:native` por separado. La cobertura excluye `src/frontend/**` (la mide `test:components`) y `src/backend/tla-tsTest/**` (lo comprueba `make test-tla`); el inventario y Stryker también excluyen `tla-tsTest/`. `depcruise` usa `.dependency-cruiser.cjs` y el lint usa `eslint.config.js`. `check:docs` no está en esa cadena: `make verify` lo corre aparte (ver «Control de documentación»).
@@ -212,6 +216,37 @@ Cada subcarpeta directa de `src/backend/lib/` es un módulo. Para pasar `check:f
 Si `src/backend/lib/` o `tests/` existe y no se puede leer (un permiso, o un archivo en lugar de la carpeta), `check:forbidden` falla. Solo se tolera que no exista: cualquier otro error sube, porque ocultarlo daría el control por cumplido sin haberlo revisado.
 
 El control de carpetas por módulo cubre `src/backend/lib/` (TypeScript, `check-forbidden/lib-modules.ts`) y los crates de `src/backend/shell/crates/` (Rust, `dev/rust_layout.py`, dentro de `check-rust.py check`). Las carpetas lib de Go y Java lo traen con su primer manifiesto. El control de nombres de motor ya cubre las cuatro.
+
+## Componentes de `shared-ui` (FR-041)
+
+Tres controles cuidan el Atomic Design de `src/frontend/shared-ui/`. Los tres corren dentro de `make verify`.
+
+### Prueba aislada (`shared-ui-component-without-test`)
+
+Lo corre `npm run check:forbidden`.
+
+- **Pieza**: una clase de nivel superior con `@Component`, `@Directive` o `@Pipe`.
+- Su spec (`*.spec.ts`) está en la **misma carpeta**, la importa de su archivo con un import de valor y tiene al menos un caso.
+- El spec **renderiza** la pieza: `createComponent(X)`, o `X` en los `imports` de un componente anfitrión del spec, en un archivo que llama a `createComponent`. Un pipe también vale con `new X()`.
+- Se sigue **un solo barrel** de la carpeta (`export … from './x'`). No se siguen cadenas de barrels.
+- Una pieza declarada en cualquier archivo que no sea de prueba (`*.test.ts`, `*.spec.ts` o `*.bench.ts`) pide su spec. El spec importa la pieza por nombre (`{ X }`, o `m.X` con `* as m`). Un `export default`, un `import X` por defecto y la desestructuración de `m` no cuentan: la pieza queda sin prueba y da violación.
+- Una prueba de una página que usa la pieza no cuenta: no es aislada.
+
+Es un control contra descuidos, no contra evasiones. No mira qué comprueba la prueba: eso lo ve la revisión.
+
+### Imports (`depcruise`, `.dependency-cruiser.cjs`)
+
+| Regla | Qué prohíbe |
+|---|---|
+| `shared-ui-agnostic` | Que `shared-ui` importe algo de `src/` fuera de `shared-ui`: `features`, `app` (incluido `tauri-bridge.ts`) o `src/backend/`. Los textos le llegan desde afuera. |
+| `shared-ui-no-ngrx` | Cualquier paquete `@ngrx/*`. |
+| `shared-ui-<nivel>-only-lower-levels` | Importar un nivel superior. De abajo hacia arriba: `atoms`, `molecules`, `organisms`, `templates`. También, importar de `shared-ui` algo que está fuera de los cuatro niveles. |
+
+### `OnPush` (ESLint, `eslint/on-push.ts`)
+
+Lo corre `npm run lint`. Cada `@Component` del repositorio escribe `changeDetection: ChangeDetectionStrategy.OnPush` en un objeto literal. El mensaje nombra `prefer-on-push-component-change-detection`, pero la regla de ESLint es `no-restricted-syntax`. No usa angular-eslint (NC-015.12). También rechaza importar `Component` o `ChangeDetectionStrategy` con alias, y `import * as` de `@angular/core`.
+
+Límite: un *spread* escrito **después** de `changeDetection` puede pisarlo, y el selector no lo ve.
 
 ## Dependencias con override
 

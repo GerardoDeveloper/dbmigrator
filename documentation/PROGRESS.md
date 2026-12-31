@@ -684,3 +684,20 @@
         Tests  333 passed (333)
   verify: todos los controles que corresponden a esta etapa pasaron (ver los AVISO de lo omitido)
   ```
+
+### 2026-12-31 · 015 T032 · Controles de Atomic Design en la UI
+- Qué quedó: `shared-ui/` solo importa `shared-ui/` y cada nivel compone los de abajo (`depcruise`); todo componente escribe `OnPush` (ESLint); cada componente, directiva y pipe de `shared-ui/` tiene una prueba en su carpeta que lo renderiza (`check:forbidden`)
+- NC-015.12 (pendiente de ratificación): `OnPush` se exige con una regla propia, porque la de angular-eslint 22.9.0 deja pasar que falte
+- `test-breaker`: 7 casos, corregidos. `code-reviewer` pidió cambios: una prueba vieja en rojo, que el experto no había corrido, y código de más. Aplicados
+- De paso, `test-tla.real.test.ts` comprueba con `tla-ts` verdadero el corte al vencer el tope
+- Agentes: expert-platform-ops y test-breaker (Opus 5.5) · code-reviewer (Fable 5.1): aprobado en la segunda pasada · documentación: doc-writer-arquitectura (Sonnet) y doc-writer (Haiku), aunque el commit que la integra lleva otra firma · orquestó Opus 5.6 (**Desvío**) · Reescritura: no
+- Comando: `bash scripts/dev/verify.sh`. Código de salida: 0
+
+  ```
+   Test Files  149 passed (149)
+        Tests  2401 passed (2401)
+     Duration  121.26s
+   Test Files  24 passed (24)
+        Tests  333 passed (333)
+  verify: todos los controles que corresponden a esta etapa pasaron (ver los AVISO de lo omitido)
+  ```

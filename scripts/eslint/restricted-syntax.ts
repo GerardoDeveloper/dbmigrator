@@ -1,9 +1,11 @@
 // Selectores de `no-restricted-syntax` (015 FR-005 y T036a (a), FR-045): identificadores fuera de ASCII, copias
-// acumulativas en un bucle o en reduce, y shift(), unshift() o splice(0, …) en un bucle. Los arma eslint.config.js en
+// acumulativas en código repetido (bucles, callbacks de iteración, manejadores y streams), y shift(), unshift() o
+// splice(0, …) en código repetido. Los arma eslint.config.js en
 // un solo bloque, porque en la configuración plana el último bloque que nombra la regla reemplaza sus opciones y no las
 // suma.
 
-interface RestrictedSyntax {
+/** Una entrada de `no-restricted-syntax`: el selector de ESQuery que se rechaza y el mensaje que ve quien lo escribe. */
+export interface RestrictedSyntax {
   readonly selector: string;
   readonly message: string;
 }

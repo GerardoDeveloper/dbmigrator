@@ -9,6 +9,7 @@ import vitest from '@vitest/eslint-plugin';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
+import { ON_PUSH } from './scripts/eslint/on-push.ts';
 import { RESTRICTED_SYNTAX } from './scripts/eslint/restricted-syntax.ts';
 
 // TypeScript en todas sus extensiones: .mts y .cts son TS válido (Node 24 los corre con type stripping).
@@ -136,8 +137,9 @@ const CLEAN_CODE = {
   // stdout es del protocolo en core, engine y drivers (012 FR-005); las herramientas escriben con process.stdout.
   'no-console': 'error',
   // FR-005 (identificadores en ASCII) y T036a (a) (spread, concat y shift acumulativos, FR-045). Va solo acá: un bloque
-  // posterior que nombre esta regla reemplazaría la lista entera en sus archivos.
-  'no-restricted-syntax': ['error', ...RESTRICTED_SYNTAX],
+  // posterior que nombre esta regla reemplazaría la lista entera en sus archivos. ON_PUSH: OnPush en todo componente
+  // (015 T032 (b)).
+  'no-restricted-syntax': ['error', ...RESTRICTED_SYNTAX, ...ON_PUSH],
 };
 
 /**

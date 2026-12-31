@@ -2,7 +2,8 @@
 // salida por consola a stdout, directivas que apagan el compilador, desactivaciones de ESLint sin justificación o
 // configuración de ESLint en comentarios, nombres de motores fuera de plugins/drivers o dentro de una carpeta lib (en
 // el código o en la ruta), enlaces simbólicos que salen del repositorio, un driver sin su ADR, o un módulo de
-// src/backend/lib/ sin pruebas propias o sin README.md, o un archivo suelto fuera de un módulo (015 T033), o un puerto
+// src/backend/lib/ sin pruebas propias o sin README.md, o un archivo suelto fuera de un módulo (015 T033), un
+// componente de src/frontend/shared-ui/ sin su prueba aislada (015 T032), o un puerto
 // que escribe en una base con un miembro sin el permiso de OperationAuthorizer, o un permiso fabricado con una aserción
 // de tipo (001 T059, NC-001.9). Uso: node
 // scripts/check-forbidden.ts [--root <dir>]. Salida: 0 sin violaciones; 1 con la lista «archivo:línea: [regla] mensaje»
@@ -14,6 +15,7 @@ import { checkDriverAdrs } from './check-forbidden/driver-adr.ts';
 import { checkLibModules } from './check-forbidden/lib-modules.ts';
 import { checkOperationAuthorization } from './check-forbidden/operation-authorization.ts';
 import { scanFile } from './check-forbidden/scan.ts';
+import { checkSharedUiComponents } from './check-forbidden/shared-ui-components.ts';
 import { compareViolations, formatViolation, type Violation } from './check-forbidden/types.ts';
 import { repositoryFiles } from './check-forbidden/walk.ts';
 
@@ -46,6 +48,7 @@ function collectViolations(root: string): Violation[] {
   }
   checkDriverAdrs(root, report);
   checkLibModules(root, report);
+  checkSharedUiComponents(root, report);
   checkOperationAuthorization(root, report);
   process.stdout.write(`check:forbidden: ${String(files)} archivos revisados en ${root}\n`);
   return violations.sort(compareViolations);

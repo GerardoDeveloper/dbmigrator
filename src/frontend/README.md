@@ -169,6 +169,16 @@ esa regla y dejarlo escrito acá.
 - `organisms/`: vacío. Cada nivel compone solo los niveles inferiores, y ningún componente de `shared-ui` conoce el dominio
   ni inyecta stores o Facades.
 
+### Cómo sumar un componente
+
+1. Confirmá que no conoce el dominio (motores, planes, corridas, tablas). Si lo conoce, va en `features/<feature>/`.
+2. Elegí el nivel: `atoms/`, `molecules/`, `organisms/` o `templates/`. Solo compone su nivel y los de abajo. Creá la carpeta `shared-ui/<nivel>/<nombre>/`.
+3. Escribí el componente con `changeDetection: ChangeDetectionStrategy.OnPush`. Datos por `input()` o `model()`, avisos por `output()`, contenido por `ng-content`. Dentro de `src/`, importá solo de `shared-ui`: los textos llegan ya traducidos desde afuera.
+4. Poné el spec en la misma carpeta. Renderizalo con `TestBed.createComponent` (directo o dentro de un anfitrión) y probá entradas, salidas, estados, teclado y `axe-core`. Como ejemplo, `atoms/button/button.spec.ts`.
+5. Corré `npm run test:components`, `npm run lint`, `npm run depcruise` y `npm run check:forbidden`.
+
+Vale lo mismo para una directiva o un pipe (sin el `OnPush`; un pipe se puede probar con `new`). Las reglas exactas están en [`scripts/README.md`](../../scripts/README.md#componentes-de-shared-ui-fr-041).
+
 ## Cómo correrla
 
 - `make dev-web`: sirve la app en `http://127.0.0.1:4200`, dentro de Docker. El puerto se publica solo en `127.0.0.1`.

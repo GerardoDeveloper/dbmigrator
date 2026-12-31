@@ -34,6 +34,11 @@ const LEGITIMATE: Readonly<Record<string, string>> = {
     "import { Component, input } from '@angular/core';\n\n" +
     '@Component({\n  selector: \'dbm-badge\',\n  template: `<span class="badge">{{ label() }}</span>`,\n' +
     '  changeDetection: 0,\n})\nexport class BadgeComponent {\n  readonly label = input.required<string>();\n}\n',
+  // Su prueba aislada (015 T032 (c)): sin ella, el componente de shared-ui no es código legítimo.
+  'src/frontend/shared-ui/atoms/badge/badge.component.spec.ts':
+    "import { TestBed } from '@angular/core/testing';\nimport { expect, it } from 'vitest';\n\n" +
+    "import { BadgeComponent } from './badge.component';\n\n" +
+    "it('renders the badge', () => {\n  expect(TestBed.createComponent(BadgeComponent).nativeElement).toBeTruthy();\n});\n",
   // Comentario largo en castellano que nombra las palabras de las reglas en prosa.
   'src/backend/application/copy-batches.ts':
     '/**\n * Recorre todo el lote y saltea (skip) las filas que ya se copiaron; solo (only) reintenta las que el usuario\n' +
