@@ -70,6 +70,7 @@ describe('galería de componentes', () => {
 
     expect(sections).toEqual([
       'gallery-button',
+      'gallery-icon',
       'gallery-skeleton',
       'gallery-focus-fallback',
       'gallery-problem-message',

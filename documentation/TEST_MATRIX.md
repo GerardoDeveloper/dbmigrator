@@ -11,7 +11,7 @@ Lo que está entre las marcas lo escribe `npm run test:inventory`. No se edita a
 <!-- inventario:inicio -->
 Generado por `npm run test:inventory` (§16.7); no editar a mano entre las marcas.
 
-Símbolos: 102 · con prueba: 102 · excepciones: 0 · sin prueba: 0
+Símbolos: 103 · con prueba: 103 · excepciones: 0 · sin prueba: 0
 
 | Símbolo | Declaración | Pruebas que lo referencian |
 |---|---|---|
@@ -110,6 +110,7 @@ Símbolos: 102 · con prueba: 102 · excepciones: 0 · sin prueba: 0
 | `toneOf` | `src/frontend/app/theme/palettes.ts:128` | `src/frontend/app/theme.spec.ts` |
 | `materialShape` | `src/frontend/app/theme/scales.ts:124` | `src/frontend/app/theme.spec.ts` |
 | `materialTypography` | `src/frontend/app/theme/scales.ts:95` | `src/frontend/app/theme.spec.ts` |
+| `provideIcons` | `src/frontend/shared-ui/atoms/icon/icon.ts:27` | `src/frontend/shared-ui/atoms/icon/icon.spec.ts` |
 | `moveTarget` | `src/frontend/shared-ui/organisms/tabs/tab-order.ts:48` | `src/frontend/shared-ui/organisms/tabs/tab-order.spec.ts` |
 | `nextEnabled` | `src/frontend/shared-ui/organisms/tabs/tab-order.ts:29` | `src/frontend/shared-ui/organisms/tabs/tab-order.spec.ts` |
 | `Tabs.activateNext` | `src/frontend/shared-ui/organisms/tabs/tabs.ts:177` | `src/frontend/shared-ui/organisms/tabs/tabs.adversarial.spec.ts`<br>`src/frontend/shared-ui/organisms/tabs/tabs.spec.ts` |

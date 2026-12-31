@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 
 import { Button } from '../shared-ui/atoms/button/button';
+import { Icon } from '../shared-ui/atoms/icon/icon';
 import { Skeleton } from '../shared-ui/atoms/skeleton/skeleton';
 import { EmptyState } from '../shared-ui/molecules/empty-state/empty-state';
 import { LoadingState } from '../shared-ui/molecules/loading-state/loading-state';
@@ -21,6 +22,7 @@ interface GallerySection {
 // visible por cada carpeta; la de tooling (tests/unit/tooling/gallery.test.ts), que la galería importe cada componente.
 const SECTIONS: readonly GallerySection[] = [
   { id: 'gallery-button', title: GALLERY_TEXT.sections.button },
+  { id: 'gallery-icon', title: GALLERY_TEXT.sections.icon },
   { id: 'gallery-skeleton', title: GALLERY_TEXT.sections.skeleton },
   { id: 'gallery-focus-fallback', title: GALLERY_TEXT.sections.focusFallback },
   { id: 'gallery-problem-message', title: GALLERY_TEXT.sections.problemMessage },
@@ -46,7 +48,18 @@ const SECTIONS: readonly GallerySection[] = [
 @Component({
   selector: 'dbm-gallery',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShell, Button, EmptyState, ErrorState, LoadingState, ProblemMessage, Skeleton, StateFlow, TabsDemo],
+  imports: [
+    AppShell,
+    Button,
+    EmptyState,
+    Icon,
+    ErrorState,
+    LoadingState,
+    ProblemMessage,
+    Skeleton,
+    StateFlow,
+    TabsDemo,
+  ],
   template: `
     <dbm-app-shell [skipLinkLabel]="shell.skipToContent" [navLabel]="text.nav" [toggleLabel]="shell.toggleNav">
       <span dbmShellTop class="brand">{{ text.title }}</span>
@@ -68,6 +81,16 @@ const SECTIONS: readonly GallerySection[] = [
           <dbm-button>{{ text.button.secondary }}</dbm-button>
           <dbm-button disabled>{{ text.button.disabled }}</dbm-button>
         </div>
+      </section>
+
+      <section id="gallery-icon" aria-labelledby="gallery-icon-title">
+        <h2 id="gallery-icon-title">{{ text.sections.icon }}</h2>
+        <p>{{ text.icon.decorative }}</p>
+        <ul class="row icon-list">
+          <li><dbm-icon name="database" /> {{ text.icon.source }}</li>
+          <li><dbm-icon name="arrow_forward" /> {{ text.icon.target }}</li>
+        </ul>
+        <p>{{ text.icon.labelled }} <dbm-icon name="warning" [label]="text.icon.warningLabel" /></p>
       </section>
 
       <section id="gallery-skeleton" aria-labelledby="gallery-skeleton-title">
@@ -151,6 +174,10 @@ const SECTIONS: readonly GallerySection[] = [
       display: flex;
       flex-wrap: wrap;
       gap: var(--dbm-space-2);
+    }
+    .icon-list {
+      padding: 0;
+      list-style: none;
     }
     .notice:empty {
       margin: 0;

@@ -4,6 +4,7 @@
   "nav": "Componentes",
   "sections": {
     "button": "Botón",
+    "icon": "Ícono",
     "skeleton": "Skeleton",
     "focusFallback": "Respaldo de foco",
     "problemMessage": "Mensaje de problema",
@@ -17,6 +18,13 @@
     "primary": "Guardar cambios",
     "secondary": "Probar conexión",
     "disabled": "Exportar reporte"
+  },
+  "icon": {
+    "decorative": "Decorativo: lo que significa lo dice el texto de al lado.",
+    "source": "Origen",
+    "target": "Destino",
+    "labelled": "Con nombre propio, sin texto al lado:",
+    "warningLabel": "Advertencia"
   },
   "skeleton": {
     "one": "Una línea",
