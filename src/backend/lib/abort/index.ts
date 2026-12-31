@@ -40,6 +40,10 @@ export async function raceAbort<T>(work: Promise<T>, signal: AbortSignal): Promi
       return;
     }
     signal.addEventListener('abort', onAbort, { once: true });
+    /**
+     * Quita el listener `abort` que `onAbort` dejó en `signal`. Cumple el contrato de no retener la espera después de
+     * que termina: la reasignación va después de `addEventListener` porque solo entonces hay un listener que quitar.
+     */
     release = (): void => {
       signal.removeEventListener('abort', onAbort);
     };

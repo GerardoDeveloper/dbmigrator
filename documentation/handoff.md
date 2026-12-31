@@ -2,7 +2,7 @@
 
 > Ayuda memoria para el próximo agente. Leelo **antes** que cualquier otro archivo y actualizalo **al terminar** cada sesión: reescribí las secciones con el estado nuevo (no agregues historia; la historia va en `documentation/REVISION.md` y `documentation/PROGRESS.md`). Mantenelo en una pantalla.
 
-**Última actualización**: 2026-12-31 (primera pantalla, textos y tema) · **Fase del proyecto**: Etapa 1 en curso en Linux x64 (la Etapa 0 sigue abierta en otras plataformas). Está la primera pantalla de Angular, con textos y tema; de `src/backend/` solo existen el catálogo de textos y los estados del Run.
+**Última actualización**: 2026-12-31 (primera pantalla, textos y tema) · **Fase del proyecto**: Etapa 1 en curso en Linux x64 (la Etapa 0 sigue abierta en otras plataformas). Está la primera pantalla de Angular, con textos y tema; de `src/backend/` existen el catálogo de textos, los estados del Run, `Result`, los identificadores y los puertos de reloj, identificadores y registro.
 
 ## Objetivo
 
@@ -109,7 +109,7 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 
 ## Siguientes pasos
 
-1. **Agente**: seguir la Etapa 1 con `claude --agent orchestrator`, en el orden de `documentation/ROADMAP.md`: el resto de 001 Fase 2 (T010 a T012, T014, T015 y T059). Los nombres de motores (NC-001.15) y los mínimos de pruebas (NC-001.16) ya están decididos. 015 T030 (README) ya tiene su contenido: falta cerrarla en su tarea.
+1. **Agente**: seguir la Etapa 1 con `claude --agent orchestrator`, en el orden de `documentation/ROADMAP.md`: el resto de 001 Fase 2 (T014, T015 y T059). Los nombres de motores (NC-001.15) y los mínimos de pruebas (NC-001.16) ya están decididos. 015 T030 (README) ya tiene su contenido: falta cerrarla en su tarea.
 2. **Gerardo (persona), antes de la tarea indicada**: `Channel` frente a eventos globales core→UI (antes de 012 T004); formato Linux del updater y PAC/proxy autenticado (antes de 012 T021 y 001 T037).
 3. **Gerardo (persona), sin frenar la Etapa 1 en Linux**: correr los scripts de Windows, ARM64 y SQL Server 2008 R2 de `spikes/*/README.md`; fijar el RPM de AWS Emulator; revisión legal de JCC, Teradata y ojdbc; claves GPG y del updater; PC con Hyper-V; ratificar las 106 NC pendientes (lista en `documentation/DECISIONS.md`) y las «Contradicciones encontradas» de 016 a 018.
 4. **Agente, resto de la Etapa 0**: actualizar las herramientas de la imagen `dev` que marca Trivy (si Gerardo lo pide); 015 T021 completa, T024 y T028; `code-reviewer` sobre `docker/`, `Makefile` y `scripts/dev/`; zizmor dentro de `dev`. 015 T003 y T004 van después de 012 T001. T003 suma lo de NC-015.10 (app en Docker con noVNC, en la PC o en un servidor por túnel SSH) y tiene que medir si WebKitGTK abre con `cap_drop: [ALL]`.
