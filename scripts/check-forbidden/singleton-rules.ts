@@ -3,16 +3,19 @@
 // se crea en el composition root y se inyecta, así que los archivos `composition-root.ts` quedan fuera de las reglas de
 // estado (no de `getInstance`). Se permite lo que no es estado compartido: constantes, `InjectionToken`, inyectables de
 // Angular con `providedIn: 'root'` (los crea el inyector), mapas `const` con tipo `ReadonlyMap` o `as const` y cachés
-// locales a una función. Es un control contra descuidos: no sigue alias ni mutaciones de objetos.
+// locales a una función. También cuentan la instancia estática de la propia clase («static readonly INSTANCE = new
+// Clock()») y un objeto de módulo cuyas propiedades se escriben en el mismo archivo (singleton-holders.ts). Es un control
+// contra descuidos: no sigue alias ni mutaciones desde otro archivo.
 import ts from 'typescript';
+
+import { hasModifier, isInstanceAccessor } from './singleton-accessors.ts';
+import { mutatedHolders } from './singleton-holders.ts';
 
 // Solo el código de producto: las pruebas usan estado de módulo para sus `beforeAll`, y los modelos de tla-ts lo exigen.
 const PRODUCT_ROOT = 'src/';
 const EXCLUDED_ROOTS: readonly string[] = ['src/backend/tla-tsTest/'];
 const TEST_FILE = /\.(?:spec|test)\.[cm]?[jt]sx?$|\.d\.ts$/u;
 const COMPOSITION_ROOT = /(?:^|\/)composition-root\.[cm]?[jt]s$/u;
-// Accesos de un Singleton clásico, en cualquier grafía.
-const INSTANCE_ACCESSOR = /^get_?instance$/iu;
 // Colecciones y fuentes de estado que, a nivel de módulo, son un caché, un registro o un estado global.
 const MUTABLE_CONSTRUCTORS: ReadonlySet<string> = new Set([
   'Map',
@@ -38,31 +41,29 @@ export interface SingletonScope {
   readonly accessors: boolean;
   /** `true` si además se busca estado mutable de módulo y estático (todo salvo el composition root). */
   readonly state: boolean;
+  /** Nombres cuyas propiedades se escriben en el archivo; vacío si no se busca estado. */
+  readonly holders: ReadonlySet<string>;
 }
+
+const NO_HOLDERS: ReadonlySet<string> = new Set();
 
 /**
  * Decide qué reglas de singleton valen para un archivo.
  *
  * @param path - Ruta con `/`, relativa a la raíz del repositorio.
+ * @param file - Archivo parseado; se recorre una vez más para juntar los objetos que se mutan, solo si se busca estado.
  * @returns `undefined` fuera del código de producto (pruebas, scripts, modelos de tla-ts); si no, el alcance.
+ *
+ * Complejidad: O(n); n = nodos del archivo.
  */
-export function singletonScope(path: string): SingletonScope | undefined {
+export function singletonScope(path: string, file: ts.SourceFile): SingletonScope | undefined {
   const product = path.startsWith(PRODUCT_ROOT) && !EXCLUDED_ROOTS.some((root) => path.startsWith(root));
   if (!product || TEST_FILE.test(path)) {
     return undefined;
   }
-  return { accessors: true, state: !COMPOSITION_ROOT.test(path) };
+  const state = !COMPOSITION_ROOT.test(path);
+  return { accessors: true, state, holders: state ? mutatedHolders(file) : NO_HOLDERS };
 }
-
-/**
- * Indica si un nodo tiene un modificador.
- *
- * @param node - Declaración a revisar.
- * @param kind - Modificador buscado (`static`, `readonly`, `declare`).
- * @returns `true` si el modificador está.
- */
-const hasModifier = (node: ts.Node, kind: ts.SyntaxKind): boolean =>
-  ts.canHaveModifiers(node) && (ts.getModifiers(node)?.some((modifier) => modifier.kind === kind) ?? false);
 
 /**
  * Indica si un tipo declarado es de solo lectura: `ReadonlyMap`, `Readonly<…>`, `readonly T[]` y similares.
@@ -133,53 +134,96 @@ function isMutableValue(initializer: ts.Expression | undefined, declared: ts.Typ
 }
 
 /**
+ * Indica si una sentencia solo declara tipos: lleva `declare` o está dentro de un `declare global`, `declare module` o
+ * `declare namespace`, aunque sea anidado.
+ *
+ * @param statement - Sentencia del nivel de un módulo o de un `namespace`.
+ * @returns `true` si no crea estado en ejecución.
+ *
+ * Complejidad: O(m); m = `namespace` anidados que la envuelven.
+ */
+function isAmbient(statement: ts.Statement): boolean {
+  let node: ts.Node = statement;
+  while (!ts.isSourceFile(node)) {
+    if (hasModifier(node, ts.SyntaxKind.DeclareKeyword)) {
+      return true;
+    }
+    node = node.parent;
+  }
+  return false;
+}
+
+/**
  * Indica si una sentencia de variables declara estado mutable de módulo.
  *
  * @param statement - Sentencia de variables.
  * @returns `true` si está en el nivel del módulo (o de un `namespace`), no es `declare`, y es `let`/`var` o una
  * constante con una colección o un acumulador mutable.
  */
-function isModuleState(statement: ts.VariableStatement): boolean {
+function isModuleState(statement: ts.VariableStatement, holders: ReadonlySet<string>): boolean {
   const atModule = ts.isSourceFile(statement.parent) || ts.isModuleBlock(statement.parent);
-  if (!atModule || hasModifier(statement, ts.SyntaxKind.DeclareKeyword)) {
+  if (!atModule || isAmbient(statement)) {
     return false;
   }
   const list = statement.declarationList;
   if ((list.flags & ts.NodeFlags.BlockScoped) === 0 || (list.flags & ts.NodeFlags.Let) !== 0) {
     return true;
   }
-  return list.declarations.some((declaration) => isMutableValue(declaration.initializer, declaration.type));
+  return list.declarations.some(
+    (declaration) => isMutableValue(declaration.initializer, declaration.type) || isMutatedHolder(declaration, holders),
+  );
+}
+
+/**
+ * Indica si una constante de módulo es un objeto literal cuyas propiedades se escriben en el mismo archivo.
+ *
+ * @param declaration - Declaración de la constante.
+ * @param holders - Nombres cuyas propiedades se escriben en el archivo.
+ * @returns `true` para «const state = { current: 0 }» seguido de «state.current += 1». Un tipo o una aserción de solo
+ * lectura lo excluyen.
+ */
+function isMutatedHolder(declaration: ts.VariableDeclaration, holders: ReadonlySet<string>): boolean {
+  if (!ts.isIdentifier(declaration.name) || !holders.has(declaration.name.text) || isReadonlyType(declaration.type)) {
+    return false;
+  }
+  const value = declaration.initializer === undefined ? undefined : unwrapValue(declaration.initializer);
+  return value !== undefined && ts.isObjectLiteralExpression(value);
 }
 
 /**
  * Indica si un campo de clase es estático y mutable: sin `readonly`, o `readonly` con una colección mutable.
  *
  * @param property - Campo de clase.
- * @returns `true` para «static instance?: X», «static count = 0» o «static readonly cache = new Map()».
+ * @returns `true` para «static instance?: X», «static count = 0», «static readonly cache = new Map()» o la instancia
+ * ansiosa de la propia clase («static readonly INSTANCE = new Clock()» dentro de `Clock`).
  */
 function isStaticState(property: ts.PropertyDeclaration): boolean {
   if (!hasModifier(property, ts.SyntaxKind.StaticKeyword) || hasModifier(property, ts.SyntaxKind.DeclareKeyword)) {
     return false;
   }
-  return !hasModifier(property, ts.SyntaxKind.ReadonlyKeyword) || isMutableValue(property.initializer, property.type);
+  return (
+    !hasModifier(property, ts.SyntaxKind.ReadonlyKeyword) ||
+    isMutableValue(property.initializer, property.type) ||
+    buildsOwnClass(property)
+  );
 }
 
 /**
- * Lee el nombre declarado por una función, un método, un campo o una variable.
+ * Indica si un campo crea una instancia de la clase que lo declara.
  *
- * @param node - Nodo del árbol.
- * @returns El nombre, o `undefined` si el nodo no declara un nombre legible.
+ * @param property - Campo de clase.
+ * @returns `true` si su valor inicial, sin envoltorios, es `new` de la clase que lo contiene.
  */
-function declaredName(node: ts.Node): string | undefined {
-  const named =
-    ts.isFunctionDeclaration(node) ||
-    ts.isMethodDeclaration(node) ||
-    ts.isPropertyDeclaration(node) ||
-    ts.isPropertyAssignment(node) ||
-    ts.isGetAccessorDeclaration(node) ||
-    ts.isVariableDeclaration(node);
-  const name = named ? node.name : undefined;
-  return name !== undefined && (ts.isIdentifier(name) || ts.isStringLiteral(name)) ? name.text : undefined;
+function buildsOwnClass(property: ts.PropertyDeclaration): boolean {
+  const value = property.initializer === undefined ? undefined : unwrapValue(property.initializer);
+  const owner = property.parent.name?.text;
+  return (
+    value !== undefined &&
+    ts.isNewExpression(value) &&
+    ts.isIdentifier(value.expression) &&
+    owner !== undefined &&
+    value.expression.text === owner
+  );
 }
 
 /**
@@ -192,14 +236,14 @@ function declaredName(node: ts.Node): string | undefined {
  * Complejidad: O(d) por nodo; d = declaraciones de la sentencia o modificadores del campo.
  */
 export function singletonRule(node: ts.Node, scope: SingletonScope): boolean {
-  if (scope.accessors && INSTANCE_ACCESSOR.test(declaredName(node) ?? '')) {
+  if (scope.accessors && isInstanceAccessor(node)) {
     return true;
   }
   if (!scope.state) {
     return false;
   }
   if (ts.isVariableStatement(node)) {
-    return isModuleState(node);
+    return isModuleState(node, scope.holders);
   }
   return ts.isPropertyDeclaration(node) && isStaticState(node);
 }

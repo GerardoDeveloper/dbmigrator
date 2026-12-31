@@ -1,7 +1,7 @@
 // Reglas por línea para cualquier lenguaje del repositorio: el marcador de pendiente (también en plural) y, en los
 // lenguajes que no son TS ni JS, los nombres de motores. Las expresiones llevan un escape Unicode en medio de la
 // palabra para que este archivo no coincida consigo mismo: check:forbidden se revisa sin excepciones.
-import { lineSendsEmail } from './emails.ts';
+import { requestWindow } from './emails.ts';
 import { findEngineMatch } from './engine-names.ts';
 import type { Hit } from './rules.ts';
 
@@ -40,9 +40,6 @@ function checkLine(scan: LineScan, text: string, line: number): void {
   if (engine !== undefined) {
     scan.hit('engine-name-outside-plugins', line, engine.name);
   }
-  if (scan.privacy && lineSendsEmail(text)) {
-    scan.hit('user-data-in-request', line);
-  }
 }
 
 /**
@@ -56,8 +53,12 @@ function checkLine(scan: LineScan, text: string, line: number): void {
  * el texto del archivo ya lo tiene en memoria quien llama.
  */
 export function scanLines(text: string, scan: LineScan): void {
+  const sendsEmail = scan.privacy ? requestWindow() : undefined;
   forEachLine(text, (content, line) => {
     checkLine(scan, content, line);
+    if (sendsEmail?.(content, line) === true) {
+      scan.hit('user-data-in-request', line);
+    }
   });
 }
 
@@ -71,8 +72,9 @@ export function scanLines(text: string, scan: LineScan): void {
  * Complejidad: O(c), c = caracteres del archivo; memoria adicional O(l), l = largo de la línea más larga.
  */
 export function scanPrivacyLines(text: string, hit: Hit): void {
+  const sendsEmail = requestWindow();
   forEachLine(text, (content, line) => {
-    if (lineSendsEmail(content)) {
+    if (sendsEmail(content, line)) {
       hit('user-data-in-request', line);
     }
   });

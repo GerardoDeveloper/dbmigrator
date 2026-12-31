@@ -231,7 +231,7 @@ export function scanScript(source: ScriptSource, hit: Hit): void {
   const kind = SCRIPT_KINDS.get(source.extension) ?? ts.ScriptKind.TS;
   const options = { languageVersion: ts.ScriptTarget.Latest, jsDocParsingMode: ts.JSDocParsingMode.ParseNone };
   const file = ts.createSourceFile(source.path, source.text, options, true, kind);
-  const singletons = singletonScope(source.path);
+  const singletons = singletonScope(source.path, file);
   const state: ScanState = { file, code: codeContextOf(file), singletons, engines: source.engines, hit };
   const pending: ts.Node[] = [file];
   for (let node = pending.pop(); node !== undefined; node = pending.pop()) {

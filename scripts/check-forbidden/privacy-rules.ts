@@ -1,8 +1,8 @@
 // Privacidad del usuario en TS y JS (015 T026, FR-035): un literal con un email que va a un User-Agent, a una cabecera
 // HTTP o a una URL. Se mira el árbol, no el texto: el literal cuenta si su propio texto nombra el User-Agent o trae una
-// URL con el email, o si su valor llega (por paréntesis, `as`, `+`, objetos y listas) a una propiedad `headers` o
-// `userAgent`, a una variable de URL o de User-Agent, o a un argumento de `fetch`, `new Headers`, `new URL`,
-// `setHeader` o `headers.set`. Es un control contra descuidos: no sigue valores entre funciones ni variables.
+// URL con el email, o si su valor llega (por paréntesis, `as`, `+`, objetos, listas y `encodeURIComponent`) a una
+// propiedad `headers`, `params` o `userAgent`, a una variable de URL o de User-Agent, o a un argumento de `fetch`,
+// `new Headers`, `new URL`, `setHeader` o `headers.set`. Es un control contra descuidos: no sigue valores entre funciones ni variables.
 import ts from 'typescript';
 
 import { emailInUrl, hasEmail, mentionsUserAgent } from './emails.ts';
@@ -31,7 +31,8 @@ const JOINING: ReadonlySet<ts.SyntaxKind> = new Set([
   ts.SyntaxKind.BarBarToken,
 ]);
 // Propiedades y destinos de asignación que son cabeceras o User-Agent («user-agent», «userAgent», «headers»).
-const HEADER_NAMES: ReadonlySet<string> = new Set(['useragent', 'headers', 'header']);
+// «params» es la consulta de la URL en HttpClient de Angular y en axios.
+const HEADER_NAMES: ReadonlySet<string> = new Set(['useragent', 'headers', 'header', 'params']);
 // Variables cuyo valor es un User-Agent, cabeceras o una URL de una petición.
 const REQUEST_VARIABLE = /(?:user[\W_]?agent|headers?|url|uri|endpoint)$/iu;
 // Receptores de `set`/`append` que arman una petición: cabeceras y parámetros de consulta.
@@ -47,6 +48,11 @@ const REQUEST_CONSTRUCTORS: ReadonlySet<string> = new Set([
 ]);
 const REQUEST_FUNCTIONS: ReadonlySet<string> = new Set(['fetch', 'setHeader', 'setRequestHeader', 'appendHeader']);
 const RECEIVER_METHODS: ReadonlySet<string> = new Set(['set', 'append']);
+// Funciones que codifican el dato sin cambiarlo: el email sigue viajando en la URL.
+const ENCODERS: ReadonlySet<string> = new Set(['encodeURIComponent', 'encodeURI', 'String']);
+// Lo que ocupa una sustitución de una plantilla: no corta una URL (no es espacio ni comilla) y sí corta un email (no es
+// carácter de parte local ni de dominio), así «https://x/\${id}?c=…» sigue siendo una URL con su consulta.
+const SUBSTITUTION = '\u0000';
 // Un enlace «mailto:» abre el cliente de correo del usuario: no es una petición a un servicio.
 const MAILTO = /^\s*mailto:/iu;
 
@@ -54,7 +60,7 @@ const MAILTO = /^\s*mailto:/iu;
  * Devuelve el texto ya decodificado de un literal de texto o de una plantilla, o `undefined` si el nodo no es uno.
  *
  * @param node - Nodo del árbol.
- * @returns El texto; en una plantilla con sustituciones, sus partes fijas separadas por un espacio.
+ * @returns El texto; en una plantilla con sustituciones, sus partes fijas unidas por SUBSTITUTION.
  */
 function literalText(node: ts.Node): string | undefined {
   if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
@@ -63,7 +69,7 @@ function literalText(node: ts.Node): string | undefined {
   if (!ts.isTemplateExpression(node)) {
     return undefined;
   }
-  return [node.head.text, ...node.templateSpans.map((span) => span.literal.text)].join(' ');
+  return [node.head.text, ...node.templateSpans.map((span) => span.literal.text)].join(SUBSTITUTION);
 }
 
 /**
@@ -168,13 +174,15 @@ function boundaryIsRequest(parent: ts.Node, current: ts.Node): boolean {
 
 /**
  * Indica si un nodo deja pasar el valor del literal sin cambiarlo: envoltorios, objetos, listas, plantillas,
- * concatenaciones y valores por defecto.
+ * concatenaciones, valores por defecto y codificadores («encodeURIComponent(…)»).
  *
  * @param node - Padre del nodo por el que viene el valor.
  * @returns `true` si hay que seguir subiendo.
  */
 const passesValue = (node: ts.Node): boolean =>
-  PASS_THROUGH.has(node.kind) || (ts.isBinaryExpression(node) && JOINING.has(node.operatorToken.kind));
+  PASS_THROUGH.has(node.kind) ||
+  (ts.isBinaryExpression(node) && JOINING.has(node.operatorToken.kind)) ||
+  (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && ENCODERS.has(node.expression.text));
 
 /**
  * Sube desde un literal por los nodos que conservan su valor y dice si termina en una petición.
