@@ -1,20 +1,29 @@
-// Corredor de modelos de tla-ts (015 T034, FR-043, SC-013): scripts/dev/test-tla.sh. Cada caso arma un árbol temporal
-// con los fixtures reales del repositorio y corre el script con el tla-ts instalado: el código de tla se propaga, el
-// presupuesto corta con 124, un fixture que no da lo esperado hace fallar, un deadlock da 11 y una excepción en una
-// acción da 14 (las banderas -checkDeadlock y -strictThrows), un estado terminal escrito con process.exit() da 0, la
-// ubicación se valida antes de correr nada y sin modelos reales avisa que no se verificó ningún diseño. Para no sumar
-// corridas, los casos independientes que corren tla comparten un árbol (cada modelo es una corrida aparte del script). Las corridas de tla tardan unos segundos cada una
-// (tla-ts prepara su runtime en cada arranque con Node 24), por eso el tope por caso es amplio.
+// Corredor de modelos de tla-ts (015 T034, FR-043, SC-013): scripts/dev/test-tla.sh, con el tla falso de tla-fake.ts
+// (salidas reales de tla-ts 0.0.22 copiadas en tla-samples.ts): el código de tla se propaga, el presupuesto corta con
+// 124, un fixture que no da lo esperado hace fallar, cada modelo corre con las cuatro banderas y fuera del árbol, la
+// ubicación se valida antes de correr nada y sin modelos reales avisa que no se verificó ningún diseño. Lo que solo
+// tla-ts puede mostrar (que los fixtures den su código, que un deadlock dé 11, una excepción 14 y un estado terminal
+// con process.exit() 0) está en test-tla.real.test.ts, en una sola corrida de tla-ts.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { runBounded } from '../../support/bounded-spawn.ts';
-import { makeTree, removeTrees, REPO_ROOT } from './fixture-tree.ts';
+import { removeTrees, REPO_ROOT } from './fixture-tree.ts';
+import { COUNTER_MODEL, TERMINATING_MODEL, THROWING_MODEL } from './tla-models.ts';
+import {
+  fakeCalls,
+  FIXTURE_ANSWERS,
+  FIXTURES,
+  makeFakeRepo,
+  MODELS,
+  type Run,
+  runOnTree,
+  scriptOf,
+  TLA_FLAGS,
+} from './tla-fake.ts';
+import { type FakeAnswer, SAMPLES } from './tla-samples.ts';
 
-const SCRIPT = join(REPO_ROOT, 'scripts/dev/test-tla.sh');
-const MODELS = 'src/backend/tla-tsTest';
 const VIOLATED = `${MODELS}/fixtures/invariant-violated.tla.ts`;
 const HOLDS = `${MODELS}/fixtures/invariant-holds.tla.ts`;
 const DEADLOCK = `${MODELS}/fixtures/deadlock.tla.ts`;
@@ -25,15 +34,10 @@ const NEGATIVE_FIXTURES: readonly (readonly [string, number])[] = [
   [DEADLOCK, 11],
   [THROW, 14],
 ];
-// Tope de cada corrida del script y de cada caso: varias corridas de tla de unos 5 s, en paralelo, en una CI de 2 núcleos.
-const RUN_TIMEOUT_MS = 100_000;
-const CASE_TIMEOUT_MS = 120_000;
-
-const fixture = (path: string): string => readFileSync(join(REPO_ROOT, path), 'utf8');
-const FIXTURES: Readonly<Record<string, string>> = Object.fromEntries(
-  [VIOLATED, DEADLOCK, THROW, HOLDS].map((path) => [path, fixture(path)]),
-);
-const HOLDS_SOURCE = fixture(HOLDS);
+// Tope de cada corrida del script: el falso responde en lo que tarda Node en arrancar; check-tla-shape.ts carga
+// TypeScript una vez. Solo corta lo colgado.
+const RUN_TIMEOUT_MS = 20_000;
+const HOLDS_SOURCE = FIXTURES[HOLDS] ?? '';
 
 // Modelo sin violaciones, con la cabecera que exige el corredor.
 const GOOD_MODEL =
@@ -41,19 +45,12 @@ const GOOD_MODEL =
 // Modelo con un invariante que se viola en el primer paso.
 const BAD_MODEL =
   '// Modelo de prueba (FR-043).\nlet n: 0 | 1 = 0;\nexport const flip = (): void => {\n  n = 1;\n};\nexport const zero = (): boolean => n === 0;\n';
-// Contador que llega a 2 y ahí ninguna acción cambia nada: sin una acción de fin es un deadlock (11).
-const COUNTER_MODEL =
-  '// Modelo de prueba (FR-043).\nlet n = 0;\nexport const inc = (): void => {\n  if (n >= 2) return;\n  n += 1;\n};\nexport const bounded = (): boolean => n <= 2;\n';
-// El mismo contador con su estado terminal legítimo: una acción que, al llegar a 2, solo llama a process.exit().
-const TERMINATING_MODEL = `${COUNTER_MODEL}export const finish = (): void => {\n  if (n < 2) return;\n  process.exit();\n};\n`;
-// Modelo cuya acción lanza en un estado alcanzable y vuelve al inicio con reset: sin deadlock, -strictThrows da 14.
-const THROWING_MODEL =
-  "// Modelo de prueba (FR-043).\nlet n = 0;\nexport const inc = (): void => {\n  if (n === 1) throw new Error('unplanned');\n  n += 1;\n};\nexport const reset = (): void => {\n  if (n === 0) return;\n  n = 0;\n};\n";
 // Modelos reales que fallan en el caso de propagación: bad, broken, deadlocked y throwing.
 const FAILING_MODELS = 4;
 // Modelo que tla-ts no puede leer (error de sintaxis): tla devuelve 255.
 const BROKEN_MODEL = '// Modelo de prueba (FR-043).\nexport const flip = (: void => {\n';
-// Seis contadores de 0 a 9: un millón de estados, mucho más que un presupuesto de 1 s.
+// Seis contadores de 0 a 9: un millón de estados para tla-ts, mucho más que un presupuesto de 1 s. El falso lo
+// representa con una corrida que no termina (SAMPLES.running).
 const HUGE_MODEL = [
   '// Modelo de prueba (FR-043).',
   'const c = { a: 0, b: 0, d: 0, e: 0, f: 0, g: 0 };',
@@ -66,46 +63,56 @@ const HUGE_MODEL = [
   '',
 ].join('\n');
 
-interface Run {
-  readonly status: number | null;
-  readonly out: string;
-}
+let repo = '';
 
-function runScript(files: Readonly<Record<string, string>>, budget?: string): Run {
-  const root = makeTree(files);
-  // Entorno mínimo y propio (L-021): solo PATH y HOME, más el presupuesto si el caso lo pide.
-  const env: NodeJS.ProcessEnv = { PATH: process.env['PATH'] ?? '/usr/bin:/bin', HOME: root };
-  if (budget !== undefined) {
-    env['DBM_TLA_BUDGET_SECONDS'] = budget;
-  }
-  const result = runBounded('bash', [SCRIPT, root], { cwd: root, env, timeoutMs: RUN_TIMEOUT_MS });
-  return { status: result.status, out: `${result.stdout}\n${result.stderr}` };
+// Corre el corredor de un repositorio falso nuevo sobre `files`; `answers` se suma a las de los fixtures.
+function runScript(
+  files: Readonly<Record<string, string>>,
+  budget?: string,
+  answers: Readonly<Record<string, FakeAnswer>> = {},
+): Run & { readonly root: string } {
+  repo = makeFakeRepo({ ...FIXTURE_ANSWERS, ...answers });
+  return runOnTree(scriptOf(repo), files, { budget, timeoutMs: RUN_TIMEOUT_MS });
 }
 
 afterEach(removeTrees);
 
 describe('test-tla.sh runs the fixtures as a negative test (SC-013)', () => {
-  it(
-    'passes with only the fixtures, ignores node_modules and nested worktrees, accepts the README and warns',
-    () => {
-      // Los modelos de node_modules y de .claude/worktrees darían «modelo fuera de» si no se ignoraran.
-      const run = runScript({
-        ...FIXTURES,
-        [`${MODELS}/README.md`]: '# Modelos\n',
-        'node_modules/pkg/x.tla.ts': GOOD_MODEL,
-        '.claude/worktrees/other/src/backend/lib/x.tla.ts': GOOD_MODEL,
-      });
+  it('passes with only the fixtures, ignores node_modules and nested worktrees, accepts the README and warns', () => {
+    // Los modelos de node_modules y de .claude/worktrees darían «modelo fuera de» si no se ignoraran.
+    const run = runScript({
+      ...FIXTURES,
+      [`${MODELS}/README.md`]: '# Modelos\n',
+      'node_modules/pkg/x.tla.ts': GOOD_MODEL,
+      '.claude/worktrees/other/src/backend/lib/x.tla.ts': GOOD_MODEL,
+    });
 
-      expect(run.status).toBe(0);
-      for (const [path, code] of NEGATIVE_FIXTURES) {
-        expect(run.out).toContain(`ok: fixture ${path}: código ${String(code)}`);
-      }
-      expect(run.out).toContain(`ok: fixture ${HOLDS}: código 0`);
-      expect(run.out).toContain('test-tla: 4 modelo(s)');
-      expect(run.out).toMatch(/AVISO: test-tla: no hay modelos reales.*no se verificó ningún diseño/u);
-    },
-    CASE_TIMEOUT_MS,
-  );
+    expect(run.status).toBe(0);
+    for (const [path, code] of NEGATIVE_FIXTURES) {
+      expect(run.out).toContain(`ok: fixture ${path}: código ${String(code)}`);
+    }
+    expect(run.out).toContain(`ok: fixture ${HOLDS}: código 0`);
+    expect(run.out).toContain('test-tla: 4 modelo(s)');
+    expect(run.out).toMatch(/AVISO: test-tla: no hay modelos reales.*no se verificó ningún diseño/u);
+  });
+
+  it('runs each model once, with exactly the four flags and outside the tree and the repository', () => {
+    const run = runScript(FIXTURES);
+
+    expect(run.status).toBe(0);
+    const calls = fakeCalls(repo);
+    expect(calls.map((call) => call.argv[0]).sort()).toEqual(
+      Object.keys(FIXTURES)
+        .map((path) => join(run.root, path))
+        .sort(),
+    );
+    for (const call of calls) {
+      // Sin -continue ni -deadlock (FR-043): la lista entera, en orden.
+      expect(call.argv.slice(1)).toEqual([...TLA_FLAGS]);
+      expect(call.cwd.startsWith(`${run.root}/`)).toBe(false);
+      expect(call.cwd.startsWith(`${repo}/`)).toBe(false);
+    }
+  });
 
   it.each([VIOLATED, DEADLOCK, THROW, HOLDS])('fails when the fixture %s is missing', (missing) => {
     const run = runScript(Object.fromEntries(Object.entries(FIXTURES).filter(([path]) => path !== missing)));
@@ -117,14 +124,13 @@ describe('test-tla.sh runs the fixtures as a negative test (SC-013)', () => {
 });
 
 describe('test-tla.sh propagates the code of every model', () => {
-  it(
-    'fails and prints the tla code of each failing model and of each negative fixture that stops returning its code',
-    () => {
-      // Un solo árbol para no repetir las corridas de los fixtures: cada fixture negativo lleva adentro el modelo
-      // correcto (tla devuelve 0 y su prueba negativa tiene que fallar) y cada modelo real falla por su causa. El total
-      // de controles fallidos prueba que cada falla cuenta por sí sola, no solo que se imprime.
-      const swapped = Object.fromEntries(NEGATIVE_FIXTURES.map(([path]) => [path, HOLDS_SOURCE]));
-      const run = runScript({
+  it('fails and prints the tla code of each failing model and of each negative fixture that stops returning its code', () => {
+    // Un solo árbol para no repetir las corridas de los fixtures: cada fixture negativo lleva adentro el modelo
+    // correcto (tla devuelve 0 y su prueba negativa tiene que fallar) y cada modelo real falla por su causa. El total
+    // de controles fallidos prueba que cada falla cuenta por sí sola, no solo que se imprime.
+    const swapped = Object.fromEntries(NEGATIVE_FIXTURES.map(([path]) => [path, HOLDS_SOURCE]));
+    const run = runScript(
+      {
         ...FIXTURES,
         ...swapped,
         [`${MODELS}/good-model.tla.ts`]: GOOD_MODEL,
@@ -132,62 +138,70 @@ describe('test-tla.sh propagates the code of every model', () => {
         [`${MODELS}/broken-model.tla.ts`]: BROKEN_MODEL,
         [`${MODELS}/deadlocked-model.tla.ts`]: COUNTER_MODEL,
         [`${MODELS}/throwing-model.tla.ts`]: THROWING_MODEL,
-      });
+      },
+      undefined,
+      {
+        ...Object.fromEntries(
+          NEGATIVE_FIXTURES.map(([path]) => [path.slice(path.lastIndexOf('/') + 1), SAMPLES.holds]),
+        ),
+        'good-model.tla.ts': SAMPLES.holds,
+        'bad-model.tla.ts': SAMPLES.invariantZero,
+        'broken-model.tla.ts': SAMPLES.syntaxError,
+        'deadlocked-model.tla.ts': SAMPLES.counterDeadlock,
+        'throwing-model.tla.ts': SAMPLES.throwsUnplanned,
+      },
+    );
 
-      expect(run.status).toBe(1);
-      expect(run.out).toContain(`test-tla: FALLARON ${String(NEGATIVE_FIXTURES.length + FAILING_MODELS)} control(es):`);
-      for (const [path, code] of NEGATIVE_FIXTURES) {
-        expect(run.out).toContain(`FALLA: fixture ${path}: código 0`);
-        expect(run.out).toContain(
-          `fixture ${path}: código de tla 0 (sin contraejemplo en el dominio acotado); esperado ${String(code)}`,
-        );
-      }
-      expect(run.out).toContain(`ok: fixture ${HOLDS}: código 0`);
-      expect(run.out).toContain(`ok: modelo ${MODELS}/good-model.tla.ts: código 0`);
-      expect(run.out).toContain(`modelo ${MODELS}/bad-model.tla.ts: código de tla 12 (invariante violado); esperado 0`);
-      expect(run.out).toContain(`modelo ${MODELS}/broken-model.tla.ts: código de tla 255`);
-      expect(run.out).toContain(`modelo ${MODELS}/deadlocked-model.tla.ts: código de tla 11 (deadlock); esperado 0`);
+    expect(run.status).toBe(1);
+    expect(run.out).toContain(`test-tla: FALLARON ${String(NEGATIVE_FIXTURES.length + FAILING_MODELS)} control(es):`);
+    for (const [path, code] of NEGATIVE_FIXTURES) {
+      expect(run.out).toContain(`FALLA: fixture ${path}: código 0`);
       expect(run.out).toContain(
-        `modelo ${MODELS}/throwing-model.tla.ts: código de tla 14 (assert violado o excepción en una acción); esperado 0`,
+        `fixture ${path}: código de tla 0 (sin contraejemplo en el dominio acotado); esperado ${String(code)}`,
       );
-      // La traza del contraejemplo llega a la salida, para leerla estado por estado.
-      expect(run.out).toContain('Invariant zero is violated');
-      expect(run.out).toContain('Deadlock reached');
-      expect(run.out).toContain('unplanned');
-      expect(run.out).not.toContain('AVISO: test-tla: no hay modelos reales');
-    },
-    CASE_TIMEOUT_MS,
-  );
+    }
+    expect(run.out).toContain(`ok: fixture ${HOLDS}: código 0`);
+    expect(run.out).toContain(`ok: modelo ${MODELS}/good-model.tla.ts: código 0`);
+    expect(run.out).toContain(`modelo ${MODELS}/bad-model.tla.ts: código de tla 12 (invariante violado); esperado 0`);
+    expect(run.out).toContain(`modelo ${MODELS}/broken-model.tla.ts: código de tla 255`);
+    expect(run.out).toContain(`modelo ${MODELS}/deadlocked-model.tla.ts: código de tla 11 (deadlock); esperado 0`);
+    expect(run.out).toContain(
+      `modelo ${MODELS}/throwing-model.tla.ts: código de tla 14 (assert violado o excepción en una acción); esperado 0`,
+    );
+    // La traza del contraejemplo llega a la salida, para leerla estado por estado.
+    expect(run.out).toContain('Invariant zero is violated');
+    expect(run.out).toContain('Deadlock reached');
+    expect(run.out).toContain('unplanned');
+    expect(run.out).not.toContain('AVISO: test-tla: no hay modelos reales');
+  });
 
-  it(
-    'reports the real models that pass without the warning, with a terminal state written with process.exit()',
-    () => {
-      const run = runScript({
+  it('reports the real models that pass without the warning, with a terminal state written with process.exit()', () => {
+    const run = runScript(
+      {
         ...FIXTURES,
         [`${MODELS}/good-model.tla.ts`]: GOOD_MODEL,
         [`${MODELS}/terminating-model.tla.ts`]: TERMINATING_MODEL,
-      });
+      },
+      undefined,
+      { 'good-model.tla.ts': SAMPLES.holds, 'terminating-model.tla.ts': SAMPLES.holds },
+    );
 
-      expect(run.status).toBe(0);
-      expect(run.out).toContain(`ok: modelo ${MODELS}/terminating-model.tla.ts: código 0`);
-      expect(run.out).toContain('test-tla: 2 modelo(s) real(es) sin contraejemplo');
-      expect(run.out).not.toContain('AVISO');
-    },
-    CASE_TIMEOUT_MS,
-  );
+    expect(run.status).toBe(0);
+    expect(run.out).toContain(`ok: modelo ${MODELS}/terminating-model.tla.ts: código 0`);
+    expect(run.out).toContain('test-tla: 2 modelo(s) real(es) sin contraejemplo');
+    expect(run.out).not.toContain('AVISO');
+  });
 });
 
 describe('test-tla.sh enforces the time budget', () => {
-  it(
-    'stops a model that exceeds its budget with code 124',
-    () => {
-      const run = runScript({ ...FIXTURES, [`${MODELS}/huge-model.tla.ts`]: HUGE_MODEL }, '1');
+  it('stops a model that exceeds its budget with code 124', () => {
+    const run = runScript({ ...FIXTURES, [`${MODELS}/huge-model.tla.ts`]: HUGE_MODEL }, '1', {
+      'huge-model.tla.ts': SAMPLES.running,
+    });
 
-      expect(run.status).toBe(1);
-      expect(run.out).toContain(`modelo ${MODELS}/huge-model.tla.ts: código de tla 124 (presupuesto de 1 s agotado)`);
-    },
-    CASE_TIMEOUT_MS,
-  );
+    expect(run.status).toBe(1);
+    expect(run.out).toContain(`modelo ${MODELS}/huge-model.tla.ts: código de tla 124 (presupuesto de 1 s agotado)`);
+  });
 
   it.each(['61', '0', '-1', '1.5', 'abc', ''])('rejects a budget of %j: the 60 s cap is fixed', (budget) => {
     const run = runScript(FIXTURES, budget);
