@@ -404,3 +404,8 @@
   Error: Test timed out in 5000ms.  tests/unit/tooling/scale.test.ts > rejects an O(n²) function declared O(n)
   ```
   Causa: la cobertura de V8 hace unas 10 veces más lento un bucle largo. Medido en local en `scale.test.ts`: 0,6 s sin cobertura y 2,5 s con cobertura. Corrección: `testTimeout` de 30 s en `vitest.config.ts`; ninguna prueba ni aserción cambió.
+
+## 2026-12-31 — Ratificación de las reglas del tercer Analyze
+- Gerardo eligió «Sí, aprobar todas»: 8 NC nuevas ratificadas, ajustes aprobados y ADR-0032 aceptado. Detalle y recuento (225 NC, 106 pendientes) en `DECISIONS.md`.
+- Solo cambian marcas de estado y registros: `make verify` no se corrió en local, lo corre CI.
+- Controles corridos (código 0): `check-frozen.sh`, `check-speckit.sh` y `check-lessons.py`.

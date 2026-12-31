@@ -16,7 +16,7 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 
 ## Dónde me quedé
 
-- Especificación cerrada y reauditada (constitución 1.12.2, ADR-0032: tercer Analyze, 36 de 36 aplicados; 8 NC nuevas esperan ratificación). Rama de trabajo: **`gerardo`** (regla en `CLAUDE.md`, «Git y flujo de ramas»).
+- Especificación cerrada y reauditada (constitución 1.12.2, ADR-0032: tercer Analyze, 36 de 36 aplicados; 8 NC nuevas ratificadas y ADR aceptado el 2026-12-31). Rama de trabajo: **`gerardo`** (regla en `CLAUDE.md`, «Git y flujo de ramas»).
 - **Entorno (015 T001, T002, T005)**: contenedor `dev` (Ubuntu 22.04, toolchains con hash en `docker/dev/tools.lock`), `docker/compose.yaml` con sus siete perfiles, `Makefile` con todos los targets de T002 (los que necesitan código todavía fallan a propósito diciendo qué tarea los habilita) y `documentation/docker-excepciones.md` con el sustituto local de cada excepción (FR-036).
 - **001 Fase 1 (T001 a T009) hecha y aprobada**: esqueleto de `src/` y `tests/`, `package.json` con lock, TypeScript, ESLint, dependency-cruiser, Vitest, Stryker, Playwright, knip, `check:forbidden` y `test:inventory`. Guía de los controles: `scripts/README.md`. Evidencia en `PROGRESS.md`.
 - **Controles de la 015 para TypeScript, hechos** (paso 2 del ROADMAP): 015 T006, T008, T033a y T036a (a) y (b), y 011 T010. `check:docs` exige TSDoc; ESLint marca copias acumuladas y `shift()` en bucle; `check:forbidden` y dependency-cruiser cuidan `src/backend/lib/`; `tests/support/scale.ts` mide la escala. T006, T008, T033 y T036 siguen abiertas por Go, Java y Rust.
@@ -100,7 +100,7 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 
 1. **Agente**: seguir la Etapa 1 con `claude --agent orchestrator`, en el orden de `documentation/ROADMAP.md`: 015 T022 y 010 T002 y T004, y 001 Fase 2 (T010 a T015 y T059). **Antes de 001 T010 y T015**, fijar con `/speckit-clarify` el alcance de la regla de nombres de motores (fila «Abierto» en `documentation/DECISIONS.md`). 015 T030 (README) ya tiene su contenido: falta cerrarla en su tarea.
 2. **Gerardo (persona), antes de la tarea indicada**: `Channel` frente a eventos globales core→UI (antes de 012 T004); formato Linux del updater y PAC/proxy autenticado (antes de 012 T021 y 001 T037).
-3. **Gerardo (persona), sin frenar la Etapa 1 en Linux**: correr los scripts de Windows, ARM64 y SQL Server 2008 R2 de `spikes/*/README.md`; fijar el RPM de AWS Emulator; revisión legal de JCC, Teradata y ojdbc; claves GPG y del updater; PC con Hyper-V; ratificar las 114 NC pendientes (primero las 8 de ADR-0032) (lista en `documentation/DECISIONS.md`) y las «Contradicciones encontradas» de 016 a 018.
+3. **Gerardo (persona), sin frenar la Etapa 1 en Linux**: correr los scripts de Windows, ARM64 y SQL Server 2008 R2 de `spikes/*/README.md`; fijar el RPM de AWS Emulator; revisión legal de JCC, Teradata y ojdbc; claves GPG y del updater; PC con Hyper-V; ratificar las 106 NC pendientes (lista en `documentation/DECISIONS.md`) y las «Contradicciones encontradas» de 016 a 018.
 4. **Agente, resto de la Etapa 0**: actualizar las herramientas de la imagen `dev` que marca Trivy (si Gerardo lo pide); 015 T021 completa, T024 y T028; `code-reviewer` sobre `docker/`, `Makefile` y `scripts/dev/`; zizmor dentro de `dev`. 015 T003 y T004 van después de 012 T001. T003 suma lo de NC-015.10 (app en Docker con noVNC, en la PC o en un servidor por túnel SSH) y tiene que medir si WebKitGTK abre con `cap_drop: [ALL]`.
 
 ## Recordatorios para agentes
