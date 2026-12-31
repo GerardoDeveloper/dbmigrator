@@ -58,6 +58,11 @@ export class RequestSlots {
     }
     // Un solo `then` con las dos ramas: libera el lugar tan pronto como termina la tarea, y una falla va a `onFailure`
     // en vez de quedar como rechazo sin manejar, que tumbaría el proceso.
+    /**
+     * Saca la tarea del conjunto de tareas en curso, para que su lugar quede libre.
+     *
+     * Porqué: el lugar se libera al terminar la tarea, con éxito o no; si no, un error dejaría el tope lleno para siempre.
+     */
     const release = (): void => {
       this.#running.delete(running);
     };

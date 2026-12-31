@@ -36,7 +36,16 @@ export interface ConsoleHost {
 export function claimStdout(owner: StdioOwner, host: ConsoleHost): Writable {
   const protocol = owner.stdout;
   const diagnostics = owner.stderr;
-  Object.defineProperty(owner, 'stdout', { configurable: true, enumerable: true, get: () => diagnostics });
+  Object.defineProperty(owner, 'stdout', {
+    configurable: true,
+    enumerable: true,
+    /**
+     * Devuelve stderr en lugar del stdout real, así un `process.stdout.write` ajeno no llega al protocolo.
+     *
+     * @returns El flujo de diagnóstico del proceso.
+     */
+    get: () => diagnostics,
+  });
   host.console = new Console({ stdout: diagnostics, stderr: diagnostics });
   return protocol;
 }

@@ -55,14 +55,29 @@ export function createEngineParts(stdio: EngineStdio): EngineParts {
   const logger = new StderrLogger({
     process: 'engine',
     clock,
-    /** Escribe una línea de log en stderr; nunca en stdout. */
+    /**
+     * Escribe una línea de log en stderr; nunca en stdout.
+     *
+     * Porqué: stdout es solo del protocolo. Un log ahí rompe la marca de trama del otro lado.
+     *
+     * @param line - Línea de log ya formateada.
+     */
     write: (line) => {
       stdio.diagnostics.write(line);
     },
   });
   const nextMessageId = createUuidV7Generator({
+    /**
+     * Devuelve la hora de pared del reloj del sistema, en milisegundos desde la época Unix.
+     *
+     * @returns Milisegundos enteros en UTC.
+     */
     now: () => clock.now(),
-    /** Llena `target` con bytes del generador criptográfico del sistema (base de los ids v7). */
+    /**
+     * Llena `target` con bytes del generador criptográfico del sistema (base de los ids v7).
+     *
+     * @param target - Búfer que se llena en el lugar con bytes aleatorios.
+     */
     fillRandom: (target) => {
       randomFillSync(target);
     },

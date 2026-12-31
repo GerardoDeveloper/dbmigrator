@@ -107,7 +107,11 @@ export async function runCore(parts: CoreParts, signal: AbortSignal): Promise<Co
   const work = new AbortController();
   // Corta los pedidos del shell que sigan en curso al cerrar.
   const requests = new AbortController();
-  // Una tarea que falla queda registrada sin su error, que podría traer datos del pedido.
+  /**
+   * Registra la falla de una tarea de pedido sin su error, que podría traer datos del pedido.
+   *
+   * Porqué: el mensaje de error de un handler puede citar el contenido recibido. Solo queda el texto fijo del log.
+   */
   const onFailure = (): void => {
     parts.logger.error('request task failed');
   };

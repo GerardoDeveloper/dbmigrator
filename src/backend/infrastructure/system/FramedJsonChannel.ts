@@ -125,6 +125,9 @@ export class FramedJsonChannel<In, Out> implements JsonMessageChannel<In, Out> {
        *
        * Porqué: `readFrames` solo termina con `err`, así que el `stop` del consumidor viaja como un código privado y
        * se traduce a `ok` al final de `listen`.
+       *
+       * @param payload - Carga de una trama, sin validar.
+       * @returns `ok(undefined)` si la lectura sigue; `err` con el código de `#parse` o con el marcador interno de parada.
        */
       onFrame: async (payload) => {
         const message = this.#parse(payload);

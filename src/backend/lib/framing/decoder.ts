@@ -49,6 +49,7 @@ export class FrameDecoder {
    * Efectos: ninguno fuera del objeto; no hace E/S. Complejidad: O(1) tiempo y memoria.
    *
    * @param chunk - Trozo recibido de la fuente, de cualquier largo (también vacío).
+   * @throws {Error} Si el trozo anterior no se terminó de leer con `next()`. Es un error de uso, no de la trama.
    */
   push(chunk: Uint8Array): void {
     if (this.#offset < this.#chunk.length) {

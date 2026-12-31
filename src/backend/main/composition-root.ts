@@ -75,7 +75,13 @@ export async function startCore(proc: CoreProcess, signal: AbortSignal): Promise
   const logger = new StderrLogger({
     process: 'core',
     clock,
-    /** Escribe una línea de log en stderr; nunca en stdout. */
+    /**
+     * Escribe una línea de log en stderr; nunca en stdout.
+     *
+     * Porqué: stdout es solo del protocolo. Un log ahí rompe la marca de trama del otro lado.
+     *
+     * @param line - Línea de log ya formateada.
+     */
     write: (line) => {
       proc.stderr.write(line);
     },
@@ -129,7 +135,11 @@ function createCoreParts(
   const router = createIpcRouter({ 'app:getInfo': createAppInfoHandler(info.value) }, logger);
   const nextMessageId = createUuidV7Generator({
     now,
-    /** Llena `target` con bytes del generador criptográfico del sistema (base de los ids v7). */
+    /**
+     * Llena `target` con bytes del generador criptográfico del sistema (base de los ids v7).
+     *
+     * @param target - Búfer que se llena en el lugar con bytes aleatorios.
+     */
     fillRandom: (target) => {
       randomFillSync(target);
     },

@@ -181,6 +181,7 @@ export function decodeEngineEvent(raw: unknown): Result<EngineEvent, ProtocolErr
  *
  * @typeParam S - Esquema Zod del sentido.
  * @param schema - Esquema de la unión del sentido.
+ * @param version - Versión del sobre que acepta este código; un mensaje con otra se rechaza.
  * @param raw - Mensaje sin validar.
  * @returns `ok` con el dato validado, o `err` con solo el código.
  */
