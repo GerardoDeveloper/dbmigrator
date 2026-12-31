@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { appConfig } from '../app.config';
 import { ERROR_DIAGNOSTICS } from './app-error-handler';
@@ -43,6 +43,12 @@ function nextTask(): Promise<void> {
 beforeEach(() => {
   lines = [];
   document.body.innerHTML = '<dbm-root></dbm-root>';
+});
+
+// Las pruebas de componentes comparten un mismo jsdom entre archivos: se quita del documento lo que esta prueba dejó
+// (la raíz o el aviso de arranque con su <main>) para no duplicar el landmark en las pruebas de axe de otro archivo.
+afterEach(() => {
+  document.body.replaceChildren();
 });
 
 describe('arranque fallido', () => {

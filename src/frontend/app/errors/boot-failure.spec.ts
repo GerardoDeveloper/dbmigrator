@@ -1,11 +1,17 @@
 import catalog from '@shared/i18n/es-AR.json';
 import axe from 'axe-core';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { BOOT_FAILURE_CLASS, showBootFailure } from './boot-failure';
 
 beforeEach(() => {
   document.body.innerHTML = '<dbm-root><main><h1>a medias</h1></main></dbm-root>';
+});
+
+// Las pruebas de componentes comparten un mismo jsdom entre archivos: se quita del documento lo que esta prueba dejó
+// (la raíz o el aviso de arranque con su <main>) para no duplicar el landmark en las pruebas de axe de otro archivo.
+afterEach(() => {
+  document.body.replaceChildren();
 });
 
 describe('showBootFailure', () => {

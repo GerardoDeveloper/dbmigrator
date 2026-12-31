@@ -2,7 +2,7 @@
 // o la salida de diagnóstico falle; nunca lanza ni recursiona; un solo aviso aunque haya miles.
 import { ErrorHandler } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { AppErrorHandler, ERROR_DIAGNOSTICS } from './app-error-handler';
 import { BOOT_FAILURE_CLASS, showBootFailure } from './boot-failure';
@@ -49,6 +49,12 @@ function hostileName(): Error {
 
 beforeEach(() => {
   document.body.innerHTML = '<dbm-root></dbm-root>';
+});
+
+// Las pruebas de componentes comparten un mismo jsdom entre archivos: se quita del documento lo que esta prueba dejó
+// (la raíz o el aviso de arranque con su <main>) para no duplicar el landmark en las pruebas de axe de otro archivo.
+afterEach(() => {
+  document.body.replaceChildren();
 });
 
 describe('AppErrorHandler (adversarial)', () => {

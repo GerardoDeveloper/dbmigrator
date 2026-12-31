@@ -36,6 +36,12 @@ beforeEach(() => {
   document.body.innerHTML = '<dbm-root></dbm-root>';
 });
 
+// Las pruebas de componentes comparten un mismo jsdom entre archivos: se quita del documento lo que esta prueba dejó
+// (la raíz o el aviso de arranque con su <main>) para no duplicar el landmark en las pruebas de axe de otro archivo.
+afterEach(() => {
+  document.body.replaceChildren();
+});
+
 describe('AppErrorHandler', () => {
   it('después del primer dibujo muestra el aviso de la raíz y registra el error sin su mensaje', () => {
     const { handler, notice, lines } = setup();
