@@ -31,6 +31,24 @@ const OPTIONS = { 'parent-pid': { type: 'string' } } as const;
 
 const INVALID: Result<never, EngineArgsError> = { ok: false, error: { code: 'ENGINE_INVALID_ARGS' } };
 
+/**
+ * Valida los argumentos de arranque de `engine` y devuelve el PID del padre que `core` le pasó.
+ *
+ * Porqué: el vigía compara `process.ppid` contra este PID y no contra el que ve `engine` al arrancar. Si `core` ya
+ * hubiera muerto, el padre visto sería `init` y el vigía nunca dispararía. Por eso el valor sale de `argv` y no se
+ * deduce del proceso.
+ *
+ * Contrato: exige exactamente una opción `--parent-pid=<pid>`, con un entero positivo y seguro. Cualquier otro
+ * argumento, un valor repetido o mal formado es un error.
+ *
+ * Errores: devuelve `{ ok: false }` con `ENGINE_INVALID_ARGS` y nada más. No lanza y no repite lo recibido: el error de
+ * `parseArgs` cita el argumento, así que se descarta.
+ *
+ * Efectos: ninguno; no hace E/S. Complejidad: O(k) tiempo y memoria; k = cantidad de argumentos.
+ *
+ * @param argv - Argumentos de línea de comandos, sin el ejecutable ni el script.
+ * @returns El PID del padre validado, o el error de arranque.
+ */
 export function parseEngineArgs(argv: readonly string[]): Result<EngineArgs, EngineArgsError> {
   let parsed: ReturnType<typeof parseStrict>;
   try {
@@ -46,6 +64,20 @@ export function parseEngineArgs(argv: readonly string[]): Result<EngineArgs, Eng
   return { ok: true, value: { parentPid: valid.data['parent-pid'] } };
 }
 
+/**
+ * Parsea `argv` en modo estricto: rechaza opciones desconocidas y argumentos posicionales.
+ *
+ * Porqué: `parseArgs` en modo laxo ignoraría un `--parent-pid` mal escrito y `engine` arrancaría sin vigía válido. Con
+ * `tokens: true` se puede contar cuántas veces aparece la opción.
+ *
+ * Errores: lanza el error de `parseArgs` si hay una opción desconocida o un posicional. Quien la llama lo captura y lo
+ * descarta, porque ese mensaje cita el argumento recibido.
+ *
+ * Efectos: ninguno; no hace E/S. Complejidad: O(k) tiempo y memoria; k = cantidad de argumentos.
+ *
+ * @param argv - Argumentos de línea de comandos, sin el ejecutable ni el script.
+ * @returns Valores y tokens que devuelve `parseArgs`.
+ */
 function parseStrict(argv: readonly string[]) {
   return parseArgs({ args: [...argv], options: OPTIONS, strict: true, allowPositionals: false, tokens: true });
 }

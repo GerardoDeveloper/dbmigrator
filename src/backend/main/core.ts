@@ -244,7 +244,9 @@ function onEngineEvent(logger: Logger, event: EngineEvent): ListenStep {
  * @param parts - Generador de ids y logger.
  * @param engine - Enlace con `engine` en marcha.
  * @param signal - Cancela el envío de `Shutdown`.
- * @returns `exited` si terminó solo, `killed` si hubo que matarlo, `spawn-failed` si nunca arrancó.
+ * @returns `exited` si terminó sola (también si salió sin señal justo al vencer el plazo: el kill no tuvo efecto);
+ * `killed` si murió por una señal o no terminó dentro de `ENGINE_KILL_WAIT_MS` tras el SIGKILL; `spawn-failed` si nunca
+ * arrancó.
  */
 async function stopEngine(parts: CoreParts, engine: EngineLink, signal: AbortSignal): Promise<EngineStop> {
   const shutdown: EngineCommand = {

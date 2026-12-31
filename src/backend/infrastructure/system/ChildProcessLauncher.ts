@@ -34,7 +34,8 @@ export interface LaunchedChild {
  * de `launch.env` (lo arma `minimalEnv`), nunca el del padre (012 FR-006).
  *
  * Contrato: `exited` se resuelve una sola vez, con el cierre del hijo o con `spawnFailed` si no llegó a arrancar. Un
- * error posterior al arranque, como una señal que no se pudo enviar, no resuelve `exited`.
+ * error posterior al arranque, como una señal que no se pudo enviar, no resuelve `exited`. `kill()` envía SIGKILL:
+ * `core` lo llama cuando `engine` no terminó dentro de su plazo de apagado (ver `stopEngine` en `main/core.ts`).
  *
  * Errores: un programa inexistente o sin permiso (ENOENT, EACCES) no lanza: llega como `spawnFailed` en `exited`. Un
  * EPIPE al escribir en `input` se ignora; el final del hijo lo informa `exited`.
@@ -88,6 +89,15 @@ export function launchChild(launch: ChildLaunch, diagnostics: Writable): Launche
     output: child.stdout,
     exited,
     pid: child.pid,
+    /**
+     * Envía SIGKILL al hijo (en Windows, `TerminateProcess`). No espera a que muera: eso lo informa `exited`.
+     *
+     * Porqué: SIGKILL no se puede ignorar, así que el hijo con el bucle bloqueado también termina. Sin efecto si el hijo
+     * ya terminó o nunca arrancó. Errores: no lanza; una señal que no se pudo enviar llega como evento `error`, y el
+     * listener de `exited` la ignora.
+     *
+     * Efectos: E/S de procesos (envía una señal). Complejidad: O(1) tiempo y memoria.
+     */
     kill: () => {
       // Una señal que no se pudo enviar llega como `error` y el listener de arriba la ignora: el final lo da `exited`.
       child.kill('SIGKILL');

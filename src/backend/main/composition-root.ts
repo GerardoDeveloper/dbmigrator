@@ -193,6 +193,13 @@ function launchEngine(proc: CoreProcess, args: CoreArgs, format: FrameFormat): E
     closeInput: () => {
       child.input.end();
     },
+    /**
+     * Mata a `engine` con SIGKILL. Lo llama `stopEngine` solo si `engine` no terminó dentro del plazo de apagado.
+     *
+     * Porqué: un `engine` con el bucle bloqueado no lee `Shutdown` ni el cierre de stdin. SIGKILL es el último recurso
+     * (012 FR-008). Efectos: envía una señal al proceso; no espera a que muera (eso lo informa `exited`). Complejidad:
+     * O(1) tiempo y memoria.
+     */
     kill: () => {
       child.kill();
     },

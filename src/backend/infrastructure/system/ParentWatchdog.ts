@@ -18,6 +18,25 @@ export type ParentWatchdogLauncher = (parentPid: number, onStopped: () => void) 
 // entrada propia de esbuild que salga como `parent-watchdog.worker.js` en la misma carpeta que `engine.js`.
 const WORKER_URL = new URL(`./parent-watchdog.worker${extname(fileURLToPath(import.meta.url))}`, import.meta.url);
 
+/**
+ * Arranca el vigía del padre en un `worker_thread` que compara `process.ppid` con `parentPid` cada 250 ms.
+ *
+ * Patrón: Adapter, porque deja a `node:worker_threads` detrás de `ParentWatchdogLauncher`. Porqué: un hilo aparte sigue
+ * corriendo aunque el bucle de eventos de `engine` esté bloqueado (L-004, ADR-0008). Si el padre muere, el hilo mata al
+ * proceso entero con SIGKILL (ver `parent-watchdog.worker.ts`).
+ *
+ * Contrato: `onStopped` corre una sola vez, cuando el hilo falla (no carga, `workerData` inválido) o termina. Ese es el
+ * único aviso de que `engine` quedó sin vigilancia; quien lo lanza decide qué hacer con él.
+ *
+ * Errores: no lanza. Una falla al arrancar el hilo llega como `error` o `exit` y termina en `onStopped`.
+ *
+ * Efectos: crea un hilo (procesos) con entorno vacío y sin opciones de Node heredadas; su stdout queda separado y sin
+ * leer, así el hilo no escribe en el protocolo ni retiene al proceso. El hilo está `unref`: no impide que `engine`
+ * termine por su cuenta. Complejidad: O(1) tiempo y memoria.
+ *
+ * @param parentPid - PID de `core`, el padre que tiene que seguir vivo.
+ * @param onStopped - Se llama una vez si el vigía se detiene.
+ */
 export const startParentWatchdog: ParentWatchdogLauncher = (parentPid, onStopped) => {
   const worker = new Worker(WORKER_URL, {
     name: 'parent-watchdog',
@@ -30,6 +49,13 @@ export const startParentWatchdog: ParentWatchdogLauncher = (parentPid, onStopped
     stdout: true,
   });
   const state = { stopped: false };
+  /**
+   * Marca el vigía como detenido y avisa a `onStopped`, pero solo la primera vez.
+   *
+   * Porqué: un hilo que falla emite `error` y después `exit`. Sin esta guarda, quien lanzó el vigía recibiría dos avisos.
+   *
+   * Efectos: cambia `state.stopped` y llama a `onStopped` una sola vez. Complejidad: O(1) tiempo y memoria.
+   */
   const stop = (): void => {
     if (state.stopped) return;
     state.stopped = true;
