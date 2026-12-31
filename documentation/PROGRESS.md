@@ -744,3 +744,28 @@
   verify: todos los controles que corresponden a esta etapa pasaron (ver los AVISO de lo omitido)
   23 passed (26.1s)
   ```
+
+### 2026-12-31 · 010 T001 · Íconos, gráficos y regla de textos
+- Qué quedó: regla `dbm/no-literal-text` (NC-001.6); `dbm-icon` con Material Symbols servida por la app; ECharts con carga diferida detrás de `dbmChart`, con colores de los tokens y probado bajo la CSP del WebView
+- Dependencias nuevas: `@material-symbols/font-400` 0.51.0 (Apache-2.0), `echarts` (Apache-2.0; trae `zrender`, BSD-3-Clause) y `ngx-echarts` 22.0.0 (MIT). Todas en la lista permitida. NC-010.1 decía que `ngx-echarts` era Apache-2.0: corregido
+- `test-breaker`: 13 pruebas en rojo (11 de la regla, 2 de gráficos), corregidas. De paso, la carrera de «AltGr+2» en `gallery-tabs.spec.ts` (5 de 60) quedó en 0 de 60
+- `code-reviewer`: cambios. Encontró que cambiar el tema mientras ECharts carga lo iniciaba dos veces: reproducido y corregido. Aprobado en la segunda pasada
+- Agentes: expert-frontend-angular y test-breaker (Opus 5.5) · code-reviewer (Fable 5.1) · documentación: doc-writer (Haiku), aunque el commit que la integra lleva otra firma · orquestó Opus 5.6 (**Desvío**) · Reescritura: no
+- E2E: `scripts/dev/e2e-web.sh`, código 0, `29 passed (27.3s)`
+
+### 2026-12-31 · 015 T026 y T029 (parte de hoy) · Privacidad del usuario y singletons globales
+- Qué quedó: `check:forbidden` rechaza un email en `User-Agent`, cabecera o URL, y los singletons globales en TypeScript y Rust. En el árbol no había ninguno
+- Falta: la prueba de cabeceras del updater (012 T021), y Go y Java con su primer manifiesto. Las casillas siguen sin tildar
+- `test-breaker`: 15 pruebas en rojo, corregidas. La más grave: costo cuadrático, una línea de 1 MB no terminaba en 20 s; ahora tarda 1,5 ms
+- `code-reviewer`: aprobado; se acotó la excepción de `composition-root.ts` a sus dos carpetas
+- Agentes: expert-platform-ops y test-breaker (Opus 5.5) · code-reviewer (Fable 5.1) · documentación: doc-writer (Haiku), con la misma salvedad · orquestó Opus 5.6 (**Desvío**) · Reescritura: no
+- Comando, sobre las dos piezas juntas: `bash scripts/dev/verify.sh`. Código de salida: 0 (la corrida anterior falló en `check:docs`: una función sin documentar)
+
+  ```
+   Test Files  161 passed (161)
+        Tests  2756 passed (2756)
+     Duration  126.67s
+   Test Files  50 passed (50)
+        Tests  600 passed (600)
+  verify: todos los controles que corresponden a esta etapa pasaron (ver los AVISO de lo omitido)
+  ```

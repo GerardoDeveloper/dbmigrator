@@ -13,9 +13,21 @@ export const CHART_INIT_OPTIONS: EChartsInitOpts = { renderer: 'svg' };
 /** Módulo diferido de ECharts que recibe `ngx-echarts`: solo usa su `init`. */
 export type EchartsModule = Pick<typeof import('./echarts-setup'), 'init'>;
 
-/** Carga del chunk de ECharts (`echarts-setup.ts`); por defecto, el `import()` diferido. */
+/**
+ * Carga del chunk de ECharts (`echarts-setup.ts`); por defecto, el `import()` diferido.
+ *
+ * Porqué: es el punto por donde entra el chunk de ECharts. Se puede sustituir por otra carga en una vista o en pruebas.
+ */
 export const ECHARTS_LOADER = new InjectionToken<() => Promise<EchartsModule>>('ECHARTS_LOADER', {
   providedIn: 'root',
+  /**
+   * Entrega el cargador por defecto: el `import()` diferido de `echarts-setup.ts`.
+   *
+   * Porqué un `factory` y no un valor fijo: con `providedIn: 'root'` el token resuelve sin configuración, y una vista o
+   * una prueba puede proveer otro cargador para sustituir el chunk de ECharts sin tocar este archivo.
+   *
+   * @returns La función `importEchartsSetup`, la misma en cada llamada. No lanza.
+   */
   factory: () => importEchartsSetup,
 });
 

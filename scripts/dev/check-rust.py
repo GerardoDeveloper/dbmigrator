@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Controles del workspace de Rust de make verify (015 T033d y T036d; 011 T011, T012 y T032). Corre en la raíz del repo.
+"""Controles del workspace de Rust de make verify (015 T029, T033d y T036d; 011 T011, T012 y T032). Corre en la raíz del repo.
 
 Uso:
   check-rust.py check <workspace> <lints.toml>   lints, configuración permitida, miembros, grafo y crates/ (sin compilar)
@@ -23,6 +23,7 @@ from rust_config import check_configs, check_members
 from rust_hidden import check_hidden
 from rust_layout import check_graph, check_tests
 from rust_licenses import check_licenses
+from rust_singletons import check_singletons
 from rust_manifests import Report, cargo_metadata, load_toml, members, normalize_lints, table
 
 # Niveles de la fuente única: forbid rige siempre; warn son los de documentación (check:docs los sube a forbid).
@@ -88,6 +89,7 @@ def run_check(workspace, fragment, report):
     check_inheritance(own, report)
     check_graph(workspace, metadata, report)
     check_hidden(workspace, report)
+    check_singletons(workspace, report)
 
 
 def doc_flags(fragment, mode):

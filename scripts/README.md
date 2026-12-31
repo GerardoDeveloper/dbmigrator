@@ -11,13 +11,18 @@ Corren con Node 24.21.0 directamente, sin paso de compilación: `node scripts/<a
 
 | Archivo | Qué hace | Cómo se corre |
 |---|---|---|
-| `check-forbidden.ts` | Busca marcadores de pendiente, pruebas enfocadas o salteadas, salida a stdout, directivas que apagan el compilador o ESLint sin motivo, nombres de motores fuera de `plugins/` y `drivers/`, enlaces que salen del repositorio, drivers sin ADR y piezas de `shared-ui` sin prueba. Su lógica está en `check-forbidden/`. | `npm run check:forbidden` |
+| `check-forbidden.ts` | Busca marcadores de pendiente, pruebas enfocadas o salteadas, salida a stdout, directivas que apagan el compilador o ESLint sin motivo, nombres de motores fuera de `plugins/` y `drivers/`, enlaces que salen del repositorio, drivers sin ADR, piezas de `shared-ui` sin prueba, emails del usuario en una petición (`user-data-in-request`, ver «Privacidad del usuario») y singletons globales en `src/` (`global-singleton`, ver «Singletons globales»). Su lógica está en `check-forbidden/`. | `npm run check:forbidden` |
 | `check-forbidden/test-apis.ts` | Piezas de `check-forbidden.ts`. Decide qué nombres de un archivo son APIs de prueba de Vitest: los importados de `'vitest'`, los armados con `.extend(...)` sobre ellos, el contexto que recibe el callback de una prueba y, en un archivo de prueba, los de siempre. `code-rules.ts` (la misma carpeta) usa esa lista para las reglas de consola y de modificadores de prueba. No es un comando. | — |
 | `check-forbidden/member-chain.ts` | Piezas de `check-forbidden.ts`. Lee cadenas de accesos y llamadas («describe.skip.each», «test.extend({})»): el nombre de un miembro, el identificador inicial y los paréntesis que envuelven una expresión. `code-rules.ts` y `test-apis.ts` (la misma carpeta) lo usan. No es un comando. | — |
 | `check-forbidden/lib-modules.ts` | Piezas de `check-forbidden.ts`. Revisa `src/backend/lib/`: cada subcarpeta es un módulo, con su `README.md` con texto y una prueba propia con un caso, y no hay archivos sueltos. Ver «Módulos genéricos de `lib`». No es un comando. | — |
 | `check-forbidden/shared-ui-components.ts` | Piezas de `check-forbidden.ts`. Control `shared-ui-component-without-test`. Ver «Componentes de `shared-ui`». No es un comando. | — |
 | `check-forbidden/shared-ui-specs.ts` | Piezas de `shared-ui-components.ts`: qué clases renderiza o instancia una prueba. No es un comando. | — |
 | `check-forbidden/test-cases.ts` | Piezas comunes de `lib-modules.ts` y del control de `shared-ui`: qué es un caso de prueba y qué import carga un módulo de verdad. No es un comando. | — |
+| `check-forbidden/emails.ts` | Piezas de `line-rules.ts` y de `privacy-rules.ts`: reconoce un email del usuario (también como `%40`) dentro de un User-Agent, una cabecera o una URL, y no cuenta las cuentas de un servidor. Ver «Privacidad del usuario». No es un comando. | — |
+| `check-forbidden/privacy-rules.ts` | Piezas de `script-scan.ts`: la regla `user-data-in-request` para TS y JS, sobre el árbol sintáctico. Ver «Privacidad del usuario». No es un comando. | — |
+| `check-forbidden/singleton-rules.ts` | Piezas de `script-scan.ts`: la regla `global-singleton` para TS y JS. Ver «Singletons globales». No es un comando. | — |
+| `check-forbidden/singleton-accessors.ts` | Piezas de `singleton-rules.ts`: qué `getInstance` es un acceso de Singleton. No es un comando. | — |
+| `check-forbidden/singleton-holders.ts` | Piezas de `singleton-rules.ts`: qué objetos de módulo se escriben en el mismo archivo. No es un comando. | — |
 | `check-forbidden/engine-names.ts` | Piezas de `check-forbidden.ts`: `ENGINE_NAMES`, la lista de motores que no pueden nombrarse fuera de `plugins/` y `drivers/` (y de las carpetas lib), y la búsqueda con límites de palabra. Es la lista fuente en TypeScript; su copia en Python (`dev/rust_layout.py`) la compara una prueba (`tests/unit/tooling/check-rust.hidden.test.ts`). No es un comando. |
 | `check-forbidden/operation-authorization.ts` | Piezas de `check-forbidden.ts`: control de NC-001.9 (ADR-0034). Revisa `src/backend` y `tests` con el compilador de TypeScript y marca: `mutation-member-without-permit` (miembro de una interfaz que extiende `DatabaseMutationPort` y no toma `permit: Permit<'acción'>` como último parámetro obligatorio; también lo marca un dato, no solo un método); `mutation-marker-outside-interface` (la marca usada fuera del `extends` de una interfaz: alias, intersección, clase o restricción); `application-type-assertion` (aserción de tipo en `src/backend/application/`, salvo `as const` y `policies/`); `permit-forged` (aserción que fabrica un `Permit` fuera de `policies/` y `tests/support/`; `never` o `any` solo en `src/backend`); `mutation-port-widened` (un puerto marcado que se asigna, se pasa o se devuelve como tipo sin la marca, donde hay un tipo esperado). Límites: no ve un puerto que escribe sin extender la marca; un `Pick` de un puerto pierde la marca; un `x as T` con `T` genérico fuera de `application/`; un `declare` que promete un `Permit`; dentro de `policies/` y `tests/support/` no mira las aserciones; un adaptador que ignora el permiso. Sin archivos en `src/backend/application/ports/` no arma ningún programa. Lo corre `npm run check:forbidden`. | — |
 | `check-forbidden/operation-authorization-types.ts` | Piezas de `operation-authorization.ts`: preguntas sobre tipos (si un tipo lleva la marca, si un miembro toma el permiso de una acción, si un tipo contiene un `Permit`). Usa el verificador de TypeScript, no el texto. No es un comando. | — |
@@ -112,6 +117,7 @@ Corren con Node 24.21.0 directamente, sin paso de compilación: `node scripts/<a
 | `dev/rust_config.py` | Piezas de `check-rust.py check`: la lista permitida de configuración de cargo, clippy, rustfmt y rustup (`rust-toolchain.toml` con el canal de `tools.lock`), `[workspace] exclude` y que todo `Cargo.toml` del workspace sea miembro. No es un comando. |
 | `dev/rust_layout.py` | Piezas de `check-rust.py`: revisa `crates/` (cada subcarpeta es un crate miembro con `README.md` con texto; no hay archivos sueltos; ningún crate depende de Tauri, `wry`, `tao` ni de un crate de la app ni de un driver), el grafo (`publish = false`, paquetes locales que son miembros) y las pruebas (`tests`). No es un comando. |
 | `dev/rust_licenses.py` | Piezas de `check-rust.py licenses`: lee `allow-licenses` de `ci.yml` sin parser de YAML y compara con `deny.toml`. No es un comando. |
+| `dev/rust_singletons.py` | Piezas de `check-rust.py check`: rechaza en los `.rs` del workspace `static mut`, `lazy_static!` y un `static` con mutabilidad interior, con el analizador léxico de `rust_hidden.py`. No tiene excepciones: la instancia única se crea en `main` y se inyecta. Ver «Singletons globales». No es un comando. |
 | `rust/workspace-lints.toml` | Fuente única de `[workspace.lints]`, con las tablas `rust` y `clippy`. `forbid` rige siempre; `warn` son los lints de documentación, que `check:docs` sube a `forbid`. Se copia tal cual en el `Cargo.toml` del workspace. No es un comando. |
 | `rust/deny.toml` | Configuración de `cargo-deny`: una vulnerabilidad de RustSec, un crate retirado (`yanked`) o sin mantenimiento hace fallar; las licencias son las de `allow-licenses` de `ci.yml`; sin comodines de versión; solo crates.io. `verify-rust.sh` la pasa con `--config`, así el workspace no lleva copia propia. No es un comando. |
 | `dev/e2e-web.sh` | Prueba web en Chromium (015 T022, FR-030). Antes de levantar nada, falla si el puerto de `DBM_WEB_BASE_URL` ya está ocupado: un servidor ajeno no puede pasar por el suyo, y también falla si el host no se resuelve (la dirección está mal). Pasa al servidor el puerto de `DBM_WEB_BASE_URL` (`--port`), así `ng serve` escucha donde la prueba lo busca. Después levanta `npm run dev:web` en su propio grupo de procesos, espera a que responda, corre `npm run test:e2e:web` y siempre baja el servidor (SIGTERM y, si hace falta, SIGKILL). El log del servidor queda en `reports/dev-web/server.log`. Exige `DBM_CHROMIUM`, así que solo corre en la imagen `e2e`. | `make test-e2e-web`. `npm run test:e2e:web` solo corre Playwright: no levanta el servidor. |
@@ -282,6 +288,61 @@ La regla `dbm/no-literal-text` (010 FR-003, NC-001.6) exige que todo texto que v
 - Las hojas `.css` y `.scss` no pasan por ESLint, así que su `content` no se revisa.
 
 **Exclusiones**: los `*.spec.ts` de `src/frontend/` y los dos documentos de arranque, `src/frontend/index.html` y `src/frontend/gallery/index.html`. Son los `index` de `angular.json`: solo llevan el nombre del producto en `<title>` hasta que arranca la app, y Transloco no llega a ellos.
+
+## Privacidad del usuario (`user-data-in-request`)
+
+**Por qué.** El User-Agent, las cabeceras y la URL de una petición salen del equipo hacia un servicio externo. Un email del usuario ahí se entrega sin que nadie lo pida (015 FR-035). El cliente se identifica como `DBMigrator/<versión>`.
+
+**Qué rechaza.** Un email (también escrito como `%40`) que viaja en una petición:
+
+- En TS y JS: un literal con email cuyo valor llega a una propiedad `headers`, `params` o `userAgent`, a una variable de URL, de cabecera o de User-Agent, o a un argumento de `fetch`, `new Headers`, `new URL`, `new URLSearchParams`, `new Request`, `setHeader`, `setRequestHeader`, `appendHeader`, o a un `set`/`append` de cabeceras o de parámetros de consulta.
+- En el resto del texto que se revisa (código de otro lenguaje, YAML, JSON, TOML, Terraform, Dockerfile, Makefile, `.env`, PowerShell): una línea con email que nombra una petición (User-Agent, `--header`, `headers`, `From:`, o `-A`/`-H` de curl, wget o aria2c), junto con las 3 líneas que siguen; o un email dentro de una URL con esquema.
+
+**Qué permite.**
+
+- Un enlace `mailto:`: abre el correo del usuario y no es una petición a un servicio.
+- Un email en un comentario, en `Co-Authored-By`, en una licencia o en `git config user.email`: no arma una petición.
+- Las cuentas de un servidor (`ssh://git@host`, `git@github.com:org/repo`, `postgres://app@db`): nombran una cuenta, no un dato del usuario.
+- Los `.md`: son documentación, no peticiones.
+
+**Alcance.** `src/`, `tests/`, `scripts/` y las carpetas de CI, contenedores e infraestructura (`.github/`, `.devcontainer/`, `docker/`, `infra/`).
+
+**Límites declarados.**
+
+- No sigue el valor entre funciones ni entre variables con otro nombre. Un email que pasa por otra función no se marca.
+- Fuera de TS y JS, la ventana de 3 líneas mira solo hacia abajo: un email anterior a la línea que nombra la cabecera no se marca, salvo que esté en una URL.
+- Un email armado en ejecución (concatenado, leído de un archivo o de la base) no se ve. Es un control contra descuidos: detecta literales.
+
+Si una petición necesita identificarse, usá `DBMigrator/<versión>` y no pongas datos del usuario.
+
+## Singletons globales (`global-singleton`)
+
+**Por qué.** Un estado global compartido hace que las pruebas se contaminen entre sí y que dos partes del código cambien lo mismo sin que se note (Art. XVIII, 015 FR-037). La instancia única se crea en el composition root (en Rust, en `main`) y se inyecta.
+
+**Qué rechaza.** En TS y JS, dentro de `src/`:
+
+- Un `getInstance` estático, sin parámetros o que no es una función. Un `getInstance(id)` de instancia, que busca por clave, pasa.
+- Un campo `static` sin `readonly`, o con `readonly` y una colección o un acumulador mutable, o que se crea a sí mismo (`static readonly INSTANCE = new Clock()` dentro de `Clock`).
+- Un `let` o `var` de módulo; una constante de módulo con `new Map`, `Set`, `WeakMap`, `WeakSet`, `Array`, `Subject`, `BehaviorSubject`, `ReplaySubject` o `EventEmitter`, con `signal` o `linkedSignal`, o un `[]` o `{}` vacío, sin tipo de solo lectura.
+- Un objeto de módulo cuyas propiedades se escriben en el mismo archivo (`estado.actual += 1`).
+
+En Rust, dentro del workspace de `src/backend/shell/`: `static mut`, `lazy_static!` y un `static` con `Mutex`, `RwLock`, `RefCell`, `Cell`, `UnsafeCell`, `SyncUnsafeCell`, `ReentrantMutex` o `Atomic*`, también dentro de `OnceLock`, `LazyLock`, `OnceCell` o `thread_local!`.
+
+**Qué permite.**
+
+- Constantes, `ReadonlyMap`, `Readonly<…>`, `readonly T[]`, `as const` e `InjectionToken`.
+- Un inyectable de Angular con `providedIn: 'root'`: la regla no mira clases decoradas, y el inyector crea la instancia.
+- Estado dentro de una función.
+- En Rust, un `static` inmutable (`&str`, una tabla) y un `OnceLock<T>` sin mutabilidad interior.
+- Las pruebas (`*.spec.*`, `*.test.*`, `*.d.ts`) y `src/backend/tla-tsTest/`.
+- `composition-root.ts` queda fuera de la búsqueda de estado, pero no de `getInstance`.
+
+**Límites declarados.**
+
+- No sigue alias de tipos: `type M = Mutex<u8>; static X: M` pasa en Rust.
+- No sigue valores entre funciones ni variables: `const estado = crearEstado()` no se marca, aunque `crearEstado` devuelva un `Map`.
+- El objeto contenedor compara nombres sin alcances: un parámetro local con el mismo nombre que un objeto de módulo cuenta, y una escritura desde otro archivo no se ve.
+- Go y Java: hoy no tienen control. Arrancan con su primer manifiesto (015 T029, hallazgo 10); para Go se prevé `gochecknoglobals`.
 
 ## Dependencias con override
 
