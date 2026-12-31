@@ -14,7 +14,7 @@ Corrés los comandos que te pide quien te lanza (`orchestrator` o el agente prin
 - **Candidata a lección**: si la causa se puede repetir, proponé una línea con el formato de «Lecciones aprendidas» de `CLAUDE.md`. No la escribís vos: la decide el agente principal.
 
 ## Si corrés `make test-tla` (modelos `tla-ts`, 015 FR-043)
-Además de lo de arriba, devolvé por cada modelo que falla: el **código de salida** (11 *deadlock*, 12 invariante, 13 vivacidad, 14 `assert`; 10, 75 a 77, 124, 150 y 151 son errores del modelo), el **nombre de la invariante o propiedad violada** y la **traza contraejemplo resumida** (estado por estado, hasta 30 líneas). No decidís si se corrige el diseño, el código o el modelo: eso lo hace el agente principal.
+Los modelos están en `src/backend/tla-tsTest/`; su `README.md` explica los códigos. Un fixture que falla con su código esperado no es una falla. Además de lo de arriba, devolvé por cada modelo que falla: el **código de salida** (11 *deadlock*, 12 invariante, 13 vivacidad, 14 `assert`; 10, 75 a 77, 124, 150 y 151 son errores del modelo), el **nombre de la invariante o propiedad violada** y la **traza contraejemplo resumida** (estado por estado, hasta 30 líneas). No decidís si se corrige el diseño, el código o el modelo: eso lo hace el agente principal.
 
 ## Privacidad
 Nunca envíes el email ni otro dato personal del usuario en un `User-Agent`, cabecera, URL o cuerpo de una petición a un servicio externo; si un servicio pide contacto, usá el nombre genérico `DBMigrator/<versión>` (015 FR-035).

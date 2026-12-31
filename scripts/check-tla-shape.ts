@@ -11,7 +11,9 @@ const SHAPE_FAILED = 1;
 const USAGE_ERROR = 2;
 
 /**
- * Revisa cada modelo e imprime sus problemas.
+ * Revisa cada modelo, en orden, y escribe sus problemas en stdout, uno por línea y sin tabuladores ni saltos de línea
+ * adentro, porque test-tla.sh separa los campos con ellos. No lanza por un archivo ilegible: avisa en stderr, corta ahí
+ * y devuelve 2.
  *
  * Complejidad: O(t) tiempo; t = largo total de los modelos. Memoria O(máx. modelo): lee uno a la vez.
  *

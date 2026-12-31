@@ -216,4 +216,6 @@ Ratificación del 2026-12-31 (tarjeta: «Sí, aprobar todas», con la lista de r
 
 NC-001.15 y NC-001.16 (2026-12-31) las eligió Gerardo en tarjetas: no cuentan como pendientes. El recuento queda en 227 NC y **106 pendientes**.
 
+NC-015.11 (2026-12-31, `make test-tla` busca bloqueos y excepciones y exige evidencia de que cada modelo se comprobó) la eligió el agente y espera ratificación. El recuento queda en 228 NC y **107 pendientes**.
+
 **Método del recuento** (H-62, 2026-12-21): se contaron las líneas `- [RESUELTO …` de los `spec.md` de las 19 features con `grep` (incluye las duplicadas que remiten a otra NC): 181 en total (001: 14, 002: 12, 003: 5, 004: 11, 005: 5, 006: 8, 007: 19, 008: 8, 009: 8, 010: 7, 011: 7, 012: 10, 013: 8, 014: 5, 015: 1, 016: 17, 017: 11, 018: 11, 019: 14). Pendientes de ratificación, por grupo de este archivo: 35 (tabla) + 27 (016 a 018) + 10 (019) + 28 (reauditoría; el texto anterior decía 29 y la lista tiene 28) + 6 (`tla-ts`) + 3 (atajos) + 3 (tercera auditoría) = **112**. Estaba desactualizado: decía 99 y 35 porque solo contaba hasta la feature 015.

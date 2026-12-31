@@ -46,3 +46,16 @@ flowchart TD
 
 ## Condición de revisión
 Se revisa si (a) `tla-ts` deja de publicar, cambia su API de forma incompatible entre dos versiones consecutivas que usamos o aparece un fallo de la herramienta que dé una respuesta distinta de TLC sobre el mismo modelo; (b) un modelo tarda más de 60 s con un dominio que ya no se puede acotar sin esconder casos; (c) pasan dos features sin que un modelo halle nada y el costo de mantenerlos supera lo que aportan; o (d) se decide usar TLC o Apalache como camino principal.
+
+## Nota (2026-12-31, NC-015.11)
+Las banderas de la sección «Decisión» no alcanzan. `tla-ts` 0.0.22 no busca *deadlock* en un modelo `.ts` sin `-checkDeadlock`, y un `throw` en una acción pasa como correcto sin `-strictThrows`. `make test-tla` suma esas dos banderas. La decisión de usar `tla-ts` no cambia. Opción elegida por el agente, pendiente de ratificación por Gerardo (`documentation/specs/015-calidad-pruebas-docker/spec.md`, NC-015.11).
+
+Tampoco alcanza el código 0: `tla-ts` lo devuelve sin evaluar un invariante con parámetros o `async`, un modelo sin exportaciones o uno con 0 estados. El corredor exige además una forma permitida y evidencia en la salida. Las dos dependen de la versión: al subirla, se revisan juntos `scripts/dev/tla-evidence.awk` y `scripts/check-tla-shape/export-kind.ts`.
+
+## Nota (2026-12-31, 015 T034 (h)): respaldo con TLC
+
+Corrige lo que dicen las opciones y las mitigaciones sobre el respaldo. `tla-ts` **no** exporta un modelo que TLC pueda correr. La línea de comandos no exporta. La API `compile` devuelve un módulo que depende de `ESRuntime`, que el paquete no entrega: TLC 1.7.4 corta con el código 150.
+
+El respaldo es reescribir a mano cada modelo en `.tla` con su `.cfg` y correrlo con el TLC original, que usa los mismos códigos. El procedimiento está en `documentation/pruebas.md`. El costo de abandonar `tla-ts` es, entonces, mayor que el previsto: crece con la cantidad de modelos. `tla2tools.jar` no se instala en `dev` ahora; habría que fijarlo con hash en `tools.lock`.
+
+Otra diferencia con las consecuencias: ESLint no necesitó excepciones para `src/backend/tla-tsTest/`.

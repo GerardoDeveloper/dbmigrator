@@ -48,7 +48,7 @@ Para correr la app en Docker (FR-016, T003), `compose.yaml` suma un servicio pro
 
 ```mermaid
 flowchart LR
-    M["Modelo <tema>.tla.ts<br/>src/backend/tla-tsTest/"] --> R["make test-tla<br/>npx tla -noGenerateSpecTE -workers 1"]
+    M["Modelo <tema>.tla.ts<br/>src/backend/tla-tsTest/"] --> R["make test-tla<br/>npx tla -noGenerateSpecTE -workers 1<br/>-checkDeadlock -strictThrows"]
     R -->|"código 0"| OK["Sigue; evidencia en PROGRESS.md"]
     R -->|"11 a 14"| T["Leer la traza estado por estado<br/>causa en una línea"]
     T -->|"defecto del diseño o del código"| C["Corregir diseño o código y luego el modelo<br/>nunca la propiedad"]

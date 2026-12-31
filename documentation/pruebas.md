@@ -4,7 +4,7 @@
 
 **Qué supone**: que sabés TypeScript, que conocés Vitest (`describe`, `it`, `expect`) y la notación O(n). Todo corre dentro de Docker.
 
-> Esqueleto (015 T036a). Hoy están completas las secciones «Pruebas de escala» y «Prueba web en Chromium». Las demás las completa la tarea que figura en el índice.
+> Esqueleto (015 T036a). Hoy están completas las secciones «Pruebas de escala», «Prueba web en Chromium» y «Verificación formal con `tla-ts`». Las demás las completa la tarea que figura en el índice.
 
 ## Índice
 
@@ -17,7 +17,7 @@
 | [Pruebas de escala](#pruebas-de-escala) | completa |
 | [Prueba web en Chromium](#prueba-web-en-chromium) | completa (015 T022) |
 | Prueba de heap de `core` y `engine` | pendiente: 015 T036a (d), Etapa 4 |
-| Verificación formal con `tla-ts` | pendiente: 015 T034 (f) |
+| [Verificación formal con `tla-ts`](#verificación-formal-con-tla-ts) | completa (015 T034) |
 
 ## Pruebas de escala
 
@@ -184,3 +184,117 @@ Corre solo en la imagen `e2e`, porque Chromium sale sin su sandbox ahí (ver `do
 - `reports/dev-web/server.log`: la salida del servidor de Angular.
 
 **Qué no hace.** No reemplaza el E2E de la app real con tauri-driver (`make test-e2e`, 015 T011, pendiente). Chromium no es el WebView de la app: en Linux es WebKitGTK y en Windows WebView2. Esta prueba cubre el renderer en un navegador, no el shell.
+
+## Verificación formal con `tla-ts`
+
+Una prueba de ejemplo recorre un orden de los pasos. Un modelo de `tla-ts` los recorre **todos**, dentro de un dominio chico. Sirve para defectos de orden, como un lote duplicado tras una caída justo después del `COMMIT`.
+
+Cuándo va un modelo, las convenciones, los códigos de salida y lo prohibido: [`src/backend/tla-tsTest/README.md`](../src/backend/tla-tsTest/README.md). Acá va cómo escribirlo bien y cómo leer una traza.
+
+### Buenas prácticas
+
+- **Un protocolo por modelo.** Si mezclás dos, el espacio de estados crece y no entra en los 60 s.
+- **Solo el estado que la invariante necesita.** Cada variable multiplica los estados.
+- **Un `let` de nivel superior por variable de estado.**
+- **Una acción, un paso atómico.** Si el diseño real lee y después escribe en dos pasos, el modelo también. Juntarlos esconde la carrera.
+- **Guardas con `return`.** Un paso imposible vuelve sin cambiar nada, y eso no avanza el estado.
+- **Dominios chicos y con tope.** Dos trabajadores y tres lotes suelen alcanzar. Un contador sin tope no termina: en las mediciones dio el código 75.
+- **Invariantes sin parámetros** que devuelven `boolean`.
+- **Vivacidad** con `@eventually`, `@alwaysEventually`, `@eventuallyAlways` o `@leadsTo`. `@fair` va solo si algo real garantiza el paso: un reloj, un supervisor que reintenta o el sistema operativo.
+- **Las fallas son acciones.** La caída, el corte de red y la reanudación se modelan como pasos que pueden ocurrir en cualquier momento.
+- **El bug hallado queda como fixture.** La versión rota va en `fixtures/` y espera su código. La corregida queda como modelo.
+
+### La carrera sembrada
+
+El fixture `fixtures/invariant-violated.tla.ts` mira el candado y entra en dos pasos:
+
+```ts
+export const check = (worker: Worker): void => {
+  if (step[worker] !== 'idle' || locked) return;
+  step[worker] = 'checked';
+};
+
+export const enter = (worker: Worker): void => {
+  if (step[worker] !== 'checked') return;
+  locked = true;
+  step[worker] = 'critical';
+};
+```
+
+La invariante `mutualExclusion` dice que no hay dos trabajadores adentro. Se rompe así:
+
+| Paso | `locked` | `a` | `b` |
+|---|---|---|---|
+| estado inicial | `false` | `idle` | `idle` |
+| `check('a')` | `false` | `checked` | `idle` |
+| `check('b')` | `false` | `checked` | `checked` |
+| `enter('a')` | `true` | `critical` | `checked` |
+| `enter('b')` | `true` | `critical` | `critical` |
+
+La versión correcta, `fixtures/invariant-holds.tla.ts`, mira y toma el candado en un solo paso, y da 0.
+
+### Cómo leer una traza
+
+La tabla de arriba es un resumen a mano. La salida de `tla-ts` trae lo mismo con esta forma:
+
+1. Un titular que nombra la falla: `Invariant <nombre> is violated.`, `Deadlock reached.` o `Action property <nombre> is violated.`.
+2. Una lista numerada de estados. Cada uno dice `N: <acción>` y los valores de las variables.
+3. En vivacidad, el final puede ser `Back to state N` (un ciclo que se repite) o `Stuttering` (no pasa nada más).
+
+Para leerla:
+
+1. Empezá por el último estado y ubicá qué parte de la propiedad falló.
+2. Volvé al primero y avanzá paso a paso. En cada uno preguntate: ¿el diseño real permite este paso acá?
+3. Si lo permite, el defecto es del diseño o del código.
+4. Si no lo permite, al modelo le falta una guarda. Justificala con el FR.
+5. Escribí la causa en una línea.
+
+`make test-tla` muestra solo las últimas 30 líneas de la salida de cada modelo que falla.
+
+### Estado terminal o *deadlock*
+
+Con `-checkDeadlock`, un estado sin ningún paso posible es el código 11. Si la spec dice que ahí se termina bien, decilo en el modelo:
+
+```ts
+// Ejemplo ilustrativo: cuando n llegó a 2, el Run terminó.
+export const finish = (): void => {
+  if (n < 2) return;
+  process.exit();
+};
+```
+
+La acción solo llama a `process.exit()`. Si antes cambia el estado, el modelo da 75. `process.exit(1)` da 14.
+
+Cuidá la guarda. Una acción que sale sin guarda apaga en los hechos la búsqueda de *deadlock*.
+
+No apagues la búsqueda con `-deadlock`: también escondería los *deadlocks* de verdad.
+
+### Excepciones en una acción
+
+`make test-tla` usa `-strictThrows`. Un `throw` dentro de una acción es una falla, con el código 14. Sin esa bandera pasaba como correcto (NC-015.11). Para un paso que no corresponde, usá `return`.
+
+### Qué dice un 0
+
+Dice «sin contraejemplo en este dominio». No dice que el diseño es correcto ni que el código lo cumple. El código se prueba aparte, con caos, propiedades e integración.
+
+Además, un 0 de `tla-ts` no garantiza que haya comprobado algo. Por eso el corredor exige una forma permitida y evidencia en la salida. Las reglas están en el [README de los modelos](../src/backend/tla-tsTest/README.md#qué-exige-el-corredor-para-aprobar).
+
+### Respaldo con TLC
+
+`tla-ts` es una herramienta nueva y puede abandonarse (ADR-0026). Se comprobó si exporta los modelos a TLA+ (015 T034 (h)):
+
+- La línea de comandos no exporta.
+- La API `compile({source, fileName})` devuelve `source` y `config`. Pero ese módulo depende de `ESRuntime`, que el paquete arma en memoria y no entrega. TLC 1.7.4 corta con el código 150 (`File does not exist: ESRuntime.tla`).
+
+Entonces, el procedimiento de respaldo es este:
+
+1. Reescribir a mano cada modelo como `<Modelo>.tla`, con su `<Modelo>.cfg`.
+2. Correrlo con el TLC original, que usa los mismos códigos de salida:
+
+   ```bash
+   java -cp tla2tools.jar tlc2.TLC -workers 1 <Modelo>.tla
+   ```
+
+Se probó con una exclusión mutua escrita a mano. TLC 1.7.4 no acepta `-noGenerateSpecTE`.
+
+`tla2tools.jar` no está instalado en `dev`. Si se adopta el respaldo, hay que fijarlo con su hash en `docker/dev/tools.lock`.

@@ -50,12 +50,11 @@ function tlaTags(statement: ts.Statement): TlaTags {
 
 /**
  * Revisa lo que no depende de la clase: que sea síncrona, que tenga cuerpo y que cada parámetro tenga nombre y tipo.
+ * Por qué: tla-ts saltea en silencio una exportación async, generadora o con un parámetro sin tipo (no sabe su dominio).
  *
  * @param name - Nombre exportado, para el mensaje.
  * @param fn - La función.
  * @returns Los problemas encontrados, vacío si no hay.
- *
- * Por qué: tla-ts saltea en silencio una exportación async, generadora o con un parámetro sin tipo (no sabe su dominio).
  */
 function signatureProblems(name: string, fn: ModelFunction): string[] {
   const problems: string[] = [];
