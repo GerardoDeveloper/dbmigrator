@@ -31,6 +31,7 @@
               "@fontsource/inter/400.css",
               "@fontsource/inter/500.css",
               "@fontsource/inter/600.css",
+              "@material-symbols/font-400/outlined.css",
               "src/frontend/styles.css"
             ]
           },

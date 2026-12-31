@@ -11,6 +11,9 @@ import type { Report } from './types.ts';
 
 // documentation/, .specify/, spikes/ e infra/ no son código del producto.
 const SCANNED_DIRS: ReadonlySet<string> = new Set(['src', 'tests', 'scripts']);
+// CI, contenedores e infraestructura: arman peticiones (curl, wget, acciones), así que pasan por la regla de privacidad
+// (015 T026), y solo por ella.
+const REQUEST_TEXT_DIRS: ReadonlySet<string> = new Set(['.github', '.devcontainer', 'docker', 'infra']);
 
 /** Estado del recorrido: raíz, destino de las violaciones y carpetas de la rama actual. */
 interface WalkContext {
@@ -173,5 +176,25 @@ export function* repositoryFiles(root: string, report: Report): Generator<string
   const context: WalkContext = { root, realRoot: realpathSync(root), report, branch: new Set() };
   for (const entry of sortedEntries(root)) {
     yield* rootEntry(context, entry);
+  }
+}
+
+/**
+ * Emite, en orden estable, los archivos de las carpetas de CI, contenedores e infraestructura de la raíz.
+ *
+ * @param root - Raíz absoluta del repositorio.
+ * @param report - Destino de las violaciones de enlaces (roto o fuera del repositorio).
+ * @yields Cada ruta absoluta de un archivo de `.github/`, `.devcontainer/`, `docker/` o `infra/`.
+ * @returns Un generador perezoso de rutas absolutas.
+ *
+ * Complejidad: la de `repositoryFiles`, sobre esas carpetas.
+ */
+export function* requestTextFiles(root: string, report: Report): Generator<string> {
+  const context: WalkContext = { root, realRoot: realpathSync(root), report, branch: new Set() };
+  for (const entry of sortedEntries(root)) {
+    const full = join(root, entry.name);
+    if (REQUEST_TEXT_DIRS.has(entry.name) && entryTarget(context, entry, full) === 'dir') {
+      yield* walkDir(context, full);
+    }
   }
 }

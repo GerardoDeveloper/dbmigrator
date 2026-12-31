@@ -1,12 +1,14 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 
 import { Button } from '../shared-ui/atoms/button/button';
+import { Icon } from '../shared-ui/atoms/icon/icon';
 import { Skeleton } from '../shared-ui/atoms/skeleton/skeleton';
 import { EmptyState } from '../shared-ui/molecules/empty-state/empty-state';
 import { LoadingState } from '../shared-ui/molecules/loading-state/loading-state';
 import { ProblemMessage } from '../shared-ui/molecules/problem-message/problem-message';
 import { ErrorState } from '../shared-ui/organisms/error-state/error-state';
 import { AppShell } from '../shared-ui/templates/app-shell/app-shell';
+import { ChartDemo } from './chart-demo';
 import { GALLERY_PROBLEM, GALLERY_TEXT, SHELL_TEXT } from './gallery-text';
 import { StateFlow } from './state-flow';
 import { TabsDemo } from './tabs-demo';
@@ -21,6 +23,7 @@ interface GallerySection {
 // visible por cada carpeta; la de tooling (tests/unit/tooling/gallery.test.ts), que la galería importe cada componente.
 const SECTIONS: readonly GallerySection[] = [
   { id: 'gallery-button', title: GALLERY_TEXT.sections.button },
+  { id: 'gallery-icon', title: GALLERY_TEXT.sections.icon },
   { id: 'gallery-skeleton', title: GALLERY_TEXT.sections.skeleton },
   { id: 'gallery-focus-fallback', title: GALLERY_TEXT.sections.focusFallback },
   { id: 'gallery-problem-message', title: GALLERY_TEXT.sections.problemMessage },
@@ -28,6 +31,7 @@ const SECTIONS: readonly GallerySection[] = [
   { id: 'gallery-loading-state', title: GALLERY_TEXT.sections.loadingState },
   { id: 'gallery-error-state', title: GALLERY_TEXT.sections.errorState },
   { id: 'gallery-tabs', title: GALLERY_TEXT.sections.tabs },
+  { id: 'gallery-chart', title: GALLERY_TEXT.sections.chart },
   { id: 'gallery-app-shell', title: GALLERY_TEXT.sections.appShell },
 ];
 
@@ -40,13 +44,26 @@ const SECTIONS: readonly GallerySection[] = [
  * escriben un aviso en una región de estado, para que se vea que salieron.
  *
  * Contrato: hay una sección `id="gallery-<carpeta>"` por cada carpeta de `shared-ui/<nivel>/`. La prueba E2E falla si
- * falta una, así que un componente nuevo entra con su sección en la misma fusión. Cómo se corre y cómo se suma, en
- * `src/frontend/README.md`.
+ * falta una, así que un componente nuevo entra con su sección en la misma fusión. La sección `gallery-chart` es la
+ * excepción: muestra `ChartDemo` (`gallery/chart-demo.ts`), que usa `app/charts/`, y no sale de una carpeta de
+ * `shared-ui`. Cómo se corre y cómo se suma, en `src/frontend/README.md`.
  */
 @Component({
   selector: 'dbm-gallery',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShell, Button, EmptyState, ErrorState, LoadingState, ProblemMessage, Skeleton, StateFlow, TabsDemo],
+  imports: [
+    AppShell,
+    Button,
+    ChartDemo,
+    EmptyState,
+    ErrorState,
+    Icon,
+    LoadingState,
+    ProblemMessage,
+    Skeleton,
+    StateFlow,
+    TabsDemo,
+  ],
   template: `
     <dbm-app-shell [skipLinkLabel]="shell.skipToContent" [navLabel]="text.nav" [toggleLabel]="shell.toggleNav">
       <span dbmShellTop class="brand">{{ text.title }}</span>
@@ -68,6 +85,16 @@ const SECTIONS: readonly GallerySection[] = [
           <dbm-button>{{ text.button.secondary }}</dbm-button>
           <dbm-button disabled>{{ text.button.disabled }}</dbm-button>
         </div>
+      </section>
+
+      <section id="gallery-icon" aria-labelledby="gallery-icon-title">
+        <h2 id="gallery-icon-title">{{ text.sections.icon }}</h2>
+        <p>{{ text.icon.decorative }}</p>
+        <ul class="row icon-list">
+          <li><dbm-icon name="database" /> {{ text.icon.source }}</li>
+          <li><dbm-icon name="arrow_forward" /> {{ text.icon.target }}</li>
+        </ul>
+        <p>{{ text.icon.labelled }} <dbm-icon name="warning" [label]="text.icon.warningLabel" /></p>
       </section>
 
       <section id="gallery-skeleton" aria-labelledby="gallery-skeleton-title">
@@ -123,6 +150,11 @@ const SECTIONS: readonly GallerySection[] = [
         <dbm-gallery-tabs-demo />
       </section>
 
+      <section id="gallery-chart" aria-labelledby="gallery-chart-title">
+        <h2 id="gallery-chart-title">{{ text.sections.chart }}</h2>
+        <dbm-gallery-chart-demo />
+      </section>
+
       <section id="gallery-app-shell" aria-labelledby="gallery-app-shell-title">
         <h2 id="gallery-app-shell-title">{{ text.sections.appShell }}</h2>
         <p>{{ text.appShell.intro }}</p>
@@ -151,6 +183,10 @@ const SECTIONS: readonly GallerySection[] = [
       display: flex;
       flex-wrap: wrap;
       gap: var(--dbm-space-2);
+    }
+    .icon-list {
+      padding: 0;
+      list-style: none;
     }
     .notice:empty {
       margin: 0;

@@ -6,7 +6,9 @@ import ts from 'typescript';
 import { codeRule } from './code-rules.ts';
 import { commentRules } from './comment-rules.ts';
 import { findEngineMatch, namesPg } from './engine-names.ts';
+import { privacyRule } from './privacy-rules.ts';
 import type { Hit } from './rules.ts';
+import { singletonRule, singletonScope, type SingletonScope } from './singleton-rules.ts';
 import { codeContextOf, type CodeContext } from './test-apis.ts';
 
 const SCRIPT_KINDS: ReadonlyMap<string, ts.ScriptKind> = new Map([
@@ -42,6 +44,8 @@ interface ScanState {
   readonly file: ts.SourceFile;
   /** APIs de prueba de Vitest del archivo, calculadas una vez con `codeContextOf` antes del recorrido. */
   readonly code: CodeContext;
+  /** Reglas de singleton que valen para el archivo; `undefined` fuera del código de producto. */
+  readonly singletons: SingletonScope | undefined;
   readonly engines: ReadonlySet<string> | undefined;
   readonly hit: Hit;
 }
@@ -182,26 +186,35 @@ function scanLeaf(state: ScanState, node: ts.Node): void {
 }
 
 /**
- * Aplica las reglas de código a un nodo del árbol, sea intermedio o una hoja.
+ * Aplica las reglas de código, de privacidad (`user-data-in-request`) y de singleton global (`global-singleton`) a un
+ * nodo del árbol, sea intermedio o una hoja.
  *
  * @param state - Estado del recorrido, con el contexto de las APIs de prueba del archivo.
  * @param node - Nodo a revisar, cualquiera: también un identificador suelto.
  *
- * Efectos: informa con `state.hit` si el nodo rompe una regla de código.
+ * Efectos: informa con `state.hit` si el nodo rompe una regla de código, de privacidad o de singleton global.
  *
  * Por qué: un `console` suelto («const out = console») es una hoja, y solo se ve si la regla corre sobre todos
  * los nodos. `scanScript` la llama para cada nodo, no solo para los intermedios.
- * Complejidad: O(1) por nodo, salvo lo que suma `codeRule` con la cadena de accesos; n = largo de esa cadena.
+ * Complejidad: O(1) por nodo, salvo lo que suma `codeRule` (n = largo de la cadena de accesos) y `privacyRule`, que
+ * mira solo los literales (O(c), c = caracteres del literal).
  */
 function scanNode(state: ScanState, node: ts.Node): void {
   const rule = codeRule(node, state.code);
   if (rule !== undefined) {
     state.hit(rule, lineOf(state, node.getStart(state.file)));
   }
+  if (privacyRule(node)) {
+    state.hit('user-data-in-request', lineOf(state, node.getStart(state.file)));
+  }
+  if (state.singletons !== undefined && singletonRule(node, state.singletons)) {
+    state.hit('global-singleton', lineOf(state, node.getStart(state.file)));
+  }
 }
 
 /**
- * Parsea un archivo TS o JS y aplica sus reglas de código, de comentario y de motores sobre el árbol sintáctico.
+ * Parsea un archivo TS o JS y aplica sus reglas de código, de comentario, de motores, de privacidad y de singleton
+ * global sobre el árbol sintáctico.
  *
  * @param source - Archivo a revisar, con su ruta, su extensión, su contenido y los motores tolerados. Una extensión
  * que no está en la tabla se parsea como TS.
@@ -221,7 +234,8 @@ export function scanScript(source: ScriptSource, hit: Hit): void {
   const kind = SCRIPT_KINDS.get(source.extension) ?? ts.ScriptKind.TS;
   const options = { languageVersion: ts.ScriptTarget.Latest, jsDocParsingMode: ts.JSDocParsingMode.ParseNone };
   const file = ts.createSourceFile(source.path, source.text, options, true, kind);
-  const state: ScanState = { file, code: codeContextOf(file), engines: source.engines, hit };
+  const singletons = singletonScope(source.path, file);
+  const state: ScanState = { file, code: codeContextOf(file), singletons, engines: source.engines, hit };
   const pending: ts.Node[] = [file];
   for (let node = pending.pop(); node !== undefined; node = pending.pop()) {
     // Las reglas de código miran también las hojas: un identificador `console` suelto es una hoja.

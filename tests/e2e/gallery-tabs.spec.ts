@@ -74,13 +74,15 @@ test.describe('pestañas numeradas en la galería (FR-013)', () => {
     const problems = await openGallery(page, 'light');
     const field = page.getByTestId('tabs-field');
     await field.focus();
-    const prevented = page.evaluate(
-      `new Promise((resolve) => document.addEventListener('keydown', (e) => setTimeout(() => resolve(e.defaultPrevented)), { once: true }))`,
+    // El oyente queda registrado antes de pulsar: el `evaluate` termina recién después de agregarlo, y la promesa espera
+    // en `window` (con `void`, para que el `evaluate` no la espere) hasta que se lee después de la tecla.
+    await page.evaluate(
+      `void (window.dbmAltGrPrevented = new Promise((resolve) => document.addEventListener('keydown', (e) => setTimeout(() => resolve(e.defaultPrevented)), { once: true })))`,
     );
 
     await page.keyboard.press('Control+Alt+Digit2');
 
-    expect(await prevented).toBe(false);
+    expect(await page.evaluate('window.dbmAltGrPrevented')).toBe(false);
     await expect(field).toBeFocused();
     await expect(tab(page, 'tabs-primary', '1 General')).toHaveAttribute('aria-selected', 'true');
     expect(problems, 'errores, advertencias, violaciones de la CSP o pedidos fallidos').toEqual([]);

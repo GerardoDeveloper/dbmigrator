@@ -3,7 +3,7 @@
 // está en tests/e2e/gallery.spec.ts.
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import axe from 'axe-core';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SLOW_LOADING_MS } from '../shared-ui/molecules/loading-state/loading-state';
 import { Gallery } from './gallery';
@@ -58,8 +58,28 @@ function find(root: Element, selector: string): HTMLElement {
   return found;
 }
 
+// jsdom no trae ResizeObserver, que el navegador sí tiene y ngx-echarts exige al iniciar el gráfico de la galería
+// (chart-demo.ts). El doble no observa nada: que el gráfico se dibuje y se adapte lo prueba tests/e2e/gallery-chart.spec.ts
+// en Chromium.
+class NoopResizeObserver {
+  observe(): void {
+    // Sin cambios de tamaño en jsdom.
+  }
+  unobserve(): void {
+    // Nada que dejar de observar.
+  }
+  disconnect(): void {
+    // Nada que desconectar.
+  }
+}
+
+beforeEach(() => {
+  vi.stubGlobal('ResizeObserver', NoopResizeObserver);
+});
+
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 describe('galería de componentes', () => {
@@ -70,6 +90,7 @@ describe('galería de componentes', () => {
 
     expect(sections).toEqual([
       'gallery-button',
+      'gallery-icon',
       'gallery-skeleton',
       'gallery-focus-fallback',
       'gallery-problem-message',
@@ -77,6 +98,7 @@ describe('galería de componentes', () => {
       'gallery-loading-state',
       'gallery-error-state',
       'gallery-tabs',
+      'gallery-chart',
       'gallery-app-shell',
     ]);
     expect(links).toEqual(sections.map((id) => `#${id}`));
