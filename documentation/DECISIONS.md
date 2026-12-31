@@ -37,6 +37,8 @@
 | ADR-0030 | Correcciones del Analyze de Spec-kit (50 hallazgos; enmienda 1.12.1, Arts. IX y XVII) | Aceptado (2026-12-28) | [`documentation/adr/0030-correcciones-analyze-speckit.md`](adr/0030-correcciones-analyze-speckit.md) |
 | ADR-0031 | Correcciones del segundo Analyze de Spec-kit (48 hallazgos y los menores; enmienda 1.12.2) | Aceptado (2026-12-29) | [`documentation/adr/0031-correcciones-segundo-analyze.md`](adr/0031-correcciones-segundo-analyze.md) |
 | ADR-0032 | Correcciones del tercer Analyze de Spec-kit (36 hallazgos TA; retención, vault, vaciado, rechazos, ocurrencias y deltas) | Aceptado (2026-12-31) | [`documentation/adr/0032-correcciones-tercer-analyze.md`](adr/0032-correcciones-tercer-analyze.md) |
+| ADR-0033 | Mensajes ICU de la UI sin `eval` (`IcuTranspiler` sobre `intl-messageformat`; ajusta NC-010.4) | Propuesto | [`documentation/adr/0033-mensajes-icu-sin-eval.md`](adr/0033-mensajes-icu-sin-eval.md) |
+| ADR-0034 | Permiso tipado (`Permit`) para toda operación que escribe en una base | Propuesto | [`documentation/adr/0034-permiso-tipado-para-escribir.md`](adr/0034-permiso-tipado-para-escribir.md) |
 
 Los ADR por motor (`documentation/adr/drivers/<motor>.md`) se crean en la etapa de cada motor, antes de escribir su código (ver [`documentation/adr/drivers/README.md`](adr/drivers/README.md)).
 
@@ -127,6 +129,8 @@ Los ADR por motor (`documentation/adr/drivers/<motor>.md`) se crean en la etapa 
 | 2026-12-31 | **Cinco bloqueos de firma más en `.claude/settings.json`**: `gpg --detach-sign`, `gpg --clearsign`, `tauri signer`, `npx tauri signer` y `cargo tauri signer` | Gerardo (tarjeta: «Sí, sumar los cinco») |
 | 2026-12-31 | **Abierto antes de 001 T053**: `allow-licenses` de `ci.yml` ya traía Unicode-3.0 y CC0-1.0, que NC-001.13 no nombra. Se suman a las otras licencias de desarrollo por decidir (BlueOak-1.0.0, CC-BY-4.0 y CC-BY-3.0) | `code-reviewer`, 001 T034 |
 | 2026-12-31 | **Tercer Analyze, ratificación**: quedan ratificadas NC-002.13, 003.7, 003.8, 007.28, 007.29, 016.21, 016.22 y 017.17, aprobados los ajustes que se le mostraron y aceptado ADR-0032 | Gerardo (tarjeta: «Sí, aprobar todas») |
+| 2026-12-31 | **ADR-0034** (Propuesto, por ratificar; 001 T059): `OperationAuthorizer.authorize` devuelve un `Permit` y todo puerto que escribe extiende `DatabaseMutationPort` y lo recibe como último parámetro. Así escribir sin autorizar no compila; el control que buscaba llamadas en el código se evadía | `expert-core-ts`, 001 T059 |
+| 2026-12-31 | **Sin reglas de autorización no se escribe** (`NO_RULES`): una lista vacía rechaza todo. Las reglas llegan con 003 T016, 006 T013 y 009 T005 | Agente, opción más segura |
 
 ## Aclaraciones pendientes de ratificación por Gerardo
 

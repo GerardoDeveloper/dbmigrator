@@ -3,12 +3,12 @@
 // saltear o dejar pendiente una prueba, incluidas las que el control por nombres no ve (opciones, skip del contexto,
 // una API armada con test.extend). Los casos «todo-option» y «context-skip» vienen de check-forbidden.adversarial2 con
 // el mismo código. Una prueba que queda afuera por un filtro (-t) no cuenta.
-import { spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, symlinkSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 import { beforeAll, afterAll, describe, expect, it } from 'vitest';
 
+import { runBounded } from '../../support/bounded-spawn.ts';
 import { makeTree, removeTrees, REPO_ROOT } from './fixture-tree.ts';
 
 const VITEST = join(REPO_ROOT, 'node_modules/vitest/vitest.mjs');
@@ -44,10 +44,9 @@ const TESTS: Readonly<Record<string, string>> = {
 let root = '';
 
 function vitest(args: readonly string[]): { status: number | null; stderr: string } {
-  const result = spawnSync(process.execPath, [VITEST, 'run', '--project', 'unit', ...args], {
+  const result = runBounded(process.execPath, [VITEST, 'run', '--project', 'unit', ...args], {
     cwd: root,
-    encoding: 'utf8',
-    timeout: RUN_TIMEOUT_MS,
+    timeoutMs: RUN_TIMEOUT_MS,
   });
   return { status: result.status, stderr: result.stderr };
 }

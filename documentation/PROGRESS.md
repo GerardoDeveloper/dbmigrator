@@ -505,3 +505,33 @@
   verify: todos los controles que corresponden a esta etapa pasaron (ver los AVISO de lo omitido)
   ```
 - Pendiente: nada
+
+### 2026-12-31 · 001/T059 · Permisos para operaciones que escriben
+- Etapa: 1 (Linux x64), 001 Fase 2
+- Agente: expert-core-ts (`agent/001-t059`) · Revisó: code-reviewer (aprobado en la segunda ronda, sin bloqueantes) · Rompió: test-breaker (2 rondas: 11 y 6 hallazgos)
+- Documentó: doc-writer (Haiku) y doc-writer-arquitectura (Sonnet, ADR-0034)
+- Equipo (FR-044): expertos y test-breaker Opus 5.5, code-reviewer Fable 5.1. **Desvío**: orquestó Opus 5.6; no escribió código de producto ni pruebas. Rondas de devolución: 4
+- Qué se hizo: `OperationAuthorizer` con `RuleListAuthorizer`, `Permit` tipado por acción, puerto `AuthorizationAuditLog` con doble hasta 002 T037, `lib/abort` y el control de `check:forbidden` sobre la marca y los permisos. Sin registro confirmado o sin reglas no hay permiso.
+- Reescritura: sí, la del control. Buscaba quién llamaba al autorizador y se evadía en más de 3 categorías; ahora la garantía la da el compilador con `Permit` (L-017)
+- Dentro de la tarea se cambió la firma de `Logger` (T011). Los commits `fix(001)` son parte del ciclo de SDD, no un ODD
+- *Mutation score* de `application/policies`: 93,64 %
+- Límites, que mira la revisión: `Pick` de un puerto marcado pierde la marca; un `as` genérico o un `declare` fuera de `application`; un adaptador que ignora el permiso
+- Comando: `bash scripts/dev/verify.sh` en la imagen `dev`, sin `SKIP_DOCS`, con la red del anfitrión y espejo de Terraform (L-001). Incluye el ODD siguiente
+- Código de salida: 0
+- Salida:
+  ```
+   Test Files  76 passed (76)
+        Tests  1337 passed (1337)
+   Test Files  10 passed (10)
+        Tests  227 passed (227)
+     ok: documentación (check:docs, 015 T008)
+  verify: todos los controles que corresponden a esta etapa pasaron (ver los AVISO de lo omitido)
+  ```
+- Pendiente: 002 T037 reemplaza el doble del registro; 007 T013 define vigencia y alcance del permiso; 009 T012 aclara la parada de emergencia
+
+### 2026-12-31 · ODD · Un proceso colgado en una prueba frenaba el CI
+- Defecto: la corrida de CI de `c659522` se cortó a los 45 minutos. Terminaron todas las pruebas menos `tests/unit/tooling/wrappers.test.ts`
+- Causa: `spawnSync` sin tope bloquea el hilo, y `testTimeout` no lo puede cortar. **Por qué se colgó ese proceso no se sabe**: 14 corridas seguidas con 2 núcleos pasaron y no hay causa comprobable
+- Corrección: `tests/support/bounded-spawn.ts` corta a los 20 s, mata el grupo de procesos y falla con el comando y su salida. No reintenta
+- Agente: expert-platform-ops (Opus 5.5) · Rompió: test-breaker (9 pruebas en rojo, corregidas en el código) · Revisó: code-reviewer (aprobado; una aserción vacía, corregida) · Documentó: doc-writer
+- Verificación: la misma de la entrada anterior

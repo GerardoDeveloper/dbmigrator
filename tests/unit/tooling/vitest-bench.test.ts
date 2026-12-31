@@ -2,12 +2,12 @@
 // arma Vitest 5 («bench (bench)»), y ninguna corrida mezcla pruebas y benchmarks: `vitest run` no corre los benchmarks
 // ni repite las pruebas en el proyecto bench, y `vitest bench` corre cada benchmark una sola vez. Corre Vitest de verdad
 // con la configuración del repositorio copiada a un árbol temporal.
-import { spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, symlinkSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { runBounded } from '../../support/bounded-spawn.ts';
 import { makeTree, removeTrees, REPO_ROOT, runNode } from './fixture-tree.ts';
 
 const VITEST = join(REPO_ROOT, 'node_modules/vitest/vitest.mjs');
@@ -36,8 +36,7 @@ let root = '';
 const PLAIN = { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0' };
 
 const vitest = (args: readonly string[]): { status: number | null; output: string } => {
-  const options = { cwd: root, encoding: 'utf8', timeout: RUN_TIMEOUT_MS, env: PLAIN } as const;
-  const result = spawnSync(process.execPath, [VITEST, ...args], options);
+  const result = runBounded(process.execPath, [VITEST, ...args], { cwd: root, env: PLAIN, timeoutMs: RUN_TIMEOUT_MS });
   return { status: result.status, output: `${result.stdout}\n${result.stderr}` };
 };
 

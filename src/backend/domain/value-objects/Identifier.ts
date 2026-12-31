@@ -17,6 +17,12 @@ export type ChunkId = Brand<string, 'ChunkId'>;
 /** Identificador de un perfil de conexión. */
 export type ProfileId = Brand<string, 'ProfileId'>;
 
+/** Identificador de la confirmación de un plan: lo emite `plan:confirm` (006 T013, NC-006.4). */
+export type ConfirmationId = Brand<string, 'ConfirmationId'>;
+
+/** Identificador de una decisión de `OperationAuthorizer` (001 T059, NC-001.9): permiso o rechazo. */
+export type AuthorizationId = Brand<string, 'AuthorizationId'>;
+
 /**
  * Catálogo de identificadores: nombre de la marca → tipo. Un identificador nuevo es una línea acá y su alias arriba.
  */
@@ -24,6 +30,8 @@ export interface Identifiers {
   readonly RunId: RunId;
   readonly ChunkId: ChunkId;
   readonly ProfileId: ProfileId;
+  readonly ConfirmationId: ConfirmationId;
+  readonly AuthorizationId: AuthorizationId;
 }
 
 /** Nombre de un identificador del catálogo. */
@@ -58,7 +66,7 @@ const UUID_V7 = /^[\da-f]{8}-[\da-f]{4}-7[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}
  * Complejidad: O(1) en tiempo y memoria: la expresión está anclada en `^`, tiene largo fijo y no tiene alternativas
  * anidadas, así que lee a lo sumo 37 caracteres y no retrocede, aunque el texto sea enorme.
  *
- * @typeParam K - Nombre del identificador del catálogo (`RunId`, `ChunkId` o `ProfileId`). Fija la marca del resultado.
+ * @typeParam K - Nombre del identificador del catálogo, por ejemplo `RunId`. Fija la marca del resultado.
  * @param type - Identificador a marcar. Solo aparece en el error si el texto no es válido.
  * @param value - Valor a validar. Puede ser de cualquier tipo: nunca se convierte a texto.
  * @returns `{ ok: true, value }` con `value` marcado como `Identifiers[K]`, o `{ ok: false, error }` con el código

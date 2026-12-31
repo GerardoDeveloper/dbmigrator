@@ -1,11 +1,11 @@
 // test-breaker sobre SKIP_DOCS (015 T008, NC-015.9): en CI check:docs no se puede omitir. La guarda de check-docs.sh
 // lee solo .github/workflows/, y GITHUB_ACTIONS llega al contenedor solo porque docker/compose.yaml lo reenvía.
-import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { runBounded } from '../../support/bounded-spawn.ts';
 import { makeTree, removeTrees, REPO_ROOT } from './fixture-tree.ts';
 
 const CONTROL = join(REPO_ROOT, 'scripts/dev/check-docs.sh');
@@ -26,7 +26,7 @@ function runControl(files: Readonly<Record<string, string>>): ControlRun {
   const mark = join(root, '.mark');
   // Entorno limpio de CI: lo que importa es si la guarda de texto ve la evasión antes de que llegue a CI.
   const env = { PATH: `${bin}:${process.env['PATH'] ?? ''}`, DBM_TEST_MARK: mark, HOME: root };
-  const { status } = spawnSync('bash', [CONTROL], { cwd: root, env, encoding: 'utf8' });
+  const { status } = runBounded('bash', [CONTROL], { cwd: root, env });
   return { status, ranDocs: existsSync(mark) };
 }
 

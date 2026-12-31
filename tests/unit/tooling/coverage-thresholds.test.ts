@@ -2,13 +2,13 @@
 // configuración del repositorio copiada a un árbol temporal, y exige que `lib`, `shared`, `main` y `engine-host` fallen
 // por debajo de su mínimo, que una capa sin código todavía no falle y que los archivos que no son .ts (los JSON de
 // i18n de shared) no cuenten.
-import { spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, symlinkSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { LAYER_THRESHOLDS } from '../../../scripts/quality-thresholds.ts';
+import { runBounded } from '../../support/bounded-spawn.ts';
 import { makeTree, removeTrees, REPO_ROOT } from './fixture-tree.ts';
 
 const VITEST = join(REPO_ROOT, 'node_modules/vitest/vitest.mjs');
@@ -78,10 +78,9 @@ function tree(dirs: readonly string[], callUncovered: boolean, extra: Readonly<R
 }
 
 function coverage(root: string): { status: number | null; output: string } {
-  const result = spawnSync(process.execPath, [VITEST, 'run', '--project', 'unit', '--coverage'], {
+  const result = runBounded(process.execPath, [VITEST, 'run', '--project', 'unit', '--coverage'], {
     cwd: root,
-    encoding: 'utf8',
-    timeout: RUN_TIMEOUT_MS,
+    timeoutMs: RUN_TIMEOUT_MS,
   });
   return { status: result.status, output: `${result.stdout}\n${result.stderr}` };
 }
