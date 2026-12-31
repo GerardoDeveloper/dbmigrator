@@ -12,6 +12,7 @@
  */
 export class RequestSlots {
   readonly #limit: number;
+  readonly #onFailure: (error: unknown) => void;
   readonly #running = new Set<Promise<void>>();
 
   /**
@@ -23,31 +24,46 @@ export class RequestSlots {
    * Efectos: ninguno; no programa tareas.
    *
    * @param limit - Cantidad máxima de tareas en curso. Entero mayor o igual a 1.
+   * @param onFailure - Recibe el error de una tarea que falló. No debe lanzar.
    * @throws {RangeError} Si `limit` no cumple el rango.
    */
-  constructor(limit: number) {
+  constructor(limit: number, onFailure: (error: unknown) => void) {
     if (!Number.isSafeInteger(limit) || limit < 1) throw new RangeError('RequestSlots: el tope es un entero positivo');
     this.#limit = limit;
+    this.#onFailure = onFailure;
   }
 
   /**
    * Arranca `task` si hay un lugar libre; si no lo hay, la rechaza sin esperar.
    *
-   * Contrato: `task` se llama en el mismo momento, de forma síncrona, y no debe rechazar: quien la escribe maneja su
-   * propio resultado. Al terminar (con éxito o no) libera su lugar. Una admisión rechazada no llama a `task`.
+   * Contrato: `task` se llama en el mismo momento, de forma síncrona. Al terminar (con éxito o no) libera su lugar. Una
+   * admisión rechazada no llama a `task`.
    *
-   * Errores: no lanza por el tope lleno. Si `task` lanza de forma síncrona, la excepción sale de este método y no se
-   * reserva lugar.
+   * Errores: no lanza. Si `task` lanza o rechaza, el error va a `onFailure` y nunca queda como rechazo sin manejar.
    *
    * Efectos: ninguno de E/S propia; lo que haga `task` corre en el proceso. Complejidad: O(1) tiempo y memoria.
    *
-   * @param task - Tarea a correr. No debe rechazar.
+   * @param task - Tarea a correr.
    * @returns `true` si la tarea quedó admitida; `false` si el tope está lleno.
    */
   tryAdmit(task: () => Promise<void>): boolean {
     if (this.#running.size >= this.#limit) return false;
-    const running: Promise<void> = task().finally(() => {
+    let started: Promise<void>;
+    try {
+      started = task();
+    } catch (error) {
+      // Un `throw` síncrono termina la tarea en el acto: no ocupa lugar y su error va a `onFailure`.
+      this.#onFailure(error);
+      return true;
+    }
+    // Un solo `then` con las dos ramas: libera el lugar tan pronto como termina la tarea, y una falla va a `onFailure`
+    // en vez de quedar como rechazo sin manejar, que tumbaría el proceso.
+    const release = (): void => {
       this.#running.delete(running);
+    };
+    const running: Promise<void> = started.then(release, (error: unknown) => {
+      this.#onFailure(error);
+      release();
     });
     this.#running.add(running);
     return true;
@@ -59,7 +75,7 @@ export class RequestSlots {
    * Porqué: `core` la usa al cerrar, después de cancelar los pedidos, para no salir con respuestas a medias. Las tareas
    * admitidas después de llamarla no se esperan.
    *
-   * Errores: no lanza, porque las tareas no rechazan (ver `tryAdmit`).
+   * Errores: no lanza, porque las fallas de las tareas van a `onFailure` (ver `tryAdmit`).
    *
    * Efectos: ninguno. Complejidad: O(k) tiempo, k = tareas en curso (como mucho el tope); O(1) memoria extra.
    */

@@ -1,7 +1,7 @@
 // Composition root de `core` (001 T015 (a), 012 T002): DI manual de lo que usa el punto de entrada (reloj, ids de
 // mensaje, logger a stderr, router IPC con `app:getInfo`, canal enmarcado con el shell y lanzamiento de `engine`). Sin
-// registro de plugins: lo suma 001 T015 (b) con 004 T002. `engine` corre con el mismo Node y las mismas opciones de
-// Node que `core` (`execArgv`), por tuberías estándar y con el entorno de la lista blanca, nunca el de `core` (FR-006).
+// registro de plugins: lo suma 001 T015 (b) con 004 T002. `engine` corre con el mismo Node que `core`, con solo el
+// `--import` de su `execArgv`, por tuberías estándar y con el entorno de la lista blanca, nunca el de `core` (FR-006).
 import { randomFillSync } from 'node:crypto';
 import { setMaxListeners } from 'node:events';
 import type { Readable, Writable } from 'node:stream';

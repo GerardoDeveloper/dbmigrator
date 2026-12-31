@@ -39,7 +39,7 @@ export interface FramedJsonChannelParts<In> {
 }
 
 /** Canal tipado: recibe `In` ya validados y envía `Out`. */
-export interface MessageChannel<In, Out> {
+export interface JsonMessageChannel<In, Out> {
   /**
    * Escucha mensajes validados hasta que `onMessage` pide parar, la fuente termina, la señal se cancela o el canal falla.
    *
@@ -70,7 +70,7 @@ const UNENCODABLE: Result<never, ChannelSendError> = { ok: false, error: { code:
 /**
  * Canal de mensajes JSON sobre tramas: lee y escribe objetos JSON en UTF-8 dentro de tramas de `lib/framing`.
  *
- * Patrón: Adapter, porque implementa `MessageChannel` sobre `lib/framing` y las tuberías de Node, que no conocen el
+ * Patrón: Adapter, porque implementa `JsonMessageChannel` sobre `lib/framing` y las tuberías de Node, que no conocen el
  * protocolo. Cada mensaje recibido pasa por el `decode` del protocolo antes de llegar al consumidor.
  *
  * Porqué: un byte, un JSON o un mensaje inválido rompe el canal (012 FR-005 (b)). La falla sale con un código fijo y nada
@@ -78,7 +78,7 @@ const UNENCODABLE: Result<never, ChannelSendError> = { ok: false, error: { code:
  *
  * Efectos: E/S sobre `input` y `output`. Memoria: una trama a la vez, sin acumular mensajes.
  */
-export class FramedJsonChannel<In, Out> implements MessageChannel<In, Out> {
+export class FramedJsonChannel<In, Out> implements JsonMessageChannel<In, Out> {
   readonly #parts: FramedJsonChannelParts<In>;
   readonly #writer: FrameWriter;
   readonly #encoder = new TextEncoder();

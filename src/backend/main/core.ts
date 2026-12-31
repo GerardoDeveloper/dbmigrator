@@ -5,7 +5,7 @@
 import type { Logger } from '@application/ports/Logger';
 import { PROTOCOL_VERSION, type EngineCommand, type EngineEvent } from '@engine-host/protocol';
 import type { ChildExit } from '@infrastructure/system/ChildProcessLauncher';
-import type { ListenStep, MessageChannel } from '@infrastructure/system/FramedJsonChannel';
+import type { ListenStep, JsonMessageChannel } from '@infrastructure/system/FramedJsonChannel';
 import { ABORTED, raceAbort } from '@lib/abort';
 import type { IpcResult } from '@shared/contracts/ipc';
 
@@ -51,7 +51,7 @@ interface Admission {
 
 /** `engine` en marcha visto desde `core`: su canal, el cierre de su stdin y su final. */
 export interface EngineLink {
-  readonly channel: MessageChannel<EngineEvent, EngineCommand>;
+  readonly channel: JsonMessageChannel<EngineEvent, EngineCommand>;
   readonly exited: Promise<ChildExit>;
   /** Cierra la entrada de `engine` (su stdin). Así `engine` sabe que no llegan más comandos. */
   closeInput(): void;
@@ -59,7 +59,7 @@ export interface EngineLink {
 
 /** Lo que usa el ciclo de vida, armado por el composition root. */
 export interface CoreParts {
-  readonly shell: MessageChannel<ShellCommand, CoreReply>;
+  readonly shell: JsonMessageChannel<ShellCommand, CoreReply>;
   /** Lanza `engine` y devuelve su enlace. Se llama una sola vez, al arrancar `runCore`. */
   readonly startEngine: () => EngineLink;
   readonly router: IpcRouter;
@@ -107,9 +107,13 @@ export async function runCore(parts: CoreParts, signal: AbortSignal): Promise<Co
   const work = new AbortController();
   // Corta los pedidos del shell que sigan en curso al cerrar.
   const requests = new AbortController();
+  // Una tarea que falla queda registrada sin su error, que podría traer datos del pedido.
+  const onFailure = (): void => {
+    parts.logger.error('request task failed');
+  };
   const admission: Admission = {
-    answers: new RequestSlots(MAX_REQUESTS_IN_FLIGHT),
-    rejections: new RequestSlots(MAX_PENDING_REJECTIONS),
+    answers: new RequestSlots(MAX_REQUESTS_IN_FLIGHT, onFailure),
+    rejections: new RequestSlots(MAX_PENDING_REJECTIONS, onFailure),
     signal: requests.signal,
     dropping: false,
   };

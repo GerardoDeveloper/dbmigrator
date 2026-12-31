@@ -2,7 +2,7 @@
 // mensajes, cierra o rompe el canal y avanza el latido a mano, sin tuberías, sin reloj y sin dormir. No entra en el
 // producto.
 import type { FrameWriteError } from '@lib/framing';
-import type { ChannelFailureCode, ListenStep, MessageChannel } from '@infrastructure/system/FramedJsonChannel';
+import type { ChannelFailureCode, ListenStep, JsonMessageChannel } from '@infrastructure/system/FramedJsonChannel';
 import type { Result } from '@shared/result';
 
 type Inbox<In> =
@@ -13,7 +13,7 @@ type Inbox<In> =
 const OK: Result<void, never> = { ok: true, value: undefined };
 
 // Canal en memoria: `deliver`, `end` y `fail` encolan lo que verá `listen`; `sent` guarda lo enviado.
-export class FakeChannel<In, Out> implements MessageChannel<In, Out> {
+export class FakeChannel<In, Out> implements JsonMessageChannel<In, Out> {
   readonly sent: Out[] = [];
   sendResult: Result<void, FrameWriteError> = OK;
   readonly #inbox: Inbox<In>[] = [];

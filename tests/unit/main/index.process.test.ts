@@ -7,7 +7,14 @@ import { FRAME_MAGIC, MAX_FRAME_PAYLOAD_BYTES } from '@engine-host/protocol';
 import { FrameFormat } from '@lib/framing';
 import { decodeCoreReply } from '@main/shell-protocol';
 
-import { CORE_ENTRY, coreArgs, Sidecar, STDOUT_NOISE_PRELOAD } from '../../support/sidecar-process.ts';
+import { EXIT_CLOCK } from '../../support/exit-clock.ts';
+import {
+  CORE_ENTRY,
+  coreArgs,
+  EXIT_CLOCK_PRELOAD,
+  Sidecar,
+  STDOUT_NOISE_PRELOAD,
+} from '../../support/sidecar-process.ts';
 import { STDOUT_NOISE } from '../../support/stdout-noise.ts';
 
 const running: Sidecar[] = [];
@@ -64,6 +71,15 @@ const FLOOD = 2000;
 // FR-008: con stdin cerrado, el proceso termina en 2 s como máximo.
 const EXIT_DEADLINE_MS = 2000;
 
+// Milisegundos que midió el propio core (precarga `exit-clock`) desde su última lectura del shell hasta salir. Se mide
+// adentro del sidecar para que no cuente cuánto tarda esta prueba en enterarse de la salida, que en un CI cargado varía.
+function exitClock(sidecar: Sidecar): number {
+  const prefix = `${EXIT_CLOCK} ${String(sidecar.pid)} `;
+  const line = sidecar.stderr.split('\n').find((entry) => entry.startsWith(prefix));
+  if (line === undefined) throw new Error(`core no midió su salida\n${sidecar.stderr}`);
+  return Number.parseFloat(line.slice(prefix.length));
+}
+
 describe('core process', () => {
   it('answers app:getInfo with the request id and the startup data', async () => {
     const sidecar = core();
@@ -103,19 +119,19 @@ describe('core process', () => {
   ] as const)(
     'exits with 0 within 2 s when %s while the shell does not read its replies',
     async (_case, close, tail) => {
-      const sidecar = core();
+      const sidecar = core(coreArgs(), [EXIT_CLOCK_PRELOAD]);
       await sidecar.send(envelope('Request', { channel: 'app:getInfo', request: {} }));
       await sidecar.nextMessage();
       const release = sidecar.holdOutput();
       const flood = Array.from({ length: FLOOD }, () => envelope('Request', { channel: 'app:getInfo', request: {} }));
       sidecar.sendRaw(frames([...flood, ...tail]));
-      const closedAt = performance.now();
       close(sidecar);
 
       expect(await sidecar.waitProcessExit()).toEqual({ code: 0, signal: null });
-      expect(performance.now() - closedAt).toBeLessThan(EXIT_DEADLINE_MS);
       release();
       await sidecar.waitExit();
+      // Desde que core leyó lo último del shell (el cierre o el Shutdown, detrás del aluvión) hasta que terminó.
+      expect(exitClock(sidecar)).toBeLessThan(EXIT_DEADLINE_MS);
       expect(groupAlive(sidecar.pid)).toBe(false);
       // Los envíos pendientes están acotados: Node no ve una fuga de listeners.
       expect(sidecar.stderr).not.toContain('MaxListenersExceededWarning');

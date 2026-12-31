@@ -3,14 +3,14 @@
 // `FatalError` de código fijo y termina con código 1 para que el supervisor lo reinicie (§15.4, 001 T025 (b)). Todavía
 // no hay Run: los comandos de un Run (Pause, Resume, Cancel, EmergencyStop, Ack) se registran y se ignoran hasta 007.
 import type { Logger } from '@application/ports/Logger';
-import type { MessageChannel } from '@infrastructure/system/FramedJsonChannel';
+import type { JsonMessageChannel } from '@infrastructure/system/FramedJsonChannel';
 
 import { startHeartbeat, type Heartbeat, type RepeatingTimer } from './heartbeat';
 import { PROTOCOL_VERSION, type EngineCommand, type EngineEvent } from './protocol';
 
 /** Lo que el ciclo de vida usa, armado por el composition root. */
 export interface EngineParts {
-  readonly channel: MessageChannel<EngineCommand, EngineEvent>;
+  readonly channel: JsonMessageChannel<EngineCommand, EngineEvent>;
   readonly timer: RepeatingTimer;
   readonly nextMessageId: () => string;
   readonly logger: Logger;

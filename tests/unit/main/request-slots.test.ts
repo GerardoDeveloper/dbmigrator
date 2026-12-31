@@ -26,9 +26,12 @@ function gate(): { task: () => Promise<void>; open: () => void; done: () => bool
   };
 }
 
+// Las pruebas que no miran las fallas las descartan.
+const ignore = (): void => undefined;
+
 describe('RequestSlots', () => {
   it('admits without waiting while there is room', async () => {
-    const slots = new RequestSlots(3);
+    const slots = new RequestSlots(3, ignore);
     const first = gate();
     const second = gate();
     expect(slots.tryAdmit(first.task)).toBe(true);
@@ -42,7 +45,7 @@ describe('RequestSlots', () => {
   });
 
   it('refuses a task over the limit without starting it, and admits again once one ends', async () => {
-    const slots = new RequestSlots(2);
+    const slots = new RequestSlots(2, ignore);
     const first = gate();
     const second = gate();
     let extraStarted = false;
@@ -67,10 +70,40 @@ describe('RequestSlots', () => {
   });
 
   it('settles at once when nothing is running', async () => {
-    await expect(new RequestSlots(1).settled()).resolves.toBeUndefined();
+    await expect(new RequestSlots(1, ignore).settled()).resolves.toBeUndefined();
   });
 
   it.each([[0], [-1], [1.5], [Number.NaN]])('rejects the limit %s', (limit) => {
-    expect(() => new RequestSlots(limit)).toThrow(RangeError);
+    expect(() => new RequestSlots(limit, ignore)).toThrow(RangeError);
+  });
+
+  it.each([
+    ['rejects', () => Promise.reject(new Error('boom'))],
+    [
+      'throws synchronously',
+      () => {
+        throw new Error('boom');
+      },
+    ],
+  ] as const)('hands a task that %s to onFailure, frees its slot and leaves no unhandled rejection', async (_case, task) => {
+    const failures: unknown[] = [];
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    process.on('unhandledRejection', onUnhandled);
+    try {
+      const slots = new RequestSlots(1, (error) => failures.push(error));
+      expect(slots.tryAdmit(task)).toBe(true);
+      await expect(slots.settled()).resolves.toBeUndefined();
+      await turns(5);
+      expect(failures).toEqual([new Error('boom')]);
+      expect(unhandled).toEqual([]);
+      // El lugar quedó libre: el tope de 1 admite otra tarea.
+      expect(slots.tryAdmit(() => Promise.resolve())).toBe(true);
+      await slots.settled();
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+    }
   });
 });

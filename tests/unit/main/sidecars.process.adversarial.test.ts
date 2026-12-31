@@ -30,7 +30,9 @@ const envelope = (type: string, payload: unknown) => ({
   payload,
 });
 
-// Hijos directos de un proceso, leídos de /proc (Linux).
+// Hijos directos de un proceso, leídos de /proc. /proc es solo de Linux (como `environ` y `cmdline` más abajo): la
+// etapa de Windows necesita su equivalente (por ejemplo, la lista de procesos y su entorno por la API del SO) para
+// correr estas mismas aserciones. La prueba no se saltea en ninguna plataforma: donde falte /proc, falla.
 function childrenOf(pid: number): number[] {
   const text = readFileSync(`/proc/${String(pid)}/task/${String(pid)}/children`, 'utf8').trim();
   return text === '' ? [] : text.split(' ').map(Number);

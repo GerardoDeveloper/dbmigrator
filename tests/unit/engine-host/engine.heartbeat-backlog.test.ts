@@ -4,14 +4,14 @@ import { describe, expect, it } from 'vitest';
 
 import { runEngine } from '@engine-host/engine';
 import type { EngineCommand, EngineEvent } from '@engine-host/protocol';
-import type { ChannelSendError, ListenStep, MessageChannel } from '@infrastructure/system/FramedJsonChannel';
+import type { ChannelSendError, ListenStep, JsonMessageChannel } from '@infrastructure/system/FramedJsonChannel';
 import type { Result } from '@shared/result';
 
 import { RecordingLogger } from '../../support/logger.ts';
 import { ManualTimer } from '../../support/message-channel.ts';
 
 // Canal cuyo destino nunca se vacía: cada envío espera hasta que se cancela su señal.
-class StuckChannel implements MessageChannel<EngineCommand, EngineEvent> {
+class StuckChannel implements JsonMessageChannel<EngineCommand, EngineEvent> {
   waiting = 0;
   maxWaiting = 0;
   #end: (() => void) | undefined;

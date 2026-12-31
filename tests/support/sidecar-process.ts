@@ -11,6 +11,7 @@ import { FrameFormat, FrameWriter, readFrames } from '@lib/framing';
 
 export const SIDECAR_HOOKS = fileURLToPath(new URL('./sidecar-hooks.ts', import.meta.url));
 export const STDOUT_NOISE_PRELOAD = fileURLToPath(new URL('./stdout-noise.ts', import.meta.url));
+export const EXIT_CLOCK_PRELOAD = fileURLToPath(new URL('./exit-clock.ts', import.meta.url));
 export const CORE_ENTRY = fileURLToPath(new URL('../../src/backend/main/index.ts', import.meta.url));
 export const ENGINE_ENTRY = fileURLToPath(new URL('../../src/backend/engine-host/main.ts', import.meta.url));
 // Tope de cada espera: por debajo del testTimeout de Vitest, para que el error diga qué se esperaba.
