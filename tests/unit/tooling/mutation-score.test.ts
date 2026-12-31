@@ -34,7 +34,16 @@ describe('scoreLayers', () => {
   it('leaves layers without mutants unscored and skips the renderer, which has no mutation threshold', () => {
     const scores = scoreLayers(parseReport(report({})), LAYER_THRESHOLDS);
 
-    expect(scores.map((s) => s.layer)).toEqual(['domain', 'application', 'infrastructure', 'plugins']);
+    expect(scores.map((s) => s.layer)).toEqual([
+      'domain',
+      'application',
+      'infrastructure',
+      'plugins',
+      'lib',
+      'shared',
+      'main',
+      'engine-host',
+    ]);
     expect(scores.every((s) => s.score === undefined)).toBe(true);
   });
 
@@ -68,6 +77,65 @@ describe('mutation-score CLI', () => {
     expect(bad.stdout).toContain('FALLA: domain 50.00 % (mínimo 85 %)');
     expect(good.status).toBe(0);
     expect(good.stdout).toContain('AVISO: application sin mutantes todavía');
+  });
+});
+
+// NC-001.16: mínimos de las capas que §16.8 no nombra. Cada caso queda justo debajo del mínimo (un mutante sobreviviente
+// de más) y su control justo en el mínimo, así un umbral más bajo o ausente deja pasar el primero y uno más alto
+// hace fallar el segundo.
+describe('mutation-score CLI on the layers of NC-001.16', () => {
+  const killed = (count: number): string[] => Array.from({ length: count }, () => 'Killed');
+  const survived = (count: number): string[] => Array.from({ length: count }, () => 'Survived');
+  const score = (file: string, statuses: string[]): { status: number | null; stdout: string } => {
+    const root = makeTree({ 'report.json': report({ [file]: mutants(...statuses) }) });
+    return runNode('scripts/mutation-score.ts', [join(root, 'report.json')], root);
+  };
+
+  it.each([
+    ['lib', 'src/backend/lib/retry/a.ts', 80],
+    ['shared', 'src/backend/shared/contracts/a.ts', 80],
+    ['main', 'src/backend/main/ipc/a.ts', 70],
+    ['engine-host', 'src/backend/engine-host/worker-pool/a.ts', 70],
+  ])('fails %s one point below its minimum and passes it at the minimum', (layer, file, minimum) => {
+    // Sobre 100 mutantes, un sobreviviente de más baja el score exactamente un punto.
+    const below = minimum - 1;
+    const bad = score(file, [...killed(below), ...survived(100 - below)]);
+    const good = score(file, [...killed(minimum), ...survived(100 - minimum)]);
+
+    expect(bad.stdout).toContain(`FALLA: ${layer} ${String(below)}.00 % (mínimo ${String(minimum)} %)`);
+    expect(bad.status).toBe(1);
+    expect(good.stdout).toContain(`ok: ${layer} ${String(minimum)}.00 % (mínimo ${String(minimum)} %)`);
+    expect(good.status).toBe(0);
+  });
+
+  it('warns and passes for those layers while they have no code, and ignores the i18n JSON of shared', () => {
+    const root = makeTree({
+      'src/backend/lib/.gitkeep': '',
+      'src/backend/main/ipc/controllers/.gitkeep': '',
+      'src/backend/shared/i18n/en.json': '{ "app.title": "DBMigrator" }\n',
+      'src/backend/shared/i18n/README.md': '# i18n\n',
+      'report.json': report({}),
+    });
+
+    const result = runNode('scripts/mutation-score.ts', [join(root, 'report.json')], root);
+
+    for (const layer of ['lib', 'shared', 'main', 'engine-host']) {
+      expect(result.stdout).toContain(`AVISO: ${layer} sin mutantes todavía`);
+    }
+    expect(result.status).toBe(0);
+  });
+
+  it('still fails shared when a .ts with code sits next to the JSON and is missing from the report (control)', () => {
+    const root = makeTree({
+      'src/backend/shared/i18n/en.json': '{}\n',
+      'src/backend/shared/i18n/keys.ts': "export const TITLE = 'app.title';\n",
+      'report.json': report({}),
+    });
+
+    const result = runNode('scripts/mutation-score.ts', [join(root, 'report.json')], root);
+
+    expect(result.stdout).toContain('FALLA: shared tiene 1 archivo(s) fuera del reporte de Stryker');
+    expect(result.status).toBe(1);
   });
 });
 

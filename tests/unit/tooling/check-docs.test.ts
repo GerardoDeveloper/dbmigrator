@@ -227,6 +227,7 @@ describe('check:docs scope', () => {
     'tests/support/a.ts',
     'src/frontend/app/a.spec.ts',
     'src/backend/tla-tsTest/run.tla.ts',
+    '.angular/cache/22.3.2/dbmigrator/dev-server/vite/deps/core.js',
   ])('leaves %s out', async (file) => {
     expect(await eslint.isPathIgnored(join(REPO_ROOT, file))).toBe(true);
   });

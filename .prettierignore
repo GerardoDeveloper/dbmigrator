@@ -15,6 +15,7 @@ package-lock.json
 reports/
 coverage/
 dist/
+.angular/
 .devcontainer/
 *.yaml
 *.yml

@@ -14,6 +14,7 @@ name: dbmigrator
 x-dev-build: &dev-build
   context: ./dev
   dockerfile: Dockerfile
+  target: dev
   network: ${DBM_BUILD_NETWORK:-default}
   secrets: [extra_ca]
   args:
@@ -90,8 +91,16 @@ services:
       mariadb: {condition: service_healthy}
       sqlserver: {condition: service_healthy}
       aws-emulator: {condition: service_healthy}
+  # Imagen propia (etapa `e2e` del Dockerfile): `dev` más Chromium fijado, en DBM_CHROMIUM (015 T022). Sin puertos publicados:
+  # el servidor de Angular y Chromium hablan dentro del contenedor. /dev/shm de 64 MB (el valor por defecto) hace caer las
+  # pestañas de Chromium; 1 GB alcanza para las pruebas.
   test-e2e:
     <<: *dev-base
+    image: dbmigrator-e2e:local
+    build:
+      <<: *dev-build
+      target: e2e
+    shm_size: 1gb
     profiles: [test-e2e]
     command: ["xvfb-run", "--auto-servernum", "make", "test-e2e"]
   docs:

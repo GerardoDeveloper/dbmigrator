@@ -112,11 +112,31 @@ describe('ESLint clean code rules', () => {
   });
 });
 
+describe('ESLint on Angular classes', () => {
+  it('accepts an empty class with a decorator, like an Angular component', async () => {
+    const component =
+      "import { Component } from '@angular/core';\n\n@Component({ selector: 'dbm-x', template: '' })\nexport class X {}\n";
+
+    expect(await ruleIds('src/frontend/app/x.ts', component)).toEqual([]);
+  });
+
+  it.each([
+    ['an empty class', 'export class X {}\n'],
+    ['a class with only static members', 'export class X {\n  static readonly y = 1;\n}\n'],
+  ])('rejects %s without a decorator', async (_name, code) => {
+    expect(await ruleIds('src/frontend/app/x.ts', code)).toContain('@typescript-eslint/no-extraneous-class');
+  });
+});
+
 describe('ESLint ignores', () => {
-  it.each(['documentation/x.ts', '.specify/x.js', 'spikes/x.ts', 'infra/x.ts', '.claude/worktrees/x/src/a.ts'])(
-    'does not lint %s',
-    async (file) => {
-      expect(await eslint.isPathIgnored(join(REPO_ROOT, file))).toBe(true);
-    },
-  );
+  it.each([
+    'documentation/x.ts',
+    '.specify/x.js',
+    'spikes/x.ts',
+    'infra/x.ts',
+    '.claude/worktrees/x/src/a.ts',
+    '.angular/cache/22.3.2/dbmigrator/dev-server/vite/deps/core.js',
+  ])('does not lint %s', async (file) => {
+    expect(await eslint.isPathIgnored(join(REPO_ROOT, file))).toBe(true);
+  });
 });

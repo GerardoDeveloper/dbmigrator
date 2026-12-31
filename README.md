@@ -4,7 +4,7 @@ Aplicación de escritorio para migrar bases de datos entre motores, con trazabil
 
 ## Estado
 
-Etapa 1 en curso en Linux x64 (ver [`documentation/ROADMAP.md`](documentation/ROADMAP.md)). La preparación (Fase 1 de la 001) está hecha: hay entorno Docker, controles de `make verify`, `npm run verify` y el proyecto de pruebas unitarias. Todavía no hay app para abrir. Las brechas abiertas por plataforma están en [`documentation/ANALISIS-DE-BRECHAS.md`](documentation/ANALISIS-DE-BRECHAS.md).
+Etapa 1 en curso en Linux x64 (ver [`documentation/ROADMAP.md`](documentation/ROADMAP.md)). La preparación (Fase 1 de la 001) está hecha: hay entorno Docker, controles de `make verify`, `npm run verify` y el proyecto de pruebas unitarias. Ya existe la primera pantalla de Angular (015 T022): un encabezado con el nombre del producto, que sirve `make dev-web`. No tiene funciones todavía, así que no es una app para usar. Las brechas abiertas por plataforma están en [`documentation/ANALISIS-DE-BRECHAS.md`](documentation/ANALISIS-DE-BRECHAS.md).
 
 ## Requisitos
 
@@ -22,9 +22,13 @@ Desde la raíz del repositorio:
 make help     # lista los targets (corre en tu máquina, sin Docker)
 make verify   # controles de la etapa, dentro de Docker
 make db-up    # levanta PostgreSQL, MySQL, MariaDB y SQL Server 2022 de prueba (Docker, solo en 127.0.0.1)
+make dev-web      # Angular en http://127.0.0.1:4200 (Docker; el puerto se publica solo en 127.0.0.1)
+make test-e2e-web # prueba en Chromium contra make dev-web: levanta el servidor y lo baja al terminar
 ```
 
 `make verify` corre lo que existe en esta etapa y avisa, en una línea, cada parte que omite. Los targets que todavía no tienen código fallan con un mensaje que dice qué tarea los habilita.
+
+`make test-e2e-web` construye la primera vez la imagen `e2e`, que trae Chromium fijado y pesa unos 600 MB.
 
 ## Estructura
 
@@ -39,14 +43,15 @@ make db-up    # levanta PostgreSQL, MySQL, MariaDB y SQL Server 2022 de prueba (
 | `.github/` | Workflows de CI. |
 | `.specify/` | Spec-kit: constitución, plantillas y comandos. |
 | `.claude/` | Agentes y comandos para Claude Code. |
-| `src/frontend/`, `src/backend/` | Código de la app. Hoy es solo el esqueleto de carpetas (`.gitkeep`); lo llenan las tareas de la 001 y la 012. |
+| `src/frontend/`, `src/backend/` | Código de la app. Tiene la primera pantalla de Angular (ver [`src/frontend/README.md`](src/frontend/README.md)). `src/backend/` sigue siendo el esqueleto de carpetas (`.gitkeep`); lo llenan las tareas de la 001 y la 012. |
 | `tests/` | Pruebas. Hoy `tests/unit/tooling/` prueba los controles de `scripts/`; el resto llega con cada feature. |
 
 ## Pruebas
 
-- `make verify` corre actionlint, terraform (fmt y validate), shellcheck, gitleaks (si la imagen lo trae), el control de lecciones de `CLAUDE.md`, el de Spec-kit y el de archivos congelados. Todo está en `scripts/dev/verify.sh`. Si hay `package.json`, también corre `npm run verify` y `check:docs`.
-- `npm run verify` encadena lint, tipos, capas con dependency-cruiser, knip, `check:forbidden`, cobertura de las pruebas unitarias y nativas (`test:coverage`), pruebas de componentes de Angular (`test:components`, que hoy avisa y sale bien porque todavía no hay ninguna) e inventario de pruebas.
+- `make verify` corre actionlint, terraform (fmt y validate), shellcheck, gitleaks (si la imagen lo trae), el control de lecciones de `CLAUDE.md`, el de Spec-kit, el de archivos congelados, el de bloqueos de publicación en `.claude/settings.json` y el del pin de Chromium. Todo está en `scripts/dev/verify.sh`. Si hay `package.json`, también corre `npm run verify` y `check:docs`.
+- `npm run verify` encadena lint, tipos, capas con dependency-cruiser, knip, `check:forbidden`, cobertura de las pruebas unitarias y nativas (`test:coverage`), pruebas de componentes de Angular (`test:components`: la pantalla, el tema, la i18n y el átomo de botón) e inventario de pruebas.
 - `make test-unit` corre las pruebas unitarias (`npm run test`, con `npm ci` previo). Hoy son las de los controles de `scripts/`.
+- `make test-e2e-web` corre las pruebas de `tests/e2e/` en Chromium: consola, red y axe-core contra `make dev-web`, en claro y en oscuro; y la CSP estricta sobre el build de producción. No reemplaza a `make test-e2e` (tauri-driver, pendiente: 015 T011). Cómo falla y dónde queda la evidencia: [`documentation/pruebas.md`](documentation/pruebas.md#prueba-web-en-chromium).
 - `make test-integration` y `make bench` ya corren; avisan si todavía no hay pruebas. `make test-mutation` sigue pendiente (001 T034 y 015 T010). Los indica `make help`.
 - Los controles de `scripts/` (`check:forbidden`, `test:inventory`, `typecheck`, `mutation-score`) y cómo sumar excepciones o motores: [`scripts/README.md`](scripts/README.md).
 - `check:docs` exige TSDoc (resumen, parámetros, retorno, errores) en cada función de `src/`, `scripts/` y la raíz. `make verify` lo corre aparte de `npm run verify`. Con `make verify SKIP_DOCS=1` se omite con un aviso: solo sirve en el árbol de un experto, y en CI es falla.

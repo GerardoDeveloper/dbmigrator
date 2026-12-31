@@ -404,3 +404,74 @@
   Error: Test timed out in 5000ms.  tests/unit/tooling/scale.test.ts > rejects an O(n²) function declared O(n)
   ```
   Causa: la cobertura de V8 hace unas 10 veces más lento un bucle largo. Medido en local en `scale.test.ts`: 0,6 s sin cobertura y 2,5 s con cobertura. Corrección: `testTimeout` de 30 s en `vitest.config.ts`; ninguna prueba ni aserción cambió.
+
+### 2026-12-29 · 015/T022, 010/T002 y T004 · Primera pantalla de la app, textos y tema
+- Etapa: 1 (Linux x64), paso 3 del ROADMAP
+- Agente: expert-frontend-angular y expert-platform-ops · Revisó: code-reviewer (T022: «cambios», después aprobado; 010: aprobado con ajustes, después aprobado) · Rompió: test-breaker (1 ronda por entrega)
+- Documentó: doc-writer (Haiku): TSDoc, READMEs, `pruebas.md`, `plan.md` · doc-writer-arquitectura (Sonnet): ADR-0033
+- Equipo (FR-044): frontend en `agent/015-t022-frontend` y `agent/010-t002-t004` (`src/frontend/`, `src/backend/shared/i18n/`, `tests/e2e/`, oráculo adversarial) · platform-ops en `agent/015-t022-ops` y `agent/015-t022` (`scripts/dev/`, Docker, Makefile). Modelos, según la configuración de cada agente: expertos y test-breaker Opus 5.5, code-reviewer Fable 5.1, doc-writer Haiku, doc-writer-arquitectura Sonnet. **Desvío**: orquestó Opus 5.6, no Fable 5.1; no escribió código de producto ni pruebas. Rondas de devolución: 4 (T022: test-breaker y revisión; 010: test-breaker y revisión)
+- Qué se hizo: `make dev-web` y `make test-e2e-web`; pantalla mínima en Angular 22 sin zone.js; Transloco con catálogo único en es-AR; tema claro y oscuro de Material desde `theme.ts`; fuente Inter dentro de la app; átomo `dbm-button`; pruebas en Chromium de consola, red, `axe-core` y CSP.
+- Hallazgos de test-breaker: 4 en T022 (servidor ajeno en el puerto, `console.assert` y errores tardíos sin ver, listas vacías en el control de permisos, lectura del pin de Chromium) y 1 en 010 (valores de un mensaje con prototipo). Todos corregidos en el código.
+- Decisiones: ADR-0033 (Propuesto). Abiertas: licencias OFL-1.1 y Python-2.0; bloqueos de firma en `.claude/settings.json`
+- Consola de Chrome: sin errores ni advertencias, en claro y en oscuro (lo exige `web-shell.spec.ts`)
+- Comando: `bash scripts/dev/verify.sh` en la imagen `dev`, sin `SKIP_DOCS`, con la red del anfitrión y espejo de Terraform (L-001)
+- Código de salida: **1**. Falla un solo control: los bloqueos de firma que esperan la respuesta de Gerardo. **015 T022 sigue abierta por eso**
+- Intentos del ciclo de autocorrección: 3 como máximo (observar la caché de `IcuTranspiler`)
+- Reescritura: no
+- Salida:
+  ```
+   Test Files  47 passed (47)     Tests  1018 passed (1018)
+   Test Files  10 passed (10)     Tests  227 passed (227)
+     ok: TypeScript/Angular (npm run verify) en .
+     ok: documentación (check:docs, 015 T008)
+     ok: gitleaks
+  check-claude-deny: firma: «gpg --detach-sign app.AppImage» no está bloqueado por ninguna regla de permissions.deny
+     FALLA: bloqueos de publicación y firma (.claude/settings.json, 015 FR-031)
+  verify: FALLARON 1 control(es):
+    - bloqueos de publicación y firma (.claude/settings.json, 015 FR-031)
+  ```
+- Comando: `make test-e2e-web` en la imagen `test-e2e`, sin privilegios. Código de salida: 0
+  ```
+  Running 8 tests using 2 workers
+    8 passed (7.5s)
+  test-e2e-web-oracle-adversarial: todos los casos pasaron
+  ```
+- 001 T036 queda hecha: `ng test` pasa con los primeros componentes. 001 T034 sigue abierta por los mínimos de `lib`, `shared`, `main` y `engine-host`.
+- Sin correr: WebView real (tauri-driver, 015 T011), Windows y ARM64.
+
+### 2026-12-29 · 001/T013 · Estados del Run
+- Etapa: 1 (Linux x64), primera pieza de `domain`
+- Agente: expert-core-ts (`agent/001-t013`) · Revisó: code-reviewer (aprobado, 2 menores de estilo en la prueba) · Rompió: test-breaker (1 ronda, 18 mutantes: 17 rojos y 1 equivalente)
+- Documentó: el experto escribió el resumen de las tres constantes; no hay funciones
+- Equipo (FR-044): modelos como en la entrada anterior, con el mismo desvío. Rondas de devolución: 1 (el orquestador pidió sacar una clase propia para congelar el conjunto, que la spec no pide)
+- Qué se hizo: `RUN_STATUSES` (22), `RunStatus` y `TERMINAL_STATUSES` (7), como en §6.3. Los tres estados de 016 los suma 016 T032.
+- Comando: `npm run verify` y `npm run check:docs` en la imagen `dev`. Código de salida: 0 en los dos
+- Intentos del ciclo de autocorrección: 2 (lint de la prueba)
+- Reescritura: no
+- Salida:
+  ```
+  check:forbidden: sin violaciones
+  ✓ unit tests/unit/domain/run/RunStatus.test.ts (8 tests)
+  ```
+- Pendiente: nada
+
+### 2026-12-31 · 015/T022 (cierre) y 001/T034 (mínimos) · Respuestas de Gerardo a cuatro tarjetas
+- Etapa: 1 (Linux x64)
+- Agente: expert-platform-ops (`agent/010-t002-t004`, commits 3cbad71 y 1e21c8c) · Revisó: code-reviewer («cambios»: 2 importantes y 5 menores; corregidos y comprobados por el orquestador) · Rompió: no aplica, son datos de configuración con una prueba que los pone en rojo
+- Documentó: doc-writer-arquitectura (Sonnet) y doc-writer (Haiku)
+- Equipo (FR-044): Opus 5.5 el experto, Fable 5.1 code-reviewer. **Desvío**: orquestó Opus 5.6. Rondas de devolución: 1
+- Qué se hizo: cinco bloqueos de firma más en `.claude/settings.json` (los aplicó el orquestador con la aprobación de Gerardo); mínimos de `lib`, `shared`, `main` y `engine-host`; OFL-1.1 y Python-2.0 en la lista de CI.
+- Decisiones: NC-001.13 (ajuste), NC-001.15 y NC-001.16
+- Comando: `bash scripts/dev/verify.sh` en la imagen `dev`, sin `SKIP_DOCS`, con la red del anfitrión y espejo de Terraform (L-001)
+- Código de salida: 0. **Cierra 015 T022**, que el 2026-12-29 solo tenía rojo el control de firma
+- Intentos del ciclo de autocorrección: 1 por falla
+- Reescritura: no
+- Salida:
+  ```
+   Test Files  49 passed (49)     Tests  1036 passed (1036)
+   Test Files  10 passed (10)     Tests  227 passed (227)
+     ok: documentación (check:docs, 015 T008)
+     ok: bloqueos de publicación y firma (.claude/settings.json, 015 FR-031)
+  verify: todos los controles que corresponden a esta etapa pasaron (ver los AVISO de lo omitido)
+  ```
+- Pendiente: 001 T034 sigue abierta por `make test-mutation`

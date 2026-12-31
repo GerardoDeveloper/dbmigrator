@@ -8,8 +8,9 @@
 # si falla uno, el otro igual se informa. `SKIP_DOCS=1` omite check:docs con un AVISO (solo el árbol de un experto;
 # en CI es falla, NC-015.9) y el mensaje final dice que la verificación NO es completa.
 # Siempre corre: actionlint, terraform (fmt, init sin backend, validate), shellcheck, el control de lecciones (FR-032),
-# las pruebas de npm-run.sh y de check-docs.sh, la prueba de la guarda de AWS y el de Spec-kit (FR-040). gitleaks y zizmor corren si la imagen los trae; si falta el
-# binario, avisan y se omiten.
+# las pruebas de npm-run.sh, check-docs.sh y e2e-web.sh, la prueba de la guarda de AWS, los bloqueos de publicación y firma
+# de .claude/settings.json (FR-031) y su prueba, el pin de Chromium (T022) y su prueba y el control de Spec-kit (FR-040). gitleaks y zizmor corren si la imagen los trae; si falta el binario,
+# avisan y se omiten.
 # No incluye `spikes/` (son exploraciones, no producto). No escribe en el repo: terraform trabaja sobre una copia temporal.
 # Salida: 0 si todo pasa, 1 si algún control falla (se listan al final); cada control corre aunque falle uno anterior.
 set -uo pipefail
@@ -36,11 +37,13 @@ step() {
   echo "   FALLA: $name" >&2; failed+=("$name"); return 1
 }
 
-# find_manifests <patrón>...: lista los manifiestos del producto, excluyendo spikes, dependencias y salidas de build.
+# find_manifests <patrón>...: lista los manifiestos del producto, excluyendo spikes, dependencias y salidas de build. La
+# caché de Angular (.angular/, de ng serve y ng build) trae package.json de las dependencias que empaqueta Vite.
 find_manifests() {
   local args=() p
   for p in "$@"; do args+=(-o -name "$p"); done
-  find . \( -path ./spikes -o -path ./.git -o -path ./.claude/worktrees -o -name node_modules -o -name target -o -name .terraform \) -prune \
+  find . \( -path ./spikes -o -path ./.git -o -path ./.claude/worktrees -o -name node_modules -o -name target -o -name .terraform \
+    -o -name .angular \) -prune \
     -o -type f \( -false "${args[@]}" \) -print
 }
 
@@ -184,6 +187,18 @@ step "lecciones aprendidas (CLAUDE.md)" python3 scripts/dev/check-lessons.py CLA
 step "prueba del control de lecciones" bash scripts/dev/test-check-lessons.sh
 step "prueba de la instalación npm reproducible (scripts/dev/npm-run.sh)" bash scripts/dev/test-npm-run.sh
 step "prueba del control de documentación (scripts/dev/check-docs.sh)" bash scripts/dev/test-check-docs.sh
+step "bloqueos de publicación y firma (.claude/settings.json, 015 FR-031)" \
+  python3 scripts/dev/check-claude-deny.py .claude/settings.json scripts/dev/claude-deny.required
+step "prueba del control de bloqueos de publicación y firma" bash scripts/dev/test-check-claude-deny.sh
+# El pin de Chromium se compara con el @playwright/test instalado por npm ci; sin él (falló npm ci o no hay package.json), aviso.
+if [ -z "$root_npm_failed" ] && [ -f node_modules/playwright-core/browsers.json ]; then
+  step "Chromium de tools.lock igual al de @playwright/test (015 T022)" \
+    python3 scripts/dev/check-chromium-pin.py docker/dev/tools.lock node_modules/playwright-core/browsers.json
+else
+  echo "AVISO: omitido el control del pin de Chromium: no hay node_modules/playwright-core (falló npm ci o no hay package.json)"
+fi
+step "prueba del control del pin de Chromium" bash scripts/dev/test-check-chromium-pin.sh
+step "prueba del arranque y parada del servidor web de las pruebas (scripts/dev/e2e-web.sh)" bash scripts/dev/test-e2e-web.sh
 step "Spec-kit versionado y adaptado a documentation/specs/ (015 FR-040)" bash scripts/dev/check-speckit.sh
 step "archivos congelados intactos (documentation/frozen-files.sha256)" bash scripts/dev/check-frozen.sh
 

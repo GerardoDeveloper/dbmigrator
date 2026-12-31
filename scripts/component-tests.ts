@@ -24,7 +24,7 @@ const COMPONENT_SPECS = 'src/frontend/**/*.spec.ts';
  */
 function main(): void {
   if (globSync(COMPONENT_SPECS, { cwd: process.cwd() }).length === 0) {
-    process.stdout.write('AVISO: src/frontend no tiene pruebas de componentes todavía (las trae 015 T022)\n');
+    process.stdout.write('AVISO: src/frontend no tiene pruebas de componentes (ningún src/frontend/**/*.spec.ts)\n');
     return;
   }
   const args = [NG, 'test', '--no-watch', '--coverage', ...process.argv.slice(2)];

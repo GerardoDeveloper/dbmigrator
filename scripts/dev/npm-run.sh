@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Instalación reproducible de las dependencias npm y, opcionalmente, un script de package.json (001 T008, 015 FR-015).
-# Uso: npm-run.sh [<script>]   (en el directorio de package.json; por ejemplo `npm-run.sh verify` o `npm-run.sh test`)
+# Uso: npm-run.sh [<script> [-- <argumentos>]]   (en el directorio de package.json; por ejemplo `npm-run.sh verify` o
+#   `npm-run.sh dev:web -- --host 0.0.0.0`: todo lo que sigue a <script> se pasa tal cual a `npm run`)
 #   1. Exige package.json y package-lock.json y corre `npm ci`: borra node_modules e instala exactamente el lock. Si el lock
 #      no coincide con package.json, falla y NO corre el script con dependencias viejas.
 #   2. Cadena de suministro (OWASP Top 10:2025 A03): `npm ci --ignore-scripts`, así ningún paquete corre código al

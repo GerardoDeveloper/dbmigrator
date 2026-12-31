@@ -1,0 +1,40 @@
+/*
+ * Estilos globales del renderer (010 T004, §27.2 y §27.8). Solo leen los tokens que aplica app/theme.ts: acá no hay
+ * colores ni tamaños sueltos. Es un archivo enlazado, no un <style> en línea, así que vale con una CSP sin
+ * unsafe-inline.
+ */
+
+/*
+ * Inter llega empaquetada con @fontsource (sin CDN) desde la lista styles de angular.json, con los pesos 400, 500 y 600
+ * que usa la escala tipográfica de app/theme/scales.ts.
+ */
+
+/*
+ * Claro y oscuro según el sistema: los colores del tema son light-dark(claro, oscuro) y se resuelven con este
+ * color-scheme. Va acá y no en theme.ts para que el lienzo ya tenga el esquema del sistema antes de que arranque Angular.
+ */
+:root {
+  color-scheme: light dark;
+}
+
+body {
+  margin: 0;
+  background-color: var(--dbm-color-background);
+  color: var(--dbm-color-text);
+  font: var(--mat-sys-body-medium);
+}
+
+main {
+  padding: var(--dbm-space-6);
+}
+
+h1 {
+  margin: 0;
+  font: var(--mat-sys-headline-large);
+}
+
+/* §27.8: foco visible con un anillo de 2 px de primary, solo al navegar con teclado. */
+:focus-visible {
+  outline: var(--dbm-focus-ring-width) solid var(--dbm-color-focus);
+  outline-offset: var(--dbm-focus-ring-width);
+}
