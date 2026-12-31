@@ -4,7 +4,6 @@
 // se lanza un error con el comando y lo que había escrito. Sin reintentos: un cuelgue se muestra, no se esconde.
 import { spawnSync, type SpawnSyncOptionsWithStringEncoding, type SpawnSyncReturns } from 'node:child_process';
 
-// Menor que el testTimeout de 30 s de vitest.config.ts, para que gane este mensaje y no el genérico de Vitest.
 /**
  * Tope por defecto, en milisegundos, de cada corrida de `runBounded`.
  *
@@ -115,14 +114,16 @@ function tail(text: string): string {
 const describeCommand = (command: string, args: readonly string[]): string =>
   `comando: ${JSON.stringify([command, ...args])}`;
 
-/** Programa y argumentos de una corrida, juntos para armar el mensaje de error. */
+/**
+ * Programa y argumentos de una corrida, agrupados para que todo mensaje de error los nombre igual.
+ */
 interface Invocation {
   readonly command: string;
   readonly args: readonly string[];
 }
 
 /**
- * Arma el mensaje de todo error de `runBounded`: el titular, el comando y, si el proceso escribió algo, su salida.
+ * Arma el mensaje de todo error de `runBounded`: el titular, el comando y, si el proceso llegó a arrancar, su salida.
  *
  * Es el único camino para armar esos mensajes, así todos nombran el comando de la misma forma.
  *
@@ -155,13 +156,16 @@ function describeOutput(output: Pick<BoundedRun, 'stdout' | 'stderr'>): string {
   return `--- stdout ---\n${tail(output.stdout)}\n--- stderr ---\n${tail(output.stderr)}`;
 }
 
-// Mata con SIGKILL a todo el grupo cuyo líder es `pid`. ESRCH quiere decir que no quedó nadie vivo en el grupo.
 /**
  * Mata con SIGKILL a todo el grupo de procesos cuyo líder tiene el `pid` dado.
  *
  * Matar solo al hijo no alcanza: un nieto que heredó la tubería de stdout puede seguir vivo, y Node espera hasta que
  * la tubería se cierre. Por eso se mata el grupo entero. Si `ESRCH` indica que no queda nadie en el grupo, no hay
  * nada que matar y no es un error; llamarla dos veces seguidas es seguro.
+ *
+ * Ventana conocida: tras un final normal, el hijo ya fue recogido y su pid podría reutilizarse. Para que este `kill`
+ * alcance a un extraño, un proceso nuevo tendría que recibir ese mismo pid, ser líder de su propio grupo y aparecer
+ * entre la recogida y el `kill`; eso exige que el contador de pids dé la vuelta entera (`pid_max`). Se acepta ese riesgo.
  *
  * Efectos: envía una señal a procesos del sistema. Depende de los grupos de procesos de POSIX.
  *
