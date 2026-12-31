@@ -43,14 +43,14 @@ make test-e2e-web # prueba en Chromium contra make dev-web: levanta el servidor 
 | `.github/` | Workflows de CI. |
 | `.specify/` | Spec-kit: constitución, plantillas y comandos. |
 | `.claude/` | Agentes y comandos para Claude Code. |
-| `src/frontend/`, `src/backend/` | Código de la app. Tiene la primera pantalla de Angular (ver [`src/frontend/README.md`](src/frontend/README.md)). `src/backend/` sigue siendo el esqueleto de carpetas (`.gitkeep`); lo llenan las tareas de la 001 y la 012. |
-| `tests/` | Pruebas. Hoy `tests/unit/tooling/` prueba los controles de `scripts/`; el resto llega con cada feature. |
+| `src/frontend/`, `src/backend/` | Código de la app. Tiene la primera pantalla de Angular (ver [`src/frontend/README.md`](src/frontend/README.md)). En `src/backend/` ya hay: estados del Run e identificadores (`domain/`), `Result` (`shared/`), los puertos `Clock`, `IdGenerator` y `Logger` (`application/ports/`), el reloj y los identificadores (`infrastructure/system/`) y el generador de UUID v7 ([`lib/uuid/`](src/backend/lib/uuid/README.md)). El resto son carpetas vacías (`.gitkeep`) que llenan las tareas siguientes. |
+| `tests/` | Pruebas: `tests/unit/` (el código de `src/backend/` y los controles de `scripts/`), `tests/e2e/` (web en Chromium) y `tests/support/` (dobles y ayudas). El resto llega con cada feature. |
 
 ## Pruebas
 
 - `make verify` corre actionlint, terraform (fmt y validate), shellcheck, gitleaks (si la imagen lo trae), el control de lecciones de `CLAUDE.md`, el de Spec-kit, el de archivos congelados, el de bloqueos de publicación en `.claude/settings.json` y el del pin de Chromium. Todo está en `scripts/dev/verify.sh`. Si hay `package.json`, también corre `npm run verify` y `check:docs`.
 - `npm run verify` encadena lint, tipos, capas con dependency-cruiser, knip, `check:forbidden`, cobertura de las pruebas unitarias y nativas (`test:coverage`), pruebas de componentes de Angular (`test:components`: la pantalla, el tema, la i18n y el átomo de botón) e inventario de pruebas.
-- `make test-unit` corre las pruebas unitarias (`npm run test`, con `npm ci` previo). Hoy son las de los controles de `scripts/`.
+- `make test-unit` corre las pruebas unitarias (`npm run test`, con `npm ci` previo). Hoy cubren el código de `src/backend/` y los controles de `scripts/`.
 - `make test-e2e-web` corre las pruebas de `tests/e2e/` en Chromium: consola, red y axe-core contra `make dev-web`, en claro y en oscuro; y la CSP estricta sobre el build de producción. No reemplaza a `make test-e2e` (tauri-driver, pendiente: 015 T011). Cómo falla y dónde queda la evidencia: [`documentation/pruebas.md`](documentation/pruebas.md#prueba-web-en-chromium).
 - `make test-integration` y `make bench` ya corren; avisan si todavía no hay pruebas. `make test-mutation` sigue pendiente (001 T034 y 015 T010). Los indica `make help`.
 - Los controles de `scripts/` (`check:forbidden`, `test:inventory`, `typecheck`, `mutation-score`) y cómo sumar excepciones o motores: [`scripts/README.md`](scripts/README.md).

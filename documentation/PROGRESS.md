@@ -480,3 +480,28 @@
 - Gerardo eligió «Sí, aprobar todas»: 8 NC nuevas ratificadas, ajustes aprobados y ADR-0032 aceptado. Detalle y recuento (225 NC, 106 pendientes) en `DECISIONS.md`.
 - Solo cambian marcas de estado y registros: `make verify` no se corrió en local, lo corre CI.
 - Controles corridos (código 0): `check-frozen.sh`, `check-speckit.sh` y `check-lessons.py`.
+
+### 2026-12-31 · 001/T010 a T012 · Resultados, puertos base e identificadores
+- Etapa: 1 (Linux x64), 001 Fase 2
+- Agente: expert-core-ts (`agent/001-fase2`) · Revisó: code-reviewer (aprobado; 2 importantes de documentación y 4 menores, resueltos) · Rompió: test-breaker (2 rondas: 3 y 1 hallazgos)
+- Documentó: doc-writer (Haiku): TSDoc, README de `lib/uuid` y nota de T045 · doc-writer-arquitectura (Sonnet): `supersede.md` y README de la raíz
+- Equipo (FR-044): expertos y test-breaker Opus 5.5, code-reviewer Fable 5.1. **Desvío**: orquestó Opus 5.6; no escribió código de producto ni pruebas. Rondas de devolución: 3
+- Qué se hizo: `Result`; puertos `Clock`, `IdGenerator` y `Logger`; `SystemClock` y `UuidV7IdGenerator`; `lib/uuid` (RFC 9562, método 1); identificadores tipados; dobles de prueba en `tests/support/`; fast-check 5.0.1 para las pruebas de propiedades.
+- Hallazgos de test-breaker, corregidos en el código: `LogFields` aceptaba en una variable una clave de más con un secreto, y después lo mismo con una unión de tipos; `parseIdentifier` aceptaba un objeto con `toString()`; ninguna prueba notaba la falta de aleatoriedad en el generador.
+- Los commits `fix(001)` son parte del ciclo de estas tareas de SDD, no un ODD.
+- Límite: los tipos no atajan un `as` ni una variable anotada como `LogFields`. Lo cubre el adaptador de 001 T045, que copia campo por campo.
+- Comando: `bash scripts/dev/verify.sh` en la imagen `dev`, sin `SKIP_DOCS`, con la red del anfitrión y espejo de Terraform (L-001)
+- Código de salida: 0
+- Intentos del ciclo de autocorrección: 3 como máximo (firma de `Logger`)
+- Reescritura: no
+- Salida:
+  ```
+   Test Files  59 passed (59)
+        Tests  1124 passed (1124)
+   Test Files  10 passed (10)
+        Tests  227 passed (227)
+  == documentación (check:docs, 015 T008)
+     ok: documentación (check:docs, 015 T008)
+  verify: todos los controles que corresponden a esta etapa pasaron (ver los AVISO de lo omitido)
+  ```
+- Pendiente: nada
