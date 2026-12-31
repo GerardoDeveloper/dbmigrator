@@ -91,14 +91,21 @@ const NODE_GLOBAL_NAMES = [...NODE_GLOBALS, ...NODE_TIMERS].map((name) => ({ nam
 const NODE_GLOBAL_PROPERTIES = GLOBAL_OBJECTS.flatMap((object) =>
   ['process', 'Buffer', 'require'].map((property) => ({ object, property, message: NO_NODE })),
 );
+// stdout de core y engine es solo del protocolo (012 FR-005 (a)): no-console no ve process.stdout.write, y la guarda de
+// arranque recibe el proceso como parámetro (StdoutGuard.ts), así que ningún archivo de src/ nombra process.stdout.
+const PROTOCOL_STDOUT = {
+  object: 'process',
+  property: 'stdout',
+  message: 'stdout es solo del protocolo (012 FR-005): escribí diagnóstico en stderr o usá el Logger.',
+};
 const NODE_FREE_LAYERS = ['src/backend/domain', 'src/backend/application', 'src/backend/shared', 'src/frontend'];
 const NODE_ACCESS = [
-  { files: [inLayer('src')], rules: { 'no-restricted-properties': ['error', BUILTIN_MODULE] } },
+  { files: [inLayer('src')], rules: { 'no-restricted-properties': ['error', BUILTIN_MODULE, PROTOCOL_STDOUT] } },
   {
     files: NODE_FREE_LAYERS.map(inLayer),
     rules: {
       'no-restricted-globals': ['error', ...NODE_GLOBAL_NAMES],
-      'no-restricted-properties': ['error', BUILTIN_MODULE, ...NODE_GLOBAL_PROPERTIES],
+      'no-restricted-properties': ['error', BUILTIN_MODULE, PROTOCOL_STDOUT, ...NODE_GLOBAL_PROPERTIES],
     },
   },
 ];

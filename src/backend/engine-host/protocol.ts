@@ -1,8 +1,9 @@
 // Protocolo core ⇄ engine (001 T025 (a), §12.2 ajustado por supersede §10.2/§12.2 y 012 FR-005): sobre versionado
 // `{ protocolVersion, messageId, type, payload }` y uniones discriminadas estrictas por sentido. Solo están los
 // mensajes cuyo payload queda definido hoy; los que llevan tipos de otra feature (StartRun, ResumeRun, TraceEvents,
-// CriticalTraceEvent, Progress, RunFinished, UpdateGovernorLimits, UpdateLiveSettings) los suman sus tareas. El
-// enmarcado de bytes es de 012 T003. Un rechazo devuelve solo un código estable: StartRun lleva credenciales, así que
+// CriticalTraceEvent, Progress, RunFinished, UpdateGovernorLimits, UpdateLiveSettings) los suman sus tareas. Cada
+// mensaje viaja como JSON UTF-8 dentro de una trama de lib/framing con FRAME_MAGIC y MAX_FRAME_PAYLOAD_BYTES (012 T003);
+// el sobre de shell ⇄ core reusa versionedEnvelope y decodeVersioned con su propia versión. Un rechazo devuelve solo un código estable: StartRun lleva credenciales, así que
 // nada del mensaje recibido vuelve en el error.
 import { z } from 'zod';
 
@@ -22,26 +23,61 @@ const MAX_ERROR_CODE_LENGTH = 64;
 const Empty = z.strictObject({});
 
 /**
- * Arma el sobre estricto de un mensaje: `protocolVersion`, `messageId` (UUID), `type` literal y `payload`.
+ * Marca fija de cada trama de `core ⇄ engine` y de `shell ⇄ core` (012 FR-005 (b)): `FF 44 42 4D`.
  *
- * Porqué: el `type` literal deja que la unión discriminada distinga cada mensaje. `strictObject` rechaza campos de más,
- * así un mensaje no puede llevar datos que el esquema no declara.
- *
- * Efectos: ninguno; solo arma el esquema.
- *
- * @typeParam T - Nombre del tipo de mensaje.
- * @typeParam P - Esquema del payload.
- * @param type - Valor literal de `type` que identifica el mensaje.
- * @param payload - Esquema del payload de ese mensaje.
- * @returns Esquema Zod del sobre completo.
+ * Porqué: 0xFF nunca aparece en un texto UTF-8. Por eso cualquier texto que se cuele en la tubería falla en su primer
+ * byte. «DBM» la identifica a la vista en un volcado.
  */
-function envelope<T extends string, P extends z.ZodType>(type: T, payload: P) {
+export const FRAME_MAGIC: readonly number[] = [0xff, 0x44, 0x42, 0x4d];
+
+/**
+ * Tope de la carga de una trama: 16 MiB (16 * 1024 * 1024 bytes).
+ *
+ * Porqué: alcanza para el plan más grande que viaja en un solo mensaje, y acota la memoria que un canal reserva por
+ * trama. Un mensaje más grande es un error de diseño del protocolo, no de datos.
+ */
+export const MAX_FRAME_PAYLOAD_BYTES = 16 * 1024 * 1024;
+
+/**
+ * Arma el sobre estricto `{ protocolVersion, messageId, type, payload }` de un mensaje.
+ *
+ * Porqué: el sobre de `shell ⇄ core` es igual al de `core ⇄ engine`, con otra versión. Por eso la versión entra como
+ * parámetro. `messageId` debe ser un UUID y el `strictObject` rechaza cualquier clave de más.
+ *
+ * Efectos: ninguno; arma un esquema Zod. Complejidad: O(1) tiempo y memoria.
+ *
+ * @typeParam V - Versión del sobre, como literal numérico.
+ * @typeParam T - Nombre del tipo de mensaje, como literal.
+ * @typeParam P - Esquema Zod del payload.
+ * @param version - Versión que acepta el sobre.
+ * @param type - Valor de `type` del mensaje.
+ * @param payload - Esquema del payload.
+ * @returns El esquema del sobre.
+ */
+export function versionedEnvelope<V extends number, T extends string, P extends z.ZodType>(
+  version: V,
+  type: T,
+  payload: P,
+) {
   return z.strictObject({
-    protocolVersion: z.literal(PROTOCOL_VERSION),
+    protocolVersion: z.literal(version),
     messageId: z.uuid(),
     type: z.literal(type),
     payload,
   });
+}
+
+/**
+ * Sobre de un mensaje del protocolo `core ⇄ engine`, con la versión `PROTOCOL_VERSION`.
+ *
+ * @typeParam T - Nombre del tipo de mensaje, como literal.
+ * @typeParam P - Esquema Zod del payload.
+ * @param type - Valor de `type` del mensaje.
+ * @param payload - Esquema del payload.
+ * @returns El esquema del sobre, listo para armar la unión discriminada.
+ */
+function envelope<T extends string, P extends z.ZodType>(type: T, payload: P) {
+  return versionedEnvelope(PROTOCOL_VERSION, type, payload);
 }
 
 /**
@@ -116,7 +152,7 @@ export interface ProtocolError {
  * @returns `ok` con el comando validado, o `err` con `PROTOCOL_UNSUPPORTED_VERSION` o `PROTOCOL_INVALID_MESSAGE`.
  */
 export function decodeEngineCommand(raw: unknown): Result<EngineCommand, ProtocolError> {
-  return decode(EngineCommand, raw);
+  return decodeVersioned(EngineCommand, PROTOCOL_VERSION, raw);
 }
 
 /**
@@ -130,7 +166,7 @@ export function decodeEngineCommand(raw: unknown): Result<EngineCommand, Protoco
  * @returns `ok` con el evento validado, o `err` con `PROTOCOL_UNSUPPORTED_VERSION` o `PROTOCOL_INVALID_MESSAGE`.
  */
 export function decodeEngineEvent(raw: unknown): Result<EngineEvent, ProtocolError> {
-  return decode(EngineEvent, raw);
+  return decodeVersioned(EngineEvent, PROTOCOL_VERSION, raw);
 }
 
 /**
@@ -145,17 +181,22 @@ export function decodeEngineEvent(raw: unknown): Result<EngineEvent, ProtocolErr
  *
  * @typeParam S - Esquema Zod del sentido.
  * @param schema - Esquema de la unión del sentido.
+ * @param version - Versión del sobre que acepta este código; un mensaje con otra se rechaza.
  * @param raw - Mensaje sin validar.
  * @returns `ok` con el dato validado, o `err` con solo el código.
  */
-function decode<S extends z.ZodType>(schema: S, raw: unknown): Result<z.output<S>, ProtocolError> {
+export function decodeVersioned<S extends z.ZodType>(
+  schema: S,
+  version: number,
+  raw: unknown,
+): Result<z.output<S>, ProtocolError> {
   // Un solo `try`: una trampa de Proxy o un getter que lanza en cualquier nivel es un mensaje inválido.
   try {
     const own = ownDataFields(raw);
     if (own === undefined || !Object.hasOwn(own, 'protocolVersion'))
       return err({ code: PROTOCOL_ERROR_CODES.invalidMessage });
     // La versión se mira antes que el resto: un mensaje de otra versión no se interpreta con estos esquemas.
-    if (own['protocolVersion'] !== PROTOCOL_VERSION) return err({ code: PROTOCOL_ERROR_CODES.unsupportedVersion });
+    if (own['protocolVersion'] !== version) return err({ code: PROTOCOL_ERROR_CODES.unsupportedVersion });
     const parsed = schema.safeParse(own);
     return parsed.success ? ok(parsed.data) : err({ code: PROTOCOL_ERROR_CODES.invalidMessage });
   } catch {
