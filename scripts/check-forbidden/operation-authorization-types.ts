@@ -12,6 +12,8 @@ export interface TypeContext {
   readonly checker: ts.TypeChecker;
   /** Símbolo de la interfaz `DatabaseMutationPort`. */
   readonly marker: ts.Symbol;
+  /** Nombre interno de la propiedad de la marca, la única de `DatabaseMutationPort`. */
+  readonly brand: ts.__String;
   /** Símbolo de la interfaz `Permit`. */
   readonly permit: ts.Symbol;
   /** Memoria de `isMarked` por tipo. */
@@ -29,38 +31,18 @@ function isReference(type: ts.Type): type is ts.TypeReference {
 }
 
 /**
- * Tipos de los que `type` hereda: las bases de una interfaz o clase, o las partes de una unión o intersección.
+ * Indica si `root` lleva la marca: si el compilador le ve la propiedad de `DatabaseMutationPort`. Así la marca se ve
+ * por herencia, por un alias de intersección y por un tipo mapeado (`Omit`, `Pick`), sin recorrer la jerarquía a mano.
  *
- * Complejidad: O(b), b = bases directas.
- */
-function parentsOf(checker: ts.TypeChecker, type: ts.Type): readonly ts.Type[] {
-  if (type.isUnionOrIntersection()) {
-    return type.types;
-  }
-  const target = isReference(type) ? type.target : type;
-  return target.isClassOrInterface() ? checker.getBaseTypes(target) : [];
-}
-
-/**
- * Indica si `root` es la marca o hereda de ella por cualquier camino, también a través de un alias de intersección.
- *
- * Complejidad: O(h) la primera vez por tipo, h = tipos de su jerarquía; O(1) después.
+ * Complejidad: O(p) la primera vez por tipo, p = propiedades de `root`; O(1) después.
  */
 export function isMarked(context: TypeContext, root: ts.Type): boolean {
   const cached = context.marked.get(root);
   if (cached !== undefined) {
     return cached;
   }
-  const pending = [root];
-  const visited = new Set<ts.Type>();
-  let found = false;
-  for (let type = pending.pop(); type !== undefined && !found; type = pending.pop()) {
-    if (!visited.has(type)) {
-      visited.add(type);
-      found = type.getSymbol() === context.marker;
-      pending.push(...parentsOf(context.checker, type));
-    }
-  }
+  // `getPropertyOfType` no sirve: escapa el nombre interno de una clave `unique symbol` y no la encuentra.
+  const found = context.checker.getPropertiesOfType(root).some((property) => property.escapedName === context.brand);
   context.marked.set(root, found);
   return found;
 }

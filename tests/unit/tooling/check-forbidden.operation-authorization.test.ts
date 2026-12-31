@@ -1,7 +1,8 @@
 // Control operation-authorization de check:forbidden (001 T059, NC-001.9): lo que el compilador no ve. Todo miembro de
-// una interfaz marcada con DatabaseMutationPort declara `permit: Permit<'acción'>` al final; la marca va solo en el
-// extends de una interfaz; fuera de application/policies/ y de tests/support/ ninguna aserción fabrica un permiso ni
-// le quita el tipo a un puerto marcado. El árbol se analiza una sola vez: armar el programa de TypeScript es lo caro.
+// una interfaz marcada con DatabaseMutationPort (también por `Pick` u `Omit`) declara `permit: Permit<'acción'>` al
+// final; la marca va solo en el extends de una interfaz; application/ no tiene aserciones salvo en policies/; en el
+// resto, fuera de tests/support/, ninguna aserción fabrica un permiso; y un puerto marcado no se ve como un tipo sin la
+// marca. El árbol se analiza una sola vez: armar el programa de TypeScript es lo caro.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -56,6 +57,12 @@ export class ClassWriter implements DatabaseMutationPort {
     return Promise.resolve();
   }
 }
+export interface TrimmedWriter extends Omit<GoodWriter, 'insertRows'> {
+  wipe(table: string): Promise<void>;
+}
+export interface OmittedWriter extends Omit<GoodWriter, 'put'> {
+  rename(table: string, permit: Permit<'rename'>): Promise<void>;
+}
 export interface Reader {
   countRows(table: string): Promise<bigint>;
 }
@@ -68,23 +75,45 @@ import type { Result } from '@shared/result';
 
 type Alias = Permit<'write'>;
 export const sink: unknown[] = [];
+export const writers: GoodWriter[] = [];
 export function forge(writer: GoodWriter): void {
 `;
-const forge = (body: string): string => `${FORGE_HEADER}${body}}\n`;
+const forge = (body: string): string => `${FORGE_HEADER}${body}  writers.push(writer);\n}\n`;
 const USE_CASES = 'src/backend/application/use-cases/fixture';
+// Fuera de application/ se permiten aserciones, pero no las que fabrican un permiso.
+const ADAPTERS = 'src/backend/infrastructure/fixture';
 
 const ASSERTIONS: Readonly<Record<string, string>> = {
-  [`${USE_CASES}/ForgeAs.ts`]: forge("  sink.push({} as Permit<'write'>, writer);\n"),
-  [`${USE_CASES}/ForgeResult.ts`]: forge("  sink.push({} as Result<Permit<'write'>, never>, writer);\n"),
-  [`${USE_CASES}/ForgeAlias.ts`]: forge('  sink.push({} as unknown as Alias, writer);\n'),
-  [`${USE_CASES}/ForgeNever.ts`]: forge('  sink.push({} as never, writer);\n'),
-  [`${USE_CASES}/ForgeAngle.ts`]: forge("  sink.push(<Permit<'write'>>{}, writer);\n"),
-  [`${USE_CASES}/CastPort.ts`]: forge('  sink.push(writer as unknown as { drop(): Promise<void> });\n'),
-  [`${USE_CASES}/Brands.ts`]: forge("  sink.push('x' as ProfileId, [1] as const, writer);\n"),
-  ['src/backend/application/policies/FixtureMint.ts']: forge("  sink.push({} as Permit<'write'>, writer);\n"),
-  ['tests/support/fixture-permit.ts']: forge("  sink.push({} as Permit<'write'>, writer);\n"),
-  ['tests/unit/fixture-forge.ts']: forge("  sink.push({} as Permit<'write'>, {} as never, writer);\n"),
+  [`${USE_CASES}/AnyCast.ts`]: forge("  sink.push('x' as ProfileId, <ProfileId>'y', [1] as const);\n"),
+  [`${USE_CASES}/GenericCast.ts`]: forge('  const cast = <T,>(value: unknown): T => value as T;\n  sink.push(cast);\n'),
+  [`${ADAPTERS}/ForgeAs.ts`]: forge("  sink.push({} as Permit<'write'>);\n"),
+  [`${ADAPTERS}/ForgeResult.ts`]: forge("  sink.push({} as Result<Permit<'write'>, never>);\n"),
+  [`${ADAPTERS}/ForgeAlias.ts`]: forge('  sink.push({} as unknown as Alias);\n'),
+  [`${ADAPTERS}/ForgeNever.ts`]: forge('  sink.push({} as never);\n'),
+  [`${ADAPTERS}/ForgeAngle.ts`]: forge("  sink.push(<Permit<'write'>>{});\n"),
+  [`${ADAPTERS}/Brands.ts`]: forge("  sink.push('x' as ProfileId, [1] as const);\n"),
+  ['src/backend/application/policies/FixtureMint.ts']: forge("  sink.push({} as Permit<'write'>);\n"),
+  ['tests/support/fixture-permit.ts']: forge("  sink.push({} as Permit<'write'>);\n"),
+  ['tests/unit/fixture-forge.ts']: forge("  sink.push({} as Permit<'write'>, {} as never);\n"),
 };
+
+// Un puerto marcado visto como un tipo sin la marca, y los usos que conservan la marca.
+const WIDENING_HEADER = `import type { GoodWriter, InheritsGood } from '@application/ports/FixturePorts';
+
+type Loose = { truncate(table: string, permit: unknown): Promise<void> };
+const take = (target: Loose): Loose => target;
+const keep = (target: GoodWriter | undefined): GoodWriter | undefined => target;
+export function widen(writer: InheritsGood): unknown {
+`;
+const WIDENING_FILE = `${ADAPTERS}/Widening.ts`;
+const WIDENING = `${WIDENING_HEADER}  const loose: Loose = writer;
+  const opaque: unknown = writer;
+  const cast = writer as unknown as Loose;
+  const kept: GoodWriter = writer;
+  void [loose, opaque, cast, kept, keep(writer), writer.truncate];
+  return take((writer));
+}
+`;
 
 let findings: readonly Violation[] = [];
 
@@ -103,7 +132,7 @@ const rulesAt = (rule: string): string[] =>
   findings.filter((v) => v.rule === rule).map((v) => `${v.file}:${String(v.line)}`);
 
 beforeAll(() => {
-  findings = check(makeAuthorizationTree({ [PORTS_FILE]: PORTS, ...ASSERTIONS }));
+  findings = check(makeAuthorizationTree({ [PORTS_FILE]: PORTS, [WIDENING_FILE]: WIDENING, ...ASSERTIONS }));
 });
 
 afterAll(() => {
@@ -122,6 +151,7 @@ describe('every member of a mutation port declares the permit', () => {
       portAt('capabilities()'),
       portAt('interface ComposedWriter'),
       portAt('drop(table: string): Promise<void>'),
+      portAt('wipe('),
     ]);
   });
 
@@ -142,22 +172,45 @@ describe('the marker only goes in the extends of an interface', () => {
 });
 
 describe('nobody outside the authorizer and the test doubles forges a permit', () => {
-  it('reports assertions to a permit, to a type that holds one, to an alias of one and to never', () => {
+  it('reports every assertion in application/ but `as const`, also a generic one', () => {
+    const anyCast = ASSERTIONS[`${USE_CASES}/AnyCast.ts`] ?? '';
+    const genericCast = ASSERTIONS[`${USE_CASES}/GenericCast.ts`] ?? '';
+
+    expect(findings.filter((v) => v.rule === 'application-type-assertion').map((v) => v.file)).toStrictEqual([
+      `${USE_CASES}/AnyCast.ts`,
+      `${USE_CASES}/AnyCast.ts`,
+      `${USE_CASES}/GenericCast.ts`,
+    ]);
+    expect(rulesAt('application-type-assertion')).toStrictEqual([
+      at(`${USE_CASES}/AnyCast.ts`, "'x' as", anyCast),
+      at(`${USE_CASES}/AnyCast.ts`, '<ProfileId>', anyCast),
+      at(`${USE_CASES}/GenericCast.ts`, 'value as T', genericCast),
+    ]);
+  });
+
+  it('reports assertions to a permit, to a type that holds one, to an alias of one and to never elsewhere', () => {
     expect(rulesAt('permit-forged')).toStrictEqual(
       [
-        [`${USE_CASES}/ForgeAlias.ts`, '{} as unknown as Alias'],
-        [`${USE_CASES}/ForgeAngle.ts`, "<Permit<'write'>>{}"],
-        [`${USE_CASES}/ForgeAs.ts`, "{} as Permit<'write'>"],
-        [`${USE_CASES}/ForgeNever.ts`, '{} as never'],
-        [`${USE_CASES}/ForgeResult.ts`, "{} as Result<Permit<'write'>, never>"],
+        [`${ADAPTERS}/ForgeAlias.ts`, '{} as unknown as Alias'],
+        [`${ADAPTERS}/ForgeAngle.ts`, "<Permit<'write'>>{}"],
+        [`${ADAPTERS}/ForgeAs.ts`, "{} as Permit<'write'>"],
+        [`${ADAPTERS}/ForgeNever.ts`, '{} as never'],
+        [`${ADAPTERS}/ForgeResult.ts`, "{} as Result<Permit<'write'>, never>"],
         ['tests/unit/fixture-forge.ts', "{} as Permit<'write'>"],
       ].map(([file = '', text = '']) => at(file, text, ASSERTIONS[file] ?? '')),
     );
   });
+});
 
-  it('reports a cast that strips the permit off a mutation port', () => {
-    expect(rulesAt('mutation-port-cast')).toStrictEqual([
-      at(`${USE_CASES}/CastPort.ts`, 'writer as unknown', ASSERTIONS[`${USE_CASES}/CastPort.ts`] ?? ''),
+describe('a mutation port is never seen as a type without the marker', () => {
+  it('reports an assignment, a cast and an argument to an unmarked type, and keeps marked or optional ones', () => {
+    const widenAt = (text: string): string => at(WIDENING_FILE, text, WIDENING);
+
+    expect(rulesAt('mutation-port-widened')).toStrictEqual([
+      widenAt('Loose = writer'),
+      widenAt('unknown = writer'),
+      widenAt('writer as unknown'),
+      widenAt('take((writer))'),
     ]);
   });
 });

@@ -6,10 +6,14 @@
 // lo que el compilador no ve:
 // - todo miembro de una interfaz marcada declara el permiso (las lecturas van en otro puerto, sin la marca);
 // - la marca se usa solo en el `extends` de una interfaz, donde el control ve sus miembros;
-// - fuera de application/policies/ y de tests/support/, ninguna aserción de tipo fabrica un `Permit` (ni a `never` o
-//   `any` en src/backend, que se asignan a cualquier permiso) ni le quita el tipo a un puerto marcado.
-// Límites (los cubre la revisión): un puerto que escribe sin extender la marca; una aserción a un parámetro de tipo
-// genérico (`x as T`) o un `declare` que promete un `Permit`; un adaptador que ignora el permiso que recibe.
+// - en src/backend/application/, salvo policies/, no hay ninguna aserción de tipo (`as const` sí): una aserción puede
+//   lavar un pedido, fabricar un permiso por un genérico (`x as T`) o quitarle el tipo a un puerto;
+// - en el resto de src/backend y en tests (salvo tests/support/), ninguna aserción fabrica un `Permit` (ni a `never` o
+//   `any` en src/backend, que se asignan a cualquier permiso);
+// - en src/backend, un puerto marcado no se asigna, pasa ni afirma como un tipo sin la marca: la bivarianza de los
+//   métodos deja ver `truncate(t, permit: Permit<'truncate'>)` como `truncate(t, permit: unknown)` sin aserción.
+// Límites (los cubre la revisión): un puerto que escribe sin extender la marca; fuera de application/, una aserción a
+// un parámetro de tipo genérico (`x as T`) o un `declare` que promete un `Permit`; un adaptador que ignora el permiso.
 import { join } from 'node:path';
 
 import ts from 'typescript';
@@ -33,11 +37,17 @@ const MARKER = { file: 'src/backend/application/ports/DatabaseMutationPort.ts', 
 const PERMIT = { file: 'src/backend/application/ports/OperationAuthorizer.ts', name: 'Permit' };
 // Donde se puede armar un permiso: la implementación del puerto y los dobles de prueba.
 const MINTER_DIRS = ['src/backend/application/policies/', 'tests/support/'];
+// Capa sin aserciones de tipo, salvo en policies/ (MINTER_DIRS).
+const APPLICATION_DIR = 'src/backend/application/';
 const SOURCE_EXTENSION = /(?<!\.d)\.[mc]?ts$/u;
 
 /** Motivo de un hallazgo. */
 type AuthorizationFinding =
-  'mutation-member-without-permit' | 'mutation-marker-outside-interface' | 'permit-forged' | 'mutation-port-cast';
+  | 'mutation-member-without-permit'
+  | 'mutation-marker-outside-interface'
+  | 'application-type-assertion'
+  | 'permit-forged'
+  | 'mutation-port-widened';
 
 const MESSAGES: Readonly<Record<AuthorizationFinding, string>> = {
   'mutation-member-without-permit':
@@ -46,11 +56,15 @@ const MESSAGES: Readonly<Record<AuthorizationFinding, string>> = {
   'mutation-marker-outside-interface':
     'DatabaseMutationPort se usa solo en el extends de una interfaz: en un alias, una intersección, una clase o una ' +
     'restricción el control no ve los miembros del puerto (NC-001.9)',
+  'application-type-assertion':
+    'aserción de tipo en application/ (solo `as const`): puede lavar un pedido, fabricar un Permit o quitarle el ' +
+    'permiso a un puerto; validá con Zod o un type guard, y si arma un permiso va en application/policies/ (NC-001.9)',
   'permit-forged':
     'aserción de tipo que fabrica un Permit (o un never/any que vale por uno): el permiso solo sale de ' +
     'OperationAuthorizer.authorize; los dobles van en tests/support/ (NC-001.9)',
-  'mutation-port-cast':
-    'aserción de tipo sobre un puerto que escribe en una base: le quita el permiso a sus métodos (NC-001.9)',
+  'mutation-port-widened':
+    'un puerto que escribe en una base se asigna, se pasa o se afirma como un tipo sin la marca DatabaseMutationPort: ' +
+    'un método de ese tipo puede pedir el permiso como `unknown` (bivarianza); usá el tipo del puerto (NC-001.9)',
 };
 
 /** Un hallazgo, con la ruta absoluta del archivo y la línea desde 1. */
@@ -64,6 +78,8 @@ interface AuthorizationViolation {
 interface FileScope {
   readonly product: boolean;
   readonly minter: boolean;
+  /** En application/ y fuera de policies/: ninguna aserción. */
+  readonly application: boolean;
 }
 
 /** Contexto de un recorrido: los tipos, el archivo y a dónde va cada hallazgo. */
@@ -86,6 +102,15 @@ function exportedSymbol(program: ts.Program, root: string, ref: { file: string; 
     throw new Error(`operation-authorization: no se encontró ${ref.name} en ${ref.file}`);
   }
   return symbol;
+}
+
+/** Nombre interno de la única propiedad de la marca; lanza si no tiene exactamente una, para no pasar en vacío. */
+function brandOf(checker: ts.TypeChecker, marker: ts.Symbol): ts.__String {
+  const [brand, ...rest] = checker.getPropertiesOfType(checker.getDeclaredTypeOfSymbol(marker));
+  if (brand === undefined || rest.length > 0) {
+    throw new Error(`operation-authorization: ${MARKER.name} tiene que tener una sola propiedad, la de la marca`);
+  }
+  return brand.escapedName;
 }
 
 /** Arma el programa con las opciones de `tsconfig.node.json`, para el código del producto y el de las pruebas. */
@@ -160,29 +185,57 @@ function checkMarkerUse(scan: Scan, node: ts.TypeReferenceNode | ts.ExpressionWi
   }
 }
 
-/** Informa una aserción que fabrica un permiso o le quita el tipo a un puerto marcado. */
+/** Informa una aserción en application/ (fuera de policies/), o una que fabrica un permiso en otro lugar. */
 function checkAssertion(scan: Scan, node: ts.AsExpression | ts.TypeAssertion): void {
   if (ts.isConstTypeReference(node.type)) {
     return;
   }
-  const { checker } = scan.types;
-  const target = checker.getTypeFromTypeNode(node.type);
+  if (scan.scope.application) {
+    scan.report(node, 'application-type-assertion');
+    return;
+  }
+  const target = scan.types.checker.getTypeFromTypeNode(node.type);
   const wildcard = (target.flags & (ts.TypeFlags.Never | ts.TypeFlags.Any)) !== 0;
   if (mentionsPermit(scan.types, target) || (scan.scope.product && wildcard)) {
     scan.report(node, 'permit-forged');
-  } else if (scan.scope.product && isMarked(scan.types, checker.getTypeAtLocation(node.expression))) {
-    scan.report(node, 'mutation-port-cast');
+  }
+}
+
+/**
+ * Informa una expresión de un puerto marcado cuyo tipo esperado (el de la variable, el parámetro, el retorno o la
+ * aserción que la recibe) no lleva la marca. Un paréntesis se salta: lo informa la expresión de adentro.
+ *
+ * Complejidad: O(p) por expresión la primera vez por tipo, p = propiedades del tipo (ver `isMarked`).
+ */
+function checkWidening(scan: Scan, node: ts.Expression): void {
+  const { checker } = scan.types;
+  const expected = ts.isParenthesizedExpression(node) ? undefined : checker.getContextualType(node);
+  if (expected === undefined || !isMarked(scan.types, checker.getTypeAtLocation(node))) {
+    return;
+  }
+  if (!isMarked(scan.types, checker.getNonNullableType(expected))) {
+    scan.report(node, 'mutation-port-widened');
+  }
+}
+
+/** Corre sobre `node`, de src/backend, los controles de los puertos: sus miembros, la marca y su uso como valor. */
+function inspectProduct(scan: Scan, node: ts.Node): void {
+  if (ts.isInterfaceDeclaration(node)) {
+    checkInterface(scan, node);
+  } else if (ts.isTypeReferenceNode(node) || ts.isExpressionWithTypeArguments(node)) {
+    checkMarkerUse(scan, node);
+  }
+  if (ts.isExpression(node)) {
+    checkWidening(scan, node);
   }
 }
 
 /** Corre sobre `node` los controles que le tocan según su clase y el lugar del archivo. */
 function inspect(scan: Scan, node: ts.Node): void {
-  const { product, minter } = scan.scope;
-  if (product && ts.isInterfaceDeclaration(node)) {
-    checkInterface(scan, node);
-  } else if (product && (ts.isTypeReferenceNode(node) || ts.isExpressionWithTypeArguments(node))) {
-    checkMarkerUse(scan, node);
-  } else if (!minter && (ts.isAsExpression(node) || ts.isTypeAssertionExpression(node))) {
+  if (scan.scope.product) {
+    inspectProduct(scan, node);
+  }
+  if (!scan.scope.minter && (ts.isAsExpression(node) || ts.isTypeAssertionExpression(node))) {
     checkAssertion(scan, node);
   }
 }
@@ -201,9 +254,11 @@ function analyzeFile(
     return [];
   }
   const found: AuthorizationViolation[] = [];
+  const minter = MINTER_DIRS.some((dir) => file.relative.startsWith(dir));
   const scope: FileScope = {
     product: file.relative.startsWith(`${PRODUCT_DIR}/`),
-    minter: MINTER_DIRS.some((dir) => file.relative.startsWith(dir)),
+    minter,
+    application: !minter && file.relative.startsWith(APPLICATION_DIR),
   };
   const report = (node: ts.Node, finding: AuthorizationFinding): void => {
     const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
@@ -232,10 +287,12 @@ export function checkOperationAuthorization(root: string, report: Report): void 
     return;
   }
   const program = createProgram(root, files);
+  const marker = exportedSymbol(program, root, MARKER);
   const types: TypeContext = {
     program,
     checker: program.getTypeChecker(),
-    marker: exportedSymbol(program, root, MARKER),
+    marker,
+    brand: brandOf(program.getTypeChecker(), marker),
     permit: exportedSymbol(program, root, PERMIT),
     marked: new Map(),
   };
