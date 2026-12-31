@@ -115,7 +115,9 @@ describe('ESLint clean code rules', () => {
 describe('ESLint on Angular classes', () => {
   it('accepts an empty class with a decorator, like an Angular component', async () => {
     const component =
-      "import { Component } from '@angular/core';\n\n@Component({ selector: 'dbm-x', template: '' })\nexport class X {}\n";
+      "import { ChangeDetectionStrategy, Component } from '@angular/core';\n\n" +
+      "@Component({ selector: 'dbm-x', changeDetection: ChangeDetectionStrategy.OnPush, template: '' })\n" +
+      'export class X {}\n';
 
     expect(await ruleIds('src/frontend/app/x.ts', component)).toEqual([]);
   });
