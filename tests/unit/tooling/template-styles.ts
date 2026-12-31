@@ -30,6 +30,10 @@ const HTML = /\.html$/u;
 const STYLE_NAMES: ReadonlySet<string> = new Set(['style', 'ngstyle']);
 // Claves de `host` que ponen estilos: el atributo y sus enlaces (`[style]`, `[style.x]`, `[attr.style]`).
 const HOST_STYLE_KEY = /^(?:style$|\[(?:attr\.)?style[.\]])/iu;
+// Destinos de `@HostBinding(…)` que ponen estilos: `style`, `style.x` y `attr.style`.
+const HOST_BINDING_STYLE = /^(?:attr\.)?style(?:$|\.)/iu;
+// Nombre del decorador `HostBinding`, también calificado (`core.HostBinding`).
+const HOST_BINDING = /(?:^|\.)HostBinding$/u;
 
 /** Lo que tiene atributos y enlaces en una plantilla: un elemento (también un componente) o un `<ng-template>`. */
 interface WithBindings {
@@ -130,7 +134,11 @@ function hostStyleProblems(host: ts.Expression, source: ts.SourceFile): string[]
   }
   const problems: string[] = [];
   for (const property of host.properties) {
-    const name = property.name === undefined ? '' : property.name.getText(source).replace(/^['"]|['"]$/gu, '');
+    if (ts.isSpreadAssignment(property)) {
+      problems.push('host con «...» (spread): el control no lo puede revisar');
+      continue;
+    }
+    const name = property.name.getText(source).replace(/^['"]|['"]$/gu, '');
     if (HOST_STYLE_KEY.test(name)) {
       problems.push(`estilo en host: ${name}`);
     }
@@ -139,7 +147,35 @@ function hostStyleProblems(host: ts.Expression, source: ts.SourceFile): string[]
 }
 
 /**
- * Estilos en línea de las plantillas (`template:`) y los `host:` de los decoradores de un archivo TypeScript.
+ * Estilo que pone un decorador `@HostBinding(…)`, si lo es.
+ *
+ * Porqué: `@HostBinding('style.x')` es otra forma de escribir `host: { '[style.x]': … }` y tiene que caer igual.
+ * Sin argumento, Angular enlaza la propiedad con su propio nombre, así que se mira el nombre del miembro.
+ *
+ * @param decorator - Decorador a revisar.
+ * @param source - Archivo, para leer los nombres.
+ * @returns Un problema si el decorador es `HostBinding` y apunta a un estilo o su destino no es un literal; si no, nada.
+ */
+function hostBindingProblems(decorator: ts.Decorator, source: ts.SourceFile): string[] {
+  const call = decorator.expression;
+  if (!ts.isCallExpression(call) || !HOST_BINDING.test(call.expression.getText(source))) {
+    return [];
+  }
+  const [target] = call.arguments;
+  let name: string;
+  if (target === undefined) {
+    const member = decorator.parent;
+    name = ts.isClassElement(member) && member.name !== undefined ? member.name.getText(source) : '';
+  } else if (ts.isStringLiteralLike(target)) {
+    name = target.text;
+  } else {
+    return ['@HostBinding con un destino que no es un literal: el control no lo puede revisar'];
+  }
+  return HOST_BINDING_STYLE.test(name) ? [`estilo en @HostBinding: ${name}`] : [];
+}
+
+/**
+ * Estilos en línea de las plantillas (`template:`), los `host:` y los `@HostBinding` de un archivo TypeScript.
  *
  * @param text - Texto del archivo.
  * @param file - Nombre del archivo, para el parser.
@@ -150,7 +186,7 @@ export function sourceStyleProblems(text: string, file: string): string[] {
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
   const problems: string[] = [];
   /**
-   * Recorre el árbol y revisa cada `template:` y cada `host:` de un objeto literal.
+   * Recorre el árbol y revisa cada `template:` y cada `host:` de un objeto literal, y cada decorador.
    *
    * @param node - Nodo a revisar; sus hijos se recorren después.
    */
@@ -166,6 +202,8 @@ export function sourceStyleProblems(text: string, file: string): string[] {
       } else if (key === 'host') {
         problems.push(...hostStyleProblems(node.initializer, source));
       }
+    } else if (ts.isDecorator(node)) {
+      problems.push(...hostBindingProblems(node, source));
     }
     ts.forEachChild(node, visit);
   };

@@ -17,7 +17,7 @@ interface GallerySection {
 }
 
 // Una sección por carpeta de shared-ui, en orden de nivel. La prueba E2E (tests/e2e/gallery.spec.ts) exige una sección
-// visible por cada carpeta; la de tooling (gallery-coverage.test.ts), que la galería importe cada componente.
+// visible por cada carpeta; la de tooling (tests/unit/tooling/gallery.test.ts), que la galería importe cada componente.
 const SECTIONS: readonly GallerySection[] = [
   { id: 'gallery-button', title: GALLERY_TEXT.sections.button },
   { id: 'gallery-skeleton', title: GALLERY_TEXT.sections.skeleton },

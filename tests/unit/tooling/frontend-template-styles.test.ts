@@ -44,6 +44,13 @@ describe('plantillas del renderer: sin estilos en línea', () => {
     ['enlace de estilo en host', "@Component({ host: { '[style.inline-size]': 'w()' } }) class A {}"],
     ['enlace del atributo style en host', "@Component({ host: { '[attr.style]': 's()' } }) class A {}"],
     ['host que no es un objeto literal', '@Component({ host: HOST }) class A {}'],
+    ['spread dentro de host', "@Component({ host: { class: 'a', ...HOST } }) class A {}"],
+    ['@HostBinding de una propiedad de estilo', "class A { @HostBinding('style.inline-size') w = '1px'; }"],
+    ['@HostBinding del estilo entero', "class A { @HostBinding('style') s = ''; }"],
+    ['@HostBinding del atributo style', "class A { @HostBinding('attr.style') s = ''; }"],
+    ['@HostBinding calificado', "class A { @core.HostBinding('STYLE.color') c = ''; }"],
+    ['@HostBinding sin argumento sobre style', 'class A { @HostBinding() style = ""; }'],
+    ['@HostBinding con un destino que no es un literal', 'class A { @HostBinding(DESTINO) s = ""; }'],
   ])('rechaza en un componente: %s', (_name, source) => {
     expect(sourceStyleProblems(source, 'prueba.ts')).not.toEqual([]);
   });
@@ -55,6 +62,14 @@ describe('plantillas del renderer: sin estilos en línea', () => {
       styles: '.a { color: var(--dbm-color-text); }',
     }) class A {}`;
 
+    expect(sourceStyleProblems(source, 'prueba.ts')).toEqual([]);
+  });
+
+  it.each<[string, string]>([
+    ['@HostBinding de una clase', "class A { @HostBinding('class.open') open = true; }"],
+    ['@HostBinding de un atributo de accesibilidad', "class A { @HostBinding('attr.aria-label') l = ''; }"],
+    ['@HostBinding sin argumento sobre otra propiedad', 'class A { @HostBinding() hidden = false; }'],
+  ])('permite en un componente: %s', (_name, source) => {
     expect(sourceStyleProblems(source, 'prueba.ts')).toEqual([]);
   });
 });

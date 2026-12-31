@@ -2,15 +2,16 @@
 // shared-ui en sus estados, en claro y en oscuro, con axe-core (WCAG 2.2 AA) sin violaciones, consola limpia y sin
 // desplazamiento horizontal a 1024×700 y con el equivalente a 200 % de zoom (512×350). Recorre con el teclado Reintentar,
 // Cancelar y el detalle técnico, y comprueba que el foco no se pierde cuando desaparece la parte que lo tenía. La
-// galería se arma con su configuración de angular.json (`gallery`) y se sirve desde el disco con la CSP estricta del
-// WebView, como csp.spec.ts: no levanta servidor ni usa red. Deja en reports/ una captura por esquema y tamaño.
+// galería la arma support/global-setup.ts con su configuración de angular.json (`gallery`), sin advertencias, y acá se
+// sirve desde el disco con la CSP estricta del WebView, como csp.spec.ts: no levanta servidor ni usa red. Deja en
+// reports/ una captura por esquema y tamaño.
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page, type Route, type TestInfo } from '@playwright/test';
 
-import { buildRenderer, collectProblems, serveBuild } from './support/static-build.ts';
+import { builtBrowserDir, collectProblems, serveBuild } from './support/static-build.ts';
 
 // Origen inventado: ningún pedido sale a la red porque page.route responde todo desde el disco.
 const ORIGIN = 'http://dbm-gallery.test';
@@ -26,13 +27,11 @@ const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const SLOW_LOADING_TIMEOUT_MS = 5_000;
 // Tope de pulsaciones de Tab para llegar a un elemento: la galería tiene menos de 30 elementos en el orden de Tab.
 const MAX_TABS = 60;
-// El build de la galería tarda unos segundos; el tope solo corta un build colgado.
-const BUILD_TIMEOUT_MS = 180_000;
 // Mide si la página se desplaza en horizontal. Va como texto porque las pruebas se compilan sin los tipos del DOM.
 const HORIZONTAL_OVERFLOW = 'document.documentElement.scrollWidth - document.documentElement.clientWidth';
 
-// Manejador de page.route que sirve el build de la galería; lo arma beforeAll.
-let serveGallery: (route: Route) => Promise<void> = () => Promise.reject(new Error('el build no se armó'));
+// Manejador de page.route que sirve el build de la galería de global-setup.ts.
+const serveGallery: (route: Route) => Promise<void> = serveBuild(builtBrowserDir('gallery'), 'dbm-gallery');
 
 /**
  * Carpetas de los componentes de shared-ui (`button`, `loading-state`…), leídas del disco.
@@ -120,17 +119,6 @@ async function tabTo(page: Page, target: Locator): Promise<void> {
 }
 
 test.describe('galería de componentes de shared-ui', () => {
-  test.describe.configure({ timeout: BUILD_TIMEOUT_MS });
-
-  test.beforeAll(() => {
-    const outputPath = test.info().outputPath('dist');
-    const build = buildRenderer('gallery', outputPath);
-    expect(build.status, `ng build falló:\n${build.output}`).toBe(0);
-    // Una advertencia del compilador (un componente importado y sin usar, un presupuesto) también es una falla.
-    expect(build.output, 'advertencias de ng build').not.toContain('WARNING');
-    serveGallery = serveBuild(join(outputPath, 'browser'), 'dbm-gallery');
-  });
-
   for (const colorScheme of COLOR_SCHEMES) {
     test(`tema ${colorScheme}: cada componente en sus estados, sin violaciones de axe ni desplazamiento horizontal`, async ({
       page,
@@ -156,12 +144,13 @@ test.describe('galería de componentes de shared-ui', () => {
     });
   }
 
-  test('teclado: Reintentar, Cancelar y el detalle, sin perder el foco cuando desaparece una parte', async ({
+  // Las dos pruebas de teclado recorren la galería solo hacia adelante, en el orden del documento: no dependen de que
+  // Tab dé la vuelta al final de la página.
+  test('teclado: Reintentar, Cancelar y Cargar de nuevo, sin perder el foco cuando desaparece una parte', async ({
     page,
   }, testInfo) => {
     const problems = await openGallery(page, 'light');
     const flow = page.getByTestId('flow-stage');
-    const status = page.getByTestId('gallery-status');
 
     // Reintentar quita el estado de error con el foco adentro: el foco pasa al recuadro, no a <body>.
     await tabTo(page, flow.getByRole('button', { name: 'Reintentar' }));
@@ -182,6 +171,23 @@ test.describe('galería de componentes de shared-ui', () => {
     await expect(flow.locator('dbm-loading-state')).toBeVisible();
     await expect(flow).toBeFocused();
 
+    await checkLayout(page, testInfo, 'galeria-teclado-foco');
+    expect(problems, 'errores, advertencias, violaciones de la CSP o pedidos fallidos').toEqual([]);
+  });
+
+  test('teclado: Cancelar de la carga lenta y el detalle técnico con Copiar y Reintentar', async ({
+    page,
+  }, testInfo) => {
+    const problems = await openGallery(page, 'light');
+    const status = page.getByTestId('gallery-status');
+
+    // La carga lenta va antes que el error en la página. Cancelar aparece a los 2 s: se espera antes de tabular hasta él.
+    const cancel = page.locator('#gallery-loading-state').getByRole('button', { name: 'Cancelar' });
+    await expect(cancel).toBeVisible({ timeout: SLOW_LOADING_TIMEOUT_MS });
+    await tabTo(page, cancel);
+    await page.keyboard.press('Enter');
+    await expect(status).toHaveText('Pediste cancelar la carga.');
+
     // El detalle técnico se abre con Enter y Copiar es el siguiente en el orden de Tab.
     const error = page.locator('#gallery-error-state');
     await tabTo(page, error.locator('summary'));
@@ -196,11 +202,7 @@ test.describe('galería de componentes de shared-ui', () => {
     await page.keyboard.press('Enter');
     await expect(status).toHaveText('Pediste reintentar.');
 
-    await tabTo(page, page.locator('#gallery-loading-state').getByRole('button', { name: 'Cancelar' }));
-    await page.keyboard.press('Enter');
-    await expect(status).toHaveText('Pediste cancelar la carga.');
-
-    await checkLayout(page, testInfo, 'galeria-teclado');
+    await checkLayout(page, testInfo, 'galeria-teclado-detalle');
     expect(problems, 'errores, advertencias, violaciones de la CSP o pedidos fallidos').toEqual([]);
   });
 });

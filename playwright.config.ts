@@ -10,6 +10,8 @@ const launchOptions = chromium === undefined || chromium === '' ? {} : { executa
 
 export default defineConfig({
   testDir: 'tests/e2e',
+  // Los builds de csp.spec.ts y gallery.spec.ts, una vez y en serie (010 T016).
+  globalSetup: './tests/e2e/support/global-setup.ts',
   forbidOnly: true,
   retries: 0,
   fullyParallel: false,

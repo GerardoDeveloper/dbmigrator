@@ -1,7 +1,7 @@
 // Build del renderer servido desde el disco para las pruebas de Playwright (010 T002, T004 y T016). Lo usan csp.spec.ts
-// (build de producción) y gallery.spec.ts (configuración `gallery`). Cada prueba arma su build en su carpeta de salida y
-// lo sirve con `page.route` bajo un origen inventado, con la CSP estricta del WebView de Tauri: no levanta servidor ni
-// usa red.
+// (build de producción) y gallery.spec.ts (configuración `gallery`). Los builds los arma una sola vez global-setup.ts,
+// uno detrás del otro, en `builtBrowserDir(<configuración>)`; cada prueba los sirve con `page.route` bajo un origen
+// inventado, con la CSP estricta del WebView de Tauri: no levanta servidor ni usa red.
 import { spawnSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -12,6 +12,8 @@ import type { Page, Route } from '@playwright/test';
 const require = createRequire(import.meta.url);
 // @angular/cli no exporta su binario: se ubica desde su package.json, como en scripts/component-tests.ts.
 const NG = join(dirname(require.resolve('@angular/cli/package.json')), 'bin/ng.js');
+// Carpeta de los builds de global-setup.ts: fuera de outputDir de Playwright, que se limpia al empezar.
+const BUILDS_DIR = join(import.meta.dirname, '../../../reports/playwright/builds');
 // Nonce fijo: va en la cabecera y en el atributo ngCspNonce del raíz, como hace Tauri con el suyo.
 const NONCE = 'dbm-prueba-csp';
 /** CSP del WebView de Tauri (012 FR-004): sin `unsafe-eval` ni `unsafe-inline`; los estilos de Angular van con nonce. */
@@ -60,6 +62,26 @@ export function buildRenderer(configuration: string, outputPath: string): BuildR
   const args = [NG, 'build', '--configuration', configuration, '--output-path', outputPath];
   const build = spawnSync(process.execPath, args, { encoding: 'utf8' });
   return { status: build.status, output: `${build.stdout}\n${build.stderr}` };
+}
+
+/**
+ * Carpeta de salida del build de una configuración, la misma para global-setup.ts y para las pruebas.
+ *
+ * @param configuration - Configuración de `build` (`production`, `gallery`).
+ * @returns La carpeta que recibe `--output-path`; los archivos servibles quedan en su subcarpeta `browser`.
+ */
+export function buildOutputDir(configuration: string): string {
+  return join(BUILDS_DIR, configuration);
+}
+
+/**
+ * Carpeta `browser` del build de una configuración, la que sirve `serveBuild`.
+ *
+ * @param configuration - Configuración de `build` ya armada por global-setup.ts.
+ * @returns La ruta; no comprueba que exista (si falta, cada pedido responde 404 y la prueba falla).
+ */
+export function builtBrowserDir(configuration: string): string {
+  return join(buildOutputDir(configuration), 'browser');
 }
 
 /**

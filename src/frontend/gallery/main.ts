@@ -7,4 +7,7 @@ import { bootstrapApplication } from '@angular/platform-browser';
 import { appConfig } from '../app/app.config';
 import { Gallery } from './gallery';
 
+// Sin el try/catch de src/frontend/main.ts a propósito: la galería es una herramienta de desarrollo y pruebas, y si no
+// arranca tiene que fallar ruidosa (rechazo sin atrapar en la consola), para que la prueba E2E y quien la abre lo vean,
+// en vez de un aviso de arranque fallido pensado para el usuario final.
 await bootstrapApplication(Gallery, appConfig);
