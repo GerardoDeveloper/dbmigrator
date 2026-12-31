@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs';
 
 import { extensionOf, toPosixPath } from '../tooling/files.ts';
+import { catalogLines, isShellManifest } from './cargo-catalog.ts';
 import { engineInPath, ignoredEngines, inLibFolder } from './engine-names.ts';
 import { scanLines } from './line-rules.ts';
 import { fileReporter } from './rules.ts';
@@ -39,6 +40,10 @@ export interface ScannedFile {
   readonly absolutePath: string;
 }
 
+// Código de cualquier lenguaje, o un manifiesto .toml de una carpeta lib.
+const isScannedCode = (extension: string, path: string): boolean =>
+  CODE_EXTENSIONS.has(extension) || (extension === LIB_MANIFEST_EXTENSION && inLibFolder(path));
+
 /**
  * Revisa un archivo: su ruta, sus líneas y, si es TS o JS, su árbol sintáctico.
  *
@@ -57,7 +62,11 @@ export function scanFile(target: ScannedFile, report: Report): void {
     hit('engine-name-outside-plugins', 1, inPath);
   }
   const extension = extensionOf(target.absolutePath);
-  if (!CODE_EXTENSIONS.has(extension) && !(extension === LIB_MANIFEST_EXTENSION && inLibFolder(path))) {
+  if (engines !== undefined && !inLibFolder(path) && isShellManifest(path)) {
+    scanLines(catalogLines(readFileSync(target.absolutePath, 'utf8')), { engines, hit });
+    return;
+  }
+  if (!isScannedCode(extension, path)) {
     return;
   }
   const text = readFileSync(target.absolutePath, 'utf8');

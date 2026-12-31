@@ -13,6 +13,7 @@ import {
   LINTS_FILE,
   REAL_LINTS,
   runIn,
+  rustTree,
   UI,
   WS,
 } from './rust-fixture.ts';
@@ -209,7 +210,7 @@ describe('a normal Tauri 2 shell is not flagged (false positives)', () => {
   it(
     'check-rust.py check passes on a realistic shell with tauri, app-crates/ and a crate of crates/ with serde',
     () => {
-      const result = runIn(makeTree(TAURI_SHELL), [PYTHON, CHECK_RUST, 'check', WS, LINTS_FILE]);
+      const result = runIn(rustTree(TAURI_SHELL), [PYTHON, CHECK_RUST, 'check', WS, LINTS_FILE]);
 
       expect(result.stderr).toBe('');
       expect(result.status).toBe(0);

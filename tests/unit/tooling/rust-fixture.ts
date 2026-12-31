@@ -1,12 +1,14 @@
 // Workspace de Rust mínimo para las pruebas de scripts/dev/check-rust.py y verify-rust.sh (015 T033d y T036d): el shell
 // (src/backend/shell/, un bin), un crate de la app (app-crates/ui) y un crate genérico (crates/frame) con README y una
-// prueba. Es el control positivo: cada prueba le cambia o le suma archivos para sembrar una falla. Sin dependencias del
-// registro, así cargo corre sin red (CARGO_NET_OFFLINE).
-import { readFileSync } from 'node:fs';
+// prueba. Es el control positivo: cada prueba le cambia o le suma archivos para sembrar una falla. check-rust.py lee el
+// grafo con `cargo metadata --locked`: rustTree le suma un registro falso local (crates vacíos con los nombres y versiones
+// que usan las pruebas, como fuente de crates.io en un CARGO_HOME propio del árbol) y el Cargo.lock, así cargo corre sin red
+// (CARGO_NET_OFFLINE).
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { runBounded, type BoundedRun } from '../../support/bounded-spawn.ts';
-import { REPO_ROOT } from './fixture-tree.ts';
+import { makeTree, REPO_ROOT } from './fixture-tree.ts';
 
 export const WS = 'src/backend/shell';
 export const FRAME = `${WS}/crates/frame`;
@@ -57,8 +59,62 @@ export function runIn(root: string, command: readonly string[], extraEnv: NodeJS
   return runBounded(program, args, {
     cwd: root,
     timeoutMs: CARGO_TIMEOUT_MS,
-    env: { ...process.env, CARGO_TARGET_DIR: join(root, 'target'), CARGO_NET_OFFLINE: 'true', ...extraEnv },
+    env: {
+      ...process.env,
+      CARGO_TARGET_DIR: join(root, 'target'),
+      CARGO_HOME: join(root, CARGO_HOME_DIR),
+      CARGO_NET_OFFLINE: 'true',
+      ...extraEnv,
+    },
   });
+}
+
+// Carpeta del árbol con el CARGO_HOME de las pruebas y el registro falso (fuera de src/: no es parte del workspace).
+const CARGO_HOME_DIR = '.cargo-home';
+const STUB_REGISTRY_DIR = '.stub-registry';
+// Crates del registro que nombran las pruebas, con la versión que piden y sus dependencias: vacíos. webview-shim es un
+// crate de nombre inocente que trae tauri (el camino transitivo por el registro).
+const STUB_CRATES: readonly (readonly [string, string, string?])[] = [
+  ['tauri', '2.0.0'],
+  ['tauri-build', '2.0.0'],
+  ['tauri-utils', '2.0.0'],
+  ['tauri-plugin-shell', '2.0.0'],
+  ['tauri-plugin-single-instance', '2.0.0'],
+  ['wry', '0.50.0'],
+  ['webkit2gtk', '2.0.0'],
+  ['serde', '1.0.0'],
+  ['serde_json', '1.0.0'],
+  ['proptest', '1.0.0'],
+  ['tokio-postgres', '0.7.0'],
+  ['webview-shim', '1.0.0', '[dependencies]\ntauri = "2"\n'],
+];
+
+function stubRegistry(): Record<string, string> {
+  const files: Record<string, string> = {};
+  for (const [name, version, deps = ''] of STUB_CRATES) {
+    const dir = `${STUB_REGISTRY_DIR}/${name}`;
+    // serde trae la feature derive porque el shell realista la pide.
+    files[`${dir}/Cargo.toml`] =
+      `[package]\nname = "${name}"\nversion = "${version}"\nedition = "2021"\n\n[features]\nderive = []\n\n${deps}`;
+    files[`${dir}/src/lib.rs`] = '';
+    files[`${dir}/.cargo-checksum.json`] = '{"files":{},"package":null}';
+  }
+  return files;
+}
+
+/**
+ * Arma el árbol con el registro falso y, si el workspace se puede resolver, su Cargo.lock (check-rust.py usa --locked).
+ * Un workspace que cargo rechaza queda sin Cargo.lock: la prueba ve el error de cargo metadata.
+ */
+export function rustTree(files: Readonly<Record<string, string>>): string {
+  const root = makeTree({ ...stubRegistry(), ...files });
+  mkdirSync(join(root, CARGO_HOME_DIR));
+  writeFileSync(
+    join(root, CARGO_HOME_DIR, 'config.toml'),
+    `[source.crates-io]\nreplace-with = "stub"\n\n[source.stub]\ndirectory = ${JSON.stringify(join(root, STUB_REGISTRY_DIR))}\n`,
+  );
+  runIn(root, ['cargo', 'generate-lockfile', '--manifest-path', `${WS}/Cargo.toml`]);
+  return root;
 }
 
 export const CHECK_RUST = join(REPO_ROOT, 'scripts/dev/check-rust.py');

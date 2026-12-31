@@ -1,10 +1,13 @@
-"""Crates genéricos de `<workspace>/crates/` y pruebas del workspace (015 T033d, FR-042), para scripts/dev/check-rust.py.
+"""Crates genéricos de `<workspace>/crates/`, grafo de dependencias y pruebas, para scripts/dev/check-rust.py (015 T033d,
+FR-042).
 
-Reglas: cada subcarpeta visible de crates/ es un crate miembro del workspace, con README.md con texto y pruebas propias; no
-hay archivos sueltos en crates/; un crate de crates/ no declara (en ningún tipo de dependencia ni destino, renombrada o
-heredada del workspace) Tauri ni un crate de la app: los que están fuera de crates/ (app-crates/ y el propio shell). Los
-crates de app-crates/ no se controlan por esa regla. Y ninguna prueba del workspace queda marcada #[ignore].
+Reglas: cada subcarpeta de crates/ es un crate con README.md con texto y pruebas propias, y no hay archivos sueltos (los
+ocultos, como .gitkeep, sí). Un crate genérico (todo miembro dentro de crates/) no alcanza en el grafo real que resuelve
+cargo (directo o transitivo, en cualquier tipo de dependencia) Tauri ni su runtime, un crate de la app (miembro fuera de
+crates/) ni un driver de motor. Todo paquete local del grafo es miembro del workspace, todo miembro lleva
+`publish = false` y ninguna prueba del workspace queda con #[ignore].
 """
+import collections
 import json
 import os
 import subprocess
@@ -16,71 +19,127 @@ README = "README.md"
 # Tauri y su runtime (ventanas y WebView): un crate genérico no los usa (FR-042).
 TAURI_RUNTIME = frozenset({"tauri", "wry", "tao"})
 TAURI_PREFIXES = ("tauri-", "tauri_")
+# Drivers de motores: los nombres de motor de scripts/check-forbidden/engine-names.ts y los crates de Rust que hablan con
+# varios motores. Un crate genérico no habla con ninguna base (Art. II, FR-042).
+ENGINE_WORDS = ("postgres", "mysql", "mariadb", "mssql", "oracle", "sqlite", "mongo", "db2", "informix", "sybase",
+                "teradata", "firebird", "tiberius", "sqlx", "odbc", "diesel", "sea-orm", "sea_orm")
+RULES = {"tauri": ("crate-depends-on-tauri", "un crate genérico de crates/ no usa Tauri (FR-042)"),
+         "app": ("crate-depends-on-app", "un crate de crates/ no depende de un crate de la app (FR-042)"),
+         "engine": ("crate-depends-on-engine", "un crate de crates/ no usa drivers de motores (Art. II, FR-042)")}
 # Tope de cada `<binario de prueba> --list`: no corre pruebas, solo las nombra.
 LIST_TIMEOUT_S = 60
-# Lectura del README en trozos: alcanza con hallar un carácter que no sea espacio.
 README_CHUNK = 4096
 
 
-def is_tauri(name):
-    """Indica si un nombre de paquete es Tauri o parte de su runtime («tauri», «tauri-build», «wry», «tao»...)."""
-    lower = name.lower()
-    return lower in TAURI_RUNTIME or lower.startswith(TAURI_PREFIXES)
+def forbidden_kind(package, app_ids):
+    """Clave de RULES si un crate genérico no puede alcanzar `package`, o None."""
+    name = package["name"].lower()
+    if name in TAURI_RUNTIME or name.startswith(TAURI_PREFIXES):
+        return "tauri"
+    if package["id"] in app_ids:
+        return "app"
+    return "engine" if any(word in name for word in ENGINE_WORDS) else None
 
 
 def has_text(path):
-    """Indica si un archivo regular tiene algún carácter que no es espacio. Lee en trozos, sin cargarlo entero."""
+    """Indica si un archivo tiene al menos una letra o un dígito (un BOM, espacios de ancho cero o NUL no cuentan)."""
     if not os.path.isfile(path):
         return False
     with open(path, encoding="utf-8", errors="replace") as fh:
         for chunk in iter(lambda: fh.read(README_CHUNK), ""):
-            if chunk.strip():
+            if any(char.isalnum() for char in chunk):
                 return True
     return False
 
 
-def check_dependencies(package, app_names, report):
-    """Informa las dependencias prohibidas de un crate de crates/: Tauri o un crate de la app.
+def next_hops(metadata, app_ids):
+    """Para cada paquete que alcanza uno prohibido, el siguiente paso del camino más corto hacia él (None si es él).
 
-    Parámetros: package (de cargo metadata, con dependencias ya resueltas), app_names (nombres de los miembros fuera de
-    crates/) y report. Una dependencia `path` fuera de crates/ también es un crate de la app. Complejidad: O(d); d =
-    dependencias declaradas del crate.
+    Búsqueda en anchura desde todos los prohibidos sobre el grafo invertido. Complejidad: O(V + E) tiempo y memoria;
+    V = paquetes del grafo, E = aristas de dependencia.
     """
-    crates = os.path.dirname(os.path.dirname(package["manifest_path"]))
+    dependents = collections.defaultdict(list)
+    for node in metadata["resolve"]["nodes"]:
+        for dep in node["deps"]:
+            dependents[dep["pkg"]].append(node["id"])
+    # cargo saca del grafo la dependencia de un paquete sin lib (el bin del shell); declarada, igual cuenta.
+    local = {os.path.realpath(os.path.dirname(p["manifest_path"])): p["id"] for p in metadata["packages"]
+             if p["source"] is None}
+    for package in metadata["packages"]:
+        for dep in package["dependencies"]:
+            target = local.get(os.path.realpath(dep["path"])) if dep.get("path") else None
+            if target is not None:
+                dependents[target].append(package["id"])
+    hop = {p["id"]: None for p in metadata["packages"] if forbidden_kind(p, app_ids)}
+    queue = collections.deque(hop)
+    while queue:
+        current = queue.popleft()
+        for parent in dependents[current]:
+            if parent not in hop:
+                hop[parent] = current
+                queue.append(parent)
+    return hop
+
+
+def declared(package, target):
+    """Cómo declara `package` la dependencia del paquete `target`: «nombre» o «alias (package = nombre)»."""
     for dep in package["dependencies"]:
-        shown = dep["name"] if not dep.get("rename") else f"{dep['rename']} (package = {dep['name']})"
-        path = dep.get("path")
-        if is_tauri(dep["name"]):
-            report.add(package["manifest_path"], "crate-depends-on-tauri",
-                       f"declara {shown}: un crate genérico de crates/ no usa Tauri (FR-042)")
-        elif dep["name"] in app_names or (path is not None and not is_inside(path, crates)):
-            report.add(package["manifest_path"], "crate-depends-on-app",
-                       f"declara {shown}: un crate de crates/ no depende de un crate de la app (FR-042)")
+        if dep["name"] == target["name"]:
+            return dep["name"] if not dep.get("rename") else f"{dep['rename']} (package = {dep['name']})"
+    return target["name"]
 
 
-def check_crates(workspace, metadata, report):
-    """Revisa crates/: miembros, README, archivos sueltos y dependencias. Sin carpeta crates/, no hay nada que revisar.
+def check_reach(metadata, generic, app_ids, report):
+    """Informa cada crate genérico que alcanza un paquete prohibido, con el camino. Complejidad: O(V + E)."""
+    packages = {p["id"]: p for p in metadata["packages"]}
+    hop = next_hops(metadata, app_ids)
+    for package in generic:
+        if package["id"] not in hop:
+            continue
+        chain = [package["id"]]
+        while hop[chain[-1]] is not None:
+            chain.append(hop[chain[-1]])
+        target = packages[chain[-1]]
+        rule, why = RULES[forbidden_kind(target, app_ids)]
+        if len(chain) == 1:
+            what = f"se llama {target['name']}"
+        elif len(chain) == 2:
+            what = f"declara {declared(package, target)}"
+        else:
+            what = f"alcanza {target['name']} por {' → '.join(packages[i]['name'] for i in chain)}"
+        report.add(package["manifest_path"], rule, f"{what}: {why}")
 
-    Complejidad: O(c + d); c = entradas de crates/, d = dependencias declaradas por sus crates.
-    """
-    crates = os.path.join(workspace, CRATES_DIR)
-    if not os.path.isdir(crates):
-        return
-    by_dir = {os.path.realpath(os.path.dirname(p["manifest_path"])): p for p in members(metadata)}
-    app_names = {p["name"] for p in by_dir.values() if not is_inside(p["manifest_path"], crates)}
-    for entry in sorted(e for e in os.listdir(crates) if not e.startswith(".")):
+
+def check_crates_folder(crates, member_dirs, report):
+    """Cada entrada visible de crates/ es una carpeta con Cargo.toml (la membresía la revisa rust_config) y README."""
+    for entry in sorted(os.listdir(crates)):
         path = os.path.join(crates, entry)
         if not os.path.isdir(path):
-            report.add(path, "file-outside-crate", "archivo suelto en crates/: todo va dentro de un crate (FR-042)")
-            continue
-        package = by_dir.get(os.path.realpath(path))
-        if package is None:
-            report.add(path, "crate-not-member",
-                       "carpeta de crates/ que no es un crate miembro del workspace (falta su Cargo.toml o el miembro)")
-            continue
-        if not has_text(os.path.join(path, README)):
-            report.add(path, "crate-without-readme", "crate de crates/ sin README.md o con un README.md vacío (FR-042)")
-        check_dependencies(package, app_names, report)
+            if not entry.startswith("."):
+                report.add(path, "file-outside-crate", "archivo suelto en crates/: todo va dentro de un crate (FR-042)")
+        elif not os.path.isfile(os.path.join(path, "Cargo.toml")):
+            report.add(path, "crate-not-member", "carpeta de crates/ sin Cargo.toml: no es un crate del workspace")
+        elif os.path.realpath(path) in member_dirs and not has_text(os.path.join(path, README)):
+            report.add(path, "crate-without-readme", "crate de crates/ sin README.md o con un README.md sin texto (FR-042)")
+
+
+def check_graph(workspace, metadata, report):
+    """Paquetes locales miembros, `publish = false`, crates/ y alcance de los genéricos. Complejidad: O(V + E + c)."""
+    crates = os.path.join(workspace, CRATES_DIR)
+    own = members(metadata)
+    member_ids = {p["id"] for p in own}
+    for package in metadata["packages"]:
+        if package["source"] is None and package["id"] not in member_ids:
+            report.add(package["manifest_path"], "path-dependency-not-member",
+                       "paquete local del grafo que no es miembro del workspace: compila sin sus lints")
+    for package in own:
+        if package.get("publish") != []:
+            report.add(package["manifest_path"], "crate-publishable", "el crate propio tiene que llevar publish = false")
+    generic = [p for p in own if is_inside(p["manifest_path"], crates)]
+    app_ids = member_ids - {p["id"] for p in generic}
+    if os.path.isdir(crates):
+        check_crates_folder(crates, {os.path.realpath(os.path.dirname(p["manifest_path"])) for p in own}, report)
+    check_reach(metadata, generic, app_ids, report)
 
 
 def harness_off(package):
@@ -93,9 +152,8 @@ def harness_off(package):
 def test_binaries(workspace):
     """Compila las pruebas del workspace sin correrlas y devuelve [(package_id, destino, ejecutable)].
 
-    Lee en streaming los mensajes JSON de `cargo test --workspace --tests --no-run --locked`. Errores: RuntimeError si cargo
-    falla. Sin tope propio: compila el workspace (en make verify ya lo compiló `cargo test`), y el tope lo pone quien llama.
-    Complejidad: O(m) memoria; m = binarios de prueba.
+    Lee en streaming los mensajes JSON de cargo. Errores: RuntimeError si cargo falla. Complejidad: O(m) memoria; m =
+    binarios de prueba.
     """
     command = ["cargo", "test", "--manifest-path", os.path.join(workspace, "Cargo.toml"), "--workspace", "--tests",
                "--no-run", "--locked", "--message-format", "json"]
@@ -113,13 +171,12 @@ def test_binaries(workspace):
 
 
 def listed(executable, ignored):
-    """Nombres de las pruebas de un binario (las ignoradas si `ignored`).
-
-    Errores: RuntimeError si el binario sale con error. subprocess.TimeoutExpired si no termina en LIST_TIMEOUT_S: no se
-    captura aquí ni en check-rust.py, así que el control sale con traceback (no con código 2).
-    """
+    """Nombres de las pruebas de un binario (las ignoradas si `ignored`). Errores: RuntimeError si falla o no termina."""
     args = [executable, "--list", "--format", "terse"] + (["--ignored"] if ignored else [])
-    done = subprocess.run(args, capture_output=True, text=True, timeout=LIST_TIMEOUT_S, check=False)
+    try:
+        done = subprocess.run(args, capture_output=True, text=True, timeout=LIST_TIMEOUT_S, check=False)
+    except subprocess.TimeoutExpired as error:
+        raise RuntimeError(f"{executable} --list no terminó en {LIST_TIMEOUT_S} s") from error
     if done.returncode != 0:
         raise RuntimeError(f"{executable} --list falló ({done.returncode}): {done.stderr.strip()}")
     return [line[: -len(": test")] for line in done.stdout.splitlines() if line.endswith(": test")]
@@ -128,8 +185,7 @@ def listed(executable, ignored):
 def check_tests(workspace, metadata, report):
     """Cada crate de crates/ tiene al menos una prueba que corre; ninguna prueba del workspace está con #[ignore].
 
-    Cuentan las pruebas de la lib, los bin y tests/ del crate (`--tests`); los ejemplos de la documentación no (los corre
-    check:docs). Complejidad: O(b) procesos; b = binarios de prueba del workspace.
+    Complejidad: O(b) procesos; b = binarios de prueba del workspace.
     """
     crates = os.path.join(workspace, CRATES_DIR)
     packages = {p["id"]: p for p in members(metadata)}

@@ -190,6 +190,16 @@ ts_parts() {
 # Partes del producto: cada una corre solo si existe su manifiesto y, si no, avisa (o falla, con src/ ya creado).
 if product_started; then step "manifiestos esperados del producto" require_manifests; fi
 ts_parts
+# El shell Tauri embebe la UI al compilar (generate_context! lee frontendDist de tauri.conf.json, dist/frontend/browser):
+# sin ella, clippy y cargo test del shell no compilan. Se compila UNA vez acá, antes de check:docs y verify-rust.sh, que
+# compilan el shell; los pasos de Rust en paralelo (fmt y deny) no la necesitan y no la esperan más que esto.
+if [ -f src/backend/shell/Cargo.toml ]; then
+  if [ -z "$root_npm_failed" ] && [ -f package.json ]; then
+    step "UI de Angular para el shell (ng build, 012 T001)" npx --no-install ng build
+  else
+    echo "AVISO: no se compila la UI para el shell: falló npm ci o no hay package.json (los pasos de Rust del shell fallan)"
+  fi
+fi
 mapfile -t rust_roots < <(find_rust_roots)
 rust_args=()
 for dir in "${rust_roots[@]}"; do rust_args+=(--rust-root "$dir"); done

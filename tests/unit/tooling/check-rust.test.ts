@@ -14,6 +14,7 @@ import {
   LINTS_FILE,
   REAL_LINTS,
   runIn,
+  rustTree,
   UI,
   WS,
   workspaceWithLints,
@@ -24,7 +25,7 @@ afterAll(removeTrees);
 const PYTHON = '/usr/bin/python3';
 
 function check(files: Readonly<Record<string, string>>): { status: number | null; stderr: string; stdout: string } {
-  const root = makeTree({ ...GOOD_WORKSPACE, ...files });
+  const root = rustTree({ ...GOOD_WORKSPACE, ...files });
   return runIn(root, [PYTHON, CHECK_RUST, 'check', WS, LINTS_FILE]);
 }
 
@@ -260,6 +261,13 @@ describe('check-rust.py check: no .cargo/config of the repo changes the compiler
       content: '[target.\'cfg(unix)\']\nrustflags = ["-Awarnings"]\n',
       key: 'target.cfg(unix).rustflags',
     },
+    {
+      // Antes se aceptaba; con la lista de permitidos vacía, el repo no configura cargo ni con un alias.
+      name: 'a config that only sets aliases',
+      file: `${WS}/.cargo/config.toml`,
+      content: '[alias]\nlint = "clippy"\n',
+      key: 'alias.lint',
+    },
   ])(
     'fails with $name',
     ({ file, content, key }) => {
@@ -267,16 +275,6 @@ describe('check-rust.py check: no .cargo/config of the repo changes the compiler
 
       expect(result.status).toBe(1);
       expect(result.stderr).toContain(`${file}: [cargo-config-flags] ${key}:`);
-    },
-    CARGO_TEST_TIMEOUT_MS,
-  );
-
-  it(
-    'accepts a config that only sets aliases',
-    () => {
-      const result = check({ [`${WS}/.cargo/config.toml`]: '[alias]\nlint = "clippy"\n' });
-
-      expect(result.status).toBe(0);
     },
     CARGO_TEST_TIMEOUT_MS,
   );

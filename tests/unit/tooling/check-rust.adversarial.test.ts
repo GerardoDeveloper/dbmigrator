@@ -17,6 +17,7 @@ import {
   LINTS_FILE,
   REAL_LINTS,
   runIn,
+  rustTree,
   UI,
   VERIFY_RUST,
   WS,
@@ -32,7 +33,7 @@ const VIOLATION = /: \[[a-z-]+\] /u;
 type Run = ReturnType<typeof runIn>;
 
 function check(files: Readonly<Record<string, string>>): Run {
-  return runIn(makeTree({ ...GOOD_WORKSPACE, ...files }), [PYTHON, CHECK_RUST, 'check', WS, LINTS_FILE]);
+  return runIn(rustTree({ ...GOOD_WORKSPACE, ...files }), [PYTHON, CHECK_RUST, 'check', WS, LINTS_FILE]);
 }
 
 // --- Caminos por los que un crate de crates/ llega a Tauri o a la app (T033d, FR-042) ---------------------------------
@@ -162,15 +163,15 @@ describe('check-rust.py check: no crate escapes the workspace lints (adversarial
   );
 
   it(
-    'still accepts harmless cargo config (a new alias, net and term settings) (control)',
+    'rejects even a cargo config that looks harmless (a new alias, net and term settings): the allowlist is empty',
     () => {
       const result = check({
         '.cargo/config.toml':
           '[alias]\nlint = "clippy"\n\n[net]\ngit-fetch-with-cli = true\n\n[term]\ncolor = "never"\n',
       });
 
-      expect(result.stderr).toBe('');
-      expect(result.status).toBe(0);
+      expect(result.stderr).toContain('.cargo/config.toml: [cargo-config-flags] alias.lint, net.git-fetch-with-cli');
+      expect(result.status).toBe(1);
     },
     CARGO_TEST_TIMEOUT_MS,
   );
