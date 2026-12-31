@@ -85,6 +85,14 @@ const LENGTHS: readonly Row[] = [
   ['a cut that exposes a reserved name', `CON${' '.repeat(300)}x`, '_CON'],
   ['a reserved name exactly at the limit', `CON.${'a'.repeat(LIMIT - 4)}`, `_CON.${'a'.repeat(LIMIT - 5)}`],
   ['decomposed accents measured after NFC', 'e\u0301'.repeat(200), '\u00e9'.repeat(127)],
+  // Solo un prefijo de la entrada llega a NFC: lo que NFC más achica (4 unidades por carácter) todavía llena el límite.
+  [
+    'a long name of four-unit sequences that NFC composes',
+    '\u03b1\u0313\u0300\u0345'.repeat(2000),
+    '\u1f82'.repeat(85),
+  ],
+  ['a long decomposed Hangul name', '\u1100\u1161\u11a8'.repeat(3000), '\uac01'.repeat(85)],
+  ['a long name of decomposed accents', 'e\u0301'.repeat(5000), '\u00e9'.repeat(127)],
 ];
 
 describe('sanitizeFileName', () => {

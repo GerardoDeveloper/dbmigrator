@@ -1,6 +1,8 @@
 // check:forbidden y los vectores dorados (001 T054, FR-028): un juego de vectores (un JSON con la clave `goldenSet`)
 // fuera de tests/golden/ es una copia y falla, esté en tests/, en la carpeta de pruebas de un driver Go o Java o en
 // scripts/. Dentro de tests/golden/ pasa, y un JSON sin la marca, con la marca anidada o que no parsea no es un juego.
+import { createHash } from 'node:crypto';
+
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { scanGoldenCopy } from '../../../scripts/check-forbidden/golden-vectors.ts';
@@ -10,6 +12,12 @@ import { makeTree, removeTrees, runNode } from './fixture-tree.ts';
 const CLI = 'scripts/check-forbidden.ts';
 const RULE = 'golden-vector-outside-golden';
 const SET = JSON.stringify({ schemaVersion: 1, goldenSet: 'framing', version: 1, description: 'x', vectors: [] });
+// Manifiesto de versiones que registra SET, para que el árbol de prueba solo rompa la regla de las copias.
+const MANIFEST = {
+  'tests/golden/golden.versions.json': JSON.stringify({
+    sets: { framing: { 1: createHash('sha256').update('[]').digest('hex') } },
+  }),
+};
 
 // Reglas que la revisión de vectores informa sobre un archivo.
 function rulesFor(path: string, text: string): string[] {
@@ -55,7 +63,11 @@ describe('check:forbidden accepts what is not a copy of golden vectors', () => {
 
 describe('check:forbidden CLI with golden vectors', () => {
   it('fails on a copy and names the file', () => {
-    const root = makeTree({ 'tests/golden/framing.json': SET, 'tests/unit/lib/framing/vectors.json': SET });
+    const root = makeTree({
+      ...MANIFEST,
+      'tests/golden/framing.json': SET,
+      'tests/unit/lib/framing/vectors.json': SET,
+    });
 
     const result = runNode(CLI, ['--root', root]);
 
@@ -65,7 +77,11 @@ describe('check:forbidden CLI with golden vectors', () => {
   });
 
   it('passes when the vectors live only in tests/golden/', () => {
-    const root = makeTree({ 'tests/golden/framing.json': SET, 'tests/fixtures/data.json': '{"rows": []}' });
+    const root = makeTree({
+      ...MANIFEST,
+      'tests/golden/framing.json': SET,
+      'tests/fixtures/data.json': '{"rows": []}',
+    });
 
     const result = runNode(CLI, ['--root', root]);
 

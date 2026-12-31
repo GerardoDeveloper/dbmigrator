@@ -3,6 +3,7 @@
 // una ruta: `/` y `\` se reemplazan como cualquier otro carácter prohibido.
 //
 // Orden de las reglas (cada una deja intacto lo que garantizó la anterior, y por eso sanear dos veces da lo mismo):
+//   0. Se toman a lo sumo las primeras `MAX_INPUT_UNITS` unidades UTF-16 (ver la constante).
 //   1. NFC, para que el mismo nombre escrito compuesto o descompuesto dé los mismos bytes.
 //   2. Cada punto de código prohibido, de control, bidi o sustituto suelto pasa a `_`, y se corta al llegar al límite
 //      de bytes UTF-8 sin partir un carácter.
@@ -20,6 +21,21 @@ export const FILE_NAME_REPLACEMENT = '_';
  * unidades UTF-16, y un nombre nunca tiene más unidades UTF-16 que bytes UTF-8).
  */
 export const MAX_FILE_NAME_BYTES = 255;
+
+/**
+ * Unidades UTF-16 de la entrada que llegan a NFC. Acota el costo: el reordenamiento canónico de una tira de marcas es
+ * cuadrático en su largo, y la salida nunca pasa de `MAX_FILE_NAME_BYTES`.
+ *
+ * Por qué este tope: NFC puede agrandar (U+0958 pasa de 1 a 2 unidades) o achicar el texto. Al achicarlo, cada punto
+ * de código de la salida viene de a lo sumo 4 de la entrada (el largo máximo de una descomposición canónica), es decir
+ * de 8 unidades, y si es compuesto ocupa al menos 2 bytes; si no se compone, ocupa al menos un byte por unidad. Así
+ * cada byte de la salida consume a lo sumo 4 unidades de la entrada (el `4`), y con el doble (el `2`) el corte de 255
+ * bytes cae siempre dentro de lo normalizado, lejos del final: lo que queda afuera solo cambia el resultado si una misma
+ * secuencia de marcas cruza las dos zonas, algo que un nombre real no tiene; por lo mismo, un par sustituto partido en
+ * el tope queda fuera de la salida. Una salida tiene a lo sumo 255 unidades (nunca más unidades UTF-16 que bytes
+ * UTF-8), menos que el tope, así que sanear dos veces no corta nada y da lo mismo.
+ */
+const MAX_INPUT_UNITS = MAX_FILE_NAME_BYTES * 2 * 4;
 
 // Prohibidos en Windows (y `/` también en Linux) y controles de formato bidi que pueden disfrazar la extensión
 // (Trojan Source, CVE-2021-42574): ALM, LRM, RLM, LRE, RLE, PDF, LRO, RLO, LRI, RLI, FSI y PDI.
@@ -64,8 +80,9 @@ const LONGEST_RESERVED = 'CONOUT$'.length;
 /**
  * Convierte un texto cualquiera en un nombre de archivo válido en Linux y en Windows.
  *
- * Complejidad: O(n) en tiempo y memoria, n = unidades UTF-16 de `name` (la normalización NFC recorre y copia la
- * entrada una vez); el resto trabaja sobre a lo sumo `MAX_FILE_NAME_BYTES` puntos de código.
+ * Complejidad: O(1) en tiempo y memoria respecto de n = unidades UTF-16 de `name`: solo se mira un prefijo de a lo
+ * sumo `MAX_INPUT_UNITS` unidades, y NFC sobre él cuesta a lo sumo O(MAX_INPUT_UNITS²) (una tira de marcas que hay que
+ * reordenar); el resto trabaja sobre a lo sumo `MAX_FILE_NAME_BYTES` puntos de código.
  *
  * @param name - Un solo componente de ruta, sin validar. Puede venir vacío o con cualquier punto de código.
  * @returns Un nombre no vacío, en NFC, de hasta `MAX_FILE_NAME_BYTES` bytes UTF-8, sin caracteres prohibidos, de
@@ -73,7 +90,7 @@ const LONGEST_RESERVED = 'CONOUT$'.length;
  * nombre que ya cumple todo eso vuelve igual, así que la función es idempotente. No es inyectiva.
  */
 export function sanitizeFileName(name: string): string {
-  const fitted = fit(name.normalize('NFC'));
+  const fitted = fit(name.slice(0, MAX_INPUT_UNITS).normalize('NFC'));
   const named = isReservedName(fitted) ? fit(FILE_NAME_REPLACEMENT + fitted) : fitted;
   return named === '' ? FILE_NAME_REPLACEMENT : named;
 }

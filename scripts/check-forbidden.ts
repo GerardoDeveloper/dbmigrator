@@ -6,13 +6,15 @@
 // componente de src/frontend/shared-ui/ sin su prueba aislada (015 T032), un email en un User-Agent, una cabecera o una
 // URL (015 T026, también en .github/, docker/, .devcontainer/ e infra/), un singleton global en src/ (015 T029), o un puerto
 // que escribe en una base con un miembro sin el permiso de OperationAuthorizer, o un permiso fabricado con una aserción
-// de tipo (001 T059, NC-001.9), o un juego de vectores dorados fuera de tests/golden/ (001 T054, FR-028). Uso: node
+// de tipo (001 T059, NC-001.9), o un juego de vectores dorados fuera de tests/golden/ o cuyos vectores cambiaron sin
+// subir su versión (001 T054, FR-028). Uso: node
 // scripts/check-forbidden.ts [--root <dir>]. Salida: 0 sin violaciones; 1 con la lista «archivo:línea: [regla] mensaje»
 // en stderr.
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { checkDriverAdrs } from './check-forbidden/driver-adr.ts';
+import { checkGoldenManifest } from './check-forbidden/golden-manifest.ts';
 import { checkLibModules } from './check-forbidden/lib-modules.ts';
 import { checkOperationAuthorization } from './check-forbidden/operation-authorization.ts';
 import { scanFile, scanRequestText } from './check-forbidden/scan.ts';
@@ -53,6 +55,7 @@ function collectViolations(root: string): Violation[] {
   }
   checkDriverAdrs(root, report);
   checkLibModules(root, report);
+  checkGoldenManifest(root, report);
   checkSharedUiComponents(root, report);
   checkOperationAuthorization(root, report);
   process.stdout.write(`check:forbidden: ${String(files)} archivos revisados en ${root}\n`);

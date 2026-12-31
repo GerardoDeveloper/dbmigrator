@@ -11,15 +11,18 @@ const GOLDEN_DIR = 'tests/golden/';
 // Clave que marca un juego de vectores en el sobre común.
 const GOLDEN_MARKER = 'goldenSet';
 
+// Marca de orden de bytes que dejan algunos editores de Windows (PowerShell 5); JSON.parse la rechaza.
+const BOM = '\ufeff';
+
 /**
  * Parsea un JSON sin lanzar.
  *
- * @param text - Texto del archivo.
+ * @param text - Texto del archivo, con o sin BOM al principio.
  * @returns El valor, o `undefined` si no es JSON válido (por ejemplo, un tsconfig con comentarios).
  */
 function parseJson(text: string): unknown {
   try {
-    const value: unknown = JSON.parse(text);
+    const value: unknown = JSON.parse(text.startsWith(BOM) ? text.slice(BOM.length) : text);
     return value;
   } catch {
     // Un JSON con comentarios o roto no es un juego de vectores: lo revisan otras herramientas.

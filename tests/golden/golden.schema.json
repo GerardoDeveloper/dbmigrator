@@ -2,19 +2,24 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "tests/golden/golden.schema.json",
   "title": "Juego de vectores dorados, esquema 1 (001 FR-028)",
-  "description": "Un archivo tests/golden/<goldenSet>.json por juego. Lo leen las suites de TS, Go, Java y Rust; ninguna guarda copias. Los bytes van en hexadecimal en minúscula. Cambiar un vector exige subir version.",
+  "description": "Un archivo tests/golden/<goldenSet>.json por juego. Lo leen las suites de TS, Go, Java y Rust; ninguna guarda copias. Los bytes van en hexadecimal en minúscula. Cambiar un vector exige subir version y registrar su huella en golden.versions.json. Un archivo no repite claves dentro de un mismo objeto.",
   "type": "object",
   "properties": {
     "schemaVersion": { "description": "Versión de este esquema.", "const": 1 },
     "goldenSet": {
       "description": "Nombre del juego: el del archivo sin .json.",
       "type": "string",
-      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+      "not": {
+        "description": "Nombres de dispositivo de Windows: ese archivo no existe ahí.",
+        "pattern": "^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])$"
+      }
     },
     "version": {
       "description": "Versión del juego; sube con cada cambio de un vector.",
       "type": "integer",
-      "minimum": 1
+      "minimum": 1,
+      "maximum": 9007199254740991
     },
     "description": { "description": "Qué contrato fijan los vectores.", "type": "string", "minLength": 1 },
     "vectors": {

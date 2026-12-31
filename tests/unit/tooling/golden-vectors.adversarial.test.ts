@@ -48,6 +48,7 @@ interface Schema {
   readonly minLength?: unknown;
   readonly pattern?: unknown;
   readonly minimum?: unknown;
+  readonly maximum?: unknown;
   readonly minItems?: unknown;
   readonly properties?: unknown;
   readonly required?: unknown;
@@ -73,10 +74,15 @@ function stringValid(schema: Schema, value: string): boolean {
   return typeof schema.pattern !== 'string' || new RegExp(schema.pattern, 'u').test(value);
 }
 
+function numberValid(schema: Schema, value: number): boolean {
+  if (typeof schema.minimum === 'number' && value < schema.minimum) return false;
+  return typeof schema.maximum !== 'number' || value <= schema.maximum;
+}
+
 function scalarValid(schema: Schema, value: unknown): boolean {
   if ('const' in schema && schema.const !== value) return false;
   if (typeof value === 'string') return stringValid(schema, value);
-  if (typeof value === 'number') return typeof schema.minimum !== 'number' || value >= schema.minimum;
+  if (typeof value === 'number') return numberValid(schema, value);
   return !Array.isArray(value) || typeof schema.minItems !== 'number' || value.length >= schema.minItems;
 }
 

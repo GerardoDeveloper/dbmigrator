@@ -9,6 +9,7 @@ import { z } from 'zod';
 
 import {
   GOLDEN_DIR,
+  GOLDEN_MANIFEST_FILE,
   GOLDEN_SCHEMA_FILE,
   GOLDEN_SCHEMA_VERSION,
   goldenSetSchema,
@@ -24,7 +25,7 @@ function readJson(file: string): unknown {
 }
 
 const setFiles = readdirSync(GOLDEN_DIR, { recursive: true, encoding: 'utf8' })
-  .filter((file) => file.endsWith(JSON_SUFFIX) && file !== GOLDEN_SCHEMA_FILE)
+  .filter((file) => file.endsWith(JSON_SUFFIX) && file !== GOLDEN_SCHEMA_FILE && file !== GOLDEN_MANIFEST_FILE)
   .sort();
 
 // Lo que el esquema JSON declara del sobre y de cada vector; Zod lo valida, así la prueba no confía en una conversión.
