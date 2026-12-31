@@ -76,6 +76,7 @@ describe('galería de componentes', () => {
       'gallery-empty-state',
       'gallery-loading-state',
       'gallery-error-state',
+      'gallery-tabs',
       'gallery-app-shell',
     ]);
     expect(links).toEqual(sections.map((id) => `#${id}`));

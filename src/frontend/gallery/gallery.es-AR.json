@@ -10,6 +10,7 @@
     "emptyState": "Estado vacío",
     "loadingState": "Estado de carga",
     "errorState": "Estado de error",
+    "tabs": "Pestañas",
     "appShell": "Layout base"
   },
   "button": {
@@ -49,6 +50,21 @@
     "copy": "Copiar detalle",
     "detail": "connect ECONNREFUSED 127.0.0.1:5432 (código 08001)",
     "copied": "Copiaste el detalle técnico."
+  },
+  "tabs": {
+    "intro": "Ctrl+1 a Ctrl+9 activan la pestaña N del grupo que tiene el foco o, si no, del principal; Ctrl+Tab y Ctrl+Mayús+Tab pasan a la siguiente y a la anterior. Las flechas, Inicio y Fin mueven el foco; Enter o Espacio activan.",
+    "connection": "Pestañas de la conexión",
+    "general": "General",
+    "security": "Seguridad y certificados de la conexión de origen con verificación completa",
+    "advanced": "Avanzado",
+    "disabled": "Proxy",
+    "field": "Nombre de la conexión",
+    "hostField": "Servidor",
+    "certField": "Certificado de la autoridad",
+    "advancedText": "Opciones avanzadas de ejemplo.",
+    "many": "Más de nueve pestañas",
+    "manyTab": "Tabla {n}",
+    "manyPanel": "Contenido de la tabla {n}."
   },
   "appShell": {
     "intro": "Esta página está armada con dbm-app-shell: el enlace para saltar al contenido, la barra superior y la navegación colapsable."
