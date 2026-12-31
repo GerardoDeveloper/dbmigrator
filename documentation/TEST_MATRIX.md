@@ -11,11 +11,16 @@ Lo que está entre las marcas lo escribe `npm run test:inventory`. No se edita a
 <!-- inventario:inicio -->
 Generado por `npm run test:inventory` (§16.7); no editar a mano entre las marcas.
 
-Símbolos: 19 · con prueba: 19 · excepciones: 0 · sin prueba: 0
+Símbolos: 24 · con prueba: 24 · excepciones: 0 · sin prueba: 0
 
 | Símbolo | Declaración | Pruebas que lo referencian |
 |---|---|---|
-| `parseIdentifier` | `src/backend/domain/value-objects/Identifier.ts:72` | `tests/unit/domain/value-objects/Identifier.adversarial.test.ts`<br>`tests/unit/domain/value-objects/Identifier.test.ts`<br>`tests/unit/infrastructure/system/UuidV7IdGenerator.test.ts`<br>`tests/unit/support/test-doubles.test.ts` |
+| `auditedRequestOf` | `src/backend/application/policies/AuthorizationRequestCopy.ts:93` | `tests/unit/application/policies/AuthorizationRequestCopy.test.ts` |
+| `copyRequest` | `src/backend/application/policies/AuthorizationRequestCopy.ts:64` | `tests/unit/application/policies/AuthorizationRequestCopy.test.ts` |
+| `evaluateRule` | `src/backend/application/policies/RuleEvaluation.ts:72` | `tests/unit/application/policies/RuleEvaluation.test.ts` |
+| `RuleListAuthorizer.authorize` | `src/backend/application/policies/RuleListAuthorizer.ts:73` | `tests/unit/application/policies/RuleListAuthorizer.request.test.ts`<br>`tests/unit/application/policies/RuleListAuthorizer.test.ts` |
+| `isEnvironment` | `src/backend/domain/types/Environment.ts:23` | `tests/unit/domain/types/Environment.test.ts` |
+| `parseIdentifier` | `src/backend/domain/value-objects/Identifier.ts:80` | `tests/unit/domain/value-objects/Identifier.adversarial.test.ts`<br>`tests/unit/domain/value-objects/Identifier.test.ts`<br>`tests/unit/infrastructure/system/UuidV7IdGenerator.test.ts`<br>`tests/unit/support/test-doubles.test.ts` |
 | `SystemClock.now` | `src/backend/infrastructure/system/SystemClock.ts:19` | `tests/unit/infrastructure/system/SystemClock.test.ts` |
 | `createSystemIdGenerator` | `src/backend/infrastructure/system/UuidV7IdGenerator.ts:65` | `tests/unit/infrastructure/system/UuidV7IdGenerator.adversarial.test.ts`<br>`tests/unit/infrastructure/system/UuidV7IdGenerator.test.ts` |
 | `UuidV7IdGenerator.next` | `src/backend/infrastructure/system/UuidV7IdGenerator.ts:45` | `tests/unit/infrastructure/system/UuidV7IdGenerator.test.ts` |

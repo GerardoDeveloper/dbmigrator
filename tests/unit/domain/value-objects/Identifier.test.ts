@@ -17,7 +17,7 @@ import { PROPERTY_PARAMS } from '../../../support/property.ts';
 
 // UUID v7 de ejemplo del apéndice A.6 de RFC 9562.
 const RFC_EXAMPLE = '017f22e2-79b0-7cc3-98c4-dc0c0c07398f';
-const TYPES: readonly IdentifierType[] = ['RunId', 'ChunkId', 'ProfileId'];
+const TYPES: readonly IdentifierType[] = ['RunId', 'ChunkId', 'ProfileId', 'ConfirmationId', 'AuthorizationId'];
 // Posiciones de los guiones en la forma canónica 8-4-4-4-12.
 const HYPHENS: ReadonlySet<number> = new Set([8, 13, 18, 23]);
 
