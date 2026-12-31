@@ -5,8 +5,8 @@ promesas de TypeScript.
 
 Espera cancelable: `raceAbort(work, signal)` termina con `work` o con la cancelación de `signal`, lo que pase primero.
 Es un módulo genérico de `src/backend/lib/` (015 FR-042): no importa ninguna capa de la app, no guarda estado global y
-recibe la señal por parámetro. Lo usa `application/policies/RuleEvaluation.ts` (001 T059), para no quedarse esperando a
-una regla cuando el pedido ya se canceló.
+recibe la señal por parámetro. Sirve para no quedarse esperando un trabajo que ya no hace falta, porque quien lo pidió lo
+canceló.
 
 ## Qué da
 
