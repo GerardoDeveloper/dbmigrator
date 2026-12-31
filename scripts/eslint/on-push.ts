@@ -5,10 +5,7 @@
 // (`Default` queda como alias obsoleto); igual se exige escribirlo, para que un cambio del valor por defecto o un
 // `Eager` no pasen callados y para que la revisión lo vea en el decorador.
 
-interface RestrictedSyntax {
-  readonly selector: string;
-  readonly message: string;
-}
+import type { RestrictedSyntax } from './restricted-syntax.ts';
 
 const RULE = 'prefer-on-push-component-change-detection';
 const CORE = "ImportDeclaration[source.value='@angular/core']";
@@ -25,7 +22,8 @@ const ON_PUSH_PROPERTY =
  * spread); y los alias de `Component` o `ChangeDetectionStrategy` o el import de todo `@angular/core`, que dejarían
  * pasar un componente sin que el selector lo reconozca.
  *
- * Límites: se juzga por la forma, sin tipos. Un decorador reexportado por otro módulo con otro nombre no se ve.
+ * Límites: se juzga por la forma, sin tipos. Un decorador reexportado por otro módulo con otro nombre no se ve, y
+ * tampoco un spread escrito después de `changeDetection`, que puede pisarlo.
  */
 export const ON_PUSH: readonly RestrictedSyntax[] = [
   {

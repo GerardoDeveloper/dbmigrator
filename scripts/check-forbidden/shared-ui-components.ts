@@ -1,23 +1,24 @@
 // Piezas de shared-ui con su prueba aislada (015 FR-041, SC-011, T032(c)): cada clase con @Component, @Directive o
 // @Pipe de src/frontend/shared-ui/ tiene, en su misma carpeta, un *.spec.ts que corre `ng test` (angular.json,
-// test.include), que la importa de su archivo (o del barrel de la carpeta) con un import de valor, que la renderiza
-// (ver shared-ui-specs.ts; un pipe también puede instanciarse) y que tiene al menos un caso. Una página que la usa no es
-// una prueba aislada. Los helpers de prueba (*.testing.ts) no son piezas del producto. Se lee con el parser (L-010).
+// test.include), que la importa por nombre de su archivo (o del barrel de la carpeta) con un import de valor, que la
+// renderiza (ver shared-ui-specs.ts; un pipe también puede instanciarse) y que tiene al menos un caso. Una página que la
+// usa no es una prueba aislada; una pieza solo con `export default` se informa (falla cerrada). Parser, no regex (L-010).
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, matchesGlob, posix } from 'node:path';
 
 import ts from 'typescript';
 
 import { toPosixPath, walkFiles } from '../tooling/files.ts';
-import { DEFAULT_EXPORT, exercisedBy, IMPORT_EXTENSION, importTarget } from './shared-ui-specs.ts';
+import { exercisedBy, IMPORT_EXTENSION, importTarget } from './shared-ui-specs.ts';
 import type { Report } from './types.ts';
 
 const SHARED_UI_DIR = 'src/frontend/shared-ui';
 /** Mismo patrón que `include` de la opción `test` de angular.json: lo que corre `ng test` (component-tests.ts). */
 export const COMPONENT_SPECS = 'src/frontend/**/*.spec.ts';
 const SPEC_SUFFIX = '.spec.ts';
-// Archivos de prueba, de medición o helpers de prueba: no declaran piezas del producto.
-const TEST_SUFFIX = /\.(?:test|spec|bench|testing)\.[cm]?ts$/u;
+// Archivos de prueba o de medición: no declaran piezas del producto.
+const TEST_SUFFIX = /\.(?:test|spec|bench)\.[cm]?ts$/u;
+const ANONYMOUS = 'default'; // Nombre que el mensaje da a una clase anónima de `export default class`.
 const TS_SOURCE = /\.[cm]?ts$/u;
 const RULE = 'shared-ui-component-without-test';
 // Decoradores de Angular que declaran una pieza reutilizable, con el nombre que usa el mensaje.
@@ -128,18 +129,19 @@ function addExport(node: ts.ExportDeclaration, path: string, out: Exports): void
  *
  * @param statement - Sentencia de nivel superior.
  * @param file - Archivo parseado, para la línea.
- * @returns La pieza con su línea, desde 1, y su exportación directa (`default` para `export default class`).
+ * @returns La pieza con su línea, desde 1, y su exportación directa por nombre (ninguna si la clase no lleva `export` o
+ * lleva `export default`, que ninguna prueba puede nombrar); `undefined` si la sentencia no es una pieza.
  */
 function pieceOf(statement: ts.Statement, file: ts.SourceFile): Piece | undefined {
   const decorator = ts.isClassDeclaration(statement) ? decoratorOf(statement) : undefined;
   if (decorator === undefined || !ts.isClassDeclaration(statement)) {
     return undefined;
   }
-  const name = statement.name?.text ?? DEFAULT_EXPORT;
+  const name = statement.name?.text ?? ANONYMOUS;
   const flags = ts.getCombinedModifierFlags(statement);
-  const direct = (flags & ts.ModifierFlags.Default) === 0 ? name : DEFAULT_EXPORT;
+  const named = (flags & ts.ModifierFlags.Export) !== 0 && (flags & ts.ModifierFlags.Default) === 0;
   const line = file.getLineAndCharacterOfPosition(statement.getStart(file)).line + 1;
-  return { name, decorator, line, exports: (flags & ts.ModifierFlags.Export) === 0 ? [] : [direct] };
+  return { name, decorator, line, exports: named ? [name] : [] };
 }
 
 /**
@@ -221,6 +223,8 @@ function foldersOf(root: string): ReadonlyMap<string, Folder> {
  * @param keys - Claves `<archivo sin extensión>#<nombre>` importadas por la prueba.
  * @param folder - Carpeta, con sus reexportaciones; se sigue un solo salto, sin resolver cadenas de barrels.
  * @param into - Destino.
+ *
+ * Complejidad: O(k·s), k = claves de la prueba y s = `export *` de un mismo barrel.
  */
 function addResolved(keys: Iterable<string>, folder: Folder, into: Set<string>): void {
   for (const key of keys) {

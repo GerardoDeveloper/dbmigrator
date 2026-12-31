@@ -93,10 +93,12 @@ describe('T032 (c) adversarial: false reds on idiomatic Angular', () => {
     expect(result.stderr).toBe('');
     expect(result.status).toBe(0);
   });
+});
 
-  // Un anfitrión de prueba compartido por varias pruebas vive en un helper que no es *.spec.ts; es código de prueba,
-  // no un componente del producto, y no tiene por qué tener su propio spec.
-  it('does not demand a spec for a test host kept in a *.testing.ts helper', () => {
+describe('T032 (c) adversarial: a component outside a test file is a piece', () => {
+  // FR-041 pide la prueba aislada de cada componente de shared-ui; un archivo que no es prueba (*.spec, *.test o
+  // *.bench) no queda afuera por su nombre: un anfitrión escrito en un helper como chip.testing.ts también pide su spec.
+  it('demands a spec for a host component kept in a helper file that is not a test', () => {
     const host = component('ChipHost').replace("template: ''", "imports: [Chip], template: '<dbm-chip />'");
     const files = {
       [`${DIR}/chip.ts`]: component('Chip'),
@@ -105,7 +107,9 @@ describe('T032 (c) adversarial: false reds on idiomatic Angular', () => {
     };
     const result = check(files);
 
-    expect(result.stderr).toBe('');
-    expect(result.status).toBe(0);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(`${DIR}/chip.testing.ts:4: [${RULE}]`);
+    expect(result.stderr).toContain('importe ChipHost');
+    expect(result.stderr).not.toContain(`${DIR}/chip.ts:`);
   });
 });

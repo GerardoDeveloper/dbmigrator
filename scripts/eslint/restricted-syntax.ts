@@ -3,7 +3,8 @@
 // un solo bloque, porque en la configuración plana el último bloque que nombra la regla reemplaza sus opciones y no las
 // suma.
 
-interface RestrictedSyntax {
+/** Una entrada de `no-restricted-syntax`: el selector de ESQuery que se rechaza y el mensaje que ve quien lo escribe. */
+export interface RestrictedSyntax {
   readonly selector: string;
   readonly message: string;
 }

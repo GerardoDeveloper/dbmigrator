@@ -76,7 +76,6 @@ describe('check:forbidden accepts a shared-ui component with its isolated test',
   it.each([
     ['an explicit .ts extension', "import { Chip } from './chip.ts';"],
     ['the @renderer alias', "import { Chip } from '@renderer/shared-ui/atoms/chip/chip';"],
-    ['a namespace import', "import * as chip from './chip';\nconst { Chip } = chip;"],
     [
       'an import with a type next to the class',
       "import { Chip, type ChipTone } from './chip';\nvoid (0 as unknown as ChipTone);",
@@ -214,12 +213,19 @@ describe('check:forbidden rejects a shared-ui component without its isolated tes
     expect(result.stderr).not.toContain('importe Chip');
   });
 
-  it('fails for a default-exported component that its spec imports by name only', () => {
-    const anonymous = CHIP.replace('export class Chip', 'export default class');
-    const result = check({ [ATOM]: anonymous, [ATOM_SPEC]: GOOD_SPEC });
+  // KISS: el control sigue nombres importados; una forma que no sigue tiene que fallar cerrada, no pasar.
+  it.each([
+    [
+      'is only default-exported',
+      CHIP.replace('export class Chip', 'export default class Chip'),
+      "import Chip from './chip';",
+    ],
+    ['is destructured from a namespace import', CHIP, "import * as chip from './chip';\nconst { Chip } = chip;"],
+  ])('fails, even when the spec renders it, for a component that %s', (_label, component, imports) => {
+    const result = check({ [ATOM]: component, [ATOM_SPEC]: specOf(imports) });
 
-    expect(result.stderr).toContain('importe default');
-    expect(check({ [ATOM]: anonymous, [ATOM_SPEC]: specOf("import Chip from './chip';") }).status).toBe(0);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(`${ATOM}:6: [${RULE}]`);
   });
 
   it('fails when shared-ui exists but is not a directory', () => {

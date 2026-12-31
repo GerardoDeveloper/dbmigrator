@@ -211,13 +211,6 @@ module.exports = {
       { path: SHARED_UI },
       { path: '^src/', pathNot: SHARED_UI },
     ]),
-    // Un helper de prueba (*.testing.ts, p. ej. un anfitrión compartido) no pide spec propio: solo lo importan pruebas.
-    forbid([
-      'testing-helpers-only-in-tests',
-      'Un *.testing.ts es código de prueba: solo lo importan pruebas, benchmarks u otros *.testing.ts (015 T032).',
-      { path: '^src/', pathNot: '\\.(?:spec|test|bench|testing)\\.[cm]?ts$' },
-      { path: '\\.testing\\.[cm]?ts$' },
-    ]),
     forbid([
       'shared-ui-no-ngrx',
       'shared-ui no usa stores de NgRx: el estado lo conecta la página de la feature (015 FR-041).',

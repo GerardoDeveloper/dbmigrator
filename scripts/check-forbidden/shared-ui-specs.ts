@@ -1,7 +1,8 @@
 // Qué ejercita una prueba de shared-ui (015 FR-041, SC-011, T032(c)): las clases que renderiza con
 // `TestBed.createComponent(X)` o en los `imports` de un anfitrión `@Component` del mismo archivo (si el archivo llama a
 // `createComponent`), y las que instancia con `new X(…)` (lo que alcanza para un pipe). Es un control contra descuidos,
-// no contra evasiones: sigue nombres importados, no flujo de datos. Se lee con el parser de TypeScript (L-010).
+// no contra evasiones: sigue nombres importados con `{ X }` o `* as m` (`m.X`), no flujo de datos; un `import X` por
+// defecto o una desestructuración de `m` no cuentan (falla cerrada). Se lee con el parser de TypeScript (L-010).
 import { posix } from 'node:path';
 
 import ts from 'typescript';
@@ -14,8 +15,6 @@ export const IMPORT_EXTENSION = /\.[cm]?[jt]s$/u;
 // Alias del renderer en tsconfig.base.json («@renderer/*» → src/frontend/*).
 const RENDERER_ALIAS = '@renderer/';
 const FRONTEND_DIR = 'src/frontend/';
-// Nombre de lo que importa o exporta un `default`.
-export const DEFAULT_EXPORT = 'default';
 const CREATE_COMPONENT = 'createComponent';
 const HOST_DECORATOR = 'Component';
 const HOST_IMPORTS = 'imports';
@@ -79,7 +78,8 @@ function importOf(statement: ts.Statement, path: string): { target: string; clau
  *
  * @param statement - Sentencia de nivel superior.
  * @param path - Ruta de la prueba, para resolver el especificador.
- * @param bindings - Destino: `default` y cada especificador sin `type` por su nombre local, y `* as m` aparte.
+ * @param bindings - Destino: cada especificador sin `type` por su nombre local, y `* as m` aparte. Un `import X` por
+ * defecto no se anota.
  */
 function addImport(statement: ts.Statement, path: string, bindings: Bindings): void {
   const found = importOf(statement, path);
@@ -87,35 +87,12 @@ function addImport(statement: ts.Statement, path: string, bindings: Bindings): v
     return;
   }
   const { target, clause } = found;
-  if (clause.name !== undefined) {
-    bindings.names.set(clause.name.text, `${target}#${DEFAULT_EXPORT}`);
-  }
   const named = clause.namedBindings;
   if (named !== undefined && ts.isNamespaceImport(named)) {
     bindings.namespaces.set(named.name.text, target);
   } else if (named !== undefined) {
     for (const element of named.elements.filter((e) => !e.isTypeOnly)) {
       bindings.names.set(element.name.text, `${target}#${(element.propertyName ?? element.name).text}`);
-    }
-  }
-}
-
-/**
- * Suma los nombres de `const { A, B: C } = m`, si `m` es un `* as m` de la prueba.
- *
- * @param node - Declaración de variable.
- * @param bindings - Enlaces de la prueba; recibe cada nombre local con la clave `<archivo de m>#<propiedad>`.
- */
-function addDestructuring(node: ts.VariableDeclaration, bindings: Bindings): void {
-  const source = node.initializer !== undefined && ts.isIdentifier(node.initializer) ? node.initializer.text : '';
-  const target = bindings.namespaces.get(source);
-  if (target === undefined || !ts.isObjectBindingPattern(node.name)) {
-    return;
-  }
-  for (const element of node.name.elements) {
-    const property = element.propertyName ?? element.name;
-    if (ts.isIdentifier(element.name) && ts.isIdentifier(property)) {
-      bindings.names.set(element.name.text, `${target}#${property.text}`);
     }
   }
 }
@@ -139,12 +116,10 @@ function hostImports(node: ts.Decorator): readonly ts.Expression[] {
 }
 
 /**
- * Anota en `found` lo que aporta un nodo: un caso, un `createComponent(X)`, un anfitrión, un `new X` o una
- * desestructuración de un `* as m`.
+ * Anota en `found` lo que aporta un nodo: un caso, un `createComponent(X)`, un anfitrión o un `new X`.
  *
  * @param node - Nodo del árbol de la prueba.
- * @param found - Candidatos acumulados, con las APIs de prueba (ver `codeContextOf`) y los enlaces, que pueden recibir
- * los de una desestructuración.
+ * @param found - Candidatos acumulados, con las APIs de prueba (ver `codeContextOf`).
  */
 function visit(node: ts.Node, found: Candidates): void {
   found.hasCase ||= isTestCase(node, found.apis);
@@ -159,8 +134,6 @@ function visit(node: ts.Node, found: Candidates): void {
     found.hosted.push(...hostImports(node));
   } else if (ts.isNewExpression(node)) {
     found.instantiated.push(node.expression);
-  } else if (ts.isVariableDeclaration(node)) {
-    addDestructuring(node, found.bindings);
   }
 }
 
@@ -195,6 +168,9 @@ function keysOf(expressions: readonly ts.Expression[], bindings: Bindings): stri
  * @param text - Contenido de la prueba.
  * @returns Las claves renderizadas (por `createComponent` o por los `imports` de un anfitrión, si el archivo llama a
  * `createComponent`) y las instanciadas con `new`; ambas vacías si la prueba no declara ningún caso.
+ *
+ * Límites: mira el archivo entero. No exige que el render esté dentro de un caso ni que `createComponent` cree justo el
+ * anfitrión que declara los `imports`; eso lo juzga la revisión.
  *
  * Complejidad: O(c), c = nodos del árbol; un solo recorrido con pila explícita, sin recursión.
  */

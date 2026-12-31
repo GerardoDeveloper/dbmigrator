@@ -44,7 +44,6 @@ const TARGETS = [
   'src/frontend/app/i18n/translate.ts',
   'src/backend/shared/result.ts',
   'src/backend/shared/contracts/ipc.ts',
-  `${UI}/atoms/button/button.testing.ts`,
 ];
 
 const allowed = (from: string, to: string): Case => ({ from, to, rule: undefined });
@@ -76,17 +75,6 @@ const CASES: readonly Case[] = [
   denied(ORGANISM, 'src/backend/shared/contracts/ipc', 'shared-ui-agnostic'),
   denied(ATOM, '@ngrx/signals', 'shared-ui-no-ngrx'),
   denied(TEMPLATE, '@ngrx/store', 'shared-ui-no-ngrx'),
-  // Un helper de prueba solo lo importan pruebas, benchmarks y otros helpers; ni el componente ni una página.
-  denied(ATOM, `${UI}/atoms/button/button.testing`, 'testing-helpers-only-in-tests'),
-  denied(
-    'src/frontend/features/runs/pages/list-page.ts',
-    `${UI}/atoms/button/button.testing`,
-    'testing-helpers-only-in-tests',
-  ),
-  allowed(`${UI}/atoms/button/button.spec.ts`, `${UI}/atoms/button/button.testing`),
-  allowed(`${UI}/atoms/button/button.adversarial.spec.ts`, `${UI}/atoms/button/button.testing`),
-  allowed(`${UI}/atoms/icon/icon.testing.ts`, `${UI}/atoms/button/button.testing`),
-  allowed(`${UI}/atoms/button/button.bench.ts`, `${UI}/atoms/button/button.testing`),
   // Permitidos: su nivel y los de abajo, Angular, Material y CDK.
   allowed(ATOM, `${UI}/atoms/button/button-variant`),
   allowed(ATOM, `${UI}/atoms/icon/icon`),
@@ -106,7 +94,7 @@ const CASES: readonly Case[] = [
 ];
 
 // Archivo propio de cada caso, junto al que importa, para que cada import tenga su línea de resultados. El número va
-// antes del primer punto del nombre, para no romper sufijos como .spec.ts o .testing.ts.
+// antes del primer punto del nombre, para no romper sufijos como .spec.ts o .adversarial.spec.ts.
 const caseFile = (c: Case, index: number): string => c.from.replace(/([^/.]+)(\.[^/]*)$/u, `$1-${String(index)}$2`);
 
 // Especificador como lo escribe Angular: paquete o alias tal cual, y ruta relativa sin extensión.
