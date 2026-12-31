@@ -22,6 +22,9 @@ export default defineConfig({
     // Solo corta una prueba colgada; ninguna mide tiempo. Con cobertura, un bucle largo tarda unas 10 veces más y los 5 s
     // por defecto cortaban en CI pruebas sanas (la de escala O(n²) y las que arman un proyecto de TypeScript).
     testTimeout: 30_000,
+    // Lo mismo para beforeAll y afterAll: con 10 s por defecto, un gancho sano cortaba en CI cuando otras pruebas
+    // ocupaban los núcleos (ODD 015, «las pruebas de test-tla saturan la suite»).
+    hookTimeout: 30_000,
     restoreMocks: true,
     unstubEnvs: true,
     unstubGlobals: true,

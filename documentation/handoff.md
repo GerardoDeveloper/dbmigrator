@@ -106,6 +106,7 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 | 001 T036 | `vitest.config.ts` | Una prueba sana pasó el tope de 5 s en CI al sumar cobertura a `verify` | La cobertura de V8 hace unas 10 veces más lento un bucle largo, y en local corría con más núcleos | Corregido con `testTimeout` de 30 s; ver L-015 |
 | 015 T033d | `tests/unit/tooling/verify-rust.hardening.test.ts` | Falló solo en CI | Dependía de un archivo de CA del contenedor del agente | La prueba crea su CA (L-021) |
 | 015 T033d | `scripts/dev/check-rust.py` | El control se evadía de 20 formas | Listaba lo prohibido | Rehecho con la lista de lo permitido (L-020) |
+| 015 T034 | `tests/unit/tooling/test-tla*.test.ts` | El CI falló en otra prueba, por tiempo | Unas 50 corridas reales de `tla-ts` saturaban los núcleos | Corregido con un doble de `tla-ts` (L-015) |
 | 012 T005 | `src/backend/infrastructure/system/ChildProcessLauncher.ts` | `kill()` sobre un `engine` que no arrancó mataba al grupo de `core` (y al corredor de pruebas) | Node manda la señal al pid 0 hasta que llega el `error` | Corregido (L-022) |
 | 012 T002 | `src/backend/main/core.ts` | Con pedidos trabados, `core` no se enteraba del cierre de `stdin` | La lectura esperaba al pedido en curso | La lectura nunca espera; lo que sobra se rechaza |
 | 001 T031 | `src/backend/main/ipc/` | El borde rechazaba si fallaba el logger y reenviaba el mensaje del *handler*, con una contraseña | Solo se protegió la entrada principal | Reescrito con lista cerrada de errores (L-019) |
