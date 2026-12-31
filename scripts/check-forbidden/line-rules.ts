@@ -1,6 +1,7 @@
 // Reglas por línea para cualquier lenguaje del repositorio: el marcador de pendiente (también en plural) y, en los
 // lenguajes que no son TS ni JS, los nombres de motores. Las expresiones llevan un escape Unicode en medio de la
 // palabra para que este archivo no coincida consigo mismo: check:forbidden se revisa sin excepciones.
+import { lineSendsEmail } from './emails.ts';
 import { findEngineMatch } from './engine-names.ts';
 import type { Hit } from './rules.ts';
 
@@ -18,6 +19,8 @@ export interface LineScan {
   readonly engines: ReadonlySet<string> | undefined;
   /** Destino de cada regla rota, con su línea. */
   readonly hit: Hit;
+  /** `true` si se busca un email en una petición por línea (lenguajes sin el parser de TS; 015 T026). */
+  readonly privacy: boolean;
 }
 
 /**
@@ -37,6 +40,9 @@ function checkLine(scan: LineScan, text: string, line: number): void {
   if (engine !== undefined) {
     scan.hit('engine-name-outside-plugins', line, engine.name);
   }
+  if (scan.privacy && lineSendsEmail(text)) {
+    scan.hit('user-data-in-request', line);
+  }
 }
 
 /**
@@ -50,12 +56,45 @@ function checkLine(scan: LineScan, text: string, line: number): void {
  * el texto del archivo ya lo tiene en memoria quien llama.
  */
 export function scanLines(text: string, scan: LineScan): void {
+  forEachLine(text, (content, line) => {
+    checkLine(scan, content, line);
+  });
+}
+
+/**
+ * Revisa solo la regla de privacidad en cada línea de un archivo de texto que no es código del producto (YAML de CI,
+ * Dockerfile, Makefile, Terraform): ahí los marcadores de pendiente y los nombres de motores no aplican.
+ *
+ * @param text - Contenido completo del archivo.
+ * @param hit - Destino de los hallazgos.
+ *
+ * Complejidad: O(c), c = caracteres del archivo; memoria adicional O(l), l = largo de la línea más larga.
+ */
+export function scanPrivacyLines(text: string, hit: Hit): void {
+  forEachLine(text, (content, line) => {
+    if (lineSendsEmail(content)) {
+      hit('user-data-in-request', line);
+    }
+  });
+}
+
+/**
+ * Recorre un texto línea por línea sin armar una lista de líneas.
+ *
+ * @param text - Contenido completo del archivo.
+ * @param visit - Recibe cada línea sin el salto final y su número, desde 1.
+ *
+ * Por qué: se parte el texto sin armar una lista de líneas, así la memoria no crece con el archivo.
+ * Complejidad: O(c), c = caracteres del archivo. Memoria adicional O(l), l = largo de la línea más larga;
+ * el texto del archivo ya lo tiene en memoria quien llama.
+ */
+function forEachLine(text: string, visit: (content: string, line: number) => void): void {
   let start = 0;
   let line = 1;
   for (;;) {
     const newline = text.indexOf('\n', start);
     const end = newline === -1 ? text.length : newline;
-    checkLine(scan, text.slice(start, end), line);
+    visit(text.slice(start, end), line);
     if (newline === -1) {
       return;
     }

@@ -13,7 +13,8 @@ export type RuleId =
   | 'unjustified-lint-suppression'
   | 'inline-lint-config'
   | 'engine-name-outside-plugins'
-  | 'symlink-outside-repo';
+  | 'symlink-outside-repo'
+  | 'user-data-in-request';
 
 const RULE_MESSAGES: Readonly<Record<RuleId, string>> = {
   'pending-marker':
@@ -31,6 +32,9 @@ const RULE_MESSAGES: Readonly<Record<RuleId, string>> = {
     'FR-042): falta un puerto o una capability',
   'symlink-outside-repo':
     'enlace simbólico roto o que sale del repositorio: check:forbidden no puede revisar lo que apunta',
+  'user-data-in-request':
+    'email en un User-Agent, una cabecera HTTP o una URL (015 FR-035): usá el nombre genérico DBMigrator/<versión> ' +
+    'y no mandes datos personales del usuario',
 };
 
 /**

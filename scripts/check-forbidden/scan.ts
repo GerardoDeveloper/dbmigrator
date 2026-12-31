@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { extensionOf, toPosixPath } from '../tooling/files.ts';
 import { catalogLines, isShellManifest } from './cargo-catalog.ts';
 import { engineInPath, ignoredEngines, inLibFolder } from './engine-names.ts';
-import { scanLines } from './line-rules.ts';
+import { scanLines, scanPrivacyLines } from './line-rules.ts';
 import { fileReporter } from './rules.ts';
 import { SCRIPT_EXTENSIONS, scanScript } from './script-scan.ts';
 import type { Report } from './types.ts';
@@ -29,6 +29,23 @@ const CODE_EXTENSIONS: ReadonlySet<string> = new Set([
 // Manifiestos de las carpetas lib (el Cargo.toml de un crate de crates/): una dependencia que nombra un motor tampoco va
 // en un módulo genérico (015 T033(e)). Fuera de esas carpetas los .toml no se revisan: son configuración, no código.
 const LIB_MANIFEST_EXTENSION = '.toml';
+// Texto de configuración que puede armar una petición (CI, contenedores, infraestructura): solo pasa por la regla de
+// privacidad (015 T026). Los `.md` nunca: son documentación, no peticiones.
+const REQUEST_TEXT_EXTENSIONS: ReadonlySet<string> = new Set([
+  ...CODE_EXTENSIONS,
+  '.yml',
+  '.yaml',
+  '.json',
+  '.toml',
+  '.tf',
+  '.hcl',
+  '.ps1',
+  '.lock',
+  '.env',
+  '.example',
+  '.mk',
+]);
+const REQUEST_TEXT_NAMES = /(?:^|\/)(?:Dockerfile[^/]*|Containerfile|Makefile)$/u;
 
 /**
  * Archivo a revisar, con la raíz del repositorio para calcular su ruta relativa.
@@ -54,6 +71,15 @@ const isScannedCode = (extension: string, path: string): boolean =>
   CODE_EXTENSIONS.has(extension) || (extension === LIB_MANIFEST_EXTENSION && inLibFolder(path));
 
 /**
+ * Indica si un archivo es texto que puede armar una petición y por eso pasa por la regla de privacidad por línea.
+ *
+ * @param path - Ruta con `/`, relativa a la raíz del repositorio.
+ * @returns `true` para código, YAML, JSON, TOML, Terraform, PowerShell, Dockerfile y Makefile; `false` para `.md`.
+ */
+const isRequestText = (path: string): boolean =>
+  REQUEST_TEXT_EXTENSIONS.has(extensionOf(path)) || REQUEST_TEXT_NAMES.test(path);
+
+/**
  * Revisa un archivo: su ruta, sus líneas y, si es TS o JS, su árbol sintáctico.
  *
  * @param target - Archivo a revisar.
@@ -72,16 +98,35 @@ export function scanFile(target: ScannedFile, report: Report): void {
   }
   const extension = extensionOf(target.absolutePath);
   if (engines !== undefined && !inLibFolder(path) && isShellManifest(path)) {
-    scanLines(catalogLines(readFileSync(target.absolutePath, 'utf8')), { engines, hit });
+    scanLines(catalogLines(readFileSync(target.absolutePath, 'utf8')), { engines, hit, privacy: false });
     return;
   }
   if (!isScannedCode(extension, path)) {
+    if (isRequestText(path)) {
+      scanPrivacyLines(readFileSync(target.absolutePath, 'utf8'), hit);
+    }
     return;
   }
   const text = readFileSync(target.absolutePath, 'utf8');
   const script = SCRIPT_EXTENSIONS.has(extension);
-  scanLines(text, { engines: script ? undefined : engines, hit });
+  scanLines(text, { engines: script ? undefined : engines, hit, privacy: !script });
   if (script) {
     scanScript({ path, extension, text, engines }, hit);
+  }
+}
+
+/**
+ * Revisa solo la regla de privacidad de un archivo de las carpetas de CI, contenedores e infraestructura, que no son
+ * código del producto y no pasan por las demás reglas.
+ *
+ * @param target - Archivo a revisar.
+ * @param report - Destino de las violaciones.
+ *
+ * Efectos: lee el archivo si `isRequestText` lo acepta. Complejidad: O(c), c = caracteres del archivo.
+ */
+export function scanRequestText(target: ScannedFile, report: Report): void {
+  const path = toPosixPath(target.root, target.absolutePath);
+  if (isRequestText(path)) {
+    scanPrivacyLines(readFileSync(target.absolutePath, 'utf8'), fileReporter(path, report));
   }
 }

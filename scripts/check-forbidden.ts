@@ -3,7 +3,8 @@
 // configuración de ESLint en comentarios, nombres de motores fuera de plugins/drivers o dentro de una carpeta lib (en
 // el código o en la ruta), enlaces simbólicos que salen del repositorio, un driver sin su ADR, o un módulo de
 // src/backend/lib/ sin pruebas propias o sin README.md, o un archivo suelto fuera de un módulo (015 T033), un
-// componente de src/frontend/shared-ui/ sin su prueba aislada (015 T032), o un puerto
+// componente de src/frontend/shared-ui/ sin su prueba aislada (015 T032), un email en un User-Agent, una cabecera o una
+// URL (015 T026, también en .github/, docker/, .devcontainer/ e infra/), o un puerto
 // que escribe en una base con un miembro sin el permiso de OperationAuthorizer, o un permiso fabricado con una aserción
 // de tipo (001 T059, NC-001.9). Uso: node
 // scripts/check-forbidden.ts [--root <dir>]. Salida: 0 sin violaciones; 1 con la lista «archivo:línea: [regla] mensaje»
@@ -14,10 +15,10 @@ import { parseArgs } from 'node:util';
 import { checkDriverAdrs } from './check-forbidden/driver-adr.ts';
 import { checkLibModules } from './check-forbidden/lib-modules.ts';
 import { checkOperationAuthorization } from './check-forbidden/operation-authorization.ts';
-import { scanFile } from './check-forbidden/scan.ts';
+import { scanFile, scanRequestText } from './check-forbidden/scan.ts';
 import { checkSharedUiComponents } from './check-forbidden/shared-ui-components.ts';
 import { compareViolations, formatViolation, type Violation } from './check-forbidden/types.ts';
-import { repositoryFiles } from './check-forbidden/walk.ts';
+import { repositoryFiles, requestTextFiles } from './check-forbidden/walk.ts';
 
 // Violaciones que se listan: más allá, la lista no ayuda a nadie y se resume con el total. El total siempre es exacto.
 const MAX_LISTED = 1000;
@@ -45,6 +46,10 @@ function collectViolations(root: string): Violation[] {
   for (const absolutePath of repositoryFiles(root, report)) {
     files += 1;
     scanFile({ root, absolutePath }, report);
+  }
+  for (const absolutePath of requestTextFiles(root, report)) {
+    files += 1;
+    scanRequestText({ root, absolutePath }, report);
   }
   checkDriverAdrs(root, report);
   checkLibModules(root, report);

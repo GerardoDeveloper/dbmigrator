@@ -6,6 +6,7 @@ import ts from 'typescript';
 import { codeRule } from './code-rules.ts';
 import { commentRules } from './comment-rules.ts';
 import { findEngineMatch, namesPg } from './engine-names.ts';
+import { privacyRule } from './privacy-rules.ts';
 import type { Hit } from './rules.ts';
 import { codeContextOf, type CodeContext } from './test-apis.ts';
 
@@ -197,6 +198,9 @@ function scanNode(state: ScanState, node: ts.Node): void {
   const rule = codeRule(node, state.code);
   if (rule !== undefined) {
     state.hit(rule, lineOf(state, node.getStart(state.file)));
+  }
+  if (privacyRule(node)) {
+    state.hit('user-data-in-request', lineOf(state, node.getStart(state.file)));
   }
 }
 
