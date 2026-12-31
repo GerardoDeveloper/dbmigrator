@@ -139,6 +139,8 @@ function isWatchdogThread(data: unknown): boolean {
  * tiempo y memoria.
  *
  * @param data - Lo que recibió el hilo en `workerData`.
+ * @throws {Error} Con el mensaje `WATCHDOG_INVALID_CONFIG` si `data` no tiene la forma esperada. Es un error de
+ * arranque del hilo: no se atrapa acá, para que el hilo termine y `engine` lo vea como vigía perdido.
  */
 function runWatchdogThread(data: unknown): void {
   const config = parseWatchdogConfig(data);
