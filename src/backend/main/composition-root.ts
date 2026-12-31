@@ -45,6 +45,8 @@ export interface CoreProcess {
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly execPath: string;
   readonly execArgv: readonly string[];
+  /** PID de `core`: `engine` lo recibe para vigilar que su padre siga siendo este proceso (012 FR-008). */
+  readonly pid: number;
   readonly stdin: Readable;
   readonly stdout: Writable;
   readonly stderr: Writable;
@@ -173,7 +175,7 @@ function launchEngine(proc: CoreProcess, args: CoreArgs, format: FrameFormat): E
   const child = launchChild(
     {
       command: proc.execPath,
-      args: [...engineNodeOptions(proc.execArgv), args.engineEntry],
+      args: [...engineNodeOptions(proc.execArgv), args.engineEntry, `--parent-pid=${String(proc.pid)}`],
       env: minimalEnv(proc.env, ENGINE_ENV_ALLOWLIST),
     },
     proc.stderr,
@@ -190,6 +192,9 @@ function launchEngine(proc: CoreProcess, args: CoreArgs, format: FrameFormat): E
     /** Cierra la entrada de `engine`. Al cerrarse su stdin, `engine` termina su ciclo con `input-closed`. */
     closeInput: () => {
       child.input.end();
+    },
+    kill: () => {
+      child.kill();
     },
   };
 }

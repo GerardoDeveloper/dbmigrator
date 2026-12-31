@@ -7,7 +7,8 @@ import type { Writable } from 'node:stream';
 
 import { claimStdout } from '@infrastructure/system/StdoutGuard';
 
-// FR-008 da 2 s desde el cierre de stdin: 1 s para vaciar stdout deja el resto para cerrar `engine`.
+// FR-008 da 2 s desde el cierre de stdin: 1 s para vaciar stdout y, antes, hasta 0,8 s para cerrar `engine`
+// (`ENGINE_STOP_GRACE_MS` más `ENGINE_KILL_WAIT_MS` en `core.ts`), con margen para lo demás.
 const FLUSH_DEADLINE_MS = 1000;
 
 /**
@@ -51,6 +52,7 @@ process.exitCode = await startCore(
     env: process.env,
     execPath: process.execPath,
     execArgv: process.execArgv,
+    pid: process.pid,
     stdin: process.stdin,
     stdout,
     stderr: process.stderr,

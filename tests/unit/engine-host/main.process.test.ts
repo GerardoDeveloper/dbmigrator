@@ -4,13 +4,13 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { decodeEngineEvent, PROTOCOL_VERSION } from '@engine-host/protocol';
 
-import { ENGINE_ENTRY, Sidecar, STDOUT_NOISE_PRELOAD } from '../../support/sidecar-process.ts';
+import { ENGINE_ENTRY, engineArgs, Sidecar, STDOUT_NOISE_PRELOAD } from '../../support/sidecar-process.ts';
 import { STDOUT_NOISE } from '../../support/stdout-noise.ts';
 
 const running: Sidecar[] = [];
 
 function engine(preloads: readonly string[] = []): Sidecar {
-  const sidecar = new Sidecar(ENGINE_ENTRY, [], preloads);
+  const sidecar = new Sidecar(ENGINE_ENTRY, engineArgs(), preloads);
   running.push(sidecar);
   return sidecar;
 }

@@ -1,7 +1,8 @@
 // Ciclo de vida de `core` (012 T002 y T003, FR-001, FR-005): lanza `engine`, atiende los pedidos IPC que reenvía el
 // shell por el canal enmarcado de stdin/stdout y, con `Shutdown` del shell o el cierre de stdin, cierra `engine` en
 // orden (`Shutdown` y fin de su stdin) antes de terminar. Un canal del shell roto es fatal: termina con código 1. La
-// supervisión de `engine` (latidos vencidos, reinicios, huérfanos) es de 001 T025 (b) y 012 T005.
+// espera del final de `engine` tiene tope (012 FR-008, T005): pasado el plazo se lo mata con SIGKILL. Los reinicios
+// y los latidos vencidos son de 001 T025 (b).
 import type { Logger } from '@application/ports/Logger';
 import { PROTOCOL_VERSION, type EngineCommand, type EngineEvent } from '@engine-host/protocol';
 import type { ChildExit } from '@infrastructure/system/ChildProcessLauncher';
@@ -34,6 +35,15 @@ const MAX_PENDING_REJECTIONS = 64;
  * dispara el aviso de posible fuga de Node.
  */
 export const MAX_PENDING_SHELL_SENDS = MAX_REQUESTS_IN_FLIGHT + MAX_PENDING_REJECTIONS;
+/**
+ * Plazo para que `engine` termine solo tras `Shutdown` y el cierre de su stdin. Pasado, se lo mata con SIGKILL.
+ *
+ * Porqué: FR-008 da 2 s desde el cierre de stdin de `core`; `index.ts` usa 1 s para vaciar stdout. 600 ms más 200 ms de
+ * espera tras la señal dejan 200 ms de margen. Un `engine` sano termina en unos 25 ms (ADR-0008).
+ */
+const ENGINE_STOP_GRACE_MS = 600;
+/** Espera del final de `engine` después de SIGKILL; la señal no se puede ignorar, así que alcanza de sobra. */
+const ENGINE_KILL_WAIT_MS = 200;
 // Lo que recibe un pedido que excede el tope: el genérico de la lista cerrada, sin código propio en el contrato IPC.
 const OVER_LIMIT = ipcFailure('IPC_INTERNAL');
 
@@ -55,7 +65,12 @@ export interface EngineLink {
   readonly exited: Promise<ChildExit>;
   /** Cierra la entrada de `engine` (su stdin). Así `engine` sabe que no llegan más comandos. */
   closeInput(): void;
+  /** Mata a `engine` con SIGKILL. Solo se usa si no terminó dentro de `ENGINE_STOP_GRACE_MS`. */
+  kill(): void;
 }
+
+/** Cómo terminó `engine` al cerrar `core`: solo, matado por vencer el plazo, o sin haber arrancado. */
+export type EngineStop = 'exited' | 'killed' | 'spawn-failed';
 
 /** Lo que usa el ciclo de vida, armado por el composition root. */
 export interface CoreParts {
@@ -95,7 +110,7 @@ export const CORE_EXIT_CODES: Readonly<Record<CoreExit, number>> = {
  *
  * Efectos: lanza `engine`; escribe respuestas en el shell (E/S). Memoria acotada: como mucho 72 envíos pendientes
  * (8 pedidos y 64 rechazos), sin importar cuántos mensajes lleguen. Complejidad: O(1) por mensaje. Idempotencia: no; es
- * un ciclo por proceso. No reinicia `engine`: la supervisión es de 012 T005.
+ * un ciclo por proceso. No reinicia `engine`: eso es de 001 T025 (b).
  *
  * @param parts - Canal del shell, lanzador de `engine`, router, generador de ids y logger.
  * @param signal - Cancela la escucha del shell.
@@ -132,7 +147,8 @@ export async function runCore(parts: CoreParts, signal: AbortSignal): Promise<Co
     return 'continue';
   }, signal);
   // Los pedidos que terminen mientras `engine` cierra se contestan; los que sigan después se cancelan sin respuesta.
-  await stopEngine(parts, engine, work.signal);
+  const stopped = await stopEngine(parts, engine, work.signal);
+  if (stopped === 'killed') parts.logger.warn('engine did not stop in time: killed');
   requests.abort();
   await Promise.all([admission.answers.settled(), admission.rejections.settled()]);
   work.abort();
@@ -214,32 +230,43 @@ function onEngineEvent(logger: Logger, event: EngineEvent): ListenStep {
 }
 
 /**
- * Pide a `engine` que termine: envía `Shutdown`, cierra su stdin y espera a que el proceso salga.
+ * Pide a `engine` que termine: envía `Shutdown`, cierra su stdin y espera a que el proceso salga, con plazo.
  *
  * Porqué: el orden importa. `Shutdown` va primero para que `engine` cierre lo que tenga en curso. El cierre de stdin
- * es el respaldo. Si `engine` ya murió, el envío falla con el destino cerrado y el cierre sigue igual.
+ * es el respaldo. Si `engine` ya murió, el envío falla con el destino cerrado y el cierre sigue igual. Un `engine` con
+ * el bucle bloqueado no lee ni el `Shutdown` ni el cierre: pasado `ENGINE_STOP_GRACE_MS` se lo mata (FR-008).
  *
  * Errores: no lanza por un envío fallido. Si el proceso nunca arrancó, lo registra (`spawnFailed`).
  *
- * Efectos: E/S sobre el canal de `engine`; espera el fin del proceso hijo. No tiene tope de tiempo: si `engine` no sale,
- * `core` espera (el watchdog es de 012 T005). Complejidad: O(1) tiempo y memoria.
+ * Efectos: E/S sobre el canal de `engine`; espera el fin del proceso hijo y, si vence el plazo, le envía SIGKILL.
+ * Complejidad: O(1) tiempo y memoria.
  *
  * @param parts - Generador de ids y logger.
  * @param engine - Enlace con `engine` en marcha.
  * @param signal - Cancela el envío de `Shutdown`.
+ * @returns `exited` si terminó solo, `killed` si hubo que matarlo, `spawn-failed` si nunca arrancó.
  */
-async function stopEngine(parts: CoreParts, engine: EngineLink, signal: AbortSignal): Promise<void> {
+async function stopEngine(parts: CoreParts, engine: EngineLink, signal: AbortSignal): Promise<EngineStop> {
   const shutdown: EngineCommand = {
     protocolVersion: PROTOCOL_VERSION,
     messageId: parts.nextMessageId(),
     type: 'Shutdown',
     payload: {},
   };
+  // Un solo plazo para todo: si `engine` no lee, hasta el envío del `Shutdown` puede quedar esperando `drain`.
+  const grace = AbortSignal.any([signal, AbortSignal.timeout(ENGINE_STOP_GRACE_MS)]);
   // Si `engine` ya murió, el envío falla con el destino cerrado y el cierre sigue igual.
-  await engine.channel.send(shutdown, signal);
+  await engine.channel.send(shutdown, grace);
   engine.closeInput();
-  const exit = await engine.exited;
-  if (exit.kind === 'spawnFailed') parts.logger.error('engine did not start');
+  const exit = await raceAbort(engine.exited, grace);
+  if (exit !== ABORTED) {
+    if (exit.kind === 'spawnFailed') parts.logger.error('engine did not start');
+    return exit.kind === 'spawnFailed' ? 'spawn-failed' : 'exited';
+  }
+  engine.kill();
+  // SIGKILL no se puede ignorar: el final llega enseguida. El tope solo evita colgarse si el SO tarda en recogerlo.
+  await raceAbort(engine.exited, AbortSignal.timeout(ENGINE_KILL_WAIT_MS));
+  return 'killed';
 }
 
 /**

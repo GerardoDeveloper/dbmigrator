@@ -68,6 +68,9 @@ function coreWith(router: IpcRouter) {
         calls.push('closeInput');
         engine.end();
       },
+      kill: () => {
+        calls.push('kill');
+      },
     }),
   };
   return { parts, input, replies, engine, calls };

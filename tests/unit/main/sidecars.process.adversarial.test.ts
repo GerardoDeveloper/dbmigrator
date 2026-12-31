@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { decodeCoreReply } from '@main/shell-protocol';
 
 import { IMPORT_NOISE } from '../../support/import-noise.ts';
-import { CORE_ENTRY, coreArgs, ENGINE_ENTRY, Sidecar, type SidecarExtra } from '../../support/sidecar-process.ts';
+import { CORE_ENTRY, coreArgs, ENGINE_ENTRY, engineArgs, Sidecar, type SidecarExtra } from '../../support/sidecar-process.ts';
 
 const IMPORT_NOISE_PRELOAD = new URL('../../support/import-noise.ts', import.meta.url).pathname;
 const CANARY = 'canary-7f3a9c-secret';
@@ -40,7 +40,7 @@ function childrenOf(pid: number): number[] {
 
 describe('sidecars adversarial: stdout belongs to the protocol from the first byte', () => {
   it('engine: a dependency that writes to process.stdout while being imported does not break the channel', async () => {
-    const engine = start(ENGINE_ENTRY, [], { preloads: [IMPORT_NOISE_PRELOAD] });
+    const engine = start(ENGINE_ENTRY, engineArgs(), { preloads: [IMPORT_NOISE_PRELOAD] });
     await engine.send(envelope('Shutdown', {}));
     await engine.waitExit();
 
@@ -60,7 +60,7 @@ describe('sidecars adversarial: stdout belongs to the protocol from the first by
 
 describe('sidecars adversarial: parent closes the stderr pipe', () => {
   it('engine keeps serving and exits 0 on Shutdown when nobody reads its stderr', async () => {
-    const engine = start(ENGINE_ENTRY);
+    const engine = start(ENGINE_ENTRY, engineArgs());
     await engine.nextMessage();
     engine.closeStderr();
     // Pause sin Run se ignora con un aviso en stderr: la escritura da EPIPE.

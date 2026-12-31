@@ -92,6 +92,9 @@ function setup(router: IpcRouter, shell = new FakeChannel<ShellCommand, CoreRepl
       closeInput: () => {
         engine.end();
       },
+      kill: () => {
+        throw new Error('engine exited on its own: kill must not be called');
+      },
     }),
   };
   return { parts, shell, logger };

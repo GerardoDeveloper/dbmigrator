@@ -23,6 +23,8 @@ export interface LaunchedChild {
   readonly output: Readable;
   readonly exited: Promise<ChildExit>;
   readonly pid: number | undefined;
+  /** Mata al hijo con SIGKILL (en Windows, `TerminateProcess`). Sin efecto si ya terminó o no arrancó. */
+  kill(): void;
 }
 
 /**
@@ -81,7 +83,16 @@ export function launchChild(launch: ChildLaunch, diagnostics: Writable): Launche
       resolve({ kind: 'exited', code, signal });
     });
   });
-  return { input: child.stdin, output: child.stdout, exited, pid: child.pid };
+  return {
+    input: child.stdin,
+    output: child.stdout,
+    exited,
+    pid: child.pid,
+    kill: () => {
+      // Una señal que no se pudo enviar llega como `error` y el listener de arriba la ignora: el final lo da `exited`.
+      child.kill('SIGKILL');
+    },
+  };
 }
 
 /**
