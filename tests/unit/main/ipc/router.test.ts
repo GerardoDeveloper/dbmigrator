@@ -10,6 +10,7 @@ import { ok } from '@shared/result';
 
 import { RecordingLogger } from '../../../support/logger';
 import { PROPERTY_PARAMS } from '../../../support/property';
+import { ignoreLogWrite } from '../../../support/ipc-handlers.ts';
 
 const INFO: IpcResponse<'app:getInfo'> = {
   version: '0.1.0',
@@ -27,6 +28,7 @@ function router() {
       calls.count += 1;
       return Promise.resolve(ok(INFO));
     },
+    'log:write': ignoreLogWrite,
   };
   return { logger, calls, router: createIpcRouter(handlers, logger) };
 }

@@ -31,8 +31,11 @@ function aliasTarget(specifier: string): string | undefined {
   return undefined;
 }
 
+// Solo los imports relativos de src/ y de las pruebas: los de un paquete de node_modules (CommonJS, como pino) los
+// resuelve Node, y una URL `file:` en un `require` relativo no se encuentra.
 function relativeTarget(specifier: string, parentURL: string | undefined): string | undefined {
   if (parentURL === undefined || !parentURL.startsWith('file:') || !specifier.startsWith('.')) return undefined;
+  if (parentURL.includes('/node_modules/')) return undefined;
   return tsFile(fileURLToPath(new URL(specifier, parentURL)));
 }
 

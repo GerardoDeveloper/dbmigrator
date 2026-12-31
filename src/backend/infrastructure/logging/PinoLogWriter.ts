@@ -1,0 +1,103 @@
+// Escritor JSON de los logs con pino (001 FR-018, §13): una línea por registro con `ts` (UTC, reloj inyectado),
+// `level`, `process`, `msg` y los campos ya copiados y redactados. La línea va al archivo del proceso y, si el registro
+// es de un Run, también al archivo de ese Run. Patrón: Adapter, porque pino queda detrás de `write(record)`.
+import { pino, type Logger as Pino } from 'pino';
+
+import type { Clock } from '@application/ports/Clock';
+import type { RedactedRecord } from '@lib/redaction';
+
+/** Nivel de un registro, de menor a mayor. */
+export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
+
+/** Destino de líneas completas. `write` no debe lanzar. */
+export interface LineSink {
+  write(line: string): void;
+}
+
+/** Registro listo para escribir: los campos ya vienen copiados y redactados. */
+export interface LogRecord {
+  readonly level: LogLevel;
+  /** Texto fijo del código. */
+  readonly msg: string;
+  readonly fields: RedactedRecord;
+  /** Destino extra de la línea (el archivo del Run), o `undefined`. */
+  readonly also: LineSink | undefined;
+}
+
+/** Partes del escritor. */
+export interface PinoLogWriterParts {
+  /** Proceso que firma cada línea (`core`, `engine`, `renderer`). */
+  readonly process: string;
+  readonly clock: Clock;
+  /** Nivel mínimo que se escribe. */
+  readonly level: LogLevel;
+  /** Archivo del proceso. */
+  readonly main: LineSink;
+}
+
+/**
+ * Escritor de registros con pino.
+ *
+ * Contrato: pino serializa y llama a su destino en forma síncrona dentro de cada llamada, así que el destino extra se
+ * fija antes de llamar y se limpia después; el reparto no necesita volver a leer la línea. pino no agrega `pid` ni
+ * `hostname` (`base` solo con `process`): el nombre del equipo es un dato de la persona.
+ *
+ * Complejidad: `write` O(m) tiempo y memoria; m = tamaño de la línea.
+ */
+export class PinoLogWriter {
+  readonly #pino: Pino;
+  #also: LineSink | undefined;
+
+  /**
+   * Arma la instancia de pino con el destino de reparto.
+   *
+   * @param parts - Proceso, reloj, nivel mínimo y archivo del proceso.
+   */
+  constructor(parts: PinoLogWriterParts) {
+    const fanout: LineSink = {
+      write: (line) => {
+        parts.main.write(line);
+        this.#also?.write(line);
+      },
+    };
+    this.#pino = pino(
+      {
+        level: parts.level,
+        base: { process: parts.process },
+        messageKey: 'msg',
+        timestamp: () => `,"ts":${JSON.stringify(isoOrNull(parts.clock.now()))}`,
+        formatters: { level: (label) => ({ level: label }) },
+      },
+      fanout,
+    );
+  }
+
+  /**
+   * Escribe un registro. Nunca lanza: un registro que no se puede escribir se pierde.
+   *
+   * @param record - Nivel, mensaje fijo, campos redactados y destino extra.
+   */
+  write(record: LogRecord): void {
+    this.#also = record.also;
+    try {
+      this.#pino[record.level](record.fields, record.msg);
+    } catch {
+      // Los campos son texto y números ya copiados: si aun así pino falla, se pierde el registro, no el proceso.
+    } finally {
+      this.#also = undefined;
+    }
+  }
+}
+
+/**
+ * Hora en formato ISO 8601 UTC, o `null` si el reloj da un valor inválido.
+ *
+ * Porqué: la hora es del log, no un dato migrado; `Date` solo da el formato. Un reloj roto no tira el registro.
+ *
+ * @param ms - Milisegundos desde la época.
+ * @returns Texto ISO o `null`.
+ */
+function isoOrNull(ms: number): string | null {
+  const date = new Date(ms);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}

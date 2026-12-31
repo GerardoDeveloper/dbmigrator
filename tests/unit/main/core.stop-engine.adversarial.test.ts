@@ -15,6 +15,7 @@ import type { Result } from '@shared/result';
 
 import { RecordingLogger } from '../../support/logger.ts';
 import { FakeChannel } from '../../support/message-channel.ts';
+import { ignoreLogWrite } from '../../support/ipc-handlers.ts';
 
 const INFO = {
   version: '1.0.0',
@@ -78,7 +79,10 @@ function parts(link: EngineLink, { shell, logger, hang = false }: Wiring) {
   const result: CoreParts = {
     shell,
     logger,
-    router: createIpcRouter({ 'app:getInfo': hang ? () => new Promise<never>(() => undefined) : appInfo }, logger),
+    router: createIpcRouter(
+      { 'app:getInfo': hang ? () => new Promise<never>(() => undefined) : appInfo, 'log:write': ignoreLogWrite },
+      logger,
+    ),
     nextMessageId: () => `00000000-0000-7000-8000-${String((n += 1)).padStart(12, '0')}`,
     startEngine: () => link,
   };

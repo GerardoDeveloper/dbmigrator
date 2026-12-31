@@ -45,8 +45,8 @@ describe('IPC_CONTRACT', () => {
     ).toThrow();
   });
 
-  it('declares only app:getInfo for now', () => {
-    expect(Object.keys(IPC_CONTRACT)).toStrictEqual(['app:getInfo']);
+  it('declares only app:getInfo and log:write for now', () => {
+    expect(Object.keys(IPC_CONTRACT)).toStrictEqual(['app:getInfo', 'log:write']);
   });
 });
 

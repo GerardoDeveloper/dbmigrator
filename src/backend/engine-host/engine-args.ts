@@ -1,16 +1,20 @@
 // Argumentos de arranque de `engine` (012 FR-008): `core` le pasa su propio PID por `argv`. El vigía del padre compara
 // `process.ppid` contra ese PID y no contra el que `engine` ve al arrancar: si `core` murió antes de que `engine` leyera
 // su `ppid`, el padre visto ya sería `init` o un subreaper y el vigía no dispararía nunca. Uno de más, repetido o mal
-// formado corta el arranque con un código fijo, sin citar lo recibido.
+// formado corta el arranque con un código fijo, sin citar lo recibido. `core` le pasa también la carpeta de logs
+// (001 T046, §13: `engine` escribe su propio archivo); sin ella, `engine` registra solo en stderr.
 import { parseArgs } from 'node:util';
 
 import { z } from 'zod';
 
+import { AppInfo } from '@shared/contracts/ipc';
 import type { Result } from '@shared/result';
 
 /** Argumentos ya validados. */
 export interface EngineArgs {
   readonly parentPid: number;
+  /** Carpeta de logs, la misma que recibió `core`; `undefined` si no vino. */
+  readonly logsDir: string | undefined;
 }
 
 /** Error de arranque: solo el código. */
@@ -25,9 +29,13 @@ const PID = z
   .transform(Number)
   .refine((pid) => Number.isSafeInteger(pid));
 
-const EngineArgsSchema = z.strictObject({ 'parent-pid': PID });
+// La misma forma que valida `core` para su `--logs-dir`: `core` le pasa a `engine` el valor que recibió.
+const EngineArgsSchema = z.strictObject({
+  'parent-pid': PID,
+  'logs-dir': AppInfo.shape.dataPaths.shape.logs.optional(),
+});
 
-const OPTIONS = { 'parent-pid': { type: 'string' } } as const;
+const OPTIONS = { 'parent-pid': { type: 'string' }, 'logs-dir': { type: 'string' } } as const;
 
 const INVALID: Result<never, EngineArgsError> = { ok: false, error: { code: 'ENGINE_INVALID_ARGS' } };
 
@@ -38,8 +46,8 @@ const INVALID: Result<never, EngineArgsError> = { ok: false, error: { code: 'ENG
  * hubiera muerto, el padre visto sería `init` y el vigía nunca dispararía. Por eso el valor sale de `argv` y no se
  * deduce del proceso.
  *
- * Contrato: exige exactamente una opción `--parent-pid=<pid>`, con un entero positivo y seguro. Cualquier otro
- * argumento, un valor repetido o mal formado es un error.
+ * Contrato: exige una vez `--parent-pid=<pid>`, con un entero positivo y seguro, y acepta una vez `--logs-dir=<ruta>`.
+ * Cualquier otro argumento, un valor repetido o mal formado es un error.
  *
  * Errores: devuelve `{ ok: false }` con `ENGINE_INVALID_ARGS` y nada más. No lanza y no repite lo recibido: el error de
  * `parseArgs` cita el argumento, así que se descarta.
@@ -57,11 +65,10 @@ export function parseEngineArgs(argv: readonly string[]): Result<EngineArgs, Eng
     // El error de parseArgs cita el argumento recibido: se descarta.
     return INVALID;
   }
-  // `parseArgs` se queda con el último valor de una opción repetida; acá una repetida es un argumento de más.
-  if (parsed.tokens.filter((token) => token.kind === 'option').length !== 1) return INVALID;
+  if (hasRepeatedOption(parsed.tokens)) return INVALID;
   const valid = EngineArgsSchema.safeParse(parsed.values);
   if (!valid.success) return INVALID;
-  return { ok: true, value: { parentPid: valid.data['parent-pid'] } };
+  return { ok: true, value: { parentPid: valid.data['parent-pid'], logsDir: valid.data['logs-dir'] } };
 }
 
 /**
@@ -80,4 +87,24 @@ export function parseEngineArgs(argv: readonly string[]): Result<EngineArgs, Eng
  */
 function parseStrict(argv: readonly string[]) {
   return parseArgs({ args: [...argv], options: OPTIONS, strict: true, allowPositionals: false, tokens: true });
+}
+
+/**
+ * Dice si alguna opción aparece más de una vez.
+ *
+ * Porqué: `parseArgs` se queda con el último valor de una opción repetida; acá una repetida es un argumento de más.
+ *
+ * Complejidad: O(k) tiempo y memoria; k = cantidad de tokens.
+ *
+ * @param tokens - Tokens de `parseArgs`.
+ * @returns `true` si una opción se repite.
+ */
+function hasRepeatedOption(tokens: ReturnType<typeof parseStrict>['tokens']): boolean {
+  const seen = new Set<string>();
+  for (const token of tokens) {
+    if (token.kind !== 'option') continue;
+    if (seen.has(token.name)) return true;
+    seen.add(token.name);
+  }
+  return false;
 }

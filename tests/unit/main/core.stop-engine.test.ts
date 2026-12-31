@@ -14,6 +14,7 @@ import type { Result } from '@shared/result';
 
 import { RecordingLogger } from '../../support/logger.ts';
 import { FakeChannel } from '../../support/message-channel.ts';
+import { ignoreLogWrite } from '../../support/ipc-handlers.ts';
 
 const INFO = {
   version: '1.0.0',
@@ -78,7 +79,7 @@ function parts(engine: EngineLink, shell: FakeChannel<ShellCommand, CoreReply>, 
   return {
     shell,
     logger,
-    router: createIpcRouter({ 'app:getInfo': createAppInfoHandler(INFO) }, logger),
+    router: createIpcRouter({ 'app:getInfo': createAppInfoHandler(INFO), 'log:write': ignoreLogWrite }, logger),
     nextMessageId: () => `00000000-0000-7000-8000-${String((n += 1)).padStart(12, '0')}`,
     startEngine: () => engine,
   };
@@ -100,7 +101,12 @@ describe('runCore with an engine that does not stop', () => {
     const engine = hungEngine();
     const shell = new FakeChannel<ShellCommand, CoreReply>();
     const logger = new RecordingLogger();
-    shell.deliver({ protocolVersion: 1, messageId: '0190a3b4-0000-7000-8000-0000000000aa', type: 'Shutdown', payload: {} });
+    shell.deliver({
+      protocolVersion: 1,
+      messageId: '0190a3b4-0000-7000-8000-0000000000aa',
+      type: 'Shutdown',
+      payload: {},
+    });
 
     expect(await runCore(parts(engine.link, shell, logger), new AbortController().signal)).toBe('shutdown');
     expect(engine.channel.sent.map((command) => command.type)).toEqual(['Shutdown']);
