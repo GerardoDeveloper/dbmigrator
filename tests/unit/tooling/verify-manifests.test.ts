@@ -1,10 +1,10 @@
 // find_manifests de scripts/dev/verify.sh (015 T022): qué package.json cuenta como parte del producto. Se corre la
 // función real, recortada del script, sobre un árbol de prueba; no una copia a mano.
-import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 
 import { afterAll, describe, expect, it } from 'vitest';
 
+import { runBounded } from '../../support/bounded-spawn.ts';
 import { makeTree, removeTrees, REPO_ROOT } from './fixture-tree.ts';
 
 // bash por ruta absoluta: la imagen dev lo trae en /bin (no depende del PATH).
@@ -25,7 +25,7 @@ describe('verify.sh find_manifests', () => {
       'spikes/s/package.json': '{}',
     });
 
-    const run = spawnSync(BASH, ['-c', RUN_FIND, 'find', VERIFY], { cwd: tree, encoding: 'utf8' });
+    const run = runBounded(BASH, ['-c', RUN_FIND, 'find', VERIFY], { cwd: tree });
 
     expect(run.status).toBe(0);
     expect(run.stdout.trim().split('\n')).toEqual(['./package.json', './src/backend/drivers/x/package.json']);
