@@ -11,6 +11,7 @@ import type { ConfirmationId, ProfileId, RunId } from '@domain/value-objects/Ide
 import { InMemoryAuthorizationAuditLog } from '../../../support/authorization-audit.ts';
 import { FakeClock } from '../../../support/clock.ts';
 import { SequentialIdGenerator } from '../../../support/ids.ts';
+import { RecordingLogger } from '../../../support/logger.ts';
 
 const PROFILE = '017f22e2-79b0-7cc3-98c4-dc0c0c07398f' as ProfileId;
 const RUN = '017f22e2-79b0-7cc3-98c4-dc0c0c07398a' as RunId;
@@ -43,7 +44,13 @@ function setup(rules: readonly AuthorizationRule[]): {
 } {
   const audit = new InMemoryAuthorizationAuditLog();
   const clock = new FakeClock(START_MS);
-  const authorizer = new RuleListAuthorizer({ rules, audit, clock, ids: new SequentialIdGenerator() });
+  const authorizer = new RuleListAuthorizer({
+    rules,
+    audit,
+    clock,
+    ids: new SequentialIdGenerator(),
+    logger: new RecordingLogger(),
+  });
   return { authorizer, audit, clock };
 }
 
@@ -115,7 +122,13 @@ describe('RuleListAuthorizer records every decision', () => {
         return Promise.resolve({ allowed: true });
       },
     };
-    const authorizer = new RuleListAuthorizer({ rules: [slow], audit, clock, ids: new SequentialIdGenerator() });
+    const authorizer = new RuleListAuthorizer({
+      rules: [slow],
+      audit,
+      clock,
+      ids: new SequentialIdGenerator(),
+      logger: new RecordingLogger(),
+    });
 
     const result = await authorizer.authorize(REQUEST, live());
 
@@ -219,6 +232,7 @@ describe('RuleListAuthorizer does not authorize without its record', () => {
       audit,
       clock: new FakeClock(),
       ids: new SequentialIdGenerator(),
+      logger: new RecordingLogger(),
     });
 
     expect(await authorizer.authorize(REQUEST, live())).toMatchObject({ ok: false, error: { code: 'AUDIT_FAILED' } });
@@ -236,6 +250,7 @@ describe('RuleListAuthorizer does not authorize without its record', () => {
       audit,
       clock: new FakeClock(),
       ids: new SequentialIdGenerator(),
+      logger: new RecordingLogger(),
     });
 
     expect(await authorizer.authorize(REQUEST, live())).toMatchObject({ ok: false, error: { code: 'AUDIT_FAILED' } });

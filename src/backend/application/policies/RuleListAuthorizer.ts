@@ -39,10 +39,10 @@ export interface RuleListAuthorizerDeps {
   readonly clock: Clock;
   readonly ids: IdGenerator;
   /**
-   * Dónde avisar que una regla o el registro lanzaron, con un mensaje fijo. Es opcional para no romper a quien arma el
-   * autorizador sin él; el composition root lo pasa siempre.
+   * Dónde avisar que una regla o el registro lanzaron, con un mensaje fijo. Es obligatorio: sin él esas fallas se
+   * perderían en silencio.
    */
-  readonly logger?: Logger;
+  readonly logger: Logger;
 }
 
 /** Resultado de las reglas: permiso, o el código de rechazo con los motivos. */
@@ -74,7 +74,7 @@ export class RuleListAuthorizer implements OperationAuthorizer {
   readonly #audit: AuthorizationAuditLog;
   readonly #clock: Clock;
   readonly #ids: IdGenerator;
-  readonly #logger: Logger | undefined;
+  readonly #logger: Logger;
 
   /**
    * Guarda las dependencias y una copia de la lista de reglas.
@@ -199,7 +199,7 @@ export class RuleListAuthorizer implements OperationAuthorizer {
     } catch {
       // Una excepción del registro no se propaga con su detalle (puede citar rutas o datos): no hay permiso, y queda
       // un aviso fijo para que la causa no se pierda.
-      this.#logger?.warn(AUDIT_THREW);
+      this.#logger.warn(AUDIT_THREW);
       return false;
     }
   }

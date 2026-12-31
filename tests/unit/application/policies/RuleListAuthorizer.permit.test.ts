@@ -13,6 +13,7 @@ import { ok } from '@shared/result';
 import { InMemoryAuthorizationAuditLog } from '../../../support/authorization-audit.ts';
 import { FakeClock } from '../../../support/clock.ts';
 import { SequentialIdGenerator } from '../../../support/ids.ts';
+import { RecordingLogger } from '../../../support/logger.ts';
 
 const PROFILE = '017f22e2-79b0-7cc3-98c4-dc0c0c07398f' as ProfileId;
 const RUN = '017f22e2-79b0-7cc3-98c4-dc0c0c07398a' as RunId;
@@ -27,7 +28,13 @@ const allow: AuthorizationRule = { name: 'allow', evaluate: () => Promise.resolv
 const deny: AuthorizationRule = { name: 'deny', evaluate: () => Promise.resolve({ allowed: false, code: 'NO' }) };
 
 function setup(rules: readonly AuthorizationRule[], audit: AuthorizationAuditLog): RuleListAuthorizer {
-  return new RuleListAuthorizer({ rules, audit, clock: new FakeClock(7), ids: new SequentialIdGenerator() });
+  return new RuleListAuthorizer({
+    rules,
+    audit,
+    clock: new FakeClock(7),
+    ids: new SequentialIdGenerator(),
+    logger: new RecordingLogger(),
+  });
 }
 
 /** Registro que nunca responde y avisa cuando recibe una decisión. */
