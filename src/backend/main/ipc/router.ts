@@ -16,13 +16,48 @@ import {
 import { isolateLogger } from './isolatedLogger';
 import { ipcFailure, safeHandler, type IpcHandler, type SafeIpcHandler } from './safeHandler';
 
+/**
+ * Un handler de dominio por canal del contrato.
+ *
+ * Porqué: el tipo mapeado hace que el compilador exija el handler de cada canal. Un canal sin handler no compila, así
+ * no hay un canal que responda sin lógica en ejecución.
+ */
 export type IpcHandlers = { readonly [C in IpcChannel]: IpcHandler<IpcRequest<C>, IpcResponse<C>> };
 
+/**
+ * Despachador de canales del IPC: la única puerta de entrada de `core` para los pedidos del renderer.
+ */
 export interface IpcRouter {
+  /**
+   * Despacha un pedido al handler de su canal.
+   *
+   * Nunca lanza ni rechaza. Un canal que no está en el contrato (incluidos `__proto__` o `constructor`) responde
+   * `IPC_UNKNOWN_CHANNEL` sin citar el nombre recibido, porque ese nombre viene del renderer.
+   *
+   * Complejidad: O(1) más la validación del handler, que sigue lo que dice `safeHandler`.
+   *
+   * @param channel - Nombre del canal, sin validar.
+   * @param payload - Pedido sin validar.
+   * @param signal - Señal de cancelación de la llamada.
+   * @returns `IpcResult` del canal; siempre resuelve.
+   */
   dispatch(channel: unknown, payload: unknown, signal: AbortSignal): Promise<IpcResult<unknown>>;
 }
 
-/** Complejidad: armado O(c), despacho O(1) más el handler; c = canales del contrato. */
+/**
+ * Arma el router: una tabla `canal → handler envuelto en safeHandler`, construida una sola vez.
+ *
+ * Porqué: un `Map` y no un objeto, porque `get('__proto__')` en un objeto mira la cadena de prototipos. Los canales se
+ * toman del contrato, así el router no tiene una lista propia que pueda desfasarse.
+ *
+ * Efectos: ninguno fuera del logger aislado. La tabla queda en memoria mientras viva el router.
+ *
+ * Complejidad: O(c) tiempo y memoria; c = canales del contrato.
+ *
+ * @param handlers - Un handler por canal del contrato.
+ * @param logger - Logger del borde; se aísla antes de usarse.
+ * @returns El router listo para despachar.
+ */
 export function createIpcRouter(handlers: IpcHandlers, logger: Logger): IpcRouter {
   const log = isolateLogger(logger);
   // Un `Map` y no un objeto: `get('__proto__')` no ve la cadena de prototipos.
@@ -42,6 +77,17 @@ export function createIpcRouter(handlers: IpcHandlers, logger: Logger): IpcRoute
   };
 }
 
+/**
+ * Envuelve el handler de un canal en `safeHandler`, atado al esquema de ese mismo canal.
+ *
+ * Porqué: el parámetro genérico `C` mantiene en el tipo el mismo canal para el contrato y para el handler.
+ *
+ * @typeParam C - Canal del contrato.
+ * @param channel - Canal al que pertenece el handler.
+ * @param handler - Handler de dominio del canal.
+ * @param logger - Logger del borde, ya aislado.
+ * @returns Handler de borde que nunca rechaza.
+ */
 function bind<C extends IpcChannel>(channel: C, handler: IpcHandlers[C], logger: Logger): SafeIpcHandler<unknown> {
   // Genérico en `C` para que el contrato y el handler queden atados al mismo canal cuando el mapa tenga varios.
   return safeHandler(IPC_CONTRACT[channel], handler, logger);
