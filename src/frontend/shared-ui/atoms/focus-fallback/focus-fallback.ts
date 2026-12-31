@@ -39,7 +39,10 @@ export class FocusFallback {
   /**
    * Marca que la parte tiene el foco.
    *
-   * Efectos: pone `holdsFocus` en `true`.
+   * Porqué no mira el destino: `focusin` solo llega cuando el foco entra en la parte, así que alcanza con registrarlo.
+   * Quién decide que el foco salió es `onFocusOut`.
+   *
+   * Efectos: pone `holdsFocus` en `true`. No toca el DOM ni mueve el foco.
    */
   protected onFocusIn(): void {
     this.holdsFocus = true;
@@ -48,8 +51,12 @@ export class FocusFallback {
   /**
    * Después del `focusout`, decide si el foco salió de la parte.
    *
-   * Efectos: encola una microtarea que actualiza `holdsFocus`. Si la parte se destruye en el mismo turno, `restoreFocus`
-   * corre antes que la microtarea y todavía ve el valor de `focusin`.
+   * Porqué diferido: la remoción del nodo con foco dispara un `focusout` antes de que Angular destruya la parte. Si
+   * `holdsFocus` se actualizara en ese mismo turno, pasaría a `false` antes de que `restoreFocus` lo lea y el foco se
+   * perdería en `<body>`. Por eso la decisión va a una microtarea (ver la doc de la clase).
+   *
+   * Efectos: encola una microtarea que actualiza `holdsFocus` según `activeElement`. Si la parte se destruye en el mismo
+   * turno, `restoreFocus` corre antes que la microtarea y todavía ve el valor de `focusin`.
    */
   protected onFocusOut(): void {
     queueMicrotask(() => {

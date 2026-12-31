@@ -36,6 +36,10 @@ const SECTIONS: readonly GallerySection[] = [
  * Es solo de desarrollo y pruebas: tiene su propio `main.ts` y su configuración `gallery` en angular.json, y nada de la
  * app la importa. No es una página de feature: no conecta stores ni Facades; las salidas de los componentes solo
  * escriben un aviso en una región de estado, para que se vea que salieron.
+ *
+ * Contrato: hay una sección `id="gallery-<carpeta>"` por cada carpeta de `shared-ui/<nivel>/`. La prueba E2E falla si
+ * falta una, así que un componente nuevo entra con su sección en la misma fusión. Cómo se corre y cómo se suma, en
+ * `src/frontend/README.md`.
  */
 @Component({
   selector: 'dbm-gallery',

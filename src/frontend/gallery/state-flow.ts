@@ -13,9 +13,12 @@ type FlowState = 'error' | 'loading' | 'empty';
 /**
  * Recorrido de los estados de una vista en la galería (010 T016): error → carga → vacío → carga, como lo haría una página.
  *
- * Muestra `dbmFocusFallback` del lado de la página: cada estado se quita con el foco adentro (Reintentar, Cancelar,
- * Cargar de nuevo) y el foco pasa al recuadro fijo (`stage`, `tabindex="-1"`) en vez de quedar en `<body>`. Es la regla
- * que el README pide a una página que quita una molécula entera.
+ * Contrato: cada salida cambia el estado. «Reintentar» pasa de error a carga; «Cancelar» pasa de carga a vacío; «Cargar
+ * de nuevo» pasa de vacío a carga. No hay otra transición.
+ *
+ * Porqué existe: es la política de foco de una página (ver `src/frontend/README.md`). Cada estado se quita con el foco
+ * adentro, y el `dbmFocusFallback` de la página apunta al recuadro fijo (`stage`, `tabindex="-1"`) que no desaparece.
+ * Sin ese respaldo, el foco caería en `<body>` y la galería no lo mostraría, así que la prueba E2E lo verifica.
  */
 @Component({
   selector: 'dbm-gallery-state-flow',

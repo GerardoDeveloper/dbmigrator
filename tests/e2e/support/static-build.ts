@@ -52,6 +52,9 @@ export interface BuildResult {
  * @param configuration - Configuración de `build` (`production`, `gallery`).
  * @param outputPath - Carpeta de salida; los archivos quedan en `<outputPath>/browser`.
  * @returns El código de `ng build` y su salida (stdout y stderr juntos).
+ * Efectos: corre `ng build` en un proceso hijo y espera a que termine: bloquea el hilo de la prueba durante la compilación
+ * (segundos). Escribe en `outputPath`. No lanza si el build falla: el código llega en `status`, que es `null` si el
+ * proceso no pudo arrancar o lo mató una señal.
  */
 export function buildRenderer(configuration: string, outputPath: string): BuildResult {
   const args = [NG, 'build', '--configuration', configuration, '--output-path', outputPath];
@@ -66,6 +69,8 @@ export function buildRenderer(configuration: string, outputPath: string): BuildR
  * @param rootTag - Etiqueta del componente raíz (`dbm-root`, `dbm-gallery`): recibe el nonce en `ngCspNonce`.
  * @returns El manejador. El documento sale con la CSP estricta; un archivo que no existe o que sale de la carpeta, con
  * 404.
+ * Efectos: lee del disco en cada pedido; no hace red. Porqué se revisa que la ruta quede dentro de `browserDir`: un pedido
+ * con `..` no puede leer archivos fuera del build.
  */
 export function serveBuild(browserDir: string, rootTag: string): (route: Route) => Promise<void> {
   return async (route: Route): Promise<void> => {
@@ -92,6 +97,9 @@ export function serveBuild(browserDir: string, rootTag: string): (route: Route) 
  *
  * @param page - Página antes de navegar.
  * @returns La lista, que se llena mientras la página vive.
+ * Efectos: registra oyentes de `console`, `pageerror`, `requestfailed` y `response` en la página, y un script de inicio
+ * que escucha `securitypolicyviolation` (con `REPORT_VIOLATIONS`) para que la CSP también llegue a la consola. Los
+ * oyentes duran lo que dura la página; la lista no se vacía sola.
  */
 export async function collectProblems(page: Page): Promise<string[]> {
   const problems: string[] = [];

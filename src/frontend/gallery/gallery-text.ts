@@ -7,7 +7,10 @@ import appCatalog from '@shared/i18n/es-AR.json';
 import type { ProblemText } from '../shared-ui/molecules/problem-message/problem-message';
 import galleryCatalog from './gallery.es-AR.json';
 
-/** Textos propios de la galería. */
+/**
+ * Textos propios de la galería, del catálogo `gallery.es-AR.json`. Son solo de la galería: no se suman al catálogo de la
+ * app porque la app no los muestra.
+ */
 export const GALLERY_TEXT = galleryCatalog;
 
 /** Textos del layout base, del catálogo de la app. */

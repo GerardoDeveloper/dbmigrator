@@ -164,10 +164,11 @@ Una segunda prueba del mismo archivo comprueba que el servidor acepta `127.0.0.1
 
 `web-shell.spec.ts` corre dos veces, con el esquema de color del sistema en claro y en oscuro (`colorScheme`), para que una falla de consola o de axe en uno de los temas no pase inadvertida.
 
-Otras dos pruebas de la misma carpeta cubren el resto de la UI:
+Otras pruebas de la misma carpeta cubren el resto de la UI:
 
 - `tests/e2e/theme-i18n.spec.ts` revisa el tema en claro y en oscuro: el fondo tiene que ser claro u oscuro según el esquema, sin violaciones de contraste. También comprueba que la fuente Inter y el catálogo de textos salen de la propia app, sin pedidos a otro origen.
 - `tests/e2e/csp.spec.ts` arma el build de producción y lo sirve con una CSP sin `unsafe-eval` ni `unsafe-inline`. No usa `make dev-web`, porque el cliente de recarga en caliente del servidor de desarrollo abre un WebSocket que no es de la app.
+- `tests/e2e/gallery.spec.ts` arma el build de la configuración `gallery` y lo sirve igual que `csp.spec.ts`, con la CSP estricta y sin `make dev-web`. Revisa que cada componente de `shared-ui/` tenga su sección, con axe-core, sin desplazamiento horizontal a 1024×700 y 512×350, y el foco por teclado. Cómo se suma un componente a la galería, en [`src/frontend/README.md`](../src/frontend/README.md#galería-de-componentes).
 
 **Cómo se corre.** `make test-e2e-web` hace tres pasos, en este orden:
 

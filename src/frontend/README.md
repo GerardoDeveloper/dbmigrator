@@ -22,6 +22,8 @@ variables (`var()` y `light-dark()`). El resto del contexto está en `CLAUDE.md`
 - `shared-ui/organisms/error-state/`: `dbm-error-state`, el estado de error completo (§27.4).
 - `shared-ui/templates/app-shell/`: la plantilla `dbm-app-shell` del layout base (§27.3).
 - `features/` está vacío (solo `.gitkeep`). Llega con las features de UI. Ver [Componentes de shared-ui](#componentes-de-shared-ui).
+- `gallery/`: la galería de componentes, solo para desarrollo y pruebas. No entra en el build de la app. Ver
+  [Galería de componentes](#galería-de-componentes).
 - Fuente Inter: `@fontsource/inter` (400, 500 y 600) en la lista `styles` de `angular.json`. No hay CDN.
 
 El simulador del IPC todavía no existe, porque no hay canales de IPC implementados. Nace en 001 T020, junto con el cliente
@@ -224,6 +226,25 @@ salida.
 - Porqué existe: al quitar el nodo que tiene el foco, el navegador lo deja en `<body>`, y el lector de pantalla pierde
   el lugar (WCAG 2.4.3).
 
+#### Política de foco de una página
+
+La directiva cubre solo lo que tiene adentro. Si una página quita un estado entero (un `@if` que contiene una molécula u
+organismo con el foco), el respaldo de la molécula sale con ella y el foco cae en `<body>`. Entonces la página pone su
+propio `dbmFocusFallback` sobre un contenedor que se queda en la vista, con `tabindex="-1"`:
+
+```html
+<!-- `stage` no desaparece; `estado()`, `textoError` y `reintentar()` son de ejemplo. -->
+<div #stage tabindex="-1">
+  @if (estado() === 'error') {
+    <dbm-error-state [dbmFocusFallback]="stage" [text]="textoError" [retryLabel]="'errors.retry' | transloco" (retry)="reintentar()" />
+  }
+</div>
+```
+
+Así lo hace `StateFlow` de la galería (`gallery/state-flow.ts`), y su prueba E2E comprueba que el foco queda en el
+recuadro después de cada «Reintentar», «Cancelar» y «Cargar de nuevo». Un contenedor de respaldo no puede estar dentro
+del estado que se quita.
+
 #### `dbm-empty-state` (molécula)
 
 ```html
@@ -246,7 +267,9 @@ salida.
 <dbm-loading-state [message]="progreso()" [cancelLabel]="'loading.cancel' | transloco" (cancelRequested)="cancelar()" />
 ```
 
-- Entradas `message` y `cancelLabel` (cadenas vacías por defecto). Qué se hace y el texto de Cancelar, ya traducidos.
+- Entrada `message`: qué se está haciendo, ya traducido. Por defecto, cadena vacía.
+- Entrada `cancelLabel` (obligatoria): el texto de Cancelar, ya traducido. Es obligatoria porque toda carga se puede
+  cancelar (§27.4). Con cadena vacía, la molécula no dibuja el botón.
 - Salida `cancelRequested`: se emite con cada clic en Cancelar.
 - Ranura por defecto: el skeleton con la forma del contenido. Sin nada proyectado, dibuja un `dbm-skeleton` de tres líneas.
 - A los 2000 ms (`SLOW_LOADING_MS`) muestra `message` y, si `cancelLabel` no está vacío, el botón Cancelar. Antes de eso,
@@ -342,15 +365,62 @@ Cómo se amplía: si un valor nuevo es legítimo, se suma a la constante de `sty
 `frontend-style-tokens.adversarial.test.ts`: un caso que pase y uno que el control tiene que seguir rechazando. Un color
 o un tamaño de diseño no va a la lista: va al tema (ver [Cómo sumar un token](#cómo-sumar-un-token)).
 
+## Control de estilos en plantillas
+
+`tests/unit/tooling/template-styles.ts` rechaza, en todo `src/frontend` que no sea de prueba, cualquier estilo en línea:
+
+- `style="…"`, `[style]`, `[style.x]`, `[attr.style]` y `[ngStyle]` en una plantilla o en el `host` de un componente.
+- Un `<style>` o un `<link rel="stylesheet">` dentro de la plantilla.
+- Una plantilla o un `host` que no es un literal, porque el control no lo puede leer.
+
+Porqué: la CSP del WebView no tiene `unsafe-inline`, así que el navegador bloquea el `style` estático. Un valor calculado
+(`[style.x]`) tampoco lo puede revisar el control de tokens. El estilo va en `styles`, que sí revisa
+[Control de estilos sueltos](#control-de-estilos-sueltos), y se elige con clases.
+
+Lo corre `tests/unit/tooling/frontend-template-styles.test.ts` con `npm test`. Las plantillas se leen con el parser de
+`@angular/compiler` y los componentes con el de TypeScript. Una expresión regular línea por línea se evade con alias o saltos
+de línea (L-010).
+
+## Galería de componentes
+
+La galería (`gallery/`) muestra cada componente de `shared-ui/` en sus estados, en claro y en oscuro, para revisarlo a
+ojo y con axe-core antes de usarlo en una feature. Es solo de desarrollo y pruebas.
+
+- **Qué muestra**: una sección por carpeta de `shared-ui/` (`button`, `skeleton`, `focus-fallback`, `problem-message`,
+  `empty-state`, `loading-state`, `error-state` y `app-shell`). Además, `state-flow.ts` recorre error → carga → vacío →
+  carga, como lo haría una página, con la [política de foco](#política-de-foco-de-una-página) de la página.
+- **Cómo se corre**: `npm run dev:gallery`, que es `ng serve --configuration gallery`. Fuera de Docker, con `npm ci` previo.
+- **No entra en el build de la app**: `ng build` compila `src/frontend/main.ts` a `dist/frontend`. La configuración
+  `gallery` cambia la entrada, el `index.html` y la salida (`dist/gallery`). Nada fuera de `gallery/` la importa: la regla
+  `gallery-dev-only` de `depcruise` lo rechaza.
+- **Qué la controla**:
+  - `tests/unit/tooling/gallery.test.ts` (`npm test`, proyecto `unit`): la configuración de la app no cambia, la galería
+    importa cada componente, directiva y pipe exportado de `shared-ui/`, y `gallery-dev-only` rechaza el import desde la app.
+  - `tests/e2e/gallery.spec.ts` (`make test-e2e-web`): una sección visible por carpeta, sin violaciones de axe-core y sin
+    desplazamiento horizontal a 1024×700 y a 512×350, y el teclado con el foco. Arma su propio build de la configuración
+    `gallery` y lo sirve desde el disco con la CSP estricta: no usa `make dev-web`. Una advertencia de `ng build` es falla.
+
+### Cómo sumar un componente a la galería
+
+1. Crealo en `shared-ui/<nivel>/<nombre>/` (ver [Cómo sumar un componente](#cómo-sumar-un-componente)).
+2. Importalo en `gallery/gallery.ts`. Sin el import, `gallery.test.ts` falla.
+3. Agregá su entrada en `SECTIONS` y su sección en la plantilla, con `id="gallery-<carpeta>"`. Sin esa sección,
+   `gallery.spec.ts` falla.
+4. Poné sus textos en `gallery/gallery.es-AR.json`, no en el catálogo de la app: la app no los muestra.
+5. Corré `npm test` y `make test-e2e-web`.
+
 ## Cómo correrla
 
 - `make dev-web`: sirve la app en `http://127.0.0.1:4200`, dentro de Docker. El puerto se publica solo en `127.0.0.1`.
 - `npm run dev:web`: lo mismo (`ng serve`) fuera de Docker, en localhost. Necesita Node 24.21.0 y `npm ci` previo.
+- `npm run dev:gallery`: sirve la galería de componentes (`ng serve --configuration gallery`). Ver
+  [Galería de componentes](#galería-de-componentes).
 
 ## Cómo probarla
 
 - `npm run test:components`: corre `ng test` con cobertura y los umbrales de `angular.json`. Solo toma `src/frontend/**/*.spec.ts`.
 - `make test-e2e-web`: abre la app en Chromium contra `make dev-web` y revisa consola, red y axe-core, en claro y en oscuro.
-  La CSP estricta se prueba aparte, sobre el build de producción. Detalle en
+  La galería (`tests/e2e/gallery.spec.ts`) no usa `make dev-web`: sirve su propio build desde el disco. La CSP estricta se
+  prueba aparte, sobre el build de producción. Detalle en
   [`documentation/pruebas.md`](../../documentation/pruebas.md#prueba-web-en-chromium).
 - `make verify` corre `npm run test:components`. La prueba en Chromium no entra en `make verify`: se corre aparte con `make test-e2e-web`.

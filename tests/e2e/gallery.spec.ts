@@ -37,7 +37,12 @@ let serveGallery: (route: Route) => Promise<void> = () => Promise.reject(new Err
 /**
  * Carpetas de los componentes de shared-ui (`button`, `loading-state`…), leídas del disco.
  *
- * @returns Los nombres, de todos los niveles.
+ * Porqué de los niveles: la lista sale de la carpeta y no de una lista fija, así un componente nuevo que no tiene sección
+ * en la galería hace fallar la prueba en vez de pasar en silencio.
+ *
+ * @returns Los nombres, de todos los niveles (`atoms`, `molecules`, `organisms`, `templates`).
+ * @throws {Error} Si falta alguna de las cuatro carpetas de nivel (ENOENT de `readdirSync`).
+ * Efectos: lee el directorio de cada nivel de shared-ui; no escribe nada.
  * Complejidad: O(c); c = carpetas de shared-ui.
  */
 function componentFolders(): string[] {
@@ -54,6 +59,9 @@ function componentFolders(): string[] {
  * @param page - Página recién abierta.
  * @param colorScheme - Esquema del sistema.
  * @returns La lista de problemas, que se llena mientras la página vive.
+ * @throws Si el encabezado de la galería no aparece: la prueba falla en la espera, no en la lista.
+ * Efectos: fija el tamaño de la ventana (`VIEWPORT`) y el esquema de color; registra los oyentes de `collectProblems`;
+ * instala `page.route` para responder todo el origen `ORIGIN` desde el build. No sale a la red.
  */
 async function openGallery(page: Page, colorScheme: (typeof COLOR_SCHEMES)[number]): Promise<string[]> {
   await page.setViewportSize(VIEWPORT);
@@ -68,9 +76,14 @@ async function openGallery(page: Page, colorScheme: (typeof COLOR_SCHEMES)[numbe
 /**
  * Comprueba el tamaño actual: sin desplazamiento horizontal y sin violaciones de axe-core; deja una captura.
  *
- * @param page - Página de la galería.
- * @param testInfo - Contexto de la prueba.
- * @param name - Nombre de la captura.
+ * La captura se toma antes de las aserciones, así que existe aunque falle el layout o axe.
+ *
+ * @param page - Página de la galería, ya en el tamaño a revisar.
+ * @param testInfo - Contexto de la prueba; recibe la captura como adjunto.
+ * @param name - Nombre de la captura, sin extensión; define el archivo en la carpeta de salida de la prueba.
+ * @throws Si hay desplazamiento horizontal o violaciones de axe-core (`WCAG_TAGS`): la falla es una aserción de Playwright.
+ * Efectos: escribe una captura de página completa en la carpeta de salida de la prueba y la adjunta al reporte. Ejecuta
+ * axe-core sobre la página actual; no cambia el tamaño ni el DOM.
  */
 async function checkLayout(page: Page, testInfo: TestInfo, name: string): Promise<void> {
   const screenshot = testInfo.outputPath(`${name}.png`);
@@ -92,6 +105,8 @@ async function checkLayout(page: Page, testInfo: TestInfo, name: string): Promis
  * @param page - Página.
  * @param target - Elemento al que se quiere llegar.
  * @throws {Error} Si no llega en `MAX_TABS` pulsaciones: el elemento no está en el orden de Tab.
+ * Efectos: manda pulsaciones de Tab a la página, una por una, y cada una puede mover el foco. El tope existe para que un
+ * elemento fuera del orden de Tab haga fallar la prueba en vez de colgarla.
  */
 async function tabTo(page: Page, target: Locator): Promise<void> {
   const focused = target.and(page.locator(':focus'));

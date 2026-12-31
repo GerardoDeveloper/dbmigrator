@@ -44,18 +44,45 @@ interface WithBindings {
  * tipos de nodo; acá solo se miran los que llevan atributos.
  */
 class InlineStyleVisitor extends TmplAstRecursiveVisitor {
+  /** Un texto por estilo en línea encontrado, con el elemento donde está. Lo lee `templateStyleProblems`. */
   readonly found: string[] = [];
 
+  /**
+   * Revisa un elemento (también un componente) y después sigue con sus hijos.
+   *
+   * Efectos: agrega a `found` los estilos del elemento. El recorrido de hijos lo hace la clase base
+   * (`TmplAstRecursiveVisitor`), que entra en los bloques `@if`, `@for` y demás.
+   *
+   * @param element - Elemento del árbol de la plantilla.
+   */
   override visitElement(element: TmplAstElement): void {
     this.collect(element.name, element);
     super.visitElement(element);
   }
 
+  /**
+   * Revisa un `<ng-template>` (la forma en que Angular dibuja los bloques `@if`, `@for` y `@switch`) y sigue con sus hijos.
+   *
+   * Efectos: agrega a `found` los estilos del bloque.
+   *
+   * @param template - Nodo de plantilla del árbol.
+   */
   override visitTemplate(template: TmplAstTemplate): void {
     this.collect('ng-template', template);
     super.visitTemplate(template);
   }
 
+  /**
+   * Junta los atributos y enlaces de estilo de un nodo que tiene atributos.
+   *
+   * Porqué compara en minúsculas: `STYLE`, `ngStyle` o `ngstyle` tienen que caer igual, para que cambiar la capitalización
+   * no escape del control.
+   *
+   * Efectos: agrega a `found` un texto por cada atributo o enlace que pone estilos.
+   *
+   * @param tag - Nombre de la etiqueta, para el mensaje (`ng-template` si es un bloque).
+   * @param node - Nodo con sus atributos y enlaces.
+   */
   private collect(tag: string, node: WithBindings): void {
     for (const attribute of node.attributes) {
       if (STYLE_NAMES.has(attribute.name.toLowerCase())) {

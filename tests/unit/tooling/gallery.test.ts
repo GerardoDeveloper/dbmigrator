@@ -30,7 +30,10 @@ interface BuildTarget {
 /**
  * Lee el target `build` de angular.json.
  *
- * @returns El target.
+ * @returns El target `build` del proyecto `dbmigrator`, con sus configuraciones.
+ * @throws {SyntaxError} Si angular.json no es JSON válido.
+ * @throws {TypeError} Si falta el proyecto `dbmigrator` o su target `build`.
+ * Efectos: lee angular.json del disco; no escribe nada.
  */
 function buildTarget(): BuildTarget {
   const config = JSON.parse(readFileSync(join(REPO_ROOT, 'angular.json'), 'utf8')) as {
@@ -82,8 +85,8 @@ function decoratedClasses(dir: string): [string, string][] {
 /**
  * Imports con nombre de una sentencia (`import { A, B as C } from '…'`).
  *
- * @param statement - Sentencia de nivel superior.
- * @returns Pares especificador → nombre exportado; vacío si no es un import con nombres.
+ * @param statement - Sentencia de nivel superior; cualquier otra cosa devuelve vacío.
+ * @returns Pares especificador → nombre exportado (en `B as C`, el nombre es `B`); vacío si no es un import con nombres.
  */
 function namedImports(statement: ts.Statement): [string, string][] {
   if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) {
