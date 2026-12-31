@@ -129,8 +129,8 @@ function addExport(node: ts.ExportDeclaration, path: string, out: Exports): void
  *
  * @param statement - Sentencia de nivel superior.
  * @param file - Archivo parseado, para la línea.
- * @returns La pieza con su línea, desde 1, y su exportación directa por nombre (ninguna si la clase no lleva `export` o
- * lleva `export default`, que ninguna prueba puede nombrar); `undefined` si la sentencia no es una pieza.
+ * @returns La pieza con su línea (desde 1) y su nombre exportado directo. Ninguno si no lleva `export` o lleva `export default`
+ * (el control no cuenta el `import X` por defecto). Los alias de `export { A as B }` los suma `piecesOf`; `undefined` si no es pieza.
  */
 function pieceOf(statement: ts.Statement, file: ts.SourceFile): Piece | undefined {
   const decorator = ts.isClassDeclaration(statement) ? decoratorOf(statement) : undefined;

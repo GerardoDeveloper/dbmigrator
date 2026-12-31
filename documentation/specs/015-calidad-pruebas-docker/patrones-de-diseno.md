@@ -103,7 +103,7 @@ flowchart BT
 
 **Señales de que no**: un fragmento de plantilla que se usa una sola vez y conoce el dominio. Va en su feature, no en `shared-ui/`.
 
-**Cómo en DBMigrator**: `depcruise` prohíbe que `shared-ui/**` importe `features/**`, `@ngrx/signals`, Facades o `tauri-bridge.ts`, y que un nivel importe uno superior. Angular-eslint exige `OnPush`. Un control de `make verify` pide un archivo de prueba por componente (T032, SC-011).
+**Cómo en DBMigrator**: `depcruise` prohíbe que `shared-ui/**` importe `features/**`, `@ngrx/signals`, Facades o `tauri-bridge.ts`, y que un nivel importe uno superior. Una regla propia de ESLint (NC-015.12) exige `OnPush`. Un control de `make verify` pide un archivo de prueba por componente (T032, SC-011).
 
 ```ts
 /** Patrón: Atomic Design (átomo), porque el botón se repite y no debe conocer el dominio. */

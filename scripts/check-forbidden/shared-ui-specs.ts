@@ -2,7 +2,8 @@
 // `TestBed.createComponent(X)` o en los `imports` de un anfitrión `@Component` del mismo archivo (si el archivo llama a
 // `createComponent`), y las que instancia con `new X(…)` (lo que alcanza para un pipe). Es un control contra descuidos,
 // no contra evasiones: sigue nombres importados con `{ X }` o `* as m` (`m.X`), no flujo de datos; un `import X` por
-// defecto o una desestructuración de `m` no cuentan (falla cerrada). Se lee con el parser de TypeScript (L-010).
+// defecto o una desestructuración de `m` no cuentan (falla cerrada). Una prueba sin casos (`isTestCase`) no ejercita nada.
+// Se lee con el parser de TypeScript (L-010).
 import { posix } from 'node:path';
 
 import ts from 'typescript';
