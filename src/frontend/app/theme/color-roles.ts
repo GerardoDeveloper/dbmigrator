@@ -56,6 +56,9 @@ export const SEMANTIC_ROLES: ColorRoles = {
   text: rule('neutral', 10, 90),
   'text-muted': rule('neutralVariant', 30, 80),
   border: rule('neutralVariant', 50, 60),
+  // Bloque del skeleton de carga (§27.4). Llega a 3:1 sobre el fondo y las superficies, como un componente (§27.8): en
+  // los primeros 2 s es lo único que muestra que la vista está cargando.
+  skeleton: rule('neutralVariant', 50, 60),
   focus: rule('primary', ROLE_LIGHT, ROLE_DARK),
 };
 

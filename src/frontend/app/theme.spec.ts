@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { applyTheme, provideTheme, resolveColor, themeProperties, type ColorScheme } from './theme';
 import { MATERIAL_ROLES, SEMANTIC_ROLES, type ColorRoles } from './theme/color-roles';
 import { PALETTES, toneOf } from './theme/palettes';
-import { FONT_SIZES, RADIUS, SPACING, materialShape, materialTypography } from './theme/scales';
+import { FOCUS_RING_WIDTH, FONT_SIZES, RADIUS, SPACING, materialShape, materialTypography } from './theme/scales';
 
 // WCAG 2.2 AA (§27.8): 4,5:1 para texto y 3:1 para componentes y bordes que hacen falta para entender la interfaz.
 const TEXT_CONTRAST = 4.5;
@@ -105,6 +105,8 @@ describe('theme: contraste de los colores semánticos (§27.2, §27.8)', () => {
   const componentPairs: [string, string][] = [
     ['border', 'background'],
     ['focus', 'background'],
+    // El skeleton es lo único que muestra la carga en los primeros 2 s (§27.4): se ve como un componente.
+    ['skeleton', 'background'],
   ];
 
   for (const scheme of SCHEMES) {
@@ -174,6 +176,14 @@ describe('theme: tokens de §27.2', () => {
       expect(allowed.has(size)).toBe(true);
     }
     expect(themeProperties().get('--mat-sys-body-medium-font')).toContain('Inter');
+  });
+
+  it('el anillo de foco es de 2 px y del color de primary, en claro y en oscuro (§27.8)', () => {
+    expect(FOCUS_RING_WIDTH).toBe('2px');
+    expect(themeProperties().get('--dbm-focus-ring-width')).toBe('2px');
+    for (const scheme of SCHEMES) {
+      expect(resolveColor(SEMANTIC_ROLES, 'focus', scheme)).toBe(resolveColor(SEMANTIC_ROLES, 'primary', scheme));
+    }
   });
 
   it('el borde es de 6 px y las esquinas de Material lo usan, salvo none y full', () => {

@@ -84,6 +84,27 @@ describe('dbm-button (átomo)', () => {
     expect(fixture.componentInstance.presses()).toBe(2);
   });
 
+  it('un doble clic emite pressed una sola vez: el segundo click llega con detail 2', async () => {
+    const { fixture, button } = await render();
+
+    // Lo que manda el navegador en un doble clic: dos click con la cuenta de clics seguidos, y después dblclick.
+    for (const detail of [1, 2]) {
+      button.dispatchEvent(new MouseEvent('click', { bubbles: true, detail }));
+    }
+    button.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, detail: 2 }));
+
+    expect(fixture.componentInstance.presses()).toBe(1);
+  });
+
+  it('teclado: dos activaciones seguidas (click con detail 0) emiten dos veces', async () => {
+    const { fixture, button } = await render();
+
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
+
+    expect(fixture.componentInstance.presses()).toBe(2);
+  });
+
   it('deshabilitado no emite pressed y lo anuncia con aria-disabled', async () => {
     const { fixture, button } = await render({ disabled: true });
 
