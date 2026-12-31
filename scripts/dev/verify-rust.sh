@@ -20,7 +20,19 @@ if [ "${1:-}" = --docs ]; then docs=1; shift; fi
 ws=$1
 manifest="$ws/Cargo.toml"
 lints="$here/../rust/workspace-lints.toml"
-export CARGO_ENCODED_RUSTFLAGS='' CARGO_ENCODED_RUSTDOCFLAGS='' CARGO_TERM_COLOR=never
+# Entorno por lista de lo permitido: de las familias que leen cargo, rustc, rustup y clippy (CARGO*, RUST*, CLIPPY*,
+# __CARGO*) pasan solo las carpetas de caché y de rustup, el modo sin red y el proxy y la CA de cargo; el resto se borra
+# (envoltorios de rustc, banderas por destino, runners, otro rustc, la configuración de clippy). El proxy y la CA del
+# sistema (HTTPS_PROXY, SSL_CERT_FILE) no son de esas familias y pasan. Los envoltorios vacíos anulan también el de la
+# configuración de cargo (~/.cargo o CARGO_HOME); cargo clippy pone su propio RUSTC_WORKSPACE_WRAPPER.
+allowed_env=" CARGO_HOME CARGO_TARGET_DIR CARGO_NET_OFFLINE CARGO_HTTP_CAINFO CARGO_HTTP_PROXY RUSTUP_HOME "
+for name in $(compgen -e); do
+  case $name in
+    CARGO*|RUST*|CLIPPY*|__CARGO*) [[ $allowed_env == *" $name "* ]] || unset "$name" ;;
+  esac
+done
+export CARGO_ENCODED_RUSTFLAGS='' CARGO_ENCODED_RUSTDOCFLAGS='' CARGO_TERM_COLOR=never RUSTC_WRAPPER='' \
+  RUSTC_WORKSPACE_WRAPPER=''
 
 failed=()
 tmp=$(mktemp -d)
@@ -62,6 +74,22 @@ doc_lint_flags() {
   mapfile -t flags <<< "$out"
 }
 
+# doc_tests: cargo test --doc de los miembros con biblioteca (cargo falla con «no library targets» en un workspace solo
+# con binarios, como el shell); sin ninguno, lo omite con un aviso.
+doc_tests() {
+  local out
+  if ! out=$(python3 "$here/check-rust.py" doc-packages "$ws"); then
+    failed+=("paquetes con biblioteca (check-rust.py doc-packages)"); return
+  fi
+  if [ -z "$out" ]; then
+    echo "-- cargo test --doc ($ws): AVISO: ningún miembro tiene biblioteca, no hay ejemplos de documentación que correr"
+    return
+  fi
+  local packages=() name
+  while IFS= read -r name; do packages+=(-p "$name"); done <<< "$out"
+  part "cargo test --doc (check:docs)" cargo test --manifest-path "$manifest" "${packages[@]}" --doc --locked
+}
+
 flags=()
 if [ "$docs" = 1 ]; then
   if doc_lint_flags forbid; then
@@ -70,7 +98,7 @@ if [ "$docs" = 1 ]; then
   else
     failed+=("lints de documentación de $lints")
   fi
-  part "cargo test --doc (check:docs)" cargo test --manifest-path "$manifest" --workspace --doc --locked
+  doc_tests
 else
   background "$tmp/fmt" cargo fmt --manifest-path "$manifest" --all --check
   background "$tmp/deny" deny

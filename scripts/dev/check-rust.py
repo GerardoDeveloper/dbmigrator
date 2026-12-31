@@ -5,6 +5,7 @@ Uso:
   check-rust.py check <workspace> <lints.toml>   lints, configuración permitida, miembros, grafo y crates/ (sin compilar)
   check-rust.py tests <workspace>                pruebas propias de cada crate de crates/ y ninguna #[ignore] (compila)
   check-rust.py doc-flags <lints.toml> <allow|forbid>   banderas de rustc para los lints de documentación, una por línea
+  check-rust.py doc-packages <workspace>         miembros con biblioteca (los que tienen ejemplos de documentación), uno por línea
   check-rust.py licenses <ci.yml> <deny.toml>    las licencias de cargo-deny (y sus excepciones) son las de ci.yml
 <lints.toml> es scripts/rust/workspace-lints.toml, la fuente única de [workspace.lints]: el workspace la trae entera e
 igual, solo puede sumar lints en deny o forbid, y cada miembro la hereda con `[lints] workspace = true`. El grafo es el de
@@ -19,6 +20,7 @@ import sys
 sys.dont_write_bytecode = True
 
 from rust_config import check_configs, check_members
+from rust_hidden import check_hidden
 from rust_layout import check_graph, check_tests
 from rust_licenses import check_licenses
 from rust_manifests import Report, cargo_metadata, load_toml, members, normalize_lints, table
@@ -30,6 +32,8 @@ DOC_LEVEL = "warn"
 EXTRA_LEVELS = frozenset({"deny", "forbid"})
 INHERITED = {"workspace": True}
 DOC_FLAGS = {"allow": "-A", "forbid": "-F"}
+# Tipos de destino de cargo que son bibliotecas de Rust: los únicos con ejemplos de documentación que cargo test --doc corre.
+LIB_KINDS = frozenset({"lib", "rlib", "dylib", "proc-macro"})
 
 
 def workspace_lints(path):
@@ -83,6 +87,7 @@ def run_check(workspace, fragment, report):
     check_members(manifests, {os.path.realpath(os.path.dirname(p["manifest_path"])) for p in own}, report)
     check_inheritance(own, report)
     check_graph(workspace, metadata, report)
+    check_hidden(workspace, report)
 
 
 def doc_flags(fragment, mode):
@@ -93,6 +98,18 @@ def doc_flags(fragment, mode):
             print(name)
 
 
+# Complejidad: O(t) tiempo, O(1) memoria además del JSON de cargo; t = destinos de los miembros.
+def doc_packages(workspace):
+    for package in members(cargo_metadata(workspace)):
+        if any(target.get("doctest") and LIB_KINDS & set(target["kind"]) for target in package["targets"]):
+            print(package["name"])
+
+
+# Subcomandos que imprimen un resultado en stdout en lugar de un informe de violaciones.
+PRINTERS = {
+    "doc-flags": (2, lambda fragment, mode, _report: doc_flags(fragment, mode)),
+    "doc-packages": (1, lambda workspace, _report: doc_packages(workspace)),
+}
 COMMANDS = {
     "check": (2, run_check),
     "tests": (1, lambda workspace, report: check_tests(workspace, cargo_metadata(workspace), report)),
@@ -114,18 +131,16 @@ def finish(report, error, command):
 def main(argv):
     """Punto de entrada: elige el subcomando, corre los controles y fija el código de salida (0, 1 o 2)."""
     report = Report()
-    if len(argv) == 3 and argv[0] == "doc-flags" and argv[2] in DOC_FLAGS:
-        command = (lambda fragment, mode, _report: doc_flags(fragment, mode))
-    else:
-        arity, command = COMMANDS.get(argv[0] if argv else "", (None, None))
-        if command is None or len(argv) != arity + 1:
-            print(__doc__, file=sys.stderr)
-            return 2
+    name = argv[0] if argv else ""
+    arity, command = COMMANDS.get(name) or PRINTERS.get(name) or (None, None)
+    if command is None or len(argv) != arity + 1 or (name == "doc-flags" and argv[2] not in DOC_FLAGS):
+        print(__doc__, file=sys.stderr)
+        return 2
     try:
         command(*argv[1:], report)
     except (OSError, ValueError, RuntimeError) as error:
-        return finish(report, error, argv[0])
-    return 0 if argv[0] == "doc-flags" else finish(report, None, argv[0])
+        return finish(report, error, name)
+    return 0 if name in PRINTERS else finish(report, None, name)
 
 
 if __name__ == "__main__":

@@ -15,7 +15,8 @@ RUST_VERSION=1.97.0
 # Manifiesto del canal (channel-rust-<versión>.toml): lista el SHA-256 de cada componente que instala rustup. Fijar su hash
 # fija por transitividad el compilador, clippy y rustfmt (FR-014). Contrastado con el .sha256 que publica static.rust-lang.org.
 RUST_MANIFEST_SHA256=3804d2666f7c12ce64205baa69b6be52f910b45b158091013264beb7aa1de7f5
-# cargo-deny (011 T032, 015 T027): licencias, fuentes, duplicados y avisos de seguridad de las dependencias del shell.
+# cargo-deny (011 T032, 015 T027): licencias, fuentes, comodines de versión y avisos de seguridad de las dependencias del
+# shell (scripts/rust/deny.toml; las versiones duplicadas solo avisan, no hacen fallar).
 # Binario musl oficial del release de github.com/EmbarkStudios/cargo-deny (estático: no depende del glibc de la imagen).
 # Hashes del 2026-12-31, calculados sobre la descarga y contrastados con el .sha256 que publica cada release.
 CARGO_DENY_VERSION=0.22.3

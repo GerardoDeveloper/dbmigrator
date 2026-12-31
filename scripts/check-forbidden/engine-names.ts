@@ -4,7 +4,7 @@
 // («excelente»); detectarlos daría falsos positivos en todo el código. Sus plugins viven igual en plugins/ y drivers/.
 // «pg» (el paquete de PostgreSQL) es demasiado corto para buscarlo dentro de un texto: solo cuenta como identificador
 // o como nombre de módulo completo (ver namesPg).
-const ENGINE_NAMES: readonly string[] = [
+export const ENGINE_NAMES: readonly string[] = [
   'postgresql',
   'postgres',
   'mysql',

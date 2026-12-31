@@ -19,16 +19,27 @@ README = "README.md"
 # Tauri y su runtime (ventanas y WebView): un crate genérico no los usa (FR-042).
 TAURI_RUNTIME = frozenset({"tauri", "wry", "tao"})
 TAURI_PREFIXES = ("tauri-", "tauri_")
-# Drivers de motores: los nombres de motor de scripts/check-forbidden/engine-names.ts y los crates de Rust que hablan con
-# varios motores. Un crate genérico no habla con ninguna base (Art. II, FR-042).
-ENGINE_WORDS = ("postgres", "mysql", "mariadb", "mssql", "oracle", "sqlite", "mongo", "db2", "informix", "sybase",
-                "teradata", "firebird", "tiberius", "sqlx", "odbc", "diesel", "sea-orm", "sea_orm")
+# Drivers de motores: los nombres de motor de scripts/check-forbidden/engine-names.ts (la misma lista, en el mismo orden;
+# tests/unit/tooling/check-rust.hidden.test.ts compara las dos) y los crates de Rust que hablan con varios motores. Un
+# crate genérico no habla con ninguna base (Art. II, FR-042).
+ENGINE_NAMES = ("postgresql", "postgres", "mysql", "mariadb", "mssql", "sql server", "oracledb", "oracle", "sqlite",
+                "mongodb", "mongo", "db2", "informix", "sybase", "sap ase", "teradata", "hana", "firebird", "dbase",
+                "foxpro", "aurora", "azure sql")
+RUST_DRIVER_CRATES = ("tiberius", "sqlx", "odbc", "diesel", "sea orm")
+# Se comparan sin espacios, guiones ni guiones bajos: «sql server» alcanza a sql-server-rs, sql_server y sqlserver.
+SEPARATORS = str.maketrans("", "", " -_")
+ENGINE_WORDS = tuple(word.translate(SEPARATORS) for word in ENGINE_NAMES + RUST_DRIVER_CRATES)
 RULES = {"tauri": ("crate-depends-on-tauri", "un crate genérico de crates/ no usa Tauri (FR-042)"),
          "app": ("crate-depends-on-app", "un crate de crates/ no depende de un crate de la app (FR-042)"),
          "engine": ("crate-depends-on-engine", "un crate de crates/ no usa drivers de motores (Art. II, FR-042)")}
+# Paquetes que se nombran como mucho en el camino de un informe: el resto se resume con «…» (el informe no crece con el
+# grafo, 015 FR-045).
+SHOWN_HOPS = 4
 # Tope de cada `<binario de prueba> --list`: no corre pruebas, solo las nombra.
 LIST_TIMEOUT_S = 60
 README_CHUNK = 4096
+# Paso del camino más corto hacia un prohibido: el siguiente paquete (None en el prohibido), el prohibido y los pasos.
+Hop = collections.namedtuple("Hop", ["next", "target", "length"])
 
 
 def forbidden_kind(package, app_ids):
@@ -38,7 +49,8 @@ def forbidden_kind(package, app_ids):
         return "tauri"
     if package["id"] in app_ids:
         return "app"
-    return "engine" if any(word in name for word in ENGINE_WORDS) else None
+    bare = name.translate(SEPARATORS)
+    return "engine" if any(word in bare for word in ENGINE_WORDS) else None
 
 
 def has_text(path):
@@ -70,13 +82,13 @@ def next_hops(metadata, app_ids):
             target = local.get(os.path.realpath(dep["path"])) if dep.get("path") else None
             if target is not None:
                 dependents[target].append(package["id"])
-    hop = {p["id"]: None for p in metadata["packages"] if forbidden_kind(p, app_ids)}
+    hop = {p["id"]: Hop(None, p["id"], 0) for p in metadata["packages"] if forbidden_kind(p, app_ids)}
     queue = collections.deque(hop)
     while queue:
         current = queue.popleft()
         for parent in dependents[current]:
             if parent not in hop:
-                hop[parent] = current
+                hop[parent] = Hop(current, hop[current].target, hop[current].length + 1)
                 queue.append(parent)
     return hop
 
@@ -89,24 +101,42 @@ def declared(package, target):
     return target["name"]
 
 
-def check_reach(metadata, generic, app_ids, report):
-    """Informa cada crate genérico que alcanza un paquete prohibido, con el camino. Complejidad: O(V + E)."""
+def path_names(packages, hop, start):
+    """Nombres del camino más corto de `start` al prohibido: completo, o los primeros SHOWN_HOPS, «…» y el prohibido.
+
+    Complejidad: O(SHOWN_HOPS), sin importar el largo del camino.
+    """
+    names, current = [], start
+    while current is not None and len(names) < SHOWN_HOPS:
+        names.append(packages[current]["name"])
+        current = hop[current].next
+    target = hop[start].target
+    if current is not None:
+        names += [packages[target]["name"]] if current == target else ["…", packages[target]["name"]]
+    return " → ".join(names)
+
+
+def check_reach(metadata, generic, report):
+    """Informa cada crate genérico que alcanza un paquete prohibido, con el camino.
+
+    Los crates de la app son los miembros que no están en `generic`. Complejidad: O(V + E + g·SHOWN_HOPS) tiempo y
+    O(V + E) memoria; V = paquetes, E = aristas, g = crates genéricos.
+    """
     packages = {p["id"]: p for p in metadata["packages"]}
+    app_ids = {p["id"] for p in members(metadata)} - {p["id"] for p in generic}
     hop = next_hops(metadata, app_ids)
     for package in generic:
         if package["id"] not in hop:
             continue
-        chain = [package["id"]]
-        while hop[chain[-1]] is not None:
-            chain.append(hop[chain[-1]])
-        target = packages[chain[-1]]
+        found = hop[package["id"]]
+        target = packages[found.target]
         rule, why = RULES[forbidden_kind(target, app_ids)]
-        if len(chain) == 1:
+        if found.length == 0:
             what = f"se llama {target['name']}"
-        elif len(chain) == 2:
+        elif found.length == 1:
             what = f"declara {declared(package, target)}"
         else:
-            what = f"alcanza {target['name']} por {' → '.join(packages[i]['name'] for i in chain)}"
+            what = f"alcanza {target['name']} por {path_names(packages, hop, package['id'])}"
         report.add(package["manifest_path"], rule, f"{what}: {why}")
 
 
@@ -136,10 +166,9 @@ def check_graph(workspace, metadata, report):
         if package.get("publish") != []:
             report.add(package["manifest_path"], "crate-publishable", "el crate propio tiene que llevar publish = false")
     generic = [p for p in own if is_inside(p["manifest_path"], crates)]
-    app_ids = member_ids - {p["id"] for p in generic}
     if os.path.isdir(crates):
         check_crates_folder(crates, {os.path.realpath(os.path.dirname(p["manifest_path"])) for p in own}, report)
-    check_reach(metadata, generic, app_ids, report)
+    check_reach(metadata, generic, report)
 
 
 def harness_off(package):
