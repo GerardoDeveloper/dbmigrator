@@ -31,7 +31,12 @@ interface Owner {
  */
 function owner(): Owner {
   const injector = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
-  return { ref: injector.get(DestroyRef), destroy: () => injector.destroy() };
+  return {
+    ref: injector.get(DestroyRef),
+    destroy: () => {
+      injector.destroy();
+    },
+  };
 }
 
 /**
@@ -202,8 +207,9 @@ describe('KeyboardShortcuts: ámbitos (FR-012, H-06)', () => {
 describe('KeyboardShortcuts: baja del registro', () => {
   it('al destruirse el dueño, su manejador deja de correr y la tecla no se captura', () => {
     const handler = vi.fn(() => true);
+    const shortcuts = service();
     const registrant = owner();
-    service().register('settings', handler, registrant.ref);
+    shortcuts.register('settings', handler, registrant.ref);
 
     registrant.destroy();
     const event = press('Comma', { ctrlKey: true });

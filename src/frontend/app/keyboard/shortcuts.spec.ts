@@ -94,7 +94,7 @@ describe('catálogo de atajos (FR-012)', () => {
 
     expect(new Set(ids).size).toBe(ids.length);
     for (const shortcut of SHORTCUTS) {
-      expect(() => translate(shortcut.descriptionKey), shortcut.id).not.toThrow();
+      expect(() => translate(shortcut.descriptionKey)).not.toThrow();
     }
   });
 
@@ -122,7 +122,7 @@ describe('catálogo de atajos (FR-012)', () => {
 
   it('el texto visible de cada atajo sale del catálogo es-AR, sin claves faltantes', () => {
     for (const shortcut of SHORTCUTS) {
-      expect(() => shortcutText(shortcut.combo, translate), shortcut.id).not.toThrow();
+      expect(() => shortcutText(shortcut.combo, translate)).not.toThrow();
     }
   });
 });
