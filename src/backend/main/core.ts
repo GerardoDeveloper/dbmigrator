@@ -15,12 +15,14 @@ import { SHELL_PROTOCOL_VERSION, type CoreReply, type ShellCommand } from './she
 export interface EngineLink {
   readonly channel: MessageChannel<EngineEvent, EngineCommand>;
   readonly exited: Promise<ChildExit>;
+  /** Cierra la entrada de `engine` (su stdin). Así `engine` sabe que no llegan más comandos. */
   closeInput(): void;
 }
 
 /** Lo que usa el ciclo de vida, armado por el composition root. */
 export interface CoreParts {
   readonly shell: MessageChannel<ShellCommand, CoreReply>;
+  /** Lanza `engine` y devuelve su enlace. Se llama una sola vez, al arrancar `runCore`. */
   readonly startEngine: () => EngineLink;
   readonly router: IpcRouter;
   readonly nextMessageId: () => string;
@@ -37,6 +39,23 @@ export const CORE_EXIT_CODES: Readonly<Record<CoreExit, number>> = {
   'channel-failed': 1,
 };
 
+/**
+ * Corre `core` hasta un `Shutdown` del shell, el cierre de su stdin o un canal roto. Cierra `engine` al salir.
+ *
+ * Contrato: cada `Request` del shell se atiende con el router y su resultado vuelve como `Response`, con el `requestId`
+ * igual al `messageId` del pedido. Los pedidos se atienden de a uno: el siguiente espera a que el anterior responda.
+ *
+ * Errores: no lanza por una falla de canal; devuelve `channel-failed` si el canal del shell se rompió. Una falla del
+ * canal de `engine` solo se registra y no cambia el resultado. Si la respuesta no se puede enviar (destino cerrado), no
+ * se reporta: el ciclo sigue hasta el cierre de stdin.
+ *
+ * Efectos: lanza `engine`; escribe respuestas en el shell (E/S). Memoria O(1) por pedido: no hay cola. Idempotencia:
+ * no; es un ciclo por proceso. No reinicia `engine`: la supervisión es de 012 T005.
+ *
+ * @param parts - Canal del shell, lanzador de `engine`, router, generador de ids y logger.
+ * @param signal - Cancela la escucha del shell.
+ * @returns Cómo terminó: `shutdown`, `input-closed` o `channel-failed`.
+ */
 export async function runCore(parts: CoreParts, signal: AbortSignal): Promise<CoreExit> {
   const engine = parts.startEngine();
   // Corta los pedidos en curso y la escucha de `engine` cuando `core` termina.
@@ -63,12 +82,39 @@ export async function runCore(parts: CoreParts, signal: AbortSignal): Promise<Co
   return state.shutdown ? 'shutdown' : 'input-closed';
 }
 
+/**
+ * Consume un evento de `engine` sin responder. Hoy solo registra un `FatalError`.
+ *
+ * Porqué: leer el evento alcanza para que la tubería de `engine` no se llene. El latido lo consumirá el supervisor de
+ * 001 T025 (b), que todavía no existe. El mensaje del log no incluye el código del `FatalError`.
+ *
+ * Efectos: escribe en el log (stderr). Complejidad: O(1) tiempo y memoria.
+ *
+ * @param logger - Logger de `core`.
+ * @param event - Evento de `engine` ya validado por el protocolo.
+ * @returns Siempre `continue`: `core` sigue leyendo a `engine` hasta que termina.
+ */
 function onEngineEvent(logger: Logger, event: EngineEvent): ListenStep {
   // El latido lo consume el supervisor de 001 T025 (b); hoy alcanza con leerlo para que la tubería no se llene.
   if (event.type === 'FatalError') logger.error('engine reported a fatal error');
   return 'continue';
 }
 
+/**
+ * Pide a `engine` que termine: envía `Shutdown`, cierra su stdin y espera a que el proceso salga.
+ *
+ * Porqué: el orden importa. `Shutdown` va primero para que `engine` cierre lo que tenga en curso. El cierre de stdin
+ * es el respaldo. Si `engine` ya murió, el envío falla con el destino cerrado y el cierre sigue igual.
+ *
+ * Errores: no lanza por un envío fallido. Si el proceso nunca arrancó, lo registra (`spawnFailed`).
+ *
+ * Efectos: E/S sobre el canal de `engine`; espera el fin del proceso hijo. No tiene tope de tiempo: si `engine` no sale,
+ * `core` espera (el watchdog es de 012 T005). Complejidad: O(1) tiempo y memoria.
+ *
+ * @param parts - Generador de ids y logger.
+ * @param engine - Enlace con `engine` en marcha.
+ * @param signal - Cancela el envío de `Shutdown`.
+ */
 async function stopEngine(parts: CoreParts, engine: EngineLink, signal: AbortSignal): Promise<void> {
   const shutdown: EngineCommand = {
     protocolVersion: PROTOCOL_VERSION,
@@ -83,6 +129,18 @@ async function stopEngine(parts: CoreParts, engine: EngineLink, signal: AbortSig
   if (exit.kind === 'spawnFailed') parts.logger.error('engine did not start');
 }
 
+/**
+ * Arma la `Response` que `core` devuelve al shell para un `Request`.
+ *
+ * Porqué: `requestId` es el `messageId` del pedido. El shell correlaciona las respuestas por ese id.
+ *
+ * Efectos: ninguno. Complejidad: O(1) tiempo y memoria.
+ *
+ * @param messageId - Id del mensaje de respuesta, un UUID v7.
+ * @param requestId - `messageId` del `Request` que se contesta.
+ * @param result - Resultado del router, en la forma del contrato IPC.
+ * @returns El mensaje listo para enviar.
+ */
 function response(messageId: string, requestId: string, result: IpcResult<unknown>): CoreReply {
   return { protocolVersion: SHELL_PROTOCOL_VERSION, messageId, type: 'Response', payload: { requestId, result } };
 }

@@ -25,6 +25,26 @@ export interface LaunchedChild {
   readonly pid: number | undefined;
 }
 
+/**
+ * Lanza un hijo con sus tres tuberías estándar y copia su stderr al destino de diagnóstico.
+ *
+ * Patrón: Adapter, porque deja a `node:child_process` detrás de `LaunchedChild`. Porqué: el hijo recibe solo el entorno
+ * de `launch.env` (lo arma `minimalEnv`), nunca el del padre (012 FR-006).
+ *
+ * Contrato: `exited` se resuelve una sola vez, con el cierre del hijo o con `spawnFailed` si no llegó a arrancar. Un
+ * error posterior al arranque, como una señal que no se pudo enviar, no resuelve `exited`.
+ *
+ * Errores: un programa inexistente o sin permiso (ENOENT, EACCES) no lanza: llega como `spawnFailed` en `exited`. Un
+ * EPIPE al escribir en `input` se ignora; el final del hijo lo informa `exited`.
+ *
+ * Efectos: crea un proceso del sistema (E/S y procesos). Su stderr se lee siempre: un búfer lleno bloquearía al hijo.
+ * Se copia a `diagnostics` sin cerrarlo (`end: false`) y con contrapresión. Complejidad: O(1) tiempo y memoria; el costo
+ * de los datos lo paga cada tubería.
+ *
+ * @param launch - Programa, argumentos y entorno completo del hijo.
+ * @param diagnostics - Destino del stderr del hijo; no se cierra cuando el hijo termina.
+ * @returns Las tuberías del protocolo, el pid (indefinido si no arrancó) y la promesa del final.
+ */
 export function launchChild(launch: ChildLaunch, diagnostics: Writable): LaunchedChild {
   const child = spawn(launch.command, [...launch.args], {
     env: { ...launch.env },
@@ -47,6 +67,18 @@ export function launchChild(launch: ChildLaunch, diagnostics: Writable): Launche
   return { input: child.stdin, output: child.stdout, exited, pid: child.pid };
 }
 
+/**
+ * Copia de `parent` solo los nombres de `allowlist` que tienen valor.
+ *
+ * Porqué: el hijo no hereda el entorno del padre. Solo entra lo que la lista blanca nombra, así no se filtran
+ * secretos del proceso (012 FR-006).
+ *
+ * Efectos: ninguno; no hace E/S. Complejidad: O(a) tiempo y memoria; a = largo de la lista blanca.
+ *
+ * @param parent - Entorno del proceso padre.
+ * @param allowlist - Nombres de variables que el hijo puede recibir.
+ * @returns Registro nuevo con las variables presentes; las ausentes no aparecen.
+ */
 export function minimalEnv(
   parent: Readonly<Record<string, string | undefined>>,
   allowlist: readonly string[],

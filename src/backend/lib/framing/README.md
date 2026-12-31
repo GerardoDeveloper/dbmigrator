@@ -22,6 +22,30 @@ detecta en ese mismo byte), si `L` supera el máximo (se detecta al completar la
 si la fuente se cierra a mitad de una trama. Una trama inválida rompe el canal: el decodificador no se resincroniza y
 repite el mismo error en cada llamada.
 
+## Ejemplo en bytes
+
+Con la marca de `engine-host/protocol.ts` (`FF 44 42 4D`, que es «DBM» en ASCII) y la carga `{}` (dos bytes, `7B 7D`),
+la trama son diez bytes:
+
+```text
+ff 44 42 4d | 00 00 00 02 | 7b 7d
+marca       | largo = 2   | carga
+```
+
+Como hex corrido: `ff 44 42 4d 00 00 00 02 7b 7d`.
+
+El largo es un entero de 32 bits sin signo, con el byte más significativo primero. Por ejemplo, 300 bytes son
+`00 00 01 2c` (1 × 256 + 44). Una carga de 0 bytes es válida: la trama son la marca y `00 00 00 00`.
+
+Casos inválidos, con la misma marca:
+
+- `7b 7d` (el texto `{}` sin trama): `FRAME_BAD_MAGIC` en el primer byte, porque `7b` no es `ff`.
+- `ff 44 42 4d 01 00 00 01`, con el tope de 16 MiB de `MAX_FRAME_PAYLOAD_BYTES`: `FRAME_TOO_LARGE`. El largo son 16 MiB + 1 y se rechaza antes de reservar la carga.
+- `ff 44 42 4d 00 00 00 02 7b`, y la fuente se cierra: `FRAME_TRUNCATED` al terminar.
+
+Quien implemente el otro lado (el shell en Rust) tiene que leer estos bytes en este orden. Cambiar la marca, el orden o el
+ancho del largo es un cambio de contrato entre `core`, `engine` y el shell (012 FR-005).
+
 ## Qué da
 
 - `FrameFormat(magic, maxPayloadBytes)`: valida y guarda una copia de la marca y el máximo; `header(L)` arma la cabecera.

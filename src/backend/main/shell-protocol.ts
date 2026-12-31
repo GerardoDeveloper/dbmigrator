@@ -56,10 +56,35 @@ export type ShellCommand = z.output<typeof ShellCommand>;
 /** Mensaje de `core` al shell. */
 export type CoreReply = z.output<typeof CoreReply>;
 
+/**
+ * Decodifica un mensaje del shell a `core`.
+ *
+ * Contrato: no lanza. El payload `request` sale sin validar: lo valida el router de `core` contra el contrato IPC.
+ *
+ * Errores: `PROTOCOL_UNSUPPORTED_VERSION` o `PROTOCOL_INVALID_MESSAGE` (ver `decodeVersioned`).
+ *
+ * Efectos: ninguno. Complejidad: O(n) tiempo y memoria; n = tamaño del mensaje.
+ *
+ * @param raw - Mensaje sin validar.
+ * @returns `ok` con el mensaje validado, o `err` con solo el código.
+ */
 export function decodeShellCommand(raw: unknown): Result<ShellCommand, ProtocolError> {
   return decodeVersioned(ShellCommand, SHELL_PROTOCOL_VERSION, raw);
 }
 
+/**
+ * Decodifica un mensaje de `core` al shell. `core` no lo usa en producción: lo usan las pruebas de los sidecars. El shell
+ * en Rust implementa el espejo de estos esquemas.
+ *
+ * Contrato: no lanza. El `IpcResult` que llega ya trae un código de la lista cerrada de errores IPC.
+ *
+ * Errores: `PROTOCOL_UNSUPPORTED_VERSION` o `PROTOCOL_INVALID_MESSAGE` (ver `decodeVersioned`).
+ *
+ * Efectos: ninguno. Complejidad: O(n) tiempo y memoria; n = tamaño del mensaje.
+ *
+ * @param raw - Mensaje sin validar.
+ * @returns `ok` con la respuesta validada, o `err` con solo el código.
+ */
 export function decodeCoreReply(raw: unknown): Result<CoreReply, ProtocolError> {
   return decodeVersioned(CoreReply, SHELL_PROTOCOL_VERSION, raw);
 }

@@ -33,6 +33,21 @@ export class FrameFormat {
   readonly maxPayloadBytes: number;
   readonly headerBytes: number;
 
+  /**
+   * Valida la marca y el tope de carga, y guarda una copia de la marca.
+   *
+   * Porqué: validar una sola vez deja a `header` y al decodificador sin chequeos repetidos. La copia evita que quien
+   * pasó la marca la cambie después.
+   *
+   * Errores: lanza `RangeError` si la marca está vacía, si un valor no es un byte (entero de 0 a 255) o si el tope no es
+   * un entero entre 0 y 2^32 - 1. Son errores de configuración, no casos esperados: no se devuelven como `FrameResult`.
+   *
+   * Efectos: ninguno; no hace E/S. Complejidad: O(m) tiempo y memoria; m = largo de la marca.
+   *
+   * @param magic - Bytes de la marca fija; al menos uno.
+   * @param maxPayloadBytes - Mayor carga aceptada, en bytes.
+   * @throws {RangeError} Si la marca o el tope no cumplen el rango.
+   */
   constructor(magic: ArrayLike<number>, maxPayloadBytes: number) {
     if (magic.length === 0) throw new RangeError('FrameFormat: la marca necesita al menos un byte');
     for (let index = 0; index < magic.length; index += 1) {
@@ -49,14 +64,46 @@ export class FrameFormat {
     this.headerBytes = this.#magic.length + LENGTH_PREFIX_BYTES;
   }
 
+  /**
+   * Largo de la marca en bytes.
+   *
+   * @returns Cantidad de bytes que ocupa la marca al inicio de cada trama.
+   */
   get magicLength(): number {
     return this.#magic.length;
   }
 
+  /**
+   * Dice si `byte` es el que la marca espera en la posición `index`.
+   *
+   * Porqué: el decodificador compara byte a byte para fallar en el primer byte que no coincide, sin esperar la
+   * cabecera completa.
+   *
+   * Efectos: ninguno. Complejidad: O(1) tiempo y memoria.
+   *
+   * @param index - Posición dentro de la marca, de 0 a `magicLength - 1`.
+   * @param byte - Byte recibido en esa posición.
+   * @returns `true` si coincide. Con un `index` fuera de la marca devuelve `false`.
+   */
   magicByteMatches(index: number, byte: number): boolean {
     return this.#magic[index] === byte;
   }
 
+  /**
+   * Arma la cabecera de una trama: la marca seguida del largo de la carga.
+   *
+   * Porqué: el largo va antes de la carga para que el lector sepa cuánto reservar. Se valida aquí para que nadie arme
+   * una trama que el lector después rechazaría.
+   *
+   * Errores: `FRAME_TOO_LARGE` si el largo no es un entero seguro entre 0 y el tope; también si es negativo o no es
+   * entero. No lanza.
+   *
+   * Efectos: reserva un `Uint8Array` nuevo de `headerBytes` bytes; no hace E/S.
+   * Complejidad: O(m) tiempo y memoria; m = largo de la marca. El largo de la carga no cambia el costo.
+   *
+   * @param payloadLength - Largo exacto de la carga, en bytes.
+   * @returns La cabecera (marca y largo en big-endian), o `err` con solo el código.
+   */
   header(payloadLength: number): FrameResult<Uint8Array, FramingError> {
     if (!Number.isSafeInteger(payloadLength) || payloadLength < 0 || payloadLength > this.maxPayloadBytes) {
       return { ok: false, error: { code: 'FRAME_TOO_LARGE' } };

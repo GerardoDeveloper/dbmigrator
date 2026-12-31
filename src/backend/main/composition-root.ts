@@ -46,11 +46,28 @@ export interface CoreProcess {
   readonly host: HostSystem;
 }
 
+/**
+ * Arranca `core`: arma sus partes desde el proceso y corre el ciclo de vida hasta su final.
+ *
+ * Porqué: un arranque inválido (argumentos mal formados o SO no soportado) termina con código 2 antes de abrir el
+ * canal del shell. El shell lo ve como un fallo de arranque, no como un canal roto.
+ *
+ * Errores: no lanza por argumentos inválidos. Devuelve `CORE_STARTUP_FAILED` (2) y registra `core startup rejected`, sin
+ * citar lo recibido.
+ *
+ * Efectos: lanza `engine` (a través de `runCore`), E/S sobre el shell y stderr. Idempotencia: no; un proceso, una corrida.
+ * Complejidad: O(1) tiempo y memoria para el arranque.
+ *
+ * @param proc - Lo que `core` toma de su proceso: argumentos, entorno, tuberías y datos del SO.
+ * @param signal - Cancela el ciclo de vida.
+ * @returns Código de salida: 0, 1 o `CORE_STARTUP_FAILED`.
+ */
 export async function startCore(proc: CoreProcess, signal: AbortSignal): Promise<number> {
   const clock = new SystemClock();
   const logger = new StderrLogger({
     process: 'core',
     clock,
+    /** Escribe una línea de log en stderr; nunca en stdout. */
     write: (line) => {
       proc.stderr.write(line);
     },
@@ -63,6 +80,21 @@ export async function startCore(proc: CoreProcess, signal: AbortSignal): Promise
   return CORE_EXIT_CODES[await runCore(parts.value, signal)];
 }
 
+/**
+ * Valida los argumentos y arma las partes de `core`: canal del shell, router con `app:getInfo`, ids y lanzador de `engine`.
+ *
+ * Porqué: todo lo que puede fallar al armarse falla acá, antes de tocar la tubería del shell.
+ *
+ * Errores: `CORE_INVALID_ARGS` si `parseCoreArgs` rechaza los argumentos; `CORE_UNSUPPORTED_PLATFORM` si `buildAppInfo`
+ * no reconoce el SO.
+ *
+ * Efectos: agrega un listener de error a `stdout`. Complejidad: O(1) tiempo y memoria.
+ *
+ * @param proc - Lo que `core` toma de su proceso.
+ * @param logger - Logger de `core`.
+ * @param now - Reloj en milisegundos, para los ids de mensaje.
+ * @returns Las partes listas, o `err` con el código.
+ */
 function createCoreParts(
   proc: CoreProcess,
   logger: Logger,
@@ -84,14 +116,33 @@ function createCoreParts(
   const router = createIpcRouter({ 'app:getInfo': createAppInfoHandler(info.value) }, logger);
   const nextMessageId = createUuidV7Generator({
     now,
+    /** Llena `target` con bytes del generador criptográfico del sistema (base de los ids v7). */
     fillRandom: (target) => {
       randomFillSync(target);
     },
   });
+  /**
+   * Lanza `engine` con los argumentos ya validados.
+   *
+   * @returns El enlace con `engine` en marcha.
+   */
   const startEngine = (): EngineLink => launchEngine(proc, args.value, format);
   return { ok: true, value: { shell, startEngine, router, nextMessageId, logger } };
 }
 
+/**
+ * Lanza `engine` con el mismo Node y las mismas opciones de Node que `core` (`execArgv`), por tuberías estándar.
+ *
+ * Porqué: el entorno del hijo sale de `minimalEnv` con la lista blanca: nunca hereda el de `core` ni `NODE_OPTIONS`
+ * (012 FR-006). Su stderr va al de `core`, para que los diagnósticos salgan por un solo lugar.
+ *
+ * Efectos: crea un proceso (E/S y procesos) y un canal de eventos sobre sus tuberías. Complejidad: O(1) tiempo y memoria.
+ *
+ * @param proc - Ejecutable, opciones de Node, entorno y stderr del proceso padre.
+ * @param args - Argumentos validados; `engineEntry` es la ruta del punto de entrada de `engine`.
+ * @param format - Formato de trama, el mismo del canal del shell.
+ * @returns Enlace con `engine`: su canal, su final y el cierre de su entrada.
+ */
 function launchEngine(proc: CoreProcess, args: CoreArgs, format: FrameFormat): EngineLink {
   const child = launchChild(
     {
@@ -110,6 +161,7 @@ function launchEngine(proc: CoreProcess, args: CoreArgs, format: FrameFormat): E
   return {
     channel,
     exited: child.exited,
+    /** Cierra la entrada de `engine`. Al cerrarse su stdin, `engine` termina su ciclo con `input-closed`. */
     closeInput: () => {
       child.input.end();
     },

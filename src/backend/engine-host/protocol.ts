@@ -22,14 +22,38 @@ const MAX_ERROR_CODE_LENGTH = 64;
 
 const Empty = z.strictObject({});
 
-// Marca fija de cada trama de `core ⇄ engine` y `shell ⇄ core` (012 FR-005 (b)). 0xFF nunca aparece en un texto UTF-8,
-// así que cualquier escritura de texto que se cuele en la tubería falla en su primer byte; «DBM» la identifica a la vista.
+/**
+ * Marca fija de cada trama de `core ⇄ engine` y de `shell ⇄ core` (012 FR-005 (b)): `FF 44 42 4D`.
+ *
+ * Porqué: 0xFF nunca aparece en un texto UTF-8. Por eso cualquier texto que se cuele en la tubería falla en su primer
+ * byte. «DBM» la identifica a la vista en un volcado.
+ */
 export const FRAME_MAGIC: readonly number[] = [0xff, 0x44, 0x42, 0x4d];
 
-// Tope de la carga de una trama, 16 MiB: alcanza para el plan más grande que viaja en un solo mensaje y acota a eso la
-// memoria que un canal reserva por trama. Un mensaje más grande es un error de diseño del protocolo, no de datos.
+/**
+ * Tope de la carga de una trama: 16 MiB (16 * 1024 * 1024 bytes).
+ *
+ * Porqué: alcanza para el plan más grande que viaja en un solo mensaje, y acota la memoria que un canal reserva por
+ * trama. Un mensaje más grande es un error de diseño del protocolo, no de datos.
+ */
 export const MAX_FRAME_PAYLOAD_BYTES = 16 * 1024 * 1024;
 
+/**
+ * Arma el sobre estricto `{ protocolVersion, messageId, type, payload }` de un mensaje.
+ *
+ * Porqué: el sobre de `shell ⇄ core` es igual al de `core ⇄ engine`, con otra versión. Por eso la versión entra como
+ * parámetro. `messageId` debe ser un UUID y el `strictObject` rechaza cualquier clave de más.
+ *
+ * Efectos: ninguno; arma un esquema Zod. Complejidad: O(1) tiempo y memoria.
+ *
+ * @typeParam V - Versión del sobre, como literal numérico.
+ * @typeParam T - Nombre del tipo de mensaje, como literal.
+ * @typeParam P - Esquema Zod del payload.
+ * @param version - Versión que acepta el sobre.
+ * @param type - Valor de `type` del mensaje.
+ * @param payload - Esquema del payload.
+ * @returns El esquema del sobre.
+ */
 export function versionedEnvelope<V extends number, T extends string, P extends z.ZodType>(
   version: V,
   type: T,
@@ -43,6 +67,15 @@ export function versionedEnvelope<V extends number, T extends string, P extends 
   });
 }
 
+/**
+ * Sobre de un mensaje del protocolo `core ⇄ engine`, con la versión `PROTOCOL_VERSION`.
+ *
+ * @typeParam T - Nombre del tipo de mensaje, como literal.
+ * @typeParam P - Esquema Zod del payload.
+ * @param type - Valor de `type` del mensaje.
+ * @param payload - Esquema del payload.
+ * @returns El esquema del sobre, listo para armar la unión discriminada.
+ */
 function envelope<T extends string, P extends z.ZodType>(type: T, payload: P) {
   return versionedEnvelope(PROTOCOL_VERSION, type, payload);
 }

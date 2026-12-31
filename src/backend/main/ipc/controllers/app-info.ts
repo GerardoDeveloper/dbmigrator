@@ -35,6 +35,20 @@ const PLATFORMS: ReadonlyMap<string, AppInfo['os']['platform']> = new Map([
   ['win32', 'windows'],
 ]);
 
+/**
+ * Arma los datos de diagnóstico de `app:getInfo`, con el SO traducido al nombre del contrato.
+ *
+ * Porqué: el mapa `PLATFORMS` traduce el nombre de Node (`win32`) al del contrato (`windows`). Un SO fuera del mapa no
+ * se responde: el arranque falla antes de atender pedidos.
+ *
+ * Errores: `CORE_UNSUPPORTED_PLATFORM` si el SO no es Linux ni Windows.
+ *
+ * Efectos: ninguno. Complejidad: O(1) tiempo y memoria.
+ *
+ * @param args - Datos que el shell pasó por `argv`.
+ * @param host - Datos del SO, tomados por el composition root.
+ * @returns La respuesta lista para el router, o `err` con el código.
+ */
 export function buildAppInfo(args: AppInfoArgs, host: HostSystem): Result<AppInfo, UnsupportedPlatformError> {
   const platform = PLATFORMS.get(host.platform);
   if (platform === undefined) return { ok: false, error: { code: 'CORE_UNSUPPORTED_PLATFORM' } };
@@ -49,6 +63,17 @@ export function buildAppInfo(args: AppInfoArgs, host: HostSystem): Result<AppInf
   };
 }
 
+/**
+ * Crea el handler de `app:getInfo`, que responde siempre el mismo `AppInfo`.
+ *
+ * Porqué: los datos se arman una vez al arrancar. Así el handler no toca el SO ni el disco en cada pedido. La respuesta
+ * la valida `safeHandler` con el contrato `AppInfo`.
+ *
+ * Efectos: ninguno. Complejidad: O(1) por pedido; comparte `info`, sin copiarlo.
+ *
+ * @param info - Datos ya armados por `buildAppInfo`.
+ * @returns Handler que resuelve `ok` con `info`, sin mirar el pedido.
+ */
 export function createAppInfoHandler(info: AppInfo): IpcHandler<IpcRequest<'app:getInfo'>, IpcResponse<'app:getInfo'>> {
   return () => Promise.resolve({ ok: true, value: info });
 }

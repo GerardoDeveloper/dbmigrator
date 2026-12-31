@@ -17,29 +17,77 @@ export interface StderrLoggerParts {
   readonly write: (line: string) => void;
 }
 
+/**
+ * Logger de los sidecars: escribe una línea JSON por aviso en stderr.
+ *
+ * Patrón: Adapter del puerto `Logger`, porque el stderr del proceso y su formato son tecnología externa.
+ *
+ * Porqué: stdout es solo del protocolo (012 FR-005), así que el log va a stderr. Los `fields` no se escriben todavía:
+ * la redacción y la copia campo por campo son de 001 T045 y T046, que reemplazan a esta clase. Hasta entonces el
+ * segundo argumento de la interfaz se descarta en silencio.
+ *
+ * Efectos: E/S sobre stderr, a través de `write`. Memoria O(1) por línea.
+ */
 export class StderrLogger implements Logger {
   readonly #parts: StderrLoggerParts;
 
+  /**
+   * Guarda quién firma las líneas, el reloj y la escritura de stderr.
+   *
+   * Efectos: ninguno; no escribe hasta que se registra un aviso.
+   *
+   * @param parts - Proceso que firma, reloj y función de escritura de una línea.
+   */
   constructor(parts: StderrLoggerParts) {
     this.#parts = parts;
   }
 
+  /**
+   * Registra un aviso de nivel `debug`.
+   *
+   * @param msg - Texto fijo del código; los datos variables no van acá (ver `Logger`).
+   */
   debug(msg: string): void {
     this.#line('debug', msg);
   }
 
+  /**
+   * Registra un aviso de nivel `info`.
+   *
+   * @param msg - Texto fijo del código; los datos variables no van acá (ver `Logger`).
+   */
   info(msg: string): void {
     this.#line('info', msg);
   }
 
+  /**
+   * Registra un aviso de nivel `warn`.
+   *
+   * @param msg - Texto fijo del código; los datos variables no van acá (ver `Logger`).
+   */
   warn(msg: string): void {
     this.#line('warn', msg);
   }
 
+  /**
+   * Registra un aviso de nivel `error`.
+   *
+   * @param msg - Texto fijo del código; los datos variables no van acá (ver `Logger`).
+   */
   error(msg: string): void {
     this.#line('error', msg);
   }
 
+  /**
+   * Escribe una línea JSON con la hora UTC, el nivel, el proceso y el mensaje.
+   *
+   * Porqué: la hora es del log, no un dato migrado. `Date` solo se usa para el formato ISO en UTC (Art. III).
+   *
+   * Efectos: llama una vez a `write` (E/S). Complejidad: O(m) tiempo y memoria; m = largo de `msg`.
+   *
+   * @param level - Nivel del aviso.
+   * @param msg - Texto fijo del aviso.
+   */
   #line(level: Level, msg: string): void {
     // La hora es del log, no un dato migrado: Date solo da el formato ISO en UTC.
     const ts = new Date(this.#parts.clock.now()).toISOString();

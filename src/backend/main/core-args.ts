@@ -39,6 +39,20 @@ const OPTIONS = {
   'secrets-backend': { type: 'string' },
 } as const;
 
+/**
+ * Valida los argumentos de arranque que el shell pasa por `argv`.
+ *
+ * Porqué: ninguno es secreto. Las credenciales nunca viajan por `argv` (012 FR-006). Un argumento de más, uno que falta
+ * o uno mal formado corta el arranque. El error de `parseArgs` cita el argumento recibido, así que se descarta.
+ *
+ * Errores: `CORE_INVALID_ARGS` si `parseArgs` rechaza el `argv` (opción desconocida, opción sin valor, posicional) o si
+ * Zod rechaza algún valor. Nunca incluye lo recibido.
+ *
+ * Efectos: ninguno; no hace E/S. Complejidad: O(a) tiempo y memoria; a = cantidad de argumentos.
+ *
+ * @param argv - Argumentos de `core`, sin el ejecutable ni el script.
+ * @returns Los argumentos validados, o `err` con `CORE_INVALID_ARGS`.
+ */
 export function parseCoreArgs(argv: readonly string[]): Result<CoreArgs, CoreArgsError> {
   let values: unknown;
   try {

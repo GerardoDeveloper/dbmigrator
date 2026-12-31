@@ -26,6 +26,26 @@ export const ENGINE_EXIT_CODES: Readonly<Record<EngineExit, number>> = {
   'channel-failed': 1,
 };
 
+/**
+ * Corre el ciclo de `engine` hasta `Shutdown`, el cierre de su stdin, una trama rota o la cancelación de `signal`.
+ *
+ * Porqué: el latido corre en paralelo a la escucha y se frena al salir de ella, para no dejar un temporizador vivo. Un
+ * canal roto es fatal: avisa con un `FatalError` de código fijo y termina con código 1 (§15.4, 001 T025 (b)).
+ *
+ * Contrato: los comandos de un Run (`Pause`, `Resume`, `Cancel`, `EmergencyStop`, `Ack`) todavía no existen. Si llegan,
+ * se registran como advertencia y se ignoran hasta 007.
+ *
+ * Errores: una falla del canal no lanza: devuelve `channel-failed`. La cancelación de `signal` no es una falla: devuelve
+ * `input-closed` si no hubo `Shutdown`. El envío del `FatalError` no se confirma: si `core` ya no lee, no hay a quién
+ * avisar.
+ *
+ * Efectos: E/S sobre stdin, stdout y stderr; un temporizador mientras dura el ciclo. Memoria O(1): no acumula mensajes.
+ * Idempotencia: no; es un ciclo por proceso.
+ *
+ * @param parts - Canal, temporizador, generador de ids y logger del composition root.
+ * @param signal - Cancela la escucha.
+ * @returns Cómo terminó: `shutdown`, `input-closed` o `channel-failed`.
+ */
 export async function runEngine(parts: EngineParts, signal: AbortSignal): Promise<EngineExit> {
   // Corta las escrituras que quedaron esperando `drain` cuando el ciclo termina.
   const sending = new AbortController();
@@ -50,8 +70,28 @@ export async function runEngine(parts: EngineParts, signal: AbortSignal): Promis
   return state.shutdown ? 'shutdown' : 'input-closed';
 }
 
+/**
+ * Arranca el latido y lo frena cuando el destino de `core` se cierra.
+ *
+ * Porqué: sin destino no tiene sentido latir. El cierre de stdin, que termina la escucha, es el que cierra el ciclo.
+ *
+ * Efectos: crea un temporizador repetitivo a través de `parts.timer` y envía tramas (E/S). Complejidad: O(1) tiempo y
+ * memoria por latido.
+ *
+ * @param parts - Canal, temporizador, generador de ids y logger.
+ * @param signal - Corta los envíos pendientes cuando el ciclo termina.
+ * @returns El latido en marcha; `stop` lo frena.
+ */
 function beatUntilClosed(parts: EngineParts, signal: AbortSignal): Heartbeat {
   const state: { heartbeat?: Heartbeat; closed: boolean } = { closed: false };
+  /**
+   * Envía un `Heartbeat`. Si el destino ya no existe, deja de latir; cualquier otra falla no lo frena.
+   *
+   * Porqué: un `FRAME_SINK_CLOSED` es definitivo, pero otro error (por ejemplo, la señal cancelada) no lo es.
+   *
+   * Errores: no devuelve nada ni lanza; el resultado del envío solo cambia el estado de parada.
+   * Efectos: E/S. Complejidad: O(1) tiempo y memoria. No reintenta.
+   */
   const beat = async (): Promise<void> => {
     if (state.closed) return;
     const sent = await parts.channel.send(heartbeatEvent(parts.nextMessageId()), signal);
@@ -67,10 +107,25 @@ function beatUntilClosed(parts: EngineParts, signal: AbortSignal): Heartbeat {
   return state.heartbeat;
 }
 
+/**
+ * Arma el evento `Heartbeat`: sin payload, con la versión del protocolo.
+ *
+ * @param messageId - Id del mensaje, un UUID v7 generado por quien llama.
+ * @returns El evento listo para enviar.
+ */
 function heartbeatEvent(messageId: string): EngineEvent {
   return { protocolVersion: PROTOCOL_VERSION, messageId, type: 'Heartbeat', payload: {} };
 }
 
+/**
+ * Arma el evento `FatalError` con un código fijo.
+ *
+ * Porqué: el código es un identificador estable en mayúsculas, nunca un texto libre que pueda citar datos del canal.
+ *
+ * @param messageId - Id del mensaje, un UUID v7 generado por quien llama.
+ * @param code - Código de la falla, por ejemplo `FRAME_BAD_MAGIC`.
+ * @returns El evento listo para enviar.
+ */
 function fatalErrorEvent(messageId: string, code: string): EngineEvent {
   return { protocolVersion: PROTOCOL_VERSION, messageId, type: 'FatalError', payload: { code } };
 }

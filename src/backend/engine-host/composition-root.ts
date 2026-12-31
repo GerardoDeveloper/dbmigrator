@@ -27,6 +27,18 @@ export interface EngineStdio {
   readonly diagnostics: Writable;
 }
 
+/**
+ * Arma las partes de `engine` a partir de sus tuberías: canal enmarcado, logger, temporizador y generador de ids.
+ *
+ * Porqué: es el único lugar donde se eligen las implementaciones reales. Sin registro de plugins: eso llega con 001
+ * T015 (b) y 004 T002.
+ *
+ * Efectos: agrega un listener de error a `output` y crea el reloj del sistema. No lee bytes del azar hasta que se
+ * genera un id. Complejidad: O(1).
+ *
+ * @param stdio - Tuberías del proceso: stdin, el stdout del protocolo y stderr.
+ * @returns Las partes listas para `runEngine`.
+ */
 export function createEngineParts(stdio: EngineStdio): EngineParts {
   const clock = new SystemClock();
   // Un EPIPE cuando `core` cierra la tubería llega como evento: sin listener tiraría el proceso. La escritura siguiente
@@ -41,12 +53,14 @@ export function createEngineParts(stdio: EngineStdio): EngineParts {
   const logger = new StderrLogger({
     process: 'engine',
     clock,
+    /** Escribe una línea de log en stderr; nunca en stdout. */
     write: (line) => {
       stdio.diagnostics.write(line);
     },
   });
   const nextMessageId = createUuidV7Generator({
     now: () => clock.now(),
+    /** Llena `target` con bytes del generador criptográfico del sistema (base de los ids v7). */
     fillRandom: (target) => {
       randomFillSync(target);
     },

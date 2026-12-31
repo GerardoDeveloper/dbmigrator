@@ -20,6 +20,27 @@ export interface FrameConsumer<E> {
   readonly signal: AbortSignal;
 }
 
+/**
+ * Lee tramas de `source` y entrega cada carga a `consumer.onFrame`, hasta el final de la fuente, una falla o una
+ * cancelación.
+ *
+ * Contrato: no pide el siguiente trozo mientras `onFrame` no terminó (contrapresión). Si `onFrame` devuelve `err`, la
+ * lectura termina con ese error. Termina con `ok` solo en un borde de trama: un corte a mitad de trama es
+ * `FRAME_TRUNCATED`. Si `onFrame` lanza, la promesa rechaza con esa excepción; este módulo no la captura.
+ *
+ * Errores: `FRAME_ABORTED` si `consumer.signal` se cancela, también mientras espera un trozo. Los códigos de
+ * `FrameDecoder` y el `err` que devuelva el consumidor.
+ *
+ * Efectos: lee de `source` (E/S). Al terminar libera el iterador sin esperarlo (ver `release`).
+ * Complejidad: O(b) tiempo, b = bytes leídos; O(h + L_max) memoria, con L_max el tope de carga: no crece con la
+ * cantidad de tramas.
+ *
+ * @typeParam E - Error propio del consumidor.
+ * @param source - Fuente asincrónica de trozos de bytes; se consume una sola vez.
+ * @param format - Marca y tope de carga de la trama.
+ * @param consumer - Recibe cada carga y la señal de cancelación.
+ * @returns `ok` al terminar en borde de trama; `err` con el código de la falla o el error del consumidor.
+ */
 export async function readFrames<E>(
   source: AsyncIterable<Uint8Array>,
   format: FrameFormat,
@@ -41,6 +62,21 @@ export async function readFrames<E>(
   }
 }
 
+/**
+ * Entrega al consumidor, una por una, todas las cargas completas que haya en el trozo actual del decodificador.
+ *
+ * Porqué: espera cada `onFrame` antes de pedir la siguiente carga, así un consumidor lento frena la lectura.
+ *
+ * Errores: devuelve el error del decodificador, el del consumidor, o `FRAME_ABORTED` si la señal se canceló durante
+ * `onFrame`.
+ *
+ * Efectos: ninguno de E/S propia; `onFrame` puede hacerla. Complejidad: O(1) extra por carga; el costo de leer los
+ * bytes lo cuenta `FrameDecoder.next`.
+ *
+ * @param decoder - Decodificador con el trozo ya entregado por `push`.
+ * @param consumer - Receptor de las cargas y su señal.
+ * @returns `ok(undefined)` cuando el trozo se agotó sin falla; `err` si hubo una falla.
+ */
 async function deliver<E>(
   decoder: FrameDecoder,
   consumer: FrameConsumer<E>,
@@ -55,6 +91,16 @@ async function deliver<E>(
   }
 }
 
+/**
+ * Pide a la fuente que cierre su iterador, sin esperar a que el cierre termine.
+ *
+ * Porqué: con un `next` pendiente, un generador encola el `return` detrás de él. Esperarlo podría no terminar nunca.
+ * Un error al cerrar se descarta: la lectura ya tiene su resultado.
+ *
+ * Efectos: cierre de la fuente (en un `Readable` de Node, destruye el flujo y suelta el descriptor). Complejidad: O(1).
+ *
+ * @param iterator - Iterador de la fuente, todavía abierto.
+ */
 function release(iterator: AsyncIterator<Uint8Array>): void {
   // No se espera: si hay un `next` pendiente, un generador encola el `return` detrás de él y la espera no terminaría.
   // En un `Readable` de Node, `return` destruye el flujo y suelta el descriptor.
