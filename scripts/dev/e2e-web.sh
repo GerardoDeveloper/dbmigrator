@@ -41,16 +41,25 @@ group_alive() {
   kill -0 -- "-$server_pid" 2>/dev/null
 }
 
-# stop_server: baja el grupo entero del servidor: SIGTERM, espera hasta DBM_DEV_WEB_GRACE y, si sigue vivo, SIGKILL. Por qué
-# el grupo y no el PID: `npm run` lanza sh y ng como hijos, que sobrevivirían al padre. Corre en el trap EXIT.
+# wait_group_gone: espera hasta DBM_DEV_WEB_GRACE a que no quede ningún proceso del grupo del servidor. Retorno: 0 si el
+# grupo desapareció; 1 si venció la espera. Efectos: solo sondea con group_alive.
+wait_group_gone() {
+  local deadline=$((SECONDS + grace_s))
+  while group_alive && [ "$SECONDS" -lt "$deadline" ]; do sleep "$poll_s"; done
+  ! group_alive
+}
+
+# stop_server: baja el grupo entero del servidor: SIGTERM, espera hasta DBM_DEV_WEB_GRACE y, si sigue vivo, SIGKILL y otra
+# espera igual. Por qué el grupo y no el PID: `npm run` lanza sh y ng como hijos, que sobrevivirían al padre. Por qué se
+# espera también después del SIGKILL: la señal se entrega de forma asíncrona y `wait` solo cubre a npm; sin esperar al
+# grupo, el script volvía con un nieto todavía vivo y el puerto ocupado. Corre en el trap EXIT.
 stop_server() {
   [ -n "$server_pid" ] || return 0
   kill -TERM -- "-$server_pid" 2>/dev/null || return 0
-  local deadline=$((SECONDS + grace_s))
-  while group_alive && [ "$SECONDS" -lt "$deadline" ]; do sleep "$poll_s"; done
-  if group_alive; then
+  if ! wait_group_gone; then
     echo "e2e-web: el servidor no terminó con SIGTERM en ${grace_s}s; se fuerza con SIGKILL" >&2
     kill -KILL -- "-$server_pid" 2>/dev/null || true
+    wait_group_gone || echo "e2e-web: quedan procesos del grupo $server_pid ${grace_s}s después del SIGKILL" >&2
   fi
   wait "$server_pid" 2>/dev/null || true
 }

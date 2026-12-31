@@ -55,14 +55,15 @@ describe('launchChild', () => {
 
   it('survives a write to a child that already exited', async () => {
     const child = launchChild({ command: process.execPath, args: ['-e', ''], env: {} }, new PassThrough());
-    await bounded(child.exited);
-    child.input.write('late');
-
+    // La escucha va antes de esperar el final: Node destruye stdin al enterarse de la salida del hijo, y si el EOF de
+    // stdout y stderr llega después, el 'close' de stdin ya pasó cuando `exited` se resuelve y nunca se vería.
     const closed = new Promise((resolve) => {
       child.input.once('close', () => {
         resolve('closed');
       });
     });
+    await bounded(child.exited);
+    child.input.write('late');
 
     expect(await bounded(closed)).toBe('closed');
   });
