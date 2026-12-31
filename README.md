@@ -23,6 +23,7 @@ make help     # lista los targets (corre en tu máquina, sin Docker)
 make verify   # controles de la etapa, dentro de Docker
 make db-up    # levanta PostgreSQL, MySQL, MariaDB y SQL Server 2022 de prueba (Docker, solo en 127.0.0.1)
 make dev-web      # Angular en http://127.0.0.1:4200 (Docker; el puerto se publica solo en 127.0.0.1)
+make dev-gallery  # galería de componentes de shared-ui en http://127.0.0.1:4200 (mismo puerto que dev-web: no corren a la vez)
 make test-e2e-web # prueba en Chromium contra make dev-web: levanta el servidor y lo baja al terminar
 make test-tla     # modelos tla-ts de los diseños concurrentes (Docker)
 ```

@@ -701,3 +701,22 @@
         Tests  333 passed (333)
   verify: todos los controles que corresponden a esta etapa pasaron (ver los AVISO de lo omitido)
   ```
+
+### 2026-12-31 · 010 T003, T005 y T016 · Estados de la UI y galería de componentes
+- Qué quedó: `dbm-skeleton`, `dbm-empty-state`, `dbm-loading-state`, `dbm-error-state` y `dbmFocusFallback` en `shared-ui/`; contraste del foco y del skeleton en claro y oscuro; controles de estilos sueltos en CSS y en plantillas; galería (`make dev-gallery`) que recorre un E2E con axe-core
+- `test-breaker`: 4 defectos y 3 falsos positivos. El más grave: `dbm-button` ignoraba los clics con `detail > 1` y perdía clics legítimos (Chromium los cuenta por tiempo y lugar). Se quitó el filtro, que ninguna spec pide. Los demás, corregidos
+- `code-reviewer`: cambios en T003/T005 y en T016, sin bloqueantes; aplicados y confirmados. `test-breaker` no pasó por la galería ni por el control de plantillas (son herramientas de prueba): los miró `code-reviewer`
+- Sin explicar: axe-core marcó una vez `color-contrast` en claro y no se repitió en unas 3400 pasadas. Los E2E lo vuelven a mirar en cada corrida
+- Límite: ningún trabajo del CI corre todavía los E2E web (015 T011). Se corren en local con `make test-e2e-web`
+- Agentes: expert-frontend-angular y test-breaker (Opus 5.5) · code-reviewer (Fable 5.1) · documentación: doc-writer (Haiku), aunque el commit que la integra lleva otra firma · orquestó Opus 5.6 (**Desvío**) · Reescritura: no
+- Comandos: `bash scripts/dev/verify.sh`, código 0; `scripts/dev/e2e-web.sh`, código 0
+
+  ```
+   Test Files  153 passed (153)
+        Tests  2491 passed (2491)
+     Duration  127.07s
+   Test Files  34 passed (34)
+        Tests  438 passed (438)
+  Running 20 tests using 2 workers
+    20 passed (27.6s)
+  ```

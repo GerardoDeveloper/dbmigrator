@@ -370,6 +370,8 @@ o un tamaño de diseño no va a la lista: va al tema (ver [Cómo sumar un token]
 `tests/unit/tooling/template-styles.ts` rechaza, en todo `src/frontend` que no sea de prueba, cualquier estilo en línea:
 
 - `style="…"`, `[style]`, `[style.x]`, `[attr.style]` y `[ngStyle]` en una plantilla o en el `host` de un componente.
+- `@HostBinding` que ponga estilo (`style`, `style.x` o `attr.style`), en un componente o una directiva.
+- Un spread (`...`) dentro de `host`, porque el control no puede saber qué estilos trae.
 - Un `<style>` o un `<link rel="stylesheet">` dentro de la plantilla.
 - Una plantilla o un `host` que no es un literal, porque el control no lo puede leer.
 
@@ -389,7 +391,7 @@ ojo y con axe-core antes de usarlo en una feature. Es solo de desarrollo y prueb
 - **Qué muestra**: una sección por carpeta de `shared-ui/` (`button`, `skeleton`, `focus-fallback`, `problem-message`,
   `empty-state`, `loading-state`, `error-state` y `app-shell`). Además, `state-flow.ts` recorre error → carga → vacío →
   carga, como lo haría una página, con la [política de foco](#política-de-foco-de-una-página) de la página.
-- **Cómo se corre**: `npm run dev:gallery`, que es `ng serve --configuration gallery`. Fuera de Docker, con `npm ci` previo.
+- **Cómo se corre**: `make dev-gallery`, dentro de Docker, en `http://127.0.0.1:4200`. Usa el mismo puerto que `make dev-web`, así que no corren a la vez. Fuera de Docker, `npm run dev:gallery` (`ng serve --configuration gallery`), con `npm ci` previo.
 - **No entra en el build de la app**: `ng build` compila `src/frontend/main.ts` a `dist/frontend`. La configuración
   `gallery` cambia la entrada, el `index.html` y la salida (`dist/gallery`). Nada fuera de `gallery/` la importa: la regla
   `gallery-dev-only` de `depcruise` lo rechaza.
@@ -398,7 +400,8 @@ ojo y con axe-core antes de usarlo en una feature. Es solo de desarrollo y prueb
     importa cada componente, directiva y pipe exportado de `shared-ui/`, y `gallery-dev-only` rechaza el import desde la app.
   - `tests/e2e/gallery.spec.ts` (`make test-e2e-web`): una sección visible por carpeta, sin violaciones de axe-core y sin
     desplazamiento horizontal a 1024×700 y a 512×350, y el teclado con el foco. Arma su propio build de la configuración
-    `gallery` y lo sirve desde el disco con la CSP estricta: no usa `make dev-web`. Una advertencia de `ng build` es falla.
+    `gallery` y lo sirve desde el disco con la CSP estricta: no usa `make dev-web`. Ese build lo arma
+    `tests/e2e/support/global-setup.ts` una sola vez, junto con el de producción, y una advertencia (`WARNING`) de `ng build` es falla.
 
 ### Cómo sumar un componente a la galería
 
@@ -413,8 +416,8 @@ ojo y con axe-core antes de usarlo en una feature. Es solo de desarrollo y prueb
 
 - `make dev-web`: sirve la app en `http://127.0.0.1:4200`, dentro de Docker. El puerto se publica solo en `127.0.0.1`.
 - `npm run dev:web`: lo mismo (`ng serve`) fuera de Docker, en localhost. Necesita Node 24.21.0 y `npm ci` previo.
-- `npm run dev:gallery`: sirve la galería de componentes (`ng serve --configuration gallery`). Ver
-  [Galería de componentes](#galería-de-componentes).
+- `make dev-gallery`: sirve la galería de componentes dentro de Docker, en `http://127.0.0.1:4200`. Fuera de Docker, `npm run dev:gallery`
+  (`ng serve --configuration gallery`). Ver [Galería de componentes](#galería-de-componentes).
 
 ## Cómo probarla
 

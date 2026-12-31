@@ -167,13 +167,13 @@ Una segunda prueba del mismo archivo comprueba que el servidor acepta `127.0.0.1
 Otras pruebas de la misma carpeta cubren el resto de la UI:
 
 - `tests/e2e/theme-i18n.spec.ts` revisa el tema en claro y en oscuro: el fondo tiene que ser claro u oscuro según el esquema, sin violaciones de contraste. También comprueba que la fuente Inter y el catálogo de textos salen de la propia app, sin pedidos a otro origen.
-- `tests/e2e/csp.spec.ts` arma el build de producción y lo sirve con una CSP sin `unsafe-eval` ni `unsafe-inline`. No usa `make dev-web`, porque el cliente de recarga en caliente del servidor de desarrollo abre un WebSocket que no es de la app.
-- `tests/e2e/gallery.spec.ts` arma el build de la configuración `gallery` y lo sirve igual que `csp.spec.ts`, con la CSP estricta y sin `make dev-web`. Revisa que cada componente de `shared-ui/` tenga su sección, con axe-core, sin desplazamiento horizontal a 1024×700 y 512×350, y el foco por teclado. Cómo se suma un componente a la galería, en [`src/frontend/README.md`](../src/frontend/README.md#galería-de-componentes).
+- `tests/e2e/csp.spec.ts` sirve el build de producción con una CSP sin `unsafe-eval` ni `unsafe-inline`. No usa `make dev-web`, porque el cliente de recarga en caliente del servidor de desarrollo abre un WebSocket que no es de la app.
+- `tests/e2e/gallery.spec.ts` sirve el build de la configuración `gallery` igual que `csp.spec.ts`, con la CSP estricta y sin `make dev-web`. Revisa que cada componente de `shared-ui/` tenga su sección, con axe-core, sin desplazamiento horizontal a 1024×700 y 512×350, y el foco por teclado. Cómo se suma un componente a la galería, en [`src/frontend/README.md`](../src/frontend/README.md#galería-de-componentes).
 
 **Cómo se corre.** `make test-e2e-web` hace tres pasos, en este orden:
 
 1. `scripts/dev/e2e-web.sh` comprueba que el puerto de `DBM_WEB_BASE_URL` esté libre. Si otro servidor lo ocupa, falla sin correr nada: la prueba no puede correr contra un renderer ajeno.
-2. El mismo script levanta `npm run dev:web`, espera a que responda, corre Playwright y baja el servidor, aunque la prueba falle.
+2. El mismo script levanta `npm run dev:web`, espera a que responda, corre Playwright y baja el servidor, aunque la prueba falle. Antes de la primera prueba, Playwright corre `tests/e2e/support/global-setup.ts`: arma una sola vez, en serie, los builds `production` y `gallery`, y falla si alguno termina con error o si el de `gallery` escribe `WARNING`. Así los dos builds no compiten por los núcleos, y una advertencia de la galería corta antes de cualquier prueba.
 3. `scripts/dev/test-e2e-web-oracle-adversarial.sh` corre la prueba del renderer contra cuatro páginas con una falla sembrada cada una. Cada una tiene que hacer fallar la prueba. Si una pasa, el oráculo no detecta esa falla y el paso falla.
 
 Corre solo en la imagen `e2e`, porque Chromium sale sin su sandbox ahí (ver `documentation/docker-excepciones.md`).
