@@ -90,7 +90,9 @@ export class StderrLogger implements Logger {
    */
   #line(level: Level, msg: string): void {
     // La hora es del log, no un dato migrado: Date solo da el formato ISO en UTC.
-    const ts = new Date(this.#parts.clock.now()).toISOString();
+    const date = new Date(this.#parts.clock.now());
+    // Un reloj inválido (NaN, fuera de rango) no tumba el proceso: la línea sale con `ts: null`.
+    const ts = Number.isNaN(date.getTime()) ? null : date.toISOString();
     this.#parts.write(`${JSON.stringify({ ts, level, process: this.#parts.process, msg })}\n`);
   }
 }

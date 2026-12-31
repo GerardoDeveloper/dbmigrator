@@ -143,3 +143,53 @@ describe('readFrames', () => {
     expect(await readFrames(rejecting, format, collecting().consumer)).toEqual(OK);
   });
 });
+
+describe('readFrames with a failing source', () => {
+  it('ends with FRAME_SOURCE_FAILED, without the reason, when the source rejects', async () => {
+    async function* broken(): AsyncGenerator<Uint8Array> {
+      yield await Promise.resolve(frameBytes([1]));
+      throw new Error('EIO secret-bytes');
+    }
+    const { frames, consumer } = collecting();
+    const result = await readFrames(broken(), format, consumer);
+
+    expect(result).toEqual({ ok: false, error: { code: 'FRAME_SOURCE_FAILED' } });
+    expect(frames).toEqual([[1]]);
+    expect(JSON.stringify(result)).not.toContain('secret-bytes');
+  });
+
+  it('ends with FRAME_SOURCE_FAILED when next() throws synchronously', async () => {
+    const source: AsyncIterable<Uint8Array> = {
+      [Symbol.asyncIterator]: () => ({
+        next: () => {
+          throw new Error('sync failure');
+        },
+      }),
+    };
+
+    expect(await readFrames(source, format, collecting().consumer)).toEqual({
+      ok: false,
+      error: { code: 'FRAME_SOURCE_FAILED' },
+    });
+  });
+
+  it('stops waiting for a stuck consumer when the signal aborts, and reads nothing more', async () => {
+    const controller = new AbortController();
+    let pulls = 0;
+    async function* counted(): AsyncGenerator<Uint8Array> {
+      for (;;) {
+        pulls += 1;
+        yield await Promise.resolve(frameBytes([pulls]));
+      }
+    }
+    const reading = readFrames<never>(counted(), format, {
+      signal: controller.signal,
+      onFrame: () => new Promise<never>(() => undefined),
+    });
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    controller.abort();
+
+    expect(await reading).toEqual({ ok: false, error: { code: 'FRAME_ABORTED' } });
+    expect(pulls).toBe(1);
+  });
+});

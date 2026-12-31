@@ -10,6 +10,14 @@ export interface FrameReadAborted {
   readonly code: 'FRAME_ABORTED';
 }
 
+/** La fuente falló al entregar un trozo (por ejemplo, EIO o ECONNRESET en la tubería). */
+export interface FrameSourceFailed {
+  readonly code: 'FRAME_SOURCE_FAILED';
+}
+
+// Lo que devuelve `pull` cuando la fuente rechaza: el motivo se descarta porque puede citar bytes recibidos.
+const SOURCE_FAILED: unique symbol = Symbol('source-failed');
+
 /**
  * Quien recibe las cargas. `onFrame` devuelve `ok` para seguir o `err` para cortar la lectura con ese error.
  *
@@ -45,13 +53,14 @@ export async function readFrames<E>(
   source: AsyncIterable<Uint8Array>,
   format: FrameFormat,
   consumer: FrameConsumer<E>,
-): Promise<FrameResult<void, FramingError | FrameReadAborted | E>> {
+): Promise<FrameResult<void, FramingError | FrameReadAborted | FrameSourceFailed | E>> {
   const decoder = new FrameDecoder(format);
   const iterator = source[Symbol.asyncIterator]();
   try {
     for (;;) {
-      const step = await raceAbort(iterator.next(), consumer.signal);
+      const step = await raceAbort(pull(iterator), consumer.signal);
       if (step === ABORTED) return { ok: false, error: { code: 'FRAME_ABORTED' } };
+      if (step === SOURCE_FAILED) return { ok: false, error: { code: 'FRAME_SOURCE_FAILED' } };
       if (step.done === true) return decoder.finish();
       decoder.push(step.value);
       const drained = await deliver(decoder, consumer);
@@ -85,10 +94,22 @@ async function deliver<E>(
     const frame = decoder.next();
     if (!frame.ok) return frame;
     if (frame.value === undefined) return { ok: true, value: undefined };
-    const handled = await consumer.onFrame(frame.value);
+    // La espera de `onFrame` también atiende la señal: un consumidor colgado no deja la lectura sin salida.
+    const handled = await raceAbort(Promise.resolve(consumer.onFrame(frame.value)), consumer.signal);
+    if (handled === ABORTED) return { ok: false, error: { code: 'FRAME_ABORTED' } };
     if (!handled.ok) return handled;
     if (consumer.signal.aborted) return { ok: false, error: { code: 'FRAME_ABORTED' } };
   }
+}
+
+function pull(iterator: AsyncIterator<Uint8Array>): Promise<IteratorResult<Uint8Array> | typeof SOURCE_FAILED> {
+  // `new Promise` convierte también un `throw` sincrónico de `next` en el mismo valor tipado.
+  return new Promise<IteratorResult<Uint8Array>>((resolve) => {
+    resolve(iterator.next());
+  }).then(
+    (step) => step,
+    () => SOURCE_FAILED,
+  );
 }
 
 /**

@@ -25,6 +25,7 @@ import { parseCoreArgs, type CoreArgs } from './core-args';
 import { CORE_EXIT_CODES, runCore, type CoreParts, type EngineLink } from './core';
 import { buildAppInfo, createAppInfoHandler, type HostSystem } from './ipc/controllers/app-info';
 import { createIpcRouter } from './ipc/router';
+import { engineNodeOptions } from './engine-node-options';
 import { decodeShellCommand, type CoreReply, type ShellCommand } from './shell-protocol';
 
 // Lista blanca del entorno de `engine` (FR-006): solo lo que Node necesita para arrancar y ubicar la carpeta temporal en
@@ -64,6 +65,8 @@ export interface CoreProcess {
  */
 export async function startCore(proc: CoreProcess, signal: AbortSignal): Promise<number> {
   const clock = new SystemClock();
+  // EPIPE si el shell deja de leer stderr: se pierde el diagnóstico, no el proceso. Antes del primer aviso.
+  proc.stderr.on('error', () => undefined);
   const logger = new StderrLogger({
     process: 'core',
     clock,
@@ -147,7 +150,7 @@ function launchEngine(proc: CoreProcess, args: CoreArgs, format: FrameFormat): E
   const child = launchChild(
     {
       command: proc.execPath,
-      args: [...proc.execArgv, args.engineEntry],
+      args: [...engineNodeOptions(proc.execArgv), args.engineEntry],
       env: minimalEnv(proc.env, ENGINE_ENV_ALLOWLIST),
     },
     proc.stderr,

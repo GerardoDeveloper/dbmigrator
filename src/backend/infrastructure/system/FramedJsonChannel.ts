@@ -11,6 +11,7 @@ export type ChannelFailureCode =
   | 'FRAME_TOO_LARGE'
   | 'FRAME_TRUNCATED'
   | 'FRAME_ABORTED'
+  | 'FRAME_SOURCE_FAILED'
   | 'CHANNEL_INVALID_JSON'
   | 'CHANNEL_INVALID_MESSAGE';
 
@@ -18,6 +19,9 @@ export type ChannelFailureCode =
 export interface ChannelFailure {
   readonly code: ChannelFailureCode;
 }
+
+/** Error de un envío: los de `FrameWriter` o un mensaje que no tiene forma JSON (un `bigint` o un ciclo). */
+export type ChannelSendError = FrameWriteError | { readonly code: 'CHANNEL_UNENCODABLE' };
 
 /** Qué hace la escucha después de un mensaje: seguir leyendo o terminar con `ok`. */
 export type ListenStep = 'continue' | 'stop';
@@ -50,11 +54,12 @@ export interface MessageChannel<In, Out> {
    * @param signal - Cancela la espera de `drain`.
    * @returns `ok` cuando la trama quedó en el búfer del destino; `err` con el código de escritura.
    */
-  send(message: Out, signal: AbortSignal): Promise<Result<void, FrameWriteError>>;
+  send(message: Out, signal: AbortSignal): Promise<Result<void, ChannelSendError>>;
 }
 
 const OK: Result<void, never> = { ok: true, value: undefined };
 const STOPPED = Symbol('stopped');
+const UNENCODABLE: Result<never, ChannelSendError> = { ok: false, error: { code: 'CHANNEL_UNENCODABLE' } };
 
 /**
  * Canal de mensajes JSON sobre tramas: lee y escribe objetos JSON en UTF-8 dentro de tramas de `lib/framing`.
@@ -72,7 +77,8 @@ export class FramedJsonChannel<In, Out> implements MessageChannel<In, Out> {
   readonly #writer: FrameWriter;
   readonly #encoder = new TextEncoder();
   // `fatal`: una secuencia UTF-8 inválida lanza en vez de reemplazarse por U+FFFD y pasar como texto válido.
-  readonly #decoder = new TextDecoder('utf-8', { fatal: true });
+  // `ignoreBOM`: un BOM inicial queda en el texto y `JSON.parse` lo rechaza, igual que serde del lado del shell.
+  readonly #decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
   /**
    * Arma el canal con sus partes. El escritor de tramas sale de `output` y `format`.
@@ -138,8 +144,15 @@ export class FramedJsonChannel<In, Out> implements MessageChannel<In, Out> {
    * @param signal - Cancela la espera de `drain`.
    * @returns `ok` cuando la trama quedó en el búfer del destino; `err` con el código de escritura.
    */
-  send(message: Out, signal: AbortSignal): Promise<Result<void, FrameWriteError>> {
-    return this.#writer.write(this.#encoder.encode(JSON.stringify(message)), signal);
+  async send(message: Out, signal: AbortSignal): Promise<Result<void, ChannelSendError>> {
+    let text: string;
+    try {
+      text = JSON.stringify(message);
+    } catch {
+      // `bigint`, ciclos o un getter que lanza: el mensaje no se puede enviar. El error se descarta: puede citar datos.
+      return UNENCODABLE;
+    }
+    return this.#writer.write(this.#encoder.encode(text), signal);
   }
 
   /**

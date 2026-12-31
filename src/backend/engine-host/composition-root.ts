@@ -44,6 +44,8 @@ export function createEngineParts(stdio: EngineStdio): EngineParts {
   // Un EPIPE cuando `core` cierra la tubería llega como evento: sin listener tiraría el proceso. La escritura siguiente
   // ve el destino cerrado y el ciclo termina por el cierre de stdin.
   stdio.output.on('error', () => undefined);
+  // Lo mismo con stderr: si `core` deja de leerlo (EPIPE), se pierde el diagnóstico, no el proceso.
+  stdio.diagnostics.on('error', () => undefined);
   const channel = new FramedJsonChannel<EngineCommand, EngineEvent>({
     input: stdio.input,
     output: stdio.output,

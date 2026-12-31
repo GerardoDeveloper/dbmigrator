@@ -67,3 +67,19 @@ describe('launchChild', () => {
     expect(await bounded(closed)).toBe('closed');
   });
 });
+
+describe('launchChild with a broken diagnostics destination', () => {
+  it('keeps reading the child stderr after the destination fails, so the child is not blocked', async () => {
+    const diagnostics = new PassThrough();
+    diagnostics.on('error', () => undefined);
+    // 2 MB de stderr: más que el búfer de una tubería; sin seguir leyendo, el hijo se bloquearía.
+    const script = "process.stderr.write('x'.repeat(65536), () => { process.stderr.write('y'.repeat(2000000)); })";
+    const child = launchChild({ command: process.execPath, args: ['-e', script], env: {} }, diagnostics);
+    child.output.resume();
+    diagnostics.once('data', () => {
+      diagnostics.destroy(new Error('EPIPE'));
+    });
+
+    expect(await bounded(child.exited)).toEqual({ kind: 'exited', code: 0, signal: null });
+  });
+});

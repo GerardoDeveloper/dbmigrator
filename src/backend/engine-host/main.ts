@@ -4,9 +4,12 @@
 // se vacían las tuberías, sin `process.exit`, que podría cortar la última trama.
 import { claimStdout } from '@infrastructure/system/StdoutGuard';
 
-import { createEngineParts } from './composition-root';
-import { ENGINE_EXIT_CODES, runEngine } from './engine';
-
 const output = claimStdout(process, globalThis);
+// Import dinámico a propósito: el resto de la app se evalúa recién con stdout ya tomado, así una dependencia que
+// escribe al importarse no mete bytes en el protocolo. Un import estático se evaluaría antes de `claimStdout`.
+const [{ createEngineParts }, { ENGINE_EXIT_CODES, runEngine }] = await Promise.all([
+  import('./composition-root'),
+  import('./engine'),
+]);
 const parts = createEngineParts({ input: process.stdin, output, diagnostics: process.stderr });
 process.exitCode = ENGINE_EXIT_CODES[await runEngine(parts, new AbortController().signal)];

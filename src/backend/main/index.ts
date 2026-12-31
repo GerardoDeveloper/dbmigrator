@@ -5,9 +5,10 @@ import { arch, release, tmpdir } from 'node:os';
 
 import { claimStdout } from '@infrastructure/system/StdoutGuard';
 
-import { startCore } from './composition-root';
-
 const stdout = claimStdout(process, globalThis);
+// Import dinámico a propósito: el resto de la app se evalúa recién con stdout ya tomado, así una dependencia que
+// escribe al importarse no mete bytes en el protocolo. Un import estático se evaluaría antes de `claimStdout`.
+const { startCore } = await import('./composition-root');
 process.exitCode = await startCore(
   {
     argv: process.argv.slice(2),

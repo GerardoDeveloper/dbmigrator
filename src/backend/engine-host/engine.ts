@@ -83,7 +83,7 @@ export async function runEngine(parts: EngineParts, signal: AbortSignal): Promis
  * @returns El latido en marcha; `stop` lo frena.
  */
 function beatUntilClosed(parts: EngineParts, signal: AbortSignal): Heartbeat {
-  const state: { heartbeat?: Heartbeat; closed: boolean } = { closed: false };
+  const state: { heartbeat?: Heartbeat; closed: boolean; stale?: AbortController } = { closed: false };
   /**
    * Envía un `Heartbeat`. Si el destino ya no existe, deja de latir; cualquier otra falla no lo frena.
    *
@@ -94,7 +94,12 @@ function beatUntilClosed(parts: EngineParts, signal: AbortSignal): Heartbeat {
    */
   const beat = async (): Promise<void> => {
     if (state.closed) return;
-    const sent = await parts.channel.send(heartbeatEvent(parts.nextMessageId()), signal);
+    // Si `core` no lee, el latido anterior sigue esperando `drain`: se cancela (no escribe nada) y lo reemplaza este.
+    // Así queda a lo sumo un latido en espera, en vez de una trama más por período.
+    state.stale?.abort();
+    const current = new AbortController();
+    state.stale = current;
+    const sent = await parts.channel.send(heartbeatEvent(parts.nextMessageId()), AbortSignal.any([signal, current.signal]));
     // Sin destino no tiene sentido seguir latiendo: `core` se fue y el cierre de stdin termina el ciclo.
     if (!sent.ok && sent.error.code === 'FRAME_SINK_CLOSED') {
       state.closed = true;

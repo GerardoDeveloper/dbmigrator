@@ -55,12 +55,20 @@ export function launchChild(launch: ChildLaunch, diagnostics: Writable): Launche
   // hijo lo informa `exited`.
   child.stdin.on('error', () => undefined);
   child.stderr.pipe(diagnostics, { end: false });
+  // Si el destino de diagnóstico falla (EPIPE), `pipe` lo suelta y pausa la lectura: el stderr del hijo se sigue
+  // leyendo y se descarta, porque un búfer lleno bloquearía al hijo (FR-005 (c)).
+  const keepDraining = (): void => {
+    child.stderr.unpipe(diagnostics);
+    child.stderr.resume();
+  };
+  diagnostics.once('error', keepDraining);
   const exited = new Promise<ChildExit>((resolve) => {
     // Sin pid, el hijo no arrancó (ENOENT, EACCES). Un error posterior (una señal que no se pudo enviar) no es el final.
     child.on('error', () => {
       if (child.pid === undefined) resolve({ kind: 'spawnFailed' });
     });
     child.once('close', (code, signal) => {
+      diagnostics.off('error', keepDraining);
       resolve({ kind: 'exited', code, signal });
     });
   });

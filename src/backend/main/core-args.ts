@@ -2,6 +2,7 @@
 // credenciales nunca van por `argv`): la ruta de `engine`, la versión de la app, las carpetas de datos que elige el shell
 // y el almacén de secretos que el shell pudo abrir (FR-007, NC-012.2). Se validan con Zod; uno de más o mal formado
 // corta el arranque con un código fijo, sin citar lo recibido.
+import { isAbsolute } from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { z } from 'zod';
@@ -10,7 +11,8 @@ import { AppInfo, type IpcResponse } from '@shared/contracts/ipc';
 import type { Result } from '@shared/result';
 
 const CoreArgs = z.strictObject({
-  'engine-entry': z.string().min(1),
+  // Absoluta: una ruta relativa dependería de la carpeta de trabajo con que el shell lance `core`.
+  'engine-entry': z.string().min(1).refine((path) => isAbsolute(path)),
   'app-version': AppInfo.shape.version,
   'user-data-dir': AppInfo.shape.dataPaths.shape.userData,
   'logs-dir': AppInfo.shape.dataPaths.shape.logs,
@@ -54,14 +56,15 @@ const OPTIONS = {
  * @returns Los argumentos validados, o `err` con `CORE_INVALID_ARGS`.
  */
 export function parseCoreArgs(argv: readonly string[]): Result<CoreArgs, CoreArgsError> {
-  let values: unknown;
+  let parsedArgv: ReturnType<typeof parseStrict>;
   try {
-    values = parseArgs({ args: [...argv], options: OPTIONS, strict: true, allowPositionals: false }).values;
+    parsedArgv = parseStrict(argv);
   } catch {
     // El error de parseArgs cita el argumento recibido: se descarta.
     return { ok: false, error: { code: 'CORE_INVALID_ARGS' } };
   }
-  const parsed = CoreArgs.safeParse(values);
+  if (hasRepeatedOption(parsedArgv.tokens)) return { ok: false, error: { code: 'CORE_INVALID_ARGS' } };
+  const parsed = CoreArgs.safeParse(parsedArgv.values);
   if (!parsed.success) return { ok: false, error: { code: 'CORE_INVALID_ARGS' } };
   const args = parsed.data;
   return {
@@ -74,4 +77,19 @@ export function parseCoreArgs(argv: readonly string[]): Result<CoreArgs, CoreArg
       secretsBackend: args['secrets-backend'],
     },
   };
+}
+
+function parseStrict(argv: readonly string[]) {
+  return parseArgs({ args: [...argv], options: OPTIONS, strict: true, allowPositionals: false, tokens: true });
+}
+
+function hasRepeatedOption(tokens: ReturnType<typeof parseStrict>['tokens']): boolean {
+  // `parseArgs` se queda con el último valor de una opción repetida; acá una repetida es un argumento de más.
+  const seen = new Set<string>();
+  for (const token of tokens) {
+    if (token.kind !== 'option') continue;
+    if (seen.has(token.name)) return true;
+    seen.add(token.name);
+  }
+  return false;
 }

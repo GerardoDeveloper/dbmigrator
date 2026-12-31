@@ -44,3 +44,14 @@ describe('parseCoreArgs', () => {
     expect(JSON.stringify(result)).not.toContain('hunter2');
   });
 });
+
+describe('parseCoreArgs strictness', () => {
+  it.each([
+    ['a relative engine entry', ['--engine-entry=engine.js', ...VALID.slice(1)]],
+    ['a dot-relative engine entry', ['--engine-entry=./engine.js', ...VALID.slice(1)]],
+    ['a repeated option in the spaced form', [...VALID, '--logs-dir', '/other']],
+    ['the same option twice with the same value', [...VALID, VALID[0] ?? '']],
+  ])('rejects %s', (_name, argv) => {
+    expect(parseCoreArgs(argv)).toEqual({ ok: false, error: { code: 'CORE_INVALID_ARGS' } });
+  });
+});

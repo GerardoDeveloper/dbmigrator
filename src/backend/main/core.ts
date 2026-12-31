@@ -6,10 +6,17 @@ import type { Logger } from '@application/ports/Logger';
 import { PROTOCOL_VERSION, type EngineCommand, type EngineEvent } from '@engine-host/protocol';
 import type { ChildExit } from '@infrastructure/system/ChildProcessLauncher';
 import type { ListenStep, MessageChannel } from '@infrastructure/system/FramedJsonChannel';
+import { ABORTED, raceAbort } from '@lib/abort';
 import type { IpcResult } from '@shared/contracts/ipc';
 
 import type { IpcRouter } from './ipc/router';
+import { RequestSlots } from './request-slots';
 import { SHELL_PROTOCOL_VERSION, type CoreReply, type ShellCommand } from './shell-protocol';
+
+// Pedidos del shell atendidos a la vez. Acota la memoria a este número de pedidos y respuestas en tránsito.
+const MAX_REQUESTS_IN_FLIGHT = 8;
+
+type ShellRequest = Extract<ShellCommand, { readonly type: 'Request' }>;
 
 /** `engine` en marcha visto desde `core`: su canal, el cierre de su stdin y su final. */
 export interface EngineLink {
@@ -58,20 +65,25 @@ export const CORE_EXIT_CODES: Readonly<Record<CoreExit, number>> = {
  */
 export async function runCore(parts: CoreParts, signal: AbortSignal): Promise<CoreExit> {
   const engine = parts.startEngine();
-  // Corta los pedidos en curso y la escucha de `engine` cuando `core` termina.
+  // Corta la escucha de `engine` cuando `core` termina.
   const work = new AbortController();
+  // Corta los pedidos del shell que sigan en curso al cerrar.
+  const requests = new AbortController();
+  const slots = new RequestSlots(MAX_REQUESTS_IN_FLIGHT);
   const engineEvents = engine.channel.listen((event) => onEngineEvent(parts.logger, event), work.signal);
   const state = { shutdown: false };
-  const result = await parts.shell.listen(async (command) => {
+  const result = await parts.shell.listen(async (command): Promise<ListenStep> => {
     if (command.type === 'Shutdown') {
       state.shutdown = true;
       return 'stop';
     }
-    const outcome = await parts.router.dispatch(command.payload.channel, command.payload.request, work.signal);
-    await parts.shell.send(response(parts.nextMessageId(), command.messageId, outcome), work.signal);
+    await slots.admit(() => answer(parts, command, requests.signal));
     return 'continue';
   }, signal);
+  // Los pedidos que terminen mientras `engine` cierra se contestan; los que sigan después se cancelan sin respuesta.
   await stopEngine(parts, engine, work.signal);
+  requests.abort();
+  await slots.settled();
   work.abort();
   const engineResult = await engineEvents;
   if (!engineResult.ok && engineResult.error.code !== 'FRAME_ABORTED') parts.logger.error('engine channel failed');
@@ -80,6 +92,15 @@ export async function runCore(parts: CoreParts, signal: AbortSignal): Promise<Co
     return 'channel-failed';
   }
   return state.shutdown ? 'shutdown' : 'input-closed';
+}
+
+async function answer(parts: CoreParts, command: ShellRequest, signal: AbortSignal): Promise<void> {
+  const { channel, request } = command.payload;
+  // `core` no depende de que el handler atienda la señal: al cancelarse, deja de esperarlo.
+  const outcome = await raceAbort(parts.router.dispatch(channel, request, signal), signal);
+  if (outcome === ABORTED) return;
+  // Con la señal ya cancelada el envío no escribe nada (`FRAME_ABORTED`): un pedido cancelado queda sin respuesta.
+  await parts.shell.send(response(parts.nextMessageId(), command.messageId, outcome), signal);
 }
 
 /**

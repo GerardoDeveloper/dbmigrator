@@ -40,3 +40,13 @@ describe('StderrLogger', () => {
     expect(lines.join('')).not.toContain('secret-phase');
   });
 });
+
+describe('StderrLogger with an invalid clock', () => {
+  it.each([[Number.NaN], [Number.POSITIVE_INFINITY], [9e15]])('writes the line with ts null for %s', (now) => {
+    const lines: string[] = [];
+    const logger = new StderrLogger({ process: 'core', clock: { now: () => now }, write: (text) => lines.push(text) });
+    logger.error('x');
+
+    expect(lines).toEqual([`${JSON.stringify({ ts: null, level: 'error', process: 'core', msg: 'x' })}\n`]);
+  });
+});
