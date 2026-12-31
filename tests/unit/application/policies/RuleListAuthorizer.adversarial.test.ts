@@ -13,6 +13,7 @@ import type { ProfileId } from '@domain/value-objects/Identifier';
 import { InMemoryAuthorizationAuditLog } from '../../../support/authorization-audit.ts';
 import { FakeClock } from '../../../support/clock.ts';
 import { SequentialIdGenerator } from '../../../support/ids.ts';
+import { RecordingLogger } from '../../../support/logger.ts';
 
 const PROFILE = '017f22e2-79b0-7cc3-98c4-dc0c0c07398f' as ProfileId;
 const REQUEST: AuthorizationRequest = {
@@ -34,7 +35,13 @@ function setup(
   rules: readonly AuthorizationRule[],
   audit: AuthorizationAuditLog = new InMemoryAuthorizationAuditLog(),
 ): RuleListAuthorizer {
-  return new RuleListAuthorizer({ rules, audit, clock: new FakeClock(1), ids: new SequentialIdGenerator() });
+  return new RuleListAuthorizer({
+    rules,
+    audit,
+    clock: new FakeClock(1),
+    ids: new SequentialIdGenerator(),
+    logger: new RecordingLogger(),
+  });
 }
 
 const live = (): AbortSignal => new AbortController().signal;

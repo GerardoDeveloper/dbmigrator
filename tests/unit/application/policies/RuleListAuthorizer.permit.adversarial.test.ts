@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { AuthorizationAuditLog, AuthorizationDecision } from '@application/ports/AuthorizationAuditLog';
 import type { AuthorizationRequest, OperationAction } from '@application/ports/OperationAuthorizer';
-import { raceAbort } from '@application/policies/AbortRace';
+import { raceAbort } from '@lib/abort';
 import type { AuthorizationRule, RuleVerdict } from '@application/policies/AuthorizationRule';
 import { RuleListAuthorizer } from '@application/policies/RuleListAuthorizer';
 import type { ProfileId, RunId } from '@domain/value-objects/Identifier';
@@ -17,6 +17,7 @@ import { ok } from '@shared/result';
 import { InMemoryAuthorizationAuditLog } from '../../../support/authorization-audit.ts';
 import { FakeClock } from '../../../support/clock.ts';
 import { SequentialIdGenerator } from '../../../support/ids.ts';
+import { RecordingLogger } from '../../../support/logger.ts';
 
 const PROFILE = '017f22e2-79b0-7cc3-98c4-dc0c0c07398f' as ProfileId;
 const OTHER_PROFILE = '017f22e2-79b0-7cc3-98c4-dc0c0c073980' as ProfileId;
@@ -27,7 +28,13 @@ const WAITS = 1000;
 const allow: AuthorizationRule = { name: 'allow', evaluate: () => Promise.resolve({ allowed: true }) };
 
 function setup(rules: readonly AuthorizationRule[], audit: AuthorizationAuditLog): RuleListAuthorizer {
-  return new RuleListAuthorizer({ rules, audit, clock: new FakeClock(5), ids: new SequentialIdGenerator() });
+  return new RuleListAuthorizer({
+    rules,
+    audit,
+    clock: new FakeClock(5),
+    ids: new SequentialIdGenerator(),
+    logger: new RecordingLogger(),
+  });
 }
 
 // Deja correr las microtareas y una vuelta del bucle de eventos, para que una promesa rechazada sin atender se informe.
