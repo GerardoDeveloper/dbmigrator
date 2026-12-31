@@ -49,7 +49,7 @@ description: "Lista de tareas de la feature 002 — Trazabilidad y reportes"
 
 ### Implementación
 - [ ] T015 [US2] Triggers *append-only* en la migración SQL, incluido `trg_transition_no_delete` sobre `run_state_transition`. **Salida**: T012 rechaza `UPDATE` y `DELETE` en `security_event` y en `run_state_transition`
-- [ ] T016 [US2] Implementar `TraceWriter` (cola acotada, lotes 250 ms/500 eventos, críticos síncronos con `Ack`) en `src/backend/main/` y journal NDJSON
+- [ ] T016 [US2] Implementar `TraceWriter` (cola acotada, lotes 250 ms/500 eventos, críticos síncronos con `Ack`) en `src/backend/main/` y journal NDJSON. Agrega el mensaje `TraceEvents` a `src/backend/engine-host/protocol.ts` (ajustado 2026-12-31, contratos de 001)
 - [ ] T017 [US2] Integrar el `Ack` con el protocolo main⇄engine de la feature 001 (`CriticalTraceEvent` / `Ack` / timeout 10 s)
 
 ---

@@ -12,7 +12,7 @@ description: "Lista de tareas de la feature 007 — Motor de migración"
 - [ ] T001 [P] Fijar `RUN_STATUSES` y el grafo de transiciones completo en `src/backend/domain/run/` (NC-007.1 y 007.2, ya incorporadas en `spec.md`, más las transiciones de NC-007.22: `paused → commit_uncertain` y `running|throttled|validating → resuming`; y las de NC-007.1 ajustada: `validating → paused|cancelling|commit_uncertain`, `resuming → cancelling|commit_uncertain|manual_intervention_required` (la última solo si no queda ninguna tabla que seguir ni validar; si queda alguna, sale por `validating`, con test de los dos casos), `validating → manual_intervention_required` y `completed_with_warnings → resuming`, esta última solo por `rerunFailedTables`; más `rolling_back → rollback_failed` también tras una caída; `running → manual_intervention_required` no existe. Al arrancar tras una caída: `preflight` y `ready_to_run → failed`, `rollback_pending →` estado previo, y `draft`, `validated`, `confirmed` y `scheduled` no se tocan. `preflight → SCHEDULE_INVALIDATED` solo en Runs programados). Suma `commit_uncertain → cancelled`, solo para el Run delta de una cadena `cancelled` y sin lotes inciertos, y `manual_intervention_required → rolling_back`, solo si viene de `rollback_failed` (desde ahí no hay `resuming`) (NC-007.1) (ajustado 2026-12-29, tercer Analyze, TA-04)
   - Campos con restricciones (`data-model.md`): `run_status` (enumerado de 22 valores, `001-fundacion-plataforma/data-model.md` §6.3, única definición) y `migration_run.status_id` (FK a `run_status`, obligatoria).
 - [ ] T002 [P] Definir `PhaseCode` y pesos (NC-007.3) en `src/backend/domain/run/phases.ts`
-- [ ] T003 [P] Definir el contrato `MigrationEngine` (§9.1) en `src/backend/application/ports/` y extender el protocolo main⇄engine de `src/backend/engine-host/protocol.ts` (§12.2; lo crea 001 T025 (a))
+- [ ] T003 [P] Definir el contrato `MigrationEngine` (§9.1) en `src/backend/application/ports/` y extender el protocolo main⇄engine de `src/backend/engine-host/protocol.ts` (§12.2; lo crea 001 T025 (a)). Agrega los mensajes `StartRun`, `ResumeRun` y `RunFinished` a `protocol.ts` (ajustado 2026-12-31, contratos de 001)
 
 **Salida**: el dominio compila con el grafo y los pesos; base de SC-002 (estados y fases fijados).
 
@@ -61,14 +61,14 @@ description: "Lista de tareas de la feature 007 — Motor de migración"
 
 ## Fase 7: Historia 4 — Gobernadores (P2)
 - [ ] T017 [P] [US4] Tests de decisiones del Load Governor y del control de memoria con reloj falso
-- [ ] T018 [US4] Implementar `LoadGovernor` en `src/backend/application/policies/` y registro de `throttle_decision` (NC-007.9 para benchmarks)
+- [ ] T018 [US4] Implementar `LoadGovernor` en `src/backend/application/policies/` y registro de `throttle_decision` (NC-007.9 para benchmarks). Agrega el mensaje `UpdateGovernorLimits` a `src/backend/engine-host/protocol.ts` (ajustado 2026-12-31, contratos de 001)
   - Campos con restricciones (`data-model.md`): `throttle_decision.run_id` (FK obligatoria), `decided_at`, `action` y `reason` (`NOT NULL`).
 
 **Salida**: SC-004 (base): el governor reduce y pausa según umbrales y deja `throttle_decision` en la traza.
 
 ## Fase 8: Historia 6 — Ejecución y progreso (P2)
 - [ ] T019 [P] [US6] E2E de la pantalla de ejecución en `tests/e2e/execution.spec.ts`
-- [ ] T020 [US6] Implementar pantalla y servicio de progreso (≤ 4 actualizaciones/s, ETA estable) (usa los componentes base de 010 Fases 1–2, Etapa 1). Dibuja también el aviso de *triggers* o restricciones desactivados, con la lista y el botón «reactivar», que pide confirmación y llama a `run:restoreDisabled` (NC-007.20 (5); depende de T016), con su test. El botón de las restricciones aparece solo sin lotes inciertos ni pendientes del Run; mientras tanto el aviso ofrece reanudar o cancelar. En un Run que ya no se puede reanudar, y en `rolled_back`, aparece siempre; al pulsarlo se comprueban los inciertos (NC-007.20 (5)), con su test. El de los *triggers*, siempre que ningún Run esté escribiendo (ajustado 2026-12-29, revisión independiente)
+- [ ] T020 [US6] Implementar pantalla y servicio de progreso (≤ 4 actualizaciones/s, ETA estable) (usa los componentes base de 010 Fases 1–2, Etapa 1). Agrega el mensaje `Progress` a `src/backend/engine-host/protocol.ts` (ajustado 2026-12-31, contratos de 001). Dibuja también el aviso de *triggers* o restricciones desactivados, con la lista y el botón «reactivar», que pide confirmación y llama a `run:restoreDisabled` (NC-007.20 (5); depende de T016), con su test. El botón de las restricciones aparece solo sin lotes inciertos ni pendientes del Run; mientras tanto el aviso ofrece reanudar o cancelar. En un Run que ya no se puede reanudar, y en `rolled_back`, aparece siempre; al pulsarlo se comprueban los inciertos (NC-007.20 (5)), con su test. El de los *triggers*, siempre que ningún Run esté escribiendo (ajustado 2026-12-29, revisión independiente)
 
 **Salida**: E2E T019 en verde; la UI no supera 4 actualizaciones/s y responde en < 100 ms durante una migración (001, objetivos de rendimiento).
 
