@@ -40,8 +40,8 @@ export function writeDiagnostic(line: string): void {
  * `ErrorHandler` del renderer (001 T014). Lo registra `provideErrorHandling` y recibe los errores sin atrapar de Angular
  * y, con `provideBrowserGlobalErrorListeners`, los `error` y `unhandledrejection` de la ventana.
  *
- * Patrón: Adapter, porque implementa el `ErrorHandler` de Angular y delega el aviso (`UnexpectedErrorNotice`, o
- * `showBootFailure`) y la consola (`ERROR_DIAGNOSTICS`) en costuras inyectadas.
+ * Implementa el gancho `ErrorHandler` de Angular y delega el aviso (`UnexpectedErrorNotice`, o `showBootFailure`) y la
+ * consola (`ERROR_DIAGNOSTICS`) en costuras inyectadas.
  *
  * Porqué no se muestra el mensaje ni la pila: pueden citar rutas, valores de filas o secretos. Por eso el usuario ve un
  * aviso fijo y la consola recibe solo `describeError`.
@@ -53,7 +53,7 @@ export function writeDiagnostic(line: string): void {
  *   Después, el aviso de la raíz (`UnexpectedErrorNotice`): uno solo, aunque el error se repita. Si mostrarlo falla, se
  *   cae al de arranque fallido: no queda un error sin aviso.
  * - La consola recibe las ocurrencias 1, 2, 4, 8…: un bucle deja O(log n) líneas. Si la salida de diagnóstico falla,
- *   se deja de usar; el aviso sigue.
+ *   esa línea se pierde y se vuelve a intentar en la próxima ocurrencia que toque; el aviso sigue.
  * - Una llamada anidada (un error dentro del aviso o del diagnóstico) se ignora, para no recursionar.
  * - Nunca lanza: relanzar volvería a entrar por el evento `error` de la ventana, en bucle.
  *
@@ -68,7 +68,6 @@ export class AppErrorHandler implements ErrorHandler {
   private occurrences = 0;
   private nextLogAt = 1;
   private handling = false;
-  private diagnosticsFailed = false;
 
   /**
    * Maneja un error sin atrapar: muestra el aviso y, si toca, escribe la línea de diagnóstico. No devuelve nada y no
@@ -105,18 +104,19 @@ export class AppErrorHandler implements ErrorHandler {
   }
 
   /**
-   * Cuenta el error y, en las ocurrencias 1, 2, 4, 8…, escribe su línea por `ERROR_DIAGNOSTICS`. Si la salida lanza una
-   * vez, no se la vuelve a llamar: se la da por rota, y reintentarla solo repetiría la falla. El aviso no depende de esto.
+   * Cuenta el error y, en las ocurrencias 1, 2, 4, 8…, escribe su línea por `ERROR_DIAGNOSTICS`. Si la salida lanza, esa
+   * línea se pierde y la próxima ocurrencia que toque vuelve a intentar: una falla pasajera no apaga el diagnóstico, y
+   * el espaciado 1, 2, 4… acota los intentos a O(log n). El aviso no depende de esto.
    *
    * @param error - Lo que se lanzó.
    */
   private diagnose(error: unknown): void {
     this.occurrences += 1;
-    if (this.diagnosticsFailed || this.occurrences !== this.nextLogAt) {
+    if (this.occurrences !== this.nextLogAt) {
       return;
     }
     this.nextLogAt *= 2;
-    this.diagnosticsFailed = !attempt(() => {
+    attempt(() => {
       this.diagnostics(describeError(error, this.occurrences));
     });
   }

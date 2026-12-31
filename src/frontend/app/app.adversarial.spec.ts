@@ -3,8 +3,8 @@
 import { ApplicationInitStatus, ErrorHandler } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { TranslocoService } from '@jsverse/transloco';
-import { firstValueFrom } from 'rxjs';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { config, firstValueFrom, throwError } from 'rxjs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from './app';
 import { appConfig } from './app.config';
@@ -48,6 +48,36 @@ async function fail(fixture: ComponentFixture<App>, error: unknown = new Error(S
 }
 
 describe('App (adversarial)', () => {
+  it('si el catálogo del idioma activo no carga, el aviso igual se dibuja con los textos es-AR estáticos', async () => {
+    const transloco = TestBed.inject(TranslocoService);
+    const load = transloco.load.bind(transloco);
+    // Solo `en` falla, y sin reintentos ni respaldo de Transloco: es el rechazo que `toSignal` relanzaría.
+    vi.spyOn(transloco, 'load').mockImplementation((lang) =>
+      lang === 'en' ? throwError(() => new Error(SECRET)) : load(lang),
+    );
+    // Los `transloco` de la plantilla también reciben el rechazo y no lo atrapan; en la app llega al ErrorHandler por
+    // el evento `error` de la ventana. Acá se lo junta para que no termine como excepción sin atrapar de la prueba.
+    const previous = config.onUnhandledError;
+    const unhandled: unknown[] = [];
+    config.onUnhandledError = (error: unknown) => unhandled.push(error);
+    try {
+      const { fixture, host } = await render();
+      transloco.setActiveLang('en');
+      await fixture.whenStable();
+
+      await fail(fixture);
+
+      expect(host.querySelector('dbm-problem-message')?.textContent).toContain('Algo no salió como esperábamos');
+      expect(host.textContent).not.toContain(SECRET);
+      expect(document.title).toBe('DBMigrator');
+      // rxjs informa cada rechazo sin atrapar en una tarea aparte: se espera una vuelta antes de restaurar el gancho.
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(unhandled.length).toBeGreaterThan(0);
+    } finally {
+      config.onUnhandledError = previous;
+    }
+  });
+
   it.each(AVAILABLE_LANGS)('con el idioma %s activo, un error igual muestra el aviso', async (lang) => {
     const { fixture, host } = await render();
     const transloco = TestBed.inject(TranslocoService);

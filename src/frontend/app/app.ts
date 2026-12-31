@@ -2,7 +2,8 @@ import { ChangeDetectionStrategy, Component, afterNextRender, inject, viewChild 
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { Title } from '@angular/platform-browser';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { map, switchMap } from 'rxjs';
+import catalog from '@shared/i18n/es-AR.json';
+import { EMPTY, catchError, map, of, switchMap } from 'rxjs';
 
 import { Button } from '../shared-ui/atoms/button/button';
 import { ProblemMessage, type ProblemText } from '../shared-ui/molecules/problem-message/problem-message';
@@ -18,6 +19,18 @@ const PROBLEM_KEYS: Readonly<Record<keyof ProblemText, string>> = {
   why: 'errors.unexpected.why',
   actionLabel: 'errors.labels.action',
   action: 'errors.unexpected.action',
+};
+
+// Textos del aviso tomados del catálogo es-AR importado de forma estática, como el aviso de arranque fallido: no
+// dependen de que Transloco cargue nada. Se usan antes de la primera carga y si la carga de un idioma falla.
+const STATIC_PROBLEM: ProblemText = {
+  title: catalog.errors.unexpected.title,
+  whatLabel: catalog.errors.labels.what,
+  what: catalog.errors.unexpected.what,
+  whyLabel: catalog.errors.labels.why,
+  why: catalog.errors.unexpected.why,
+  actionLabel: catalog.errors.labels.action,
+  action: catalog.errors.unexpected.action,
 };
 
 /**
@@ -48,8 +61,8 @@ const PROBLEM_KEYS: Readonly<Record<keyof ProblemText, string>> = {
         </li>
       </ul>
       <div class="alerts" role="alert">
-        @if (notice.visible() && problem(); as text) {
-          <dbm-problem-message [text]="text">
+        @if (notice.visible()) {
+          <dbm-problem-message [text]="problem()">
             <dbm-button (pressed)="dismiss()">{{ 'errors.dismiss' | transloco }}</dbm-button>
           </dbm-problem-message>
         }
@@ -95,26 +108,44 @@ export class App {
    * Porqué clave por clave y no `selectTranslateObject('errors')`: `translate` cae al idioma de respaldo (`es-AR`,
    * `missingHandler.useFallbackTranslation`) en cada clave que falta, mientras que el objeto de un idioma sin `errors`
    * llega como la clave suelta. Así, con cualquier idioma activo, el aviso tiene textos y se dibuja.
-   * Es `undefined` hasta que el catálogo del idioma activo carga. Complejidad: O(1) por cambio de idioma.
+   *
+   * Contrato: siempre tiene textos. Antes de la primera carga, o si la carga de un idioma falla, vale `STATIC_PROBLEM`
+   * (es-AR estático). Porqué: `toSignal` relanza al leerse si su observable falla, y el aviso de error no puede depender
+   * de que cargue un catálogo. Complejidad: O(1) por cambio de idioma.
    */
   protected readonly problem = toSignal(
     this.transloco.langChanges$.pipe(
-      switchMap((lang) => this.transloco.load(lang)),
-      map(() => this.translateProblem()),
+      switchMap((lang) =>
+        this.transloco.load(lang).pipe(
+          map(() => this.translateProblem()),
+          catchError(() => of(STATIC_PROBLEM)),
+        ),
+      ),
     ),
+    { initialValue: STATIC_PROBLEM },
   );
 
   /**
    * Fija el título de la ventana desde el catálogo y marca el primer dibujo de la raíz para el manejador de errores.
    *
-   * Efectos: se suscribe al título del idioma activo; la suscripción se corta al destruir la raíz (`takeUntilDestroyed`).
+   * Efectos: se suscribe al título del idioma activo (si su catálogo no carga, queda el anterior); la suscripción se
+   * corta al destruir la raíz (`takeUntilDestroyed`).
    * Registra un `afterNextRender` que llama a `UnexpectedErrorNotice.markRendered()` una sola vez por instancia.
    */
   constructor() {
     const title = inject(Title);
-    this.transloco
-      .selectTranslate<string>('app.title')
-      .pipe(takeUntilDestroyed())
+    // Por idioma, como `problem`: si un catálogo no carga, queda el título anterior y el próximo idioma se sigue
+    // atendiendo; un título viejo no justifica un error sin atrapar.
+    this.transloco.langChanges$
+      .pipe(
+        switchMap((lang) =>
+          this.transloco.load(lang).pipe(
+            map(() => this.transloco.translate('app.title')),
+            catchError(() => EMPTY),
+          ),
+        ),
+        takeUntilDestroyed(),
+      )
       .subscribe((text) => {
         title.setTitle(text);
       });
@@ -130,24 +161,14 @@ export class App {
    */
   private translateProblem(): ProblemText {
     return {
-      title: this.translate(PROBLEM_KEYS.title),
-      whatLabel: this.translate(PROBLEM_KEYS.whatLabel),
-      what: this.translate(PROBLEM_KEYS.what),
-      whyLabel: this.translate(PROBLEM_KEYS.whyLabel),
-      why: this.translate(PROBLEM_KEYS.why),
-      actionLabel: this.translate(PROBLEM_KEYS.actionLabel),
-      action: this.translate(PROBLEM_KEYS.action),
+      title: this.transloco.translate(PROBLEM_KEYS.title),
+      whatLabel: this.transloco.translate(PROBLEM_KEYS.whatLabel),
+      what: this.transloco.translate(PROBLEM_KEYS.what),
+      whyLabel: this.transloco.translate(PROBLEM_KEYS.whyLabel),
+      why: this.transloco.translate(PROBLEM_KEYS.why),
+      actionLabel: this.transloco.translate(PROBLEM_KEYS.actionLabel),
+      action: this.transloco.translate(PROBLEM_KEYS.action),
     };
-  }
-
-  /**
-   * Traduce una clave con el idioma activo, o con el de respaldo si falta.
-   *
-   * @param key - Clave del catálogo.
-   * @returns El texto.
-   */
-  private translate(key: string): string {
-    return this.transloco.translate(key);
   }
 
   /**

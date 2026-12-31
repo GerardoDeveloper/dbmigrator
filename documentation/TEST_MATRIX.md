@@ -31,7 +31,7 @@ Símbolos: 38 · con prueba: 38 · excepciones: 0 · sin prueba: 0
 | `createUuidV7Generator` | `src/backend/lib/uuid/index.ts:66` | `tests/unit/lib/uuid/uuid.test.ts` |
 | `err` | `src/backend/shared/result.ts:37` | `tests/unit/shared/result.test.ts` |
 | `ok` | `src/backend/shared/result.ts:22` | `tests/unit/application/policies/RuleListAuthorizer.permit.adversarial.test.ts`<br>`tests/unit/application/policies/RuleListAuthorizer.permit.test.ts`<br>`tests/unit/shared/result.test.ts` |
-| `AppErrorHandler.handleError` | `src/frontend/app/errors/app-error-handler.ts:79` | `src/frontend/app/errors/app-error-handler.adversarial.spec.ts`<br>`src/frontend/app/errors/app-error-handler.spec.ts` |
+| `AppErrorHandler.handleError` | `src/frontend/app/errors/app-error-handler.ts:78` | `src/frontend/app/errors/app-error-handler.adversarial.spec.ts`<br>`src/frontend/app/errors/app-error-handler.spec.ts` |
 | `writeDiagnostic` | `src/frontend/app/errors/app-error-handler.ts:35` | `src/frontend/app/errors/app-error-handler.spec.ts` |
 | `showBootFailure` | `src/frontend/app/errors/boot-failure.ts:27` | `src/frontend/app/errors/app-error-handler.adversarial.spec.ts`<br>`src/frontend/app/errors/boot-failure.spec.ts` |
 | `describeError` | `src/frontend/app/errors/describe-error.ts:45` | `src/frontend/app/errors/describe-error.adversarial.spec.ts`<br>`src/frontend/app/errors/describe-error.spec.ts` |

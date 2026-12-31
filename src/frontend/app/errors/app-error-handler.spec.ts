@@ -117,7 +117,7 @@ describe('AppErrorHandler', () => {
     expect(built.notice.visible()).toBe(true);
   });
 
-  it('si el propio manejador falla, no lanza y deja de manejar en lugar de entrar en bucle', () => {
+  it('si el propio manejador falla, no lanza y vuelve a intentar en la ocurrencia 2', () => {
     let calls = 0;
     const failing = (): void => {
       calls += 1;
@@ -131,7 +131,7 @@ describe('AppErrorHandler', () => {
     expect(() => {
       handler.handleError(new Error('b'));
     }).not.toThrow();
-    expect(calls).toBe(1);
+    expect(calls).toBe(2);
   });
 
   it('un error cuyo name lanza al leerlo tampoco escapa del manejador', () => {

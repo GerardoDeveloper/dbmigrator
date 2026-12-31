@@ -270,6 +270,8 @@ for (const colorScheme of COLOR_SCHEMES) {
     await testInfo.attach('error-notice.png', { path: screenshot, contentType: 'image/png' });
     await saveJson(testInfo, 'console.json', record.console);
 
+    // `pageerror` no cuenta como fuga: Playwright lo arma por CDP con el error crudo que lanzó la página, no es algo que
+    // la app escribió en la consola. Lo que se controla es lo que sale por `console.*`.
     const leaked = record.console.filter((entry) => entry.type !== 'pageerror' && entry.text.includes('hunter2'));
     expect.soft(leaked, 'la consola repite el mensaje original').toEqual([]);
     const diagnostics = record.console.filter((entry) => entry.text.includes('dbm: unhandled error'));
