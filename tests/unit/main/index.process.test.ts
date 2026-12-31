@@ -3,6 +3,8 @@
 // grupo. Una trama ajena sale con 1, los argumentos inválidos con 2, y el ruido en process.stdout no rompe el canal.
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { FRAME_MAGIC, MAX_FRAME_PAYLOAD_BYTES } from '@engine-host/protocol';
+import { FrameFormat } from '@lib/framing';
 import { decodeCoreReply } from '@main/shell-protocol';
 
 import { CORE_ENTRY, coreArgs, Sidecar, STDOUT_NOISE_PRELOAD } from '../../support/sidecar-process.ts';
@@ -44,6 +46,24 @@ function groupAlive(pid: number): boolean {
   }
 }
 
+const format = new FrameFormat(FRAME_MAGIC, MAX_FRAME_PAYLOAD_BYTES);
+
+// Varias tramas en un solo bloque de bytes, para escribirlas de una vez sin esperar a que core las lea.
+function frames(messages: readonly Envelope[]): Uint8Array {
+  const parts = messages.map((message) => {
+    const payload = new TextEncoder().encode(JSON.stringify(message));
+    const header = format.header(payload.length);
+    if (!header.ok) throw new Error('mensaje de prueba demasiado grande');
+    return Buffer.concat([header.value, payload]);
+  });
+  return Buffer.concat(parts);
+}
+
+// Pedidos de sobra para llenar la tubería de stdout (unos 64 KiB) con las respuestas cuando el shell no lee.
+const FLOOD = 2000;
+// FR-008: con stdin cerrado, el proceso termina en 2 s como máximo.
+const EXIT_DEADLINE_MS = 2000;
+
 describe('core process', () => {
   it('answers app:getInfo with the request id and the startup data', async () => {
     const sidecar = core();
@@ -70,6 +90,37 @@ describe('core process', () => {
     expect(await sidecar.waitExit()).toEqual({ code: 0, signal: null });
     expect(groupAlive(sidecar.pid)).toBe(false);
   });
+
+  it.each([
+    [
+      'its stdin closes',
+      (sidecar: Sidecar) => {
+        sidecar.closeInput();
+      },
+      [],
+    ],
+    ['Shutdown arrives', () => undefined, [envelope('Shutdown', {})]],
+  ] as const)(
+    'exits with 0 within 2 s when %s while the shell does not read its replies',
+    async (_case, close, tail) => {
+      const sidecar = core();
+      await sidecar.send(envelope('Request', { channel: 'app:getInfo', request: {} }));
+      await sidecar.nextMessage();
+      const release = sidecar.holdOutput();
+      const flood = Array.from({ length: FLOOD }, () => envelope('Request', { channel: 'app:getInfo', request: {} }));
+      sidecar.sendRaw(frames([...flood, ...tail]));
+      const closedAt = performance.now();
+      close(sidecar);
+
+      expect(await sidecar.waitProcessExit()).toEqual({ code: 0, signal: null });
+      expect(performance.now() - closedAt).toBeLessThan(EXIT_DEADLINE_MS);
+      release();
+      await sidecar.waitExit();
+      expect(groupAlive(sidecar.pid)).toBe(false);
+      // Los envíos pendientes están acotados: Node no ve una fuga de listeners.
+      expect(sidecar.stderr).not.toContain('MaxListenersExceededWarning');
+    },
+  );
 
   it('keeps the shell channel intact when something writes to process.stdout', async () => {
     const sidecar = core(coreArgs(), [STDOUT_NOISE_PRELOAD]);

@@ -39,8 +39,12 @@ export class Sidecar {
   readonly #messages: unknown[] = [];
   #read = 0;
   #wake: (() => void) | undefined;
+  // Mientras exista, la lectura de stdout espera en la próxima trama: el sidecar ve un shell que no lee.
+  #held: Promise<void> | undefined;
   #stderr = '';
   readonly exited: Promise<SidecarExit>;
+  // El fin del proceso aunque sus tuberías sigan abiertas (`exit`); `exited` espera además a que se cierren (`close`).
+  readonly #ended: Promise<SidecarExit>;
   readonly framing: Promise<string>;
 
   // `extra`: las precargas, o un objeto con precargas y el entorno del sidecar (vacío si no se pasa).
@@ -60,6 +64,11 @@ export class Sidecar {
     this.#writer = new FrameWriter(this.#child.stdin, format);
     this.exited = new Promise((resolve) => {
       this.#child.once('close', (code, signal) => {
+        resolve({ code, signal });
+      });
+    });
+    this.#ended = new Promise((resolve) => {
+      this.#child.once('exit', (code, signal) => {
         resolve({ code, signal });
       });
     });
@@ -96,6 +105,18 @@ export class Sidecar {
     this.#child.stdin.end();
   }
 
+  // Deja de leer stdout desde la próxima trama, así la tubería se llena (un shell que no lee). Devuelve cómo soltarla.
+  holdOutput(): () => void {
+    let release = (): void => undefined;
+    this.#held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    return () => {
+      this.#held = undefined;
+      release();
+    };
+  }
+
   async nextMessage(): Promise<unknown> {
     const outcome = await raceAbort(this.#nextMessage(), AbortSignal.timeout(CAP_MS));
     if (outcome === ABORTED) throw new Error(`el sidecar no envió un mensaje en ${String(CAP_MS)} ms\n${this.#stderr}`);
@@ -104,6 +125,13 @@ export class Sidecar {
 
   async waitExit(): Promise<SidecarExit> {
     const outcome = await raceAbort(this.exited, AbortSignal.timeout(CAP_MS));
+    if (outcome === ABORTED) throw new Error(`el sidecar no terminó en ${String(CAP_MS)} ms\n${this.#stderr}`);
+    return outcome;
+  }
+
+  // Como `waitExit`, pero sin esperar a que se vacíe stdout: sirve con `holdOutput`, cuando nadie lee la tubería.
+  async waitProcessExit(): Promise<SidecarExit> {
+    const outcome = await raceAbort(this.#ended, AbortSignal.timeout(CAP_MS));
     if (outcome === ABORTED) throw new Error(`el sidecar no terminó en ${String(CAP_MS)} ms\n${this.#stderr}`);
     return outcome;
   }
@@ -133,7 +161,8 @@ export class Sidecar {
     const decoder = new TextDecoder('utf-8', { fatal: true });
     const result = await readFrames<never>(this.#child.stdout, format, {
       signal: AbortSignal.timeout(CAP_MS * 2),
-      onFrame: (payload) => {
+      onFrame: async (payload) => {
+        if (this.#held !== undefined) await this.#held;
         this.#messages.push(JSON.parse(decoder.decode(payload)));
         this.#wake?.();
         return { ok: true, value: undefined };

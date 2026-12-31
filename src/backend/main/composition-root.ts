@@ -3,6 +3,7 @@
 // registro de plugins: lo suma 001 T015 (b) con 004 T002. `engine` corre con el mismo Node y las mismas opciones de
 // Node que `core` (`execArgv`), por tuberías estándar y con el entorno de la lista blanca, nunca el de `core` (FR-006).
 import { randomFillSync } from 'node:crypto';
+import { setMaxListeners } from 'node:events';
 import type { Readable, Writable } from 'node:stream';
 
 import type { Logger } from '@application/ports/Logger';
@@ -22,7 +23,7 @@ import { createUuidV7Generator } from '@lib/uuid';
 import type { Result } from '@shared/result';
 
 import { parseCoreArgs, type CoreArgs } from './core-args';
-import { CORE_EXIT_CODES, runCore, type CoreParts, type EngineLink } from './core';
+import { CORE_EXIT_CODES, MAX_PENDING_SHELL_SENDS, runCore, type CoreParts, type EngineLink } from './core';
 import { buildAppInfo, createAppInfoHandler, type HostSystem } from './ipc/controllers/app-info';
 import { createIpcRouter } from './ipc/router';
 import { engineNodeOptions } from './engine-node-options';
@@ -31,6 +32,9 @@ import { decodeShellCommand, type CoreReply, type ShellCommand } from './shell-p
 // Lista blanca del entorno de `engine` (FR-006): solo lo que Node necesita para arrancar y ubicar la carpeta temporal en
 // Linux y Windows. Ni NODE_OPTIONS ni nada del shell. 012 T006 suma la prueba de canarios.
 export const ENGINE_ENV_ALLOWLIST: readonly string[] = ['SYSTEMROOT', 'TEMP', 'TMP', 'TMPDIR'];
+
+// Listeners que Node admite por defecto en un emisor antes de avisar de una posible fuga.
+const DEFAULT_LISTENER_MARGIN = 10;
 
 /** Código de salida si `core` no puede arrancar (argumentos inválidos o SO no soportado). */
 export const CORE_STARTUP_FAILED = 2;
@@ -110,6 +114,9 @@ function createCoreParts(
   const format = new FrameFormat(FRAME_MAGIC, MAX_FRAME_PAYLOAD_BYTES);
   // EPIPE si el shell cierra la tubería: sin listener tiraría el proceso; el cierre lo informa el fin de stdin.
   proc.stdout.on('error', () => undefined);
+  // Cada envío que espera `drain` escucha `drain`, `close` y `error`: el tope es el de envíos pendientes, más el margen
+  // de 10 que Node da por defecto para los listeners propios del stream.
+  setMaxListeners(MAX_PENDING_SHELL_SENDS + DEFAULT_LISTENER_MARGIN, proc.stdout);
   const shell = new FramedJsonChannel<ShellCommand, CoreReply>({
     input: proc.stdin,
     output: proc.stdout,

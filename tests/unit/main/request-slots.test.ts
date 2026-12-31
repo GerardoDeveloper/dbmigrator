@@ -1,5 +1,5 @@
-// Pedidos en curso de core (012 FR-001, FR-008): `admit` vuelve enseguida mientras haya lugar y, con el tope lleno,
-// espera a que termine uno (contrapresión); `settled` espera a todos los que siguen en curso.
+// Pedidos en curso de core (012 FR-001, FR-008): `tryAdmit` arranca la tarea mientras haya lugar y, con el tope lleno,
+// la rechaza sin esperar ni arrancarla, así quien llama nunca se bloquea; `settled` espera a todos los que siguen en curso.
 import { describe, expect, it } from 'vitest';
 
 import { RequestSlots } from '@main/request-slots';
@@ -31,8 +31,8 @@ describe('RequestSlots', () => {
     const slots = new RequestSlots(3);
     const first = gate();
     const second = gate();
-    await slots.admit(first.task);
-    await slots.admit(second.task);
+    expect(slots.tryAdmit(first.task)).toBe(true);
+    expect(slots.tryAdmit(second.task)).toBe(true);
 
     expect(first.done() || second.done()).toBe(false);
     first.open();
@@ -41,23 +41,29 @@ describe('RequestSlots', () => {
     expect(first.done() && second.done()).toBe(true);
   });
 
-  it('holds the admission that fills the limit until one task ends', async () => {
+  it('refuses a task over the limit without starting it, and admits again once one ends', async () => {
     const slots = new RequestSlots(2);
     const first = gate();
     const second = gate();
-    await slots.admit(first.task);
-    let admitted = false;
-    void slots.admit(second.task).then(() => {
-      admitted = true;
-    });
-    await turns(5);
-    expect(admitted).toBe(false);
+    let extraStarted = false;
+    expect(slots.tryAdmit(first.task)).toBe(true);
+    expect(slots.tryAdmit(second.task)).toBe(true);
 
+    expect(
+      slots.tryAdmit(() => {
+        extraStarted = true;
+        return Promise.resolve();
+      }),
+    ).toBe(false);
+    expect(extraStarted).toBe(false);
     first.open();
     await turns(5);
-    expect(admitted).toBe(true);
+    const third = gate();
+    expect(slots.tryAdmit(third.task)).toBe(true);
     second.open();
+    third.open();
     await slots.settled();
+    expect(third.done()).toBe(true);
   });
 
   it('settles at once when nothing is running', async () => {

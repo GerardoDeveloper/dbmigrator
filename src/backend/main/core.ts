@@ -10,13 +10,29 @@ import { ABORTED, raceAbort } from '@lib/abort';
 import type { IpcResult } from '@shared/contracts/ipc';
 
 import type { IpcRouter } from './ipc/router';
+import { ipcFailure } from './ipc/safeHandler';
 import { RequestSlots } from './request-slots';
 import { SHELL_PROTOCOL_VERSION, type CoreReply, type ShellCommand } from './shell-protocol';
 
 // Pedidos del shell atendidos a la vez. Acota la memoria a este número de pedidos y respuestas en tránsito.
 const MAX_REQUESTS_IN_FLIGHT = 8;
+// Rechazos esperando que el shell lea: 64 de unos 200 B son ~13 KiB, por debajo del highWaterMark de 16 KiB de stdout.
+const MAX_PENDING_REJECTIONS = 64;
+/** Envíos al shell que pueden esperar `drain` a la vez: cada pedido en curso y cada rechazo pendiente. */
+export const MAX_PENDING_SHELL_SENDS = MAX_REQUESTS_IN_FLIGHT + MAX_PENDING_REJECTIONS;
+// Lo que recibe un pedido que excede el tope: el genérico de la lista cerrada, sin código propio en el contrato IPC.
+const OVER_LIMIT = ipcFailure('IPC_INTERNAL');
 
 type ShellRequest = Extract<ShellCommand, { readonly type: 'Request' }>;
+
+// Pedidos en curso y rechazos esperando envío, con la señal que los cancela al cerrar. `dropping` evita un aviso por
+// pedido mientras el shell no lee.
+interface Admission {
+  readonly answers: RequestSlots;
+  readonly rejections: RequestSlots;
+  readonly signal: AbortSignal;
+  dropping: boolean;
+}
 
 /** `engine` en marcha visto desde `core`: su canal, el cierre de su stdin y su final. */
 export interface EngineLink {
@@ -69,21 +85,26 @@ export async function runCore(parts: CoreParts, signal: AbortSignal): Promise<Co
   const work = new AbortController();
   // Corta los pedidos del shell que sigan en curso al cerrar.
   const requests = new AbortController();
-  const slots = new RequestSlots(MAX_REQUESTS_IN_FLIGHT);
+  const admission: Admission = {
+    answers: new RequestSlots(MAX_REQUESTS_IN_FLIGHT),
+    rejections: new RequestSlots(MAX_PENDING_REJECTIONS),
+    signal: requests.signal,
+    dropping: false,
+  };
   const engineEvents = engine.channel.listen((event) => onEngineEvent(parts.logger, event), work.signal);
   const state = { shutdown: false };
-  const result = await parts.shell.listen(async (command): Promise<ListenStep> => {
+  const result = await parts.shell.listen((command): ListenStep => {
     if (command.type === 'Shutdown') {
       state.shutdown = true;
       return 'stop';
     }
-    await slots.admit(() => answer(parts, command, requests.signal));
+    admit(parts, admission, command);
     return 'continue';
   }, signal);
   // Los pedidos que terminen mientras `engine` cierra se contestan; los que sigan después se cancelan sin respuesta.
   await stopEngine(parts, engine, work.signal);
   requests.abort();
-  await slots.settled();
+  await Promise.all([admission.answers.settled(), admission.rejections.settled()]);
   work.abort();
   const engineResult = await engineEvents;
   if (!engineResult.ok && engineResult.error.code !== 'FRAME_ABORTED') parts.logger.error('engine channel failed');
@@ -92,6 +113,16 @@ export async function runCore(parts: CoreParts, signal: AbortSignal): Promise<Co
     return 'channel-failed';
   }
   return state.shutdown ? 'shutdown' : 'input-closed';
+}
+
+function admit(parts: CoreParts, admission: Admission, command: ShellRequest): void {
+  if (admission.answers.tryAdmit(() => answer(parts, command, admission.signal))) return;
+  const replied = admission.rejections.tryAdmit(async () => {
+    await parts.shell.send(response(parts.nextMessageId(), command.messageId, OVER_LIMIT), admission.signal);
+  });
+  // Con los rechazos también llenos el shell no está leyendo: la respuesta no le llegaría y el pedido no hizo nada.
+  if (!replied && !admission.dropping) parts.logger.warn('shell is not reading replies: requests dropped');
+  admission.dropping = !replied;
 }
 
 async function answer(parts: CoreParts, command: ShellRequest, signal: AbortSignal): Promise<void> {
