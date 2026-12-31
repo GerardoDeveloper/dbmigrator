@@ -602,3 +602,11 @@
   verify: todos los controles que corresponden a esta etapa pasaron (ver los AVISO de lo omitido)
   ```
 - Pendiente: 001 T015 (b), con 004 T002
+
+### 2026-12-31 · ODD · Una prueba de los controles de Rust fallaba solo en CI
+- Defecto: el CI de `1dacac8` falló en `tests/unit/tooling/verify-rust.hardening.test.ts` (1 de 2011 pruebas); en el contenedor del agente pasaba
+- Causa: la prueba usaba una ruta de CA que solo existe en ese contenedor, y cargo cambia `SSL_CERT_FILE` cuando el archivo no existe
+- Corrección: la prueba crea su propia CA. El código de producto no cambió
+- Agente: expert-platform-ops (Opus 5.5) · orquestó Opus 5.6 (**Desvío**) · Intentos: 1 · Reescritura: no
+- Comando: `npx vitest run` de `tests/unit/{tooling,main,engine-host}` con 2 núcleos y sin las variables del contenedor del agente. Código de salida: 0 (`Tests 1570 passed (1570)`)
+- `bash scripts/dev/verify.sh` con `SKIP_DOCS=1`: código 0. No cambió ninguna función, así que vale el `check:docs` de la entrada anterior
