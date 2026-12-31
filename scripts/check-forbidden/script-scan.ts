@@ -8,6 +8,7 @@ import { commentRules } from './comment-rules.ts';
 import { findEngineMatch, namesPg } from './engine-names.ts';
 import { privacyRule } from './privacy-rules.ts';
 import type { Hit } from './rules.ts';
+import { singletonRule, singletonScope, type SingletonScope } from './singleton-rules.ts';
 import { codeContextOf, type CodeContext } from './test-apis.ts';
 
 const SCRIPT_KINDS: ReadonlyMap<string, ts.ScriptKind> = new Map([
@@ -43,6 +44,8 @@ interface ScanState {
   readonly file: ts.SourceFile;
   /** APIs de prueba de Vitest del archivo, calculadas una vez con `codeContextOf` antes del recorrido. */
   readonly code: CodeContext;
+  /** Reglas de singleton que valen para el archivo; `undefined` fuera del código de producto. */
+  readonly singletons: SingletonScope | undefined;
   readonly engines: ReadonlySet<string> | undefined;
   readonly hit: Hit;
 }
@@ -202,6 +205,9 @@ function scanNode(state: ScanState, node: ts.Node): void {
   if (privacyRule(node)) {
     state.hit('user-data-in-request', lineOf(state, node.getStart(state.file)));
   }
+  if (state.singletons !== undefined && singletonRule(node, state.singletons)) {
+    state.hit('global-singleton', lineOf(state, node.getStart(state.file)));
+  }
 }
 
 /**
@@ -225,7 +231,8 @@ export function scanScript(source: ScriptSource, hit: Hit): void {
   const kind = SCRIPT_KINDS.get(source.extension) ?? ts.ScriptKind.TS;
   const options = { languageVersion: ts.ScriptTarget.Latest, jsDocParsingMode: ts.JSDocParsingMode.ParseNone };
   const file = ts.createSourceFile(source.path, source.text, options, true, kind);
-  const state: ScanState = { file, code: codeContextOf(file), engines: source.engines, hit };
+  const singletons = singletonScope(source.path);
+  const state: ScanState = { file, code: codeContextOf(file), singletons, engines: source.engines, hit };
   const pending: ts.Node[] = [file];
   for (let node = pending.pop(); node !== undefined; node = pending.pop()) {
     // Las reglas de código miran también las hojas: un identificador `console` suelto es una hoja.

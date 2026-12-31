@@ -14,7 +14,8 @@ export type RuleId =
   | 'inline-lint-config'
   | 'engine-name-outside-plugins'
   | 'symlink-outside-repo'
-  | 'user-data-in-request';
+  | 'user-data-in-request'
+  | 'global-singleton';
 
 const RULE_MESSAGES: Readonly<Record<RuleId, string>> = {
   'pending-marker':
@@ -35,6 +36,9 @@ const RULE_MESSAGES: Readonly<Record<RuleId, string>> = {
   'user-data-in-request':
     'email en un User-Agent, una cabecera HTTP o una URL (015 FR-035): usá el nombre genérico DBMigrator/<versión> ' +
     'y no mandes datos personales del usuario',
+  'global-singleton':
+    'singleton global (015 FR-037): getInstance, campo estático mutable o estado mutable de módulo; creá la ' +
+    'instancia única en el composition root e inyectala',
 };
 
 /**
