@@ -166,7 +166,8 @@ export function unownedFiles(root: string): string[] {
  * Texto de falla que nombra los archivos mutables fuera de toda capa.
  *
  * @param files - Rutas devueltas por `unownedFiles`; no vacío.
- * @returns Un mensaje de una línea por archivo, con «\n» final, listo para stderr o stdout.
+ * @returns Una línea por archivo y, al final, una línea con cómo corregirlo; todas con «\n» final, listas para stderr o
+ * stdout.
  *
  * Complejidad: O(u); n = u, archivos sin capa.
  */

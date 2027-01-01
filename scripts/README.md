@@ -58,7 +58,7 @@ Corren con Node 24.21.0 directamente, sin paso de compilación: `node scripts/<a
 
 | Archivo | Qué hace | Cómo se corre |
 |---|---|---|
-| `dev/test-mutation.sh` | Mutación por lenguaje (001 T034, 015 T010). Sin argumento toma `ts`, que corre `npm ci` y `npm run test:mutation`. `go`, `java` y `rust` fallan con `pending.sh` y la tarea que los habilita. `--ready` imprime, uno por línea, los lenguajes que ya tienen mutación (hoy `ts`); lo lee `nightly.yml`. | `make test-mutation [LANG_TARGET=<lenguaje>] [LAYER=<capa>]` |
+| `dev/test-mutation.sh` | Mutación por lenguaje (001 T034, 015 T010). Sin argumento toma `ts`, que corre `npm ci` y `npm run test:mutation`. `go`, `java` y `rust` fallan con `pending.sh` y la tarea que los habilita. `--ready` imprime, uno por línea, un par `ts <capa>` por cada capa de TypeScript con archivos mutables, y el nombre de los lenguajes sin capas que ya tienen mutación (hoy ninguno); lo lee `nightly.yml`. Con un archivo mutable fuera de toda capa, falla con `1` y lo nombra. | `make test-mutation [LANG_TARGET=<lenguaje>] [LAYER=<capa>]` |
 | `../vitest.mutation.config.ts` | Configuración de Vitest que usa Stryker (`stryker.config.mjs`): la del repositorio sin `tests/unit/tooling/`. | No se corre sola: la carga Stryker |
 | `mutation-baseline.json` | Base versionada: por capa, el último puntaje aprobado. Hoy está vacía (`{}`), así que solo rigen los mínimos. | No se corre: lo lee `mutation-score.ts` |
 
@@ -71,10 +71,13 @@ make test-mutation LANG_TARGET=ts LAYER=lib
 scripts/dev/test-mutation.sh ts lib
 ```
 
-- `test-mutation.sh` pasa la capa en la variable `DBM_MUTATION_LAYER`. `stryker.config.mjs` la lee y reubica sus globs en la carpeta de la capa, con las mismas exclusiones y la misma suite. `mutation-score.ts` la lee y evalúa solo esa capa.
+- `test-mutation.sh` pasa la capa en la variable `DBM_MUTATION_LAYER`. `stryker.config.mjs` la lee y reubica sus globs en la carpeta de la capa, con las mismas exclusiones y la misma suite. `mutation-score.ts` la lee y evalúa solo esa capa. El script borra `DBM_MUTATION_LAYER` del entorno al empezar: una variable exportada por otra herramienta no vuelve parcial una corrida completa.
+- `LAYER`, `LANG_TARGET` y `ENGINE` cuentan solo si se pasan en la línea de comandos de `make`. Una variable de entorno con ese nombre no cambia la corrida.
 - Las capas válidas son las que lista `node scripts/mutation-layers.ts`. Una capa desconocida falla: `test-mutation.sh` y el Makefile la rechazan con `2`, y si `DBM_MUTATION_LAYER` llega sin pasar por ellos, `stryker.config.mjs` y `mutation-score.ts` lanzan error.
 - `LAYER` solo vale con `ts`. Con `go`, `java` o `rust` sale con `2`, porque esos lenguajes no se parten por capa.
 - Una capa válida sin archivos mutables avisa con `AVISO` y sale con `0`, sin lanzar Stryker.
+- Un archivo mutable de `src/` que no está en ninguna capa hace fallar toda corrida (completa, por capa y `--ready`) antes de lanzar Stryker, y el mensaje lo nombra. Sigue fallando hasta que se lo ponga en una capa de `scripts/quality-thresholds.ts` o se lo excluya de `MUTATE`.
+- Con `LAYER`, `mutation-score.ts` avisa `AVISO: corrida parcial` en su salida y evalúa solo esa capa: su «ok» no vale como corrida completa.
 - Para subir la base de esa capa, corré primero la mutación de la capa y después, dentro del contenedor `dev`, `DBM_MUTATION_LAYER=<capa> node scripts/mutation-score.ts --write-baseline`. Solo reescribe la clave de esa capa, y solo si la capa aprueba. Versioná `scripts/mutation-baseline.json`.
 
 **Regla de «no bajar» (015 FR-012).** Cada capa medida tiene que llegar a su mínimo y a su base. El mínimo se compara sin redondear: 79,996 % no llega a 80 %. La base se compara con el puntaje redondeado a dos decimales, igual que se guarda, para que la corrida que la escribió vuelva a pasar. El archivo de la base tiene que existir: una prueba lo exige.
@@ -227,8 +230,8 @@ Sale con `0` si cumple, `1` con incumplimientos y `2` si falta el archivo o la s
 
 - Regla general: `0` cumple; `1` falla, con el detalle en stderr.
 - `check-lessons.py`: `1` si hay incumplimientos y `2` si falta el archivo o su sección.
-- `test-mutation.sh`: con `ts`, el código de la instalación y la corrida (`1` si falla `npm ci`, o si el puntaje no llega); `1` con un lenguaje pendiente; `2` con un valor que no es `ts`, `go`, `java` ni `rust`, con una capa que no es de `mutation-layers.ts` o con una capa y un lenguaje que no es `ts`; `0` con `--ready`, y `0` con una capa válida sin archivos mutables (avisa y no lanza Stryker).
-- `mutation-score.ts`: `0` si todas las capas cumplen; `1` si alguna no llega a su mínimo o a su base, si la corrida está rota o incompleta (ver «Corrida completa»), si el reporte o la base son inválidos o si `DBM_MUTATION_LAYER` nombra una capa que no existe.
+- `test-mutation.sh`: con `ts`, el código de la instalación y la corrida (`1` si falla `npm ci`, o si el puntaje no llega); `1` con un lenguaje pendiente o con un archivo mutable fuera de toda capa; `2` con un valor que no es `ts`, `go`, `java` ni `rust`, con una capa que no es de `mutation-layers.ts` o con una capa y un lenguaje que no es `ts`; `0` con `--ready`, y `0` con una capa válida sin archivos mutables (avisa y no lanza Stryker).
+- `mutation-score.ts`: `0` si todas las capas cumplen; `1` si alguna no llega a su mínimo o a su base, si la corrida está rota o incompleta (ver «Corrida completa»), si un archivo mutable de `src/` no está en ninguna capa, si el reporte o la base son inválidos o si `DBM_MUTATION_LAYER` nombra una capa que no existe.
 - `mutation-layers.ts`: `0`; `2` ante una opción distinta de `--with-code`.
 - `check-progress.py`: `0`, `1` o `2`. Ver «Campo «Reescritura»».
 - `check-claude-deny.py` y `check-chromium-pin.py`: `2` si los argumentos están mal; `1` si hay una falla o no se puede leer un archivo.

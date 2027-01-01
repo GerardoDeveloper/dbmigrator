@@ -223,7 +223,9 @@ function loadRun(reportPath: string): { run: Run; statuses: ReturnType<typeof st
  *
  * Efectos: con una capa, escribe en stdout que la corrida es parcial, cuál es la capa y de qué variable salió.
  * Por qué: la corrida de una capa no trae los archivos de las demás; evaluarlas las daría por incompletas. Y su «ok» no
- * puede leerse como el de una corrida completa: por eso lo avisa siempre, también si la variable quedó en el entorno.
+ * puede leerse como el de una corrida completa: por eso lo avisa siempre que la variable tenga valor. `test-mutation.sh`
+ * la borra del entorno al empezar y la pone solo si se pidió una capa; este control no la borra, así que una corrida a
+ * mano con la variable exportada también avisa.
  */
 function selectedLayers(layer: string | undefined): readonly LayerThreshold[] {
   if (layer === undefined || layer === '') {
