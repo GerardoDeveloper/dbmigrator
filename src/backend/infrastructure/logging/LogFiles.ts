@@ -4,6 +4,7 @@
 import { join } from 'node:path';
 
 import type { Clock } from '@application/ports/Clock';
+import { parseIdentifier } from '@domain/value-objects/Identifier';
 
 import type { LogFileSystem } from './LogFileSystem';
 import type { LineSink } from './PinoLogWriter';
@@ -62,7 +63,7 @@ interface Releasing {
 /**
  * Archivos de un proceso: el del proceso y uno por Run, con caché acotada.
  *
- * Contrato: `run(runId)` espera un `runId` ya validado (UUID v7), porque forma parte de la ruta. El archivo de un Run
+ * Contrato: `run(runId)` descarta las líneas de un `runId` que no es un UUID v7, porque forma parte de la ruta. El archivo de un Run
  * rota solo por tamaño: su nombre es del Run, no del día. Hay un solo objeto por Run mientras esté en memoria: al
  * desalojarlo se suelta su archivo, y si llega otra línea mientras todavía se suelta, vuelve el mismo objeto, que la
  * escribe después de las anteriores. Así nunca hay dos escrituras en vuelo sobre el archivo de un Run. Con
@@ -109,12 +110,15 @@ export class LogFiles {
   /**
    * Devuelve el destino de un Run, y lo marca como el usado más recientemente.
    *
-   * @param runId - Identificador ya validado.
-   * @returns El archivo del Run; uno que descarta después de `close` o con la memoria llena.
+   * @param runId - Identificador del Run; uno que no es un UUID v7 no abre archivo.
+   * @returns El archivo del Run; uno que descarta después de `close`, con un `runId` inválido o con la memoria llena.
    */
   run(runId: string): RunLogFile {
     if (this.#closed) return DISCARD;
-    const file = this.#runs.get(runId) ?? this.#releasing.get(runId)?.file ?? this.#newRun(runId);
+    const known = this.#runs.get(runId) ?? this.#releasing.get(runId)?.file;
+    // El `runId` forma parte de la ruta: uno que no es un UUID v7 (`../x`) no abre nada, aunque el llamador no lo valide.
+    if (known === undefined && !parseIdentifier('RunId', runId).ok) return DISCARD;
+    const file = known ?? this.#newRun(runId);
     if (file === undefined) return this.#overflow;
     this.#releasing.delete(runId);
     this.#runs.delete(runId);
@@ -175,7 +179,9 @@ export class LogFiles {
     this.#releasing.set(runId, { file, done });
     void done.then(() => {
       // Si el Run volvió y se soltó otra vez, la entrada es de esa otra vez y no se toca.
-      if (this.#releasing.get(runId)?.done === done) this.#releasing.delete(runId);
+      if (this.#releasing.get(runId)?.done !== done) return;
+      this.#releasing.delete(runId);
+      // Recién ahora hay lugar para un Run nuevo: un descarte posterior es otro episodio y se vuelve a avisar.
       this.#overflowWarned = false;
     });
   }

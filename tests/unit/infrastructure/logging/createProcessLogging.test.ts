@@ -1,7 +1,7 @@
 // Logs de un sidecar armados (001 T046, §13): archivo por proceso y por Run en disco real, permisos solo del dueño,
 // espejo de `warn` y `error` en stderr, problemas de los archivos avisados con un texto fijo, caché de archivos de Run
 // con tope y cierre ordenado. Reloj falso; carpeta temporal propia de cada prueba.
-import { mkdtemp, readdir, readFile, rm, stat, chmod } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, chmod } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -30,6 +30,8 @@ const DAY = '1970-01-02';
 const OWNER_FILE_MODE = process.platform === 'win32' ? 0o666 : 0o600;
 const OWNER_DIR_MODE = process.platform === 'win32' ? 0o777 : 0o700;
 const dirs: string[] = [];
+// Identificadores UUID v7 válidos: `LogFiles` no abre archivo para otro formato.
+const runIdAt = (index: number): string => `0190a000-0000-7000-8000-${String(index).padStart(12, '0')}`;
 
 async function tempDir(): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), 'dbm-logs-'));
@@ -68,6 +70,20 @@ describe('createProcessLogging on disk', () => {
     expect(JSON.parse(run)).toEqual(expect.objectContaining({ process: 'engine', runId, rows: '10' }));
     expect((await stat(join(dir, 'logs', `engine-${DAY}.log`))).mode & 0o777).toBe(OWNER_FILE_MODE);
     expect((await stat(join(dir, 'logs', 'runs'))).mode & 0o777).toBe(OWNER_DIR_MODE);
+  });
+
+  it('closes to the owner a log folder that already existed with permissions for others', async () => {
+    const dir = await tempDir();
+    const logs = join(dir, 'logs');
+    await mkdir(join(logs, 'runs'), { recursive: true });
+    await chmod(logs, 0o755);
+    await chmod(join(logs, 'runs'), 0o777);
+    const logging = createProcessLogging(parts(logs), 'core');
+    logging.logger.info('first', { runId: new SequentialIdGenerator().next('RunId') });
+    await logging.close();
+
+    expect((await stat(logs)).mode & 0o777).toBe(OWNER_DIR_MODE);
+    expect((await stat(join(logs, 'runs'))).mode & 0o777).toBe(OWNER_DIR_MODE);
   });
 
   it('mirrors only warn and error to stderr, and warns there with a fixed text when the folder is not writable', async () => {
@@ -133,17 +149,17 @@ describe('LogFiles', () => {
       limits: { maxFileBytes: 100, maxPendingBytes: 100 },
       onTrouble: () => undefined,
     });
-    const first = files.run('r0');
+    const first = files.run(runIdAt(0));
     first.write('a\n');
-    for (let index = 1; index < MAX_OPEN_RUN_FILES; index += 1) files.run(`r${String(index)}`).write('b\n');
-    // r0 se vuelve a usar antes de llenar la caché: el que sale al sumar uno más es r1, no r0.
-    expect(files.run('r0')).toBe(first);
-    files.run(`r${String(MAX_OPEN_RUN_FILES)}`).write('b\n');
+    for (let index = 1; index < MAX_OPEN_RUN_FILES; index += 1) files.run(runIdAt(index)).write('b\n');
+    // El Run 0 se vuelve a usar antes de llenar la caché: el que sale al sumar uno más es el 1, no el 0.
+    expect(files.run(runIdAt(0))).toBe(first);
+    files.run(runIdAt(MAX_OPEN_RUN_FILES)).write('b\n');
     await first.flush();
     await files.close();
 
-    expect(fs.text('/l/runs/r0.log')).toBe('a\n');
-    expect(files.run('r0')).not.toBe(first);
+    expect(fs.text(`/l/runs/${runIdAt(0)}.log`)).toBe('a\n');
+    expect(files.run(runIdAt(0))).not.toBe(first);
     expect(fs.closes).toBe(MAX_OPEN_RUN_FILES + 1);
   });
 });
@@ -159,11 +175,11 @@ describe('LogFiles.closeRun', () => {
       limits: { maxFileBytes: 100, maxPendingBytes: 100 },
       onTrouble: () => undefined,
     });
-    files.run('r').write('a\n');
-    await files.closeRun('r');
+    files.run(runIdAt(0)).write('a\n');
+    await files.closeRun(runIdAt(0));
     await files.closeRun('unknown');
 
-    expect(fs.text('/l/runs/r.log')).toBe('a\n');
+    expect(fs.text(`/l/runs/${runIdAt(0)}.log`)).toBe('a\n');
     expect(fs.closes).toBe(1);
   });
 });

@@ -128,7 +128,7 @@ export class RotatingLogFile {
         await this.#writeBatch(batch);
       } else if (this.#releaseWanted) {
         this.#releaseWanted = false;
-        await this.#release();
+        await this.#closeHandle();
       } else {
         break;
       }
@@ -155,7 +155,7 @@ export class RotatingLogFile {
       // Una escritura que falló pudo dejar una línea cortada: la próxima empieza con `\n` para no pegarse a ella.
       if (writing) this.#torn = true;
       // El error del SO puede citar la ruta; no se registra. Se descarta el lote y se reabre en el siguiente.
-      await this.#release();
+      await this.#closeHandle();
       this.#trouble('write-failed');
     }
   }
@@ -168,7 +168,8 @@ export class RotatingLogFile {
    */
   async #target(incoming: number): Promise<LogFileHandle> {
     const day = this.#today();
-    const sameName = this.#day !== null && this.#parts.path(day, this.#index) === this.#parts.path(this.#day, this.#index);
+    const sameName =
+      this.#day !== null && this.#parts.path(day, this.#index) === this.#parts.path(this.#day, this.#index);
     if (!sameName) this.#index = 0;
     if (this.#handle !== null && sameName) {
       const { size } = await this.#handle.stat();
@@ -178,7 +179,7 @@ export class RotatingLogFile {
       }
       this.#index += 1;
     }
-    await this.#release();
+    await this.#closeHandle();
     return this.#open(day, incoming);
   }
 
@@ -248,7 +249,7 @@ export class RotatingLogFile {
   }
 
   /** Cierra el archivo abierto, si hay uno, sin dejar salir errores. */
-  async #release(): Promise<void> {
+  async #closeHandle(): Promise<void> {
     const handle = this.#handle;
     this.#handle = null;
     try {

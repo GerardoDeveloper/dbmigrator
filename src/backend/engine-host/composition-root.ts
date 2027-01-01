@@ -163,11 +163,26 @@ export function createEngineParts(stdio: EngineStdio, logsDir?: string): EngineH
       randomFillSync(target);
     },
   });
+  return { channel, timer: systemRepeatingTimer, nextMessageId, ...engineLogs(clock, stderrLogger, logsDir) };
+}
+
+/**
+ * Arma el logger de `engine` y su cierre: solo stderr sin carpeta de logs, o archivos más el espejo en stderr con ella.
+ *
+ * @param clock - Reloj del sistema, para la hora de cada línea.
+ * @param stderrLogger - Logger de stderr, que queda como espejo de `warn` y `error`.
+ * @param logsDir - Carpeta de logs que pasó `core`, si pasó una.
+ * @returns El logger y el cierre de sus archivos, que nunca rechaza.
+ *
+ * Efectos: ninguno hasta la primera línea; los archivos se abren al escribir.
+ */
+function engineLogs(
+  clock: SystemClock,
+  stderrLogger: StderrLogger,
+  logsDir: string | undefined,
+): Pick<EngineHostParts, 'logger' | 'closeLogs'> {
   if (logsDir === undefined) {
     return {
-      channel,
-      timer: systemRepeatingTimer,
-      nextMessageId,
       logger: stderrLogger,
       /**
        * Sin carpeta de logs no hay archivo que cerrar.
@@ -182,9 +197,6 @@ export function createEngineParts(stdio: EngineStdio, logsDir?: string): EngineH
     'engine',
   );
   return {
-    channel,
-    timer: systemRepeatingTimer,
-    nextMessageId,
     logger: logs.logger,
     /**
      * Escribe lo pendiente y cierra los archivos de log de `engine`.

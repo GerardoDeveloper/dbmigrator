@@ -104,6 +104,8 @@ export class PinoLogWriter {
    * @param record - Nivel, mensaje fijo, campos redactados y destino extra.
    */
   write(record: LogRecord): void {
+    // Vale solo porque pino llama a `fanout.write` en forma síncrona dentro de la llamada de abajo; con un destino
+    // asíncrono la línea llegaría después del `finally` y se perdería el archivo del Run (o iría al de otro registro).
     this.#also = record.also;
     try {
       this.#pino[record.level](record.fields, record.msg);

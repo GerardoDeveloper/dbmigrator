@@ -9,7 +9,8 @@ import { FakeClock } from '../../../support/clock.ts';
 
 import { MemoryLogFs } from './memory-log-fs.ts';
 
-const id = (index: number): string => `r${String(index)}`;
+// Identificadores UUID v7 válidos: `LogFiles` no abre archivo para otro formato.
+const id = (index: number): string => `0190a000-0000-7000-8000-${String(index).padStart(12, '0')}`;
 
 function files(fs = new MemoryLogFs()) {
   const troubles: LogFileTrouble[] = [];
@@ -46,7 +47,7 @@ describe('LogFiles lifecycle', () => {
     await closing;
     await logs.close();
 
-    expect(fs.text('/l/runs/r0.log')).toBe('one\ntwo\n');
+    expect(fs.text(`/l/runs/${id(0)}.log`)).toBe('one\ntwo\n');
     expect(fs.files.size).toBe(1);
   });
 
