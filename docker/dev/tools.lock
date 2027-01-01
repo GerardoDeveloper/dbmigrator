@@ -31,7 +31,7 @@ TOMLI_SHA256=32a7b79ac57a2e83670ce329ccf675798bc5a2094783a63676866b70503f2e2b
 # Go se baja como módulo golang.org/toolchain del proxy de módulos (go.dev y dl.google.com no están en la lista del proxy de agentes).
 # 1.27.x según 011 plan.md y supersede.md (antes 1.26.12, sin motivo registrado). Hashes del 2026-12-19: zip bajado con
 # `go mod download` (verificado contra sum.golang.org: h1:sPYjVmg… amd64, h1:xqtd9UKf… arm64) y contrastado con la descarga
-# directa del proxy. También compila actionlint, terraform, golangci-lint y gitleaks (ver abajo).
+# directa del proxy. También compila actionlint, terraform, golangci-lint, gitleaks y osv-scanner (ver abajo).
 GO_VERSION=1.27.5
 GO_SHA256_amd64=4759eb3a2fe575e774414e1d470f4ba6306dabcd41721064d788ef09836a1476
 GO_SHA256_arm64=925e6c32e83fc4081e5728484cfb43feefb530e39d38ee355a9753dba7d0993e
@@ -71,6 +71,13 @@ GOLANGCI_LINT_SRC_SHA256=06ae7c50ba351b53dab67ea7373b8b5bde3e3ad3039bcd0c26b4a9d
 GITLEAKS_VERSION=8.30.1
 GITLEAKS_SRC_SHA256=e90fb266d75837e75894c778bf594ab8e2787f12dce5a62651f21b893eaf9abb
 GITLEAKS_GO_BUMPS="golang.org/x/crypto@v0.55.0 golang.org/x/text@v0.41.0 github.com/klauspost/compress@v1.20.2"
+
+# OSV-Scanner (015 T027, FR-018): vulnerabilidades conocidas de package-lock.json dentro de make verify
+# (scripts/dev/osv-scan.sh), con la base sin conexión de OSV que baja a /cache/osv-scanner. Se compila con GO_VERSION como las
+# demás (su go.mod pide go 1.27.3). Hash del 2027-01-01, calculado sobre el tar.gz del tag v2.8.1 (commit 1ee91551 según
+# proxy.golang.org).
+OSV_SCANNER_VERSION=2.8.1
+OSV_SCANNER_SRC_SHA256=eba6c3a264d1ef8e663cce858ce38374738f25b96251a0bcf93b1bfafc0c389d
 
 # uv (Astral) instala Python y Spec-kit. Hash contrastado con el .sha256 que publica cada release de github.com/astral-sh/uv.
 UV_VERSION=0.14.0

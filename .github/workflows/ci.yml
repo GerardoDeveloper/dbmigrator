@@ -97,11 +97,16 @@ jobs:
       # --show-object-format`) y TruffleHog (go-git) no puede abrirlo ("unknown extension: objectformat"). gitleaks usa el
       # git del sistema. Reglas por defecto + excepciones acotadas por ruta y valor en .gitleaks.toml (por ejemplo, claves
       # falsas sembradas en pruebas); se pasa con --config para no depender de la búsqueda automática.
+      # Misma regla que make verify (scripts/dev/secrets-scan.sh, gl_args): sin gitleaks:allow, .gitleaksignore solo con
+      # huellas atadas a un commit, y --text para que un .gitattributes con binary o -diff no esconda un archivo.
+      - name: .gitleaksignore solo con huellas con commit
+        run: bash scripts/dev/check-gitleaksignore.sh .gitleaksignore
       - name: gitleaks (historia completa)
         run: >-
           docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/repo -w /repo
           ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
-          git --config /repo/.gitleaks.toml --redact --no-banner --exit-code 1 /repo
+          git --config /repo/.gitleaks.toml --redact --no-banner --exit-code 1 --ignore-gitleaks-allow -i /repo
+          "--log-opts=--full-history --all --diff-filter=tuxdb --text --no-textconv --no-ext-diff" /repo
 
   dependency-review:
     name: Revisión de dependencias nuevas

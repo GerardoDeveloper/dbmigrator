@@ -141,6 +141,8 @@ Los ADR por motor (`documentation/adr/drivers/<motor>.md`) se crean en la etapa 
 | 2026-12-31 | **Abierto antes de subir 012 T001**: licencia `Apache-2.0 WITH LLVM-exception` de `target-lexicon`, que Tauri usa en Linux solo al compilar | `cargo deny`, 012 T001; espera a Gerardo |
 | 2026-12-31 | **`engine` no corre sin su vigía del padre** (012 T005): si el hilo que vigila a `core` no arranca o muere, `engine` sale con código 1 en lugar de seguir sin control | Agente: opción más segura (FR-008, L-004) |
 | 2026-12-31 | **Propuesta** (pendiente de Gerardo): L-019 llegó a «Veces: 3»; se propone pasarla a «Reglas críticas» de `CLAUDE.md` («un borde que promete no lanzar aísla cada dependencia propia y devuelve solo códigos y textos de una lista cerrada») | Límite de «Lecciones aprendidas» |
+| 2027-01-01 | **Toda vulnerabilidad conocida sin excepción frena `make verify`** (015 T027), también en herramientas de desarrollo: es la regla que ya aplicaba `security.yml`. Las excepciones, con vencimiento y motivo, las decide Gerardo; hoy no hay ninguna | Agente: opción más segura; `scripts/README.md` |
+| 2027-01-01 | **Abierto antes de 002 T022 y T025 (Etapa 2)**: la spec 002 no pide escapar el texto de la base en el reporte HTML ni neutralizar fórmulas en CSV. Va con `/speckit-clarify` | 015 T017, `SECURITY.md` V-09 y V-10 |
 
 ## Aclaraciones pendientes de ratificación por Gerardo
 

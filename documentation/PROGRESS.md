@@ -892,3 +892,28 @@
    Duration  3.85s (environment 69%, tests 20%, import 5%, transform 4%, setup 2%)
    verify: todos los controles que corresponden a esta etapa pasaron (ver los AVISO de lo omitido)
   ```
+
+### 2027-01-01 · 015 T027 (parte TypeScript) y T017, 001 T032 · Escáneres en `make verify` y mapa de controles de seguridad
+- Qué quedó: OSV-Scanner 2.8.1 (fijado por hash) revisa `package-lock.json` con su base sin conexión, y gitleaks, ahora obligatorio, mira la historia y el árbol de trabajo. Cualquier vulnerabilidad sin excepción falla, y una excepción pide `id`, vencimiento y motivo. Sin red, falla
+- Hallazgos reales al prenderlo: 5 avisos de gravedad media, solo en herramientas de desarrollo. Corregidos sin excepciones: `minimatch` 11.0.33 y `@isaacs/nonrecursive-glob-match` 1.1.15, con un `overrides` para Stryker, que pide una versión sin arreglo. Comprobado con Stryker antes y después: los mismos 86 archivos mutables y los mismos 42 mutantes de `domain`
+- `SECURITY.md`: 55 controles con su prueba; 12 cubiertos, 15 parciales, 27 pendientes y 1 que no aplica. Los números de ASVS 5.0 hay que cotejarlos con el texto oficial. Dos requisitos sin tarea tienen ahora la suya: 003 T026 y 015 T037
+- `test-breaker`: 14 casos en rojo por 6 defectos, corregidos. El más grave: con las variables `GIT_*` que exporta un `rebase -x`, el escáner de secretos hacía un commit en el repositorio real
+- `code-reviewer`: aprobado las dos veces, con ajustes menores aplicados
+- Falta: los escáneres de Go, Rust y Java, con su primer manifiesto (T027 sigue abierta). `security.yml` usa otra versión de OSV-Scanner y no comprueba los campos de las excepciones. La imagen `dev` cambió: hay que reconstruirla
+- Agentes: expert-platform-ops y test-breaker (Opus 5.5) · code-reviewer (Fable 5.1) · documentación: doc-writer-arquitectura (Sonnet) y doc-writer (Haiku), aunque los commits que la integran llevan otra firma · orquestó Opus 5.6 (**Desvío**) · Reescritura: no
+- Comando: `bash scripts/dev/verify.sh`. Código de salida: 0
+
+  ```
+   Test Files  237 passed (237)
+   Tests  3796 passed (3796)
+   Test Files  50 passed (50)
+   Tests  600 passed (600)
+   ok: secretos con gitleaks: historia y árbol de trabajo (015 T027)
+   ok: prueba de la búsqueda de secretos (secreto falso sembrado)
+   ok: prueba adversarial de la búsqueda de secretos (excepciones, atributos, GIT_*)
+   No issues found
+   ok: vulnerabilidades conocidas en ./package-lock.json (OSV-Scanner, 015 T027)
+   ok: prueba de OSV-Scanner (dependencia vulnerable sembrada, base de ejemplo)
+   ok: prueba adversarial de OSV-Scanner (excepciones, bases y locks dañados)
+   verify: todos los controles que corresponden a esta etapa pasaron (ver los AVISO de lo omitido)
+  ```

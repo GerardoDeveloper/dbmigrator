@@ -1,9 +1,9 @@
 #!/bin/sh
 # Instala un toolchain de tools.lock verificando su SHA-256 (015 FR-014).
-# Uso: install-tool.sh <node|npm|rust|cargo-deny|tomli|go|jdk|actionlint|terraform|shellcheck|golangci-lint|gitleaks|uv|specify|
-#   chromium>
+# Uso: install-tool.sh <node|npm|rust|cargo-deny|tomli|go|jdk|actionlint|terraform|shellcheck|golangci-lint|gitleaks|
+#   osv-scanner|uv|specify|chromium>
 # Entorno: TARGETARCH (amd64 o arm64; lo define BuildKit). Efectos: escribe en /usr/local y /opt (chromium: /opt/chromium);
-# actionlint, terraform, golangci-lint y gitleaks se compilan con el Go de `install-tool.sh go` y van a $DBM_TOOLS_OUT.
+# actionlint, terraform, golangci-lint, gitleaks y osv-scanner se compilan con el Go de `install-tool.sh go` y van a $DBM_TOOLS_OUT.
 # Errores: sale distinto de cero si la arquitectura no se soporta o si el hash no coincide.
 set -eu
 . /usr/local/share/dbm/tools.lock
@@ -84,6 +84,9 @@ case "$1" in
     build_go "$GH/golangci/golangci-lint" ./cmd/golangci-lint "-X main.version=${GOLANGCI_LINT_VERSION} -X main.date=source" ;;
   gitleaks)
     build_go "$GH/gitleaks/gitleaks" . "-X github.com/zricethezav/gitleaks/v8/version.Version=${GITLEAKS_VERSION}" ;;
+  osv-scanner)
+    build_go "$GH/google/osv-scanner" ./cmd/osv-scanner \
+      "-X github.com/google/osv-scanner/v2/internal/version.OSVVersion=${OSV_SCANNER_VERSION}" ;;
   uv)
     fetch "$GH/astral-sh/uv/releases/download/${UV_VERSION}/uv-${RUST_A}-unknown-linux-gnu.tar.gz" UV
     tar -xzf "$pkg" -C /usr/local/bin --strip-components=1 "uv-${RUST_A}-unknown-linux-gnu/uv" ;;

@@ -47,7 +47,7 @@ Todos se publican **solo en `127.0.0.1`**.
 
 | Volumen | Qué guarda |
 |---|---|
-| `dbm-cache` (montado en `/cache`) | Cachés de npm, cargo, Go y el `target` de Rust, y plugins de Terraform |
+| `dbm-cache` (montado en `/cache`) | Cachés de npm, cargo, Go y el `target` de Rust, plugins de Terraform y la base sin conexión de OSV-Scanner (`/cache/osv-scanner`, unos 220 MB) |
 | `aws-emulator-state` | Credenciales ficticias y CA del emulador |
 
 El repositorio se monta en `/work`. Compose no declara volúmenes para los datos de los motores.
@@ -84,6 +84,8 @@ No agregues `-v` al `down` salvo que quieras borrar también las cachés.
 | Síntoma | Causa y solución |
 |---|---|
 | El build falla al bajar herramientas detrás de un proxy | Definí `HTTPS_PROXY` y `NO_PROXY`. Si el proxy usa su propia CA, `DBM_EXTRA_CA_FILE=<ruta al .pem>` (dentro del build, como secreto). Con algunos proxies hace falta `DBM_BUILD_NETWORK=host`. |
+| `make verify` falla en OSV-Scanner sin haber tocado dependencias | Sin red, OSV-Scanner no puede actualizar su base y falla a propósito (no da verde sin analizar). Con red, revisá la tabla del aviso. Si la base de `/cache/osv-scanner` está dañada, borrala y corré de nuevo. Ver [`scripts/README.md`](../scripts/README.md). |
+| `make verify` dice que falta gitleaks u osv-scanner | La imagen `dev` no está al día: reconstruila. Las versiones y hashes salen de `docker/dev/tools.lock` (`GITLEAKS_VERSION`, `OSV_SCANNER_VERSION`). |
 | `make test-aws` falla al construir | El RPM del emulador no está fijado. Lo completa una persona: [`docker/aws-emulator/README.md`](../docker/aws-emulator/README.md). |
 | `docker compose --profile test-integration up` falla | Ese perfil incluye `aws-emulator`. Para las bases, usá `make db-up`. |
 | Las pruebas de integración no ven las bases | Levantalas antes con `make db-up`. |
