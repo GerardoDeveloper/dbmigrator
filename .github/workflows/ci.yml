@@ -287,6 +287,22 @@ jobs:
           exit-code: "1"
           # Excepciones aprobadas, con motivo y vencimiento: spikes/ y la tar que npm trae en la imagen dev.
           trivyignores: .trivyignore.yaml
+      # SBOM CycloneDX del repositorio en cada corrida (015 FR-018): el de release.yml cubre los artefactos firmados; este,
+      # las dependencias declaradas (npm, Go, Cargo, Gradle) de lo que entra a la rama. Misma acción fijada, sin cuentas.
+      - name: SBOM CycloneDX del repositorio (Trivy fs)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          format: cyclonedx
+          output: sbom.cdx.json
+          skip-setup-trivy: true
+      - name: Guardar el SBOM como artefacto
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-repositorio
+          path: sbom.cdx.json
+          if-no-files-found: error
+          retention-days: 30
       # 2) Imagen real: se construye la imagen `dev` (la misma que usa make verify) y se escanean sus paquetes del sistema
       #    y los toolchains instalados. Sin caché de otra rama: el build sale de docker/dev con hashes fijados (tools.lock).
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
