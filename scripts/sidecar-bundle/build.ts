@@ -2,20 +2,27 @@
 // plana con `core.js`, `engine.js`, un `<nombre>.worker.js` por hilo y un `package.json` que marca los `.js` como ESM, para
 // que Node los cargue igual aunque la carpeta se copie fuera del repositorio (el shell de 012 la incluye como recurso).
 // Patrón: ninguno; es una función que arma opciones y llama a esbuild.
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
 
 import { build, type Metafile, type Plugin } from 'esbuild';
 
 import { type BundleEntry, type BundleResult, sidecarEntries } from './entries.ts';
+import { claimOutDir, isOwnedOutputName, OUTPUT_PACKAGE_JSON, type OutputFile, replaceOutDir } from './out-dir.ts';
 
 /** Dónde empaquetar y, solo para pruebas, plugins extra de esbuild (por ejemplo, uno que agrega ruido a un módulo). */
 export interface BundleOptions {
   /** Raíz del repositorio: de ahí salen `package.json`, `tsconfig.node.json` y `src/backend/`. */
   readonly root: string;
-  /** Carpeta de salida, absoluta. Se borra entera antes de escribir. */
+  /** Carpeta de salida, absoluta. Solo se reemplaza si es salida nuestra (ver `out-dir.ts`); nunca se borra entera. */
   readonly outDir: string;
   readonly plugins?: readonly Plugin[];
+}
+
+/** Salida de esbuild en memoria: los archivos planos y el metafile. */
+interface BuiltBundle {
+  readonly files: readonly OutputFile[];
+  readonly metafile: Metafile;
 }
 
 /** Lo que quedó escrito: los archivos de salida (relativos a `outDir`) y los archivos fuente que entraron. */
@@ -35,7 +42,6 @@ const NO_TRANSPORT_ERROR = 'DBM_PINO_TRANSPORT_NOT_BUNDLED';
 // así que se crea uno atado al propio archivo. Sin `__dirname` a propósito: una ruta armada con él apuntaría al paquete.
 const ESM_REQUIRE_BANNER =
   "import { createRequire as __dbmCreateRequire } from 'node:module';\nconst require = __dbmCreateRequire(import.meta.url);";
-const OUTPUT_PACKAGE_JSON = `${JSON.stringify({ type: 'module' })}\n`;
 const NODE_VERSION = /^\d+\.\d+\.\d+$/;
 
 /**
@@ -121,20 +127,21 @@ export function nodeTarget(root: string): BundleResult<string> {
 }
 
 /**
- * Corre esbuild sobre las entradas y devuelve el metafile.
+ * Corre esbuild sobre las entradas, en memoria (`write: false`), y devuelve los archivos y el metafile.
  *
  * Porqué de cada opción: ESM porque el código usa `import.meta.url` y `await` de primer nivel; sin mapas de fuente (la
  * spec no los pide y un mapa publicaría las rutas del equipo que compiló); `absWorkingDir` fijo en la raíz para que los
  * comentarios de ruta sean relativos y la salida no cambie según dónde esté el repositorio o la carpeta de salida.
  *
- * Errores: lanza si esbuild falla (lo atrapa `bundleSidecars`).
+ * Errores: lanza si esbuild falla o si un archivo de salida no es plano o no tiene nombre de salida propio (lo atrapa
+ * `bundleSidecars`); así nunca se escribe un archivo que la próxima corrida no reconocería como nuestro.
  *
  * @param options - Raíz, salida y plugins extra.
  * @param entries - Entradas de `sidecarEntries`.
  * @param node - Versión de Node de destino.
- * @returns El metafile de esbuild.
+ * @returns Los archivos de salida y el metafile.
  */
-async function runEsbuild(options: BundleOptions, entries: readonly BundleEntry[], node: string): Promise<Metafile> {
+async function runEsbuild(options: BundleOptions, entries: readonly BundleEntry[], node: string): Promise<BuiltBundle> {
   const result = await build({
     absWorkingDir: options.root,
     entryPoints: entries.map((entry) => ({ in: entry.in, out: entry.out })),
@@ -148,21 +155,30 @@ async function runEsbuild(options: BundleOptions, entries: readonly BundleEntry[
     sourcemap: false,
     charset: 'utf8',
     metafile: true,
+    write: false,
     logLevel: 'silent',
     plugins: [lazyNativeModules(), noPinoTransports(), ...(options.plugins ?? [])],
   });
-  return result.metafile;
+  const outDir = resolve(options.outDir);
+  const files = result.outputFiles.map((file) => {
+    const name = basename(file.path);
+    if (dirname(file.path) !== outDir || !isOwnedOutputName(name)) throw new Error(`unrecognized output: ${name}`);
+    return { name, contents: file.contents };
+  });
+  return { files, metafile: result.metafile };
 }
 
 /**
- * Empaqueta `core`, `engine` y los hilos en `outDir`, que se borra antes.
+ * Empaqueta `core`, `engine` y los hilos en memoria y, solo si salió bien, reemplaza con ellos la salida de `outDir`.
  *
  * Contrato: la salida es reproducible (mismas fuentes y misma versión de esbuild dan los mismos bytes, sea cual sea
- * `outDir`) y plana; `better-sqlite3` queda externo y se carga recién al usarse. No escribe en stdout ni en stderr.
+ * `outDir`) y plana; `better-sqlite3` queda externo y se carga recién al usarse. No escribe en stdout ni en stderr. Si
+ * falla el empaquetado o la carpeta no es salida nuestra, no toca nada; al reemplazar no queda ningún hilo viejo.
  *
- * Errores: `SIDECAR_DUPLICATE_ENTRY`, `SIDECAR_BAD_ENGINES` o `SIDECAR_BUILD_FAILED` (con el primer mensaje de esbuild).
+ * Errores: `SIDECAR_DUPLICATE_ENTRY`, `SIDECAR_BAD_ENGINES`, `SIDECAR_BUILD_FAILED` (con el primer mensaje de esbuild),
+ * `SIDECAR_OUT_DIR_NOT_OWNED` o `SIDECAR_WRITE_FAILED` (ver `out-dir.ts`).
  *
- * Efectos: borra y escribe `outDir`. Complejidad: O(s) tiempo y memoria; s = tamaño del código que entra al paquete.
+ * Efectos: escribe en `outDir` y quita de ahí solo archivos propios que ya no se generan. Complejidad: O(s) tiempo y memoria; s = tamaño del código que entra al paquete.
  *
  * @param options - Raíz del repositorio, carpeta de salida y plugins extra.
  * @returns Los archivos escritos y las fuentes que entraron, o el error.
@@ -172,16 +188,18 @@ export async function bundleSidecars(options: BundleOptions): Promise<BundleResu
   if (!entries.ok) return entries;
   const node = nodeTarget(options.root);
   if (!node.ok) return node;
-  rmSync(options.outDir, { recursive: true, force: true });
-  mkdirSync(options.outDir, { recursive: true });
-  let metafile: Metafile;
+  let built: BuiltBundle;
   try {
-    metafile = await runEsbuild(options, entries.value, node.value);
+    built = await runEsbuild(options, entries.value, node.value);
   } catch (error) {
     const detail = error instanceof Error ? (error.message.split('\n')[0] ?? '') : 'esbuild';
     return { ok: false, error: { code: 'SIDECAR_BUILD_FAILED', detail } };
   }
-  writeFileSync(join(options.outDir, 'package.json'), OUTPUT_PACKAGE_JSON);
-  const outputs = [...entries.value.map((entry) => `${entry.out}.js`), 'package.json'];
-  return { ok: true, value: { outputs, inputs: new Set(Object.keys(metafile.inputs)) } };
+  // Se comprueba recién ahora, pegado a la escritura, para achicar la ventana entre mirar la carpeta y escribir en ella.
+  const previous = claimOutDir(options.outDir);
+  if (!previous.ok) return previous;
+  const files = [...built.files, { name: 'package.json', contents: OUTPUT_PACKAGE_JSON }];
+  const written = replaceOutDir(options.outDir, files, previous.value);
+  if (!written.ok) return written;
+  return { ok: true, value: { outputs: written.value, inputs: new Set(Object.keys(built.metafile.inputs)) } };
 }

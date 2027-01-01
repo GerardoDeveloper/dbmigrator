@@ -14,7 +14,12 @@ export interface BundleEntry {
 
 /** Error esperado del armado de entradas o del empaquetado: un código fijo y la ruta o el nombre que lo causó. */
 export interface BundleError {
-  readonly code: 'SIDECAR_DUPLICATE_ENTRY' | 'SIDECAR_BAD_ENGINES' | 'SIDECAR_BUILD_FAILED';
+  readonly code:
+    | 'SIDECAR_DUPLICATE_ENTRY'
+    | 'SIDECAR_BAD_ENGINES'
+    | 'SIDECAR_BUILD_FAILED'
+    | 'SIDECAR_OUT_DIR_NOT_OWNED'
+    | 'SIDECAR_WRITE_FAILED';
   readonly detail: string;
 }
 
