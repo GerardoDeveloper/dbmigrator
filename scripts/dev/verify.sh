@@ -8,13 +8,16 @@
 # si falla uno, el otro igual se informa. `SKIP_DOCS=1` omite check:docs con un AVISO (solo el árbol de un experto;
 # en CI es falla, NC-015.9) y el mensaje final dice que la verificación NO es completa.
 # Con Cargo.toml, corre scripts/dev/verify-rust.sh en la raíz de cada workspace (y check:docs, su parte --docs).
-# Siempre corre: actionlint, terraform (fmt, init sin backend, validate), shellcheck, el control de lecciones (FR-032),
+# Con go.mod, corre go vet, golangci-lint y go test -count=1 en cada módulo; hoy el único es scripts/iamcheck (015 T037),
+# así que ese paso es también la prueba con fallas sembradas del análisis de IAM.
+# Siempre corre: actionlint, terraform (fmt, init sin backend, validate), el análisis estático de las políticas IAM de
+# infra/aws (scripts/iamcheck, 015 T037), shellcheck, el control de lecciones (FR-032),
 # el de reescrituras de PROGRESS.md (FR-034, T025) y su prueba,
 # las pruebas de npm-run.sh, check-docs.sh y e2e-web.sh, la prueba de la guarda de AWS, las licencias de cargo-deny contra
 # ci.yml, los bloqueos de publicación y firma de .claude/settings.json (FR-031) y su prueba, el pin de Chromium (T022) y su
 # prueba, el pin de tla-ts y los modelos de tla-ts (`make test-tla`, T034), el control de Spec-kit (FR-040), gitleaks sobre
-# la historia y el árbol de trabajo y su prueba (T027), y la prueba de OSV-Scanner (T027). Con package-lock.json, OSV-Scanner
-# sobre cada uno (T027); sin red para actualizar su base, falla. zizmor corre si la imagen lo trae; si falta, avisa y se omite.
+# la historia y el árbol de trabajo y su prueba (T027), y la prueba de OSV-Scanner (T027). Con package-lock.json o go.mod,
+# OSV-Scanner sobre cada uno (T027); sin red para actualizar su base, falla. zizmor corre si la imagen lo trae; si falta, avisa y se omite.
 # No incluye `spikes/` (son exploraciones, no producto). No escribe en el repo: terraform trabaja sobre una copia temporal.
 # Salida: 0 si todo pasa, 1 si algún control falla (se listan al final); cada control corre aunque falle uno anterior.
 set -uo pipefail
@@ -150,17 +153,17 @@ optional_tool() {
   if command -v "$tool" >/dev/null; then step "$tool" "$@"; else echo "AVISO: omitido $tool: no está instalado en esta imagen"; fi
 }
 
-# osv_parts: corre OSV-Scanner (scripts/dev/osv-scan.sh) UNA vez con todos los package-lock.json del producto, para cargar
-# la base de vulnerabilidades una sola vez; sin ninguno, avisa. Sin argumentos. Retorno: el de `step` (0 si pasa o si no
-# hay locks; 1 si OSV-Scanner encuentra vulnerabilidades sin excepción, no hay red para actualizar la base o falla el
-# análisis). Efectos: lee los locks del árbol, baja o usa la base en /cache/osv-scanner y escribe en stdout y stderr.
+# osv_parts: corre OSV-Scanner (scripts/dev/osv-scan.sh) UNA vez con todos los package-lock.json y go.mod del árbol (hoy,
+# el go.mod de scripts/iamcheck, 015 T037), para cargar la base de vulnerabilidades una sola vez; sin ninguno, avisa.
+# Sin argumentos. Retorno: el de `step` (0 si pasa o si no hay locks; 1 si OSV-Scanner encuentra vulnerabilidades sin
+# excepción, no hay red para actualizar la base o falla el análisis). Efectos: lee los locks del árbol, baja o usa la base en /cache/osv-scanner y escribe en stdout y stderr.
 # Por qué una sola corrida: cada invocación de osv-scan.sh comprueba y carga la base; una sola la carga una vez.
-# Complejidad: O(p); p = package-lock.json del producto.
+# Complejidad: O(p); p = package-lock.json y go.mod del árbol.
 osv_parts() {
   local locks=()
-  mapfile -t locks < <(find_manifests package-lock.json | sort)
+  mapfile -t locks < <(find_manifests package-lock.json go.mod | sort)
   if [ "${#locks[@]}" -eq 0 ]; then
-    echo "AVISO: omitido OSV-Scanner: no hay package-lock.json (todavía no existe esa parte del producto)"
+    echo "AVISO: omitido OSV-Scanner: no hay package-lock.json ni go.mod (todavía no existe esa parte del producto)"
     return 0
   fi
   step "vulnerabilidades conocidas en ${locks[*]} (OSV-Scanner, 015 T027)" bash scripts/dev/osv-scan.sh "${locks[@]}"
@@ -224,7 +227,9 @@ for dir in "${rust_roots[@]}"; do rust_args+=(--rust-root "$dir"); done
 docs_ok=0
 step "documentación (check:docs, 015 T008)" bash scripts/dev/check-docs.sh ${root_npm_failed:+--npm-failed} "${rust_args[@]}" \
   && docs_ok=1
-run_in_dirs "Go (vet, golangci-lint, test)" go.mod bash -c 'go vet ./... && golangci-lint run ./... && go test ./...'
+# -count=1: sin la caché de go test, así las fallas sembradas de scripts/iamcheck (que leen infra/aws) corren siempre. Es
+# la única corrida de esas pruebas: find_manifests no poda scripts/, así que el go.mod de scripts/iamcheck entra acá.
+run_in_dirs "Go (vet, golangci-lint, test)" go.mod bash -c 'go vet ./... && golangci-lint run ./... && go test -count=1 ./...'
 for dir in "${rust_roots[@]}"; do
   step "Rust (fmt, deny, clippy, test y controles de crates, 015 T033d/T036d) en $dir" bash scripts/dev/verify-rust.sh "$dir"
 done
@@ -233,6 +238,13 @@ run_gradle_roots
 
 if [ -d .github/workflows ]; then step "actionlint" actionlint; else echo "AVISO: omitido actionlint: no hay .github/workflows"; fi
 if [ -d infra/aws ]; then step "terraform (fmt, init, validate) en infra/aws" terraform_validate; else echo "AVISO: omitido terraform: no hay infra/aws"; fi
+# Políticas IAM (015 T037, FR-028): AWS Emulator no evalúa IAM, así que se leen los .tf con el parser de HCL, sin plan ni
+# credenciales. Su prueba con fallas sembradas corre en el paso de Go de arriba (scripts/iamcheck tiene su go.mod).
+if [ -d infra/aws ]; then
+  step "políticas IAM de infra/aws (scripts/iamcheck, 015 T037)" in_dir scripts/iamcheck go run . "$PWD/infra/aws"
+else
+  echo "AVISO: omitido el análisis de IAM: no hay infra/aws"
+fi
 step "shellcheck (scripts/ y docker/)" shell_lint
 # gitleaks con la configuración del repo (.gitleaks.toml), sobre la historia como en ci.yml (secrets-scan) y sobre el árbol
 # de trabajo (015 T027). Obligatorio: la imagen dev lo trae; sin el binario, falla.

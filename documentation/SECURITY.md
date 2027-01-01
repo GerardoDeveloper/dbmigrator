@@ -19,7 +19,7 @@
 - Las pruebas de permisos y de procesos valen para Linux. En Windows no están verificadas.
 - `csp.spec.ts` corre con `make test-e2e-web`. No entra en `make verify` ni en [ci.yml](../.github/workflows/ci.yml).
 
-Resumen: de 55 filas, **12 cubiertas, 15 parciales, 27 pendientes y 1 no aplica**.
+Resumen: de 55 filas, **13 cubiertas, 16 parciales, 25 pendientes y 1 no aplica**.
 
 ## Límite de confianza
 
@@ -106,15 +106,15 @@ flowchart LR
 | D-01 | `npm ci` con *lock* y sin scripts no permitidos | Sí | Cubierto | [prueba de npm][npm] |
 | D-02 | Crates: avisos, licencias y orígenes (`cargo deny`) | Sí | Parcial | [verify-rust.sh][vr] con [deny.toml][deny]; todavía no hay *workspace* |
 | D-03 | Dependencias vulnerables | Sí | Parcial | OSV-Scanner sobre cada `package-lock.json` en [verify.sh][ver], con base sin conexión y excepciones acotadas ([siembra][tos] y [adversarial][tosa]). Además, OSV en [security.yml][sec] y Trivy en [ci.yml](../.github/workflows/ci.yml). Go, Rust y Java quedan pendientes: se suman con su primer manifiesto (015 T027) |
-| D-04 | Análisis estático de seguridad (SAST) | Sí | Pendiente | 015 T018. CodeQL se saltea en repo privado sin GHAS |
-| D-05 | SBOM CycloneDX y procedencia | Sí | Pendiente | 015 T018. [release.yml][rel] los declara |
+| D-04 | Análisis estático de seguridad (SAST) | Sí | Parcial | CodeQL en [security.yml](../.github/workflows/security.yml), para Actions, TypeScript, Go, Java y Rust. Solo corre si el repositorio es público o si `HAS_GHAS` vale `true`; en un repo privado sin GHAS queda saltado. Sin prueba propia (015 T018) |
+| D-05 | SBOM CycloneDX y procedencia | Sí | Parcial | SBOM del repositorio en el trabajo `scan-images` de [ci.yml](../.github/workflows/ci.yml), guardado 30 días como `sbom-repositorio`. El de la publicación lo declara [release.yml][rel]. Sin prueba propia (015 T018) |
 | D-06 | Manifiesto de *hashes* de todo lo que se ejecuta o carga | Sí | Pendiente | 012 T010 |
 | D-07 | Instaladores y updater firmados | Sí | Pendiente | 012 T011 y T021. Las claves son de una persona |
 | D-08 | Workflows con acciones fijadas y revisados | Sí | Parcial | zizmor en [ci.yml](../.github/workflows/ci.yml); sin prueba propia |
 | D-09 | Escaneo de imágenes y configuración | Sí | Parcial | Trivy en [ci.yml](../.github/workflows/ci.yml); sin prueba propia |
 | D-10 | Los agentes no pueden publicar ni firmar | Sí | Cubierto | [prueba de bloqueos][den] |
 | D-11 | Las pruebas nunca usan AWS real | Sí | Cubierto | [prueba de la guarda][aws] |
-| D-12 | Política IAM de publicación (por ejemplo, sin borrar objetos) | Sí: releases | Parcial | Trivy (`misconfig`) ya analiza `infra/aws/` en [ci.yml](../.github/workflows/ci.yml), sin prueba propia. Falta comprobar los controles de la política: 015 T037. AWS Emulator no evalúa IAM (015 FR-028) |
+| D-12 | Política IAM de publicación (por ejemplo, sin borrar objetos) | Sí: releases | Cubierto | `make verify` corre [scripts/iamcheck](../scripts/iamcheck/README.md) sobre `infra/aws/` (análisis estático de la política, con pruebas de fallas sembradas). Trivy (`misconfig`) también analiza `infra/aws/` en [ci.yml](../.github/workflows/ci.yml). La cuenta real de AWS la comprueba una persona. AWS Emulator no evalúa IAM (015 FR-028) |
 | D-13 | Servidores de prueba endurecidos según CIS | Sí, solo pruebas | Pendiente | 015 T012 a T016 |
 
 ## Mapeo a OWASP ASVS 5.0, nivel 2
