@@ -34,8 +34,13 @@ export interface MigrationStatement {
 
 /**
  * Capacidad que recibe una migración: ejecutar **una** sentencia por llamada dentro de la transacción del mecanismo.
- * No es la conexión: rechaza el control de transacción (`COMMIT`, `ROLLBACK`, `END`, `SAVEPOINT`, `RELEASE`), los
- * PRAGMA que no devuelven filas, varias sentencias en un texto y todo uso después de que `up` volvió.
+ * No es la conexión: solo admite una lista cerrada (DDL, DML, consultas, `REINDEX`, PRAGMA de consulta como
+ * `foreign_key_check` o `table_info`, y `max_page_count = N`, que el mecanismo restaura), y rechaza el control de
+ * transacción, `ATTACH`, los demás PRAGMA, varias sentencias en un texto y todo uso después de que `up` volvió.
+ *
+ * Las claves foráneas están apagadas mientras corre `up` (el procedimiento de SQLite para reconstruir una tabla):
+ * el mecanismo corre `PRAGMA foreign_key_check` antes del `COMMIT` y falla la migración si quedan filas huérfanas.
+ * La tabla `schema_version` es del mecanismo: si `up` la deja sin exactamente una fila, la migración falla.
  */
 export interface MigrationConnection {
   /**
@@ -43,7 +48,7 @@ export interface MigrationConnection {
    *
    * @param sql - Texto de una sola sentencia.
    * @returns `undefined`.
-   * @throws {Error} Si el texto tiene varias sentencias, es control de transacción o SQLite la rechaza.
+   * @throws {Error} Si el texto tiene varias sentencias, está fuera de la lista cerrada o SQLite la rechaza.
    */
   exec(sql: string): undefined;
   /**
@@ -51,7 +56,7 @@ export interface MigrationConnection {
    *
    * @param sql - Texto de una sola sentencia.
    * @returns La sentencia, lista para `run`, `get` o `pluck`.
-   * @throws {Error} Si el texto tiene varias sentencias o es control de transacción.
+   * @throws {Error} Si el texto tiene varias sentencias o está fuera de la lista cerrada.
    */
   prepare(sql: string): MigrationStatement;
 }

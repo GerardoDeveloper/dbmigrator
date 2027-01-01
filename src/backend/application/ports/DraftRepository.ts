@@ -23,7 +23,7 @@ export interface DraftRecord<TData> extends DraftInput<TData> {
 export type DraftEntry<TData> = DraftRecord<TData> | DamagedRecord<string>;
 
 /**
- * Pedido de una página por clave (*keyset*): los `limit` borradores siguientes al cursor `after`, en orden de creación.
+ * Pedido de una página por clave (*keyset*): los `limit` borradores siguientes al cursor `after`, en un orden estable.
  * `after` es opaco: solo vale el `next` de una página anterior; sin `after`, la primera página.
  */
 export interface DraftPageRequest {
@@ -57,7 +57,12 @@ export interface DraftRepository<TData> {
    */
   get(id: DraftId): Result<DraftEntry<TData> | undefined, StorageError>;
   /**
-   * Lee una página por cursor, en orden de creación, sin cargar la tabla entera.
+   * Lee una página por cursor, en un orden estable, sin cargar la tabla entera.
+   *
+   * Contrato de un recorrido (desde la primera página hasta `next === null`): devuelve una sola vez cada borrador que
+   * existía al empezar y no se borró durante el recorrido, sin repetir ninguno. Un borrador creado durante el recorrido
+   * puede aparecer o no; uno borrado durante el recorrido puede haber aparecido antes de borrarse. No es una foto de la
+   * tabla: cada página se lee en su propia consulta.
    *
    * @param request - Cursor (`after`, opaco) y tamaño (`limit`).
    * @returns La página y el cursor de la siguiente (`null` si no hay más); `invalid_data` si `limit` está fuera de

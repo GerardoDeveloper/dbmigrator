@@ -5,6 +5,7 @@
 import type { Database, Statement } from 'better-sqlite3';
 
 import type { MigrationConnection, MigrationParam, MigrationStatement } from './AppDbMigration';
+import { isAllowedMigrationStatement } from './migrationStatement';
 
 /** Lo que lanza la capacidad cuando la migración rompe el contrato. No tiene `code`: no es un error del almacén. */
 class MigrationContractError extends Error {
@@ -21,9 +22,11 @@ export interface MigrationFailure {
  * de cualquier sentencia, aunque `up` la capture, y a partir de ahí toda llamada lanza. Después de `close()` tampoco
  * sirve.
  *
- * Invariante: la migración nunca controla la transacción. `COMMIT`, `ROLLBACK`, `END`, `SAVEPOINT` y `RELEASE` fallan,
- * y también un PRAGMA que no devuelve filas. Por qué: si una migración cerrara su propia transacción, el mecanismo no
- * podría saber si la base quedó a medio migrar, y el `COMMIT` de `applyMigration` podría confirmar lo que no debía.
+ * Invariante: la migración nunca controla la transacción ni cambia la conexión. Solo se compila lo que está en la
+ * lista cerrada de `isAllowedMigrationStatement` (DDL, DML, consultas, `REINDEX` y PRAGMA de consulta); el control de
+ * transacción, `ATTACH` y los demás PRAGMA fallan antes de compilarse. Por qué: si una migración cerrara su propia
+ * transacción o cambiara un ajuste que el ROLLBACK no deshace, el mecanismo no podría saber en qué estado quedó la
+ * base ni la conexión.
  */
 export class MigrationSession {
   readonly connection: MigrationConnection;
@@ -57,7 +60,11 @@ export class MigrationSession {
        * @returns La sentencia, protegida por la misma guarda que `exec`.
        * @throws {Error} Si la sesión ya no sirve, el texto tiene varias sentencias o es control de transacción.
        */
-      prepare: (sql) => this.#wrap(this.#guard(() => this.#prepare(sql)), false),
+      prepare: (sql) =>
+        this.#wrap(
+          this.#guard(() => this.#prepare(sql)),
+          false,
+        ),
     };
   }
 
@@ -111,20 +118,19 @@ export class MigrationSession {
   }
 
   /**
-   * Prepara una sola sentencia y rechaza el control de transacción.
+   * Prepara una sola sentencia si está en la lista cerrada; la decisión se toma antes de compilar, porque SQLite aplica
+   * algunos PRAGMA al compilarlos.
    *
    * @param sql - Texto de la sentencia.
    * @returns La sentencia.
-   * @throws {Error} Si el texto tiene varias sentencias (better-sqlite3 lo rechaza) o es `COMMIT`, `ROLLBACK`, `END`,
-   * `SAVEPOINT`, `RELEASE` o un PRAGMA sin filas: SQLite los marca de solo lectura y sin filas. `BEGIN` y `VACUUM`
-   * fallan solos dentro de una transacción.
+   * @throws {Error} Un `MigrationContractError` si la sentencia no está en la lista, o el error de better-sqlite3 si el
+   * texto tiene varias sentencias o no compila.
    */
   #prepare(sql: string): Statement {
-    const statement = this.#db.prepare(sql);
-    if (statement.readonly && !statement.reader) {
-      throw new MigrationContractError('transaction control is not allowed in a migration');
+    if (!isAllowedMigrationStatement(sql)) {
+      throw new MigrationContractError('statement is not allowed in a migration');
     }
-    return statement;
+    return this.#db.prepare(sql);
   }
 
   /**
@@ -155,7 +161,8 @@ export class MigrationSession {
        * @returns La fila o el valor, o `undefined` si no hay filas.
        * @throws {Error} Si la sesión ya no sirve o SQLite rechaza la ejecución.
        */
-      get: (...params: readonly MigrationParam[]): unknown => this.#guard(() => statement.pluck(plucked).get(...params)),
+      get: (...params: readonly MigrationParam[]): unknown =>
+        this.#guard(() => statement.pluck(plucked).get(...params)),
       /**
        * Devuelve la misma sentencia, pero `get` entrega solo la primera columna de cada fila.
        *

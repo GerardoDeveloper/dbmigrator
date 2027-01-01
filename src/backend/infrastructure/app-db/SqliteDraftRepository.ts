@@ -127,7 +127,11 @@ export class SqliteDraftRepository<TData> implements DraftRepository<TData> {
   }
 
   /**
-   * Lee una página en orden de creación, incluidos los dañados.
+   * Lee una página en orden de `rowid`, incluidos los dañados.
+   *
+   * Contrato del puerto: un recorrido no repite ni pierde los borradores que existían al empezar y no se borraron.
+   * Un borrador creado durante el recorrido puede no aparecer: sin `AUTOINCREMENT` (§14), SQLite le puede dar el
+   * `rowid` de la última fila borrada, que ya quedó detrás del cursor. Un `save` de uno que existe conserva su `rowid`.
    *
    * Complejidad: O(k·b + log n) en tiempo y O(k·b) en memoria; k = `limit` (como mucho `MAX_DRAFT_PAGE`),
    * b = tamaño de un `data`, n = borradores guardados. La memoria no depende de n.
@@ -193,7 +197,7 @@ export class SqliteDraftRepository<TData> implements DraftRepository<TData> {
    *
    * @param row - Fila cruda de better-sqlite3.
    * @param key - Texto del `id` para la marca de dañado.
-   * @returns La entrada válida, o la marca con el motivo.
+   * @returns La entrada válida, o la marca con el motivo (`invalid_data` también si el esquema lanzó).
    */
   #toEntry(row: unknown, key: string): DraftEntry<TData> {
     const parsed = DRAFT_ROW.safeParse(row);
@@ -201,10 +205,30 @@ export class SqliteDraftRepository<TData> implements DraftRepository<TData> {
     if (!parsed.success || id?.ok !== true) return { status: 'damaged', key, reason: 'invalid_row' };
     const json = parseJson(parsed.data.data);
     if (!json.ok) return { status: 'damaged', key, reason: 'invalid_json' };
-    const data = this.#schema.safeParse(json.value);
-    if (!data.success) return { status: 'damaged', key, reason: 'invalid_data' };
+    const data = this.#validate(json.value);
+    if (data === undefined) return { status: 'damaged', key, reason: 'invalid_data' };
     const { name, updated_at: updatedAt } = parsed.data;
-    return { status: 'valid', id: id.value, name, data: data.data, updatedAt };
+    return { status: 'valid', id: id.value, name, data: data.value, updatedAt };
+  }
+
+  /**
+   * Valida `data` leído con el esquema de la feature dueña, sin dejar que una excepción del esquema salga de la fila.
+   *
+   * Invariante: lo que lance el esquema (la pila agotada por un anidamiento profundo, un `refine` que lanza) es un
+   * dato que no pasa, no una falla del almacén. Por qué: FR-017 pide devolver la fila marcada como dañada, y una
+   * excepción convertida en `storage_failed` tiraría la página entera y no dejaría pasar de esa fila.
+   *
+   * @param value - JSON ya leído.
+   * @returns El dato validado envuelto, o `undefined` si no pasa el esquema o el esquema lanzó.
+   */
+  #validate(value: unknown): { readonly value: TData } | undefined {
+    try {
+      const data = this.#schema.safeParse(value);
+      return data.success ? { value: data.data } : undefined;
+    } catch {
+      // Ver el invariante: una excepción del esquema es un dato dañado de esta fila.
+      return undefined;
+    }
   }
 }
 

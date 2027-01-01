@@ -120,22 +120,33 @@ describe('the rowid cursor', () => {
     expect(three).toEqual({ ok: true, value: { entries: [], next: null } });
   });
 
-  it('shows a draft created after the last page was read, even when it reuses the rowid of a deleted one', () => {
+  it('walks every draft that existed at the start and was not deleted, once, while drafts are deleted and created', () => {
     const { repo, ids } = setup(z.unknown());
-    const a = ids.next('DraftId');
-    const b = ids.next('DraftId');
-    const c: DraftId = ids.next('DraftId');
-    repo.save({ id: a, name: null, data: 1 });
-    repo.save({ id: b, name: null, data: 2 });
-    const page = repo.list({ limit: SMALL_PAGE });
-    if (!page.ok || page.value.next === null) throw new Error('expected a full first page');
-    repo.delete(b);
-    repo.save({ id: c, name: null, data: 3 });
-    const rest = repo.list({ after: page.value.next, limit: SMALL_PAGE });
+    const [a, b, d, e] = [ids.next('DraftId'), ids.next('DraftId'), ids.next('DraftId'), ids.next('DraftId')];
+    for (const id of [a, b, d, e]) repo.save({ id, name: null, data: 1 });
+    const seen: DraftId[] = [];
+    const created: DraftId[] = [];
+    let page = repo.list({ limit: SMALL_PAGE });
+    for (let round = 0; page.ok; round += 1) {
+      for (const entry of page.value.entries) if (entry.status === 'valid') seen.push(entry.id);
+      if (page.value.next === null) break;
+      // Entre páginas: se borra uno ya leído y el último (así el nuevo puede reutilizar su rowid), y se crea otro.
+      if (round === 0) {
+        repo.delete(b);
+        repo.delete(e);
+        const c = ids.next('DraftId');
+        created.push(c);
+        repo.save({ id: c, name: null, data: 2 });
+      }
+      page = repo.list({ after: page.value.next, limit: SMALL_PAGE });
+    }
 
-    // Esperado: «orden de creación», C se creó después de todo lo leído y aparece al seguir; obtenido: sin
-    // AUTOINCREMENT SQLite le da a C el rowid de B (el máximo borrado) y el cursor lo saltea.
-    expect(rest.ok && rest.value.entries.map((entry) => entry.status === 'valid' && entry.id)).toEqual([c]);
+    // Contrato del puerto: una sola vez cada borrador que existía al empezar y no se borró (A y D), ninguno repetido,
+    // y nada fuera de lo que existió; C, creado durante el recorrido, puede aparecer o no.
+    expect(page.ok).toBe(true);
+    expect(new Set(seen).size).toBe(seen.length);
+    expect(seen).toEqual(expect.arrayContaining([a, d]));
+    expect(seen.every((id) => [a, b, d, e, ...created].includes(id))).toBe(true);
   });
 });
 

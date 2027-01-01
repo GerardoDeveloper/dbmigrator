@@ -11,6 +11,7 @@ import { err, ok, type Result } from '@shared/result';
 
 import type { AppDbMigration, MigrationConnection } from './AppDbMigration';
 import { withStorageCode, type AppDbOpenError } from './AppDbOpenError';
+import { restoreConnection, suspendForeignKeys } from './migrationConnectionState';
 import { MigrationSession } from './migrationSession';
 import { createSchemaVersion, readSchemaState, writeSchemaVersion } from './schemaVersion';
 
@@ -20,9 +21,16 @@ import { createSchemaVersion, readSchemaState, writeSchemaVersion } from './sche
  * `COMMIT`, `ROLLBACK` ni usar la conexión después de que `up` vuelve.
  *
  * Contrato: el `COMMIT` es el único punto en que la migración queda aplicada. Si `BEGIN IMMEDIATE` espera el bloqueo
- * y otra conexión ya la aplicó, la transacción la ve y se saltea en lugar de aplicarla dos veces.
+ * y otra conexión ya la aplicó, la transacción la ve y se saltea en lugar de aplicarla dos veces. Las claves foráneas
+ * se apagan antes de `BEGIN` (dentro de una transacción el PRAGMA no tiene efecto) y se comprueban con
+ * `PRAGMA foreign_key_check` antes del `COMMIT`, como en el procedimiento de SQLite para reconstruir una tabla.
  *
- * Complejidad: la de `up` más O(1); la migración escribe todo lo suyo dentro de la transacción.
+ * Invariante: en todo camino, al volver, la conexión tiene `foreign_keys=ON` y el `max_page_count` que tenía antes,
+ * comprobados al releerlos. Si no se pueden restaurar, el resultado es `migration_failed` (quien llama cierra la
+ * conexión), aunque la migración haya quedado confirmada.
+ *
+ * Complejidad: la de `up` más O(f + t); f = filas de las tablas con claves foráneas (lo que recorre
+ * `foreign_key_check`), t = objetos del esquema. Memoria O(1) más la de `up`.
  *
  * @param db - Conexión de escritura sin transacción abierta.
  * @param migration - Migración a aplicar.
@@ -30,6 +38,21 @@ import { createSchemaVersion, readSchemaState, writeSchemaVersion } from './sche
  * algo falla. En ese caso la transacción se deshizo y la base quedó como estaba. No lanza por lo que haga `up`.
  */
 export function applyMigration(db: Database, migration: AppDbMigration): Result<void, AppDbOpenError> {
+  const saved = suspendForeignKeys(db);
+  if (!saved.ok) return migrationFailed(migration, saved.error);
+  const outcome = applyInTransaction(db, migration);
+  const restored = restoreConnection(db, saved.value);
+  return outcome.ok && !restored ? migrationFailed(migration) : outcome;
+}
+
+/**
+ * Abre la transacción, corre la migración y confirma solo si todo terminó bien; en cualquier otro camino, deshace.
+ *
+ * @param db - Conexión de escritura sin transacción abierta.
+ * @param migration - Migración a aplicar.
+ * @returns `ok` si se confirmó o ya estaba aplicada, o el error; la transacción nunca queda abierta.
+ */
+function applyInTransaction(db: Database, migration: AppDbMigration): Result<void, AppDbOpenError> {
   try {
     db.exec('BEGIN IMMEDIATE');
   } catch (error) {
@@ -51,11 +74,13 @@ export function applyMigration(db: Database, migration: AppDbMigration): Result<
 }
 
 /**
- * Cuerpo de la transacción: relee la versión, crea `schema_version` si la base está vacía, corre `up` y sube la versión.
+ * Cuerpo de la transacción: relee la versión, crea `schema_version` si la base está vacía, corre `up`, comprueba
+ * las claves foráneas y sube la versión.
  *
  * @param db - Conexión con la transacción abierta.
  * @param migration - Migración a aplicar.
- * @returns `ok` o el error; no cierra la transacción.
+ * @returns `ok`, o `migration_failed` si `up` falló, dejó filas huérfanas o rompió `schema_version`; no cierra la
+ * transacción.
  * @throws {Error} El error de SQLite al crear o escribir `schema_version` (lo traduce quien llama).
  */
 function migrateInTransaction(db: Database, migration: AppDbMigration): Result<void, AppDbOpenError> {
@@ -66,8 +91,9 @@ function migrateInTransaction(db: Database, migration: AppDbMigration): Result<v
   if (current >= migration.version) return ok(undefined);
   const ran = runUp(db, migration);
   if (!ran.ok) return ran;
-  writeSchemaVersion(db, migration.version);
-  return ok(undefined);
+  // Con las claves foráneas apagadas durante `up`, esta es la única comprobación de integridad referencial.
+  if (db.prepare('PRAGMA foreign_key_check').get() !== undefined) return migrationFailed(migration);
+  return writeSchemaVersion(db, migration.version) ? ok(undefined) : migrationFailed(migration);
 }
 
 /**

@@ -81,16 +81,23 @@ export function createSchemaVersion(db: Database): void {
 }
 
 /**
- * Fija la versión de esquema. Va dentro de la misma transacción que la migración: la versión y el cambio de esquema
- * se confirman juntos o no se confirma ninguno.
+ * Fija la versión de esquema y comprueba que la tabla quedó como la lee la app. Va dentro de la misma transacción que
+ * la migración: la versión y el cambio de esquema se confirman juntos o no se confirma ninguno.
  *
- * Complejidad: O(1) tiempo y memoria; la tabla tiene una sola fila.
+ * Invariante: solo devuelve `true` si el `UPDATE` cambió exactamente una fila y al releer la tabla hay una sola fila
+ * con `version`. Por qué: una migración que borró la fila o agregó otra dejaría, tras el `COMMIT`, una base que
+ * `readSchemaState` no reconoce y que nadie puede abrir.
+ *
+ * Complejidad: O(t) tiempo y O(1) memoria; t = objetos del esquema (lo que cuesta releer el estado). Si la migración
+ * agregó filas a `schema_version`, el `UPDATE` además las recorre: O(r), r = filas de esa tabla.
  *
  * @param db - Conexión con una transacción abierta.
  * @param version - Versión que deja la migración recién aplicada.
- * @returns `undefined`.
- * @throws {Error} El error de SQLite si falla.
+ * @returns `true` si la tabla quedó con una fila en `version`; `false` si no (quien llama deshace la migración).
+ * @throws {Error} El error de SQLite si la escritura falla.
  */
-export function writeSchemaVersion(db: Database, version: number): void {
-  db.prepare('UPDATE schema_version SET version = ?').run(version);
+export function writeSchemaVersion(db: Database, version: number): boolean {
+  if (db.prepare('UPDATE schema_version SET version = ?').run(version).changes !== 1) return false;
+  const state = readSchemaState(db);
+  return state.ok && state.value.kind === 'versioned' && state.value.version === version;
 }
