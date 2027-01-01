@@ -169,6 +169,11 @@ export function createEngineParts(stdio: EngineStdio, logsDir?: string): EngineH
       timer: systemRepeatingTimer,
       nextMessageId,
       logger: stderrLogger,
+      /**
+       * Sin carpeta de logs no hay archivo que cerrar.
+       *
+       * @returns Promesa ya cumplida; nunca rechaza.
+       */
       closeLogs: () => Promise.resolve(),
     };
   }
@@ -176,5 +181,16 @@ export function createEngineParts(stdio: EngineStdio, logsDir?: string): EngineH
     { fs: nodeLogFileSystem, clock, dir: logsDir, level: LOG_LEVEL, mirror: stderrLogger },
     'engine',
   );
-  return { channel, timer: systemRepeatingTimer, nextMessageId, logger: logs.logger, closeLogs: () => logs.close() };
+  return {
+    channel,
+    timer: systemRepeatingTimer,
+    nextMessageId,
+    logger: logs.logger,
+    /**
+     * Escribe lo pendiente y cierra los archivos de log de `engine`.
+     *
+     * @returns Promesa que se cumple al cerrar; nunca rechaza.
+     */
+    closeLogs: () => logs.close(),
+  };
 }

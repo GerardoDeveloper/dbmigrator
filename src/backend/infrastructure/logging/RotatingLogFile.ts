@@ -258,7 +258,14 @@ export class RotatingLogFile {
     }
   }
 
-  /** Día UTC del reloj; si el reloj es inválido, el último día válido. */
+  /**
+   * Día UTC del reloj, en formato `YYYY-MM-DD`.
+   *
+   * Porqué: el día del nombre del archivo sale del reloj inyectado, no de `Date.now()`, para que las pruebas lo fijen.
+   * Con un reloj inválido no se rota: se sigue con el último día válido, o con `invalid-date` si nunca hubo uno.
+   *
+   * @returns Día UTC del reloj, o el último día válido.
+   */
   #today(): string {
     const date = new Date(this.#parts.clock.now());
     if (Number.isNaN(date.getTime())) return this.#day ?? INVALID_DAY;

@@ -36,8 +36,23 @@ const COPIERS: { readonly [K in keyof Required<LogFields>]: (value: unknown) => 
   table: text,
   chunkId: text,
   correlationId: text,
+  /**
+   * Copia la duración en milisegundos si es un número finito.
+   *
+   * Porqué: `NaN` e `Infinity` no son JSON válido; se descartan en vez de escribir una línea que no se puede leer.
+   *
+   * @param value - Valor recibido; puede ser de cualquier tipo.
+   * @returns El número, o `undefined` si no es finito.
+   */
   durationMs: (value) => (typeof value === 'number' && Number.isFinite(value) ? value : undefined),
-  // `bigint` como texto decimal: un número JSON mayor que 2^53 perdería dígitos al leerlo.
+  /**
+   * Copia la cantidad de filas como texto decimal.
+   *
+   * Porqué: `bigint` como texto decimal. Un número JSON mayor que 2^53 perdería dígitos al leerlo (Art. III).
+   *
+   * @param value - Valor recibido; puede ser de cualquier tipo.
+   * @returns El texto decimal, o `undefined` si no es `bigint`.
+   */
   rows: (value) => (typeof value === 'bigint' ? value.toString() : undefined),
 };
 

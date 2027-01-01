@@ -73,7 +73,18 @@ export function createProcessLogging(parts: LoggingParts, processName: 'core' | 
   const file = new PinoLogger({ writer, redact, runs: files });
   return {
     logger: new TeeLogger([file, warningsOnly(parts.mirror)]),
+    /**
+     * Suelta el archivo de un Run que terminó.
+     *
+     * @param runId - Identificador del Run, ya validado.
+     * @returns Promesa que se cumple cuando el archivo quedó cerrado; nunca rechaza.
+     */
     closeRun: (runId) => files.closeRun(runId),
+    /**
+     * Escribe lo pendiente y cierra todos los archivos de este proceso.
+     *
+     * @returns Promesa que se cumple al cerrar; nunca rechaza.
+     */
     close: () => files.close(),
   };
 }
@@ -87,10 +98,25 @@ export function createProcessLogging(parts: LoggingParts, processName: 'core' | 
 export function createRendererLogging(parts: LoggingParts): RendererLogging {
   const files = new LogFiles({ ...fileParts(parts), name: 'renderer' });
   const writer = new PinoLogWriter({ process: 'renderer', clock: parts.clock, level: parts.level, main: files.main });
-  return { log: new RendererLog(writer, secretRedactor()), close: () => files.close() };
+  return {
+    log: new RendererLog(writer, secretRedactor()),
+    /**
+     * Escribe lo pendiente y cierra el archivo del renderer.
+     *
+     * @returns Promesa que se cumple al cerrar; nunca rechaza.
+     */
+    close: () => files.close(),
+  };
 }
 
-/** Redacción con los términos de §10.7. */
+/**
+ * Arma la redacción de secretos con los términos de §10.7.
+ *
+ * Porqué: la misma lista para los logs de `core`, de `engine` y del renderer; una lista distinta por proceso dejaría un
+ * secreto pasar por el canal que no la tiene.
+ *
+ * @returns Redactor que reemplaza por `REDACTED` el valor de cada clave sensible, hasta `MAX_REDACTION_DEPTH` niveles.
+ */
 function secretRedactor(): Redactor {
   return createRedactor({ terms: SECRET_TERMS, censor: REDACTED, maxDepth: MAX_REDACTION_DEPTH });
 }
@@ -107,8 +133,14 @@ function fileParts(parts: LoggingParts) {
     clock: parts.clock,
     dir: parts.dir,
     limits: LOG_FILE_LIMITS,
+    /**
+     * Avisa en el espejo de stderr que un archivo de log tuvo un problema.
+     *
+     * Porqué: el texto es fijo. El error del SO cita la ruta del archivo, y eso no debe llegar a stderr.
+     *
+     * @param trouble - Qué pasó: escritura fallida o líneas descartadas.
+     */
     onTrouble: (trouble: LogFileTrouble) => {
-      // El texto es fijo: el error del SO cita la ruta y no se repite.
       parts.mirror.warn(trouble === 'write-failed' ? 'log file write failed' : 'log lines dropped');
     },
   };
@@ -122,11 +154,29 @@ function fileParts(parts: LoggingParts) {
  */
 function warningsOnly(logger: Logger): Logger {
   return {
+    /**
+     * Descarta el aviso `debug`: el espejo de stderr no lo lleva.
+     */
     debug: () => undefined,
+    /**
+     * Descarta el aviso `info`: el espejo de stderr no lo lleva.
+     */
     info: () => undefined,
+    /**
+     * Pasa el aviso `warn` al logger de destino, con sus campos.
+     *
+     * @param msg - Texto fijo del aviso.
+     * @param fields - Campos de §13, si los hay.
+     */
     warn: (msg: string, fields?: LogFields) => {
       logger.warn(msg, fields);
     },
+    /**
+     * Pasa el aviso `error` al logger de destino, con sus campos.
+     *
+     * @param msg - Texto fijo del aviso.
+     * @param fields - Campos de §13, si los hay.
+     */
     error: (msg: string, fields?: LogFields) => {
       logger.error(msg, fields);
     },

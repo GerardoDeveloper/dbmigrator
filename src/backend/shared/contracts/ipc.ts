@@ -51,6 +51,12 @@ const RendererLogEntry = z.strictObject({
   count: z.int().min(1).max(MAX_ERROR_COUNT),
 });
 
+/**
+ * Respuesta vacía de `log:write`: `core` responde `{}` también cuando descarta el aviso.
+ *
+ * Porqué: el renderer no reintenta ni necesita confirmación. Un rechazo por límite de tasa no es un error para el
+ * renderer, y por eso el objeto queda vacío en todos los casos.
+ */
 const EmptyResponse = z.strictObject({});
 
 /**

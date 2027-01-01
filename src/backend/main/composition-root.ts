@@ -165,6 +165,11 @@ function createCoreParts(
     logger,
   );
   const nextMessageId = createUuidV7Generator({
+    /**
+     * Devuelve la hora de pared del reloj del sistema, en milisegundos desde la época Unix.
+     *
+     * @returns Milisegundos enteros en UTC.
+     */
     now: () => clock.now(),
     /**
      * Llena `target` con bytes del generador criptográfico del sistema (base de los ids v7).
@@ -182,7 +187,20 @@ function createCoreParts(
    */
   const startEngine = (): EngineLink => launchEngine(proc, args.value, format);
   const core = { shell: createShellChannel(proc, format), startEngine, router, nextMessageId, logger };
-  return { ok: true, value: { core, closeLogs: () => closeCoreLogging(logs) } };
+  return {
+    ok: true,
+    value: {
+      core,
+      /**
+       * Vacía y cierra los logs de `core` y del renderer.
+       *
+       * Porqué: `startCore` lo llama al final con un plazo; lo que no alcance a escribirse se pierde (FR-008).
+       *
+       * @returns Promesa que se cumple al cerrar; nunca rechaza.
+       */
+      closeLogs: () => closeCoreLogging(logs),
+    },
+  };
 }
 
 /**

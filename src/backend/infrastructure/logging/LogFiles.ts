@@ -32,8 +32,26 @@ export interface RunLogFile extends LineSink {
   flush(): Promise<void>;
 }
 
-/** Destino que no hace nada: lo que llega después de `close`. */
-const DISCARD: RunLogFile = { write: () => undefined, flush: () => Promise.resolve() };
+/**
+ * Destino que no hace nada: lo que llega después de `close`.
+ *
+ * Porqué: tras `close` una línea tardía no tiene archivo donde caer; descartarla evita que un `write` lance y tire el
+ * proceso por un aviso de log.
+ */
+const DISCARD: RunLogFile = {
+  /**
+   * Descarta la línea sin escribirla ni avisar.
+   *
+   * Efectos: ninguno. Complejidad: O(1) tiempo y memoria.
+   */
+  write: () => undefined,
+  /**
+   * No hay nada pendiente que esperar.
+   *
+   * @returns Promesa ya cumplida; nunca rechaza.
+   */
+  flush: () => Promise.resolve(),
+};
 
 /** Archivo de Run que se está soltando, con la promesa de esa vez. */
 interface Releasing {
@@ -59,9 +77,20 @@ export class LogFiles {
   readonly #runs = new Map<string, RotatingLogFile>();
   readonly #releasing = new Map<string, Releasing>();
   readonly #overflow: RunLogFile = {
+    /**
+     * Descarta una línea de un Run que no tiene archivo porque ya hay `MAX_TRACKED_RUN_FILES` en memoria.
+     *
+     * Porqué: con el disco colgado, abrir un archivo más retendría más lotes; se pierde la línea y se avisa una sola vez
+     * por episodio (ver `#warnOverflow`). Efectos: a lo sumo un aviso a `onTrouble`. Complejidad: O(1).
+     */
     write: () => {
       this.#warnOverflow();
     },
+    /**
+     * No hay nada pendiente que esperar en este destino.
+     *
+     * @returns Promesa ya cumplida; nunca rechaza.
+     */
     flush: () => Promise.resolve(),
   };
   #overflowWarned = false;

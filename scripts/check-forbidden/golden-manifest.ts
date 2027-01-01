@@ -142,14 +142,15 @@ function reporter(report: Report): ManifestCheck['hit'] {
 }
 
 /**
- * Compara un juego con su entrada del manifiesto.
+ * Compara un juego con su entrada del manifiesto y informa la primera regla rota.
  *
- * Complejidad: O(c); c = caracteres del juego.
+ * Porqué: FR-028 pide que un cambio de vector venga con una versión nueva. Una versión sin huella en el manifiesto, o
+ * con una huella distinta, es justamente el descuido que este control atrapa.
  *
- * @param name - Nombre del juego.
- * @param check - Carpeta, manifiesto e informador.
+ * Efectos: lee el archivo del juego. Complejidad: O(c); c = caracteres del juego.
  *
- * Efectos: lee el archivo del juego.
+ * @param name - Nombre del juego, sin `.json`.
+ * @param check - Carpeta de `tests/golden/`, manifiesto leído e informador.
  */
 function checkSet(name: string, { dir, manifest, hit }: ManifestCheck): void {
   const file = `${GOLDEN_DIR}/${name}${JSON_SUFFIX}`;
@@ -169,12 +170,16 @@ function checkSet(name: string, { dir, manifest, hit }: ManifestCheck): void {
  * Revisa que cada juego de tests/golden/ tenga, para su versión, la huella que registra el manifiesto, y que el
  * manifiesto no nombre juegos que no existen. Sin tests/golden/ no hay nada que revisar.
  *
- * Complejidad: O(C + a log a); C = caracteres de todos los juegos y del manifiesto, a = archivos de tests/golden/.
+ * Porqué: el manifiesto solo crece. Si alguien reescribe una huella vieja para que pase el control, el cambio queda a
+ * la vista en el diff; este control no lo impide, solo lo vuelve visible.
+ *
+ * Errores: un manifiesto ilegible o con otra forma informa `golden-manifest-invalid` y corta la revisión de los juegos.
+ *
+ * Efectos: lee tests/golden/. Complejidad: O(C + a log a); C = caracteres de todos los juegos y del manifiesto, a =
+ * archivos de tests/golden/.
  *
  * @param root - Raíz absoluta del repositorio.
  * @param report - Destino de las violaciones.
- *
- * Efectos: lee tests/golden/.
  */
 export function checkGoldenManifest(root: string, report: Report): void {
   const dir = join(root, GOLDEN_DIR);

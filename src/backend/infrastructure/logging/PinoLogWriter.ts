@@ -55,6 +55,15 @@ export class PinoLogWriter {
    */
   constructor(parts: PinoLogWriterParts) {
     const fanout: LineSink = {
+      /**
+       * Escribe una línea en el archivo del proceso y, si hay, en el archivo del Run del registro en curso.
+       *
+       * Porqué: la línea se escapa una sola vez y le llega igual a los dos destinos, así el archivo del Run no difiere
+       * del del proceso. Efectos: E/S a través de `main` y del destino extra. Complejidad: O(m) tiempo; m = largo de la
+       * línea.
+       *
+       * @param line - Línea JSON completa, terminada en `\n`.
+       */
       write: (line) => {
         const safe = escapeControls(line);
         parts.main.write(safe);
@@ -66,8 +75,24 @@ export class PinoLogWriter {
         level: parts.level,
         base: { process: parts.process },
         messageKey: 'msg',
+        /**
+         * Arma la parte `ts` de la línea con la hora del reloj inyectado, en UTC.
+         *
+         * Porqué: pino usaría su propio reloj; el inyectado deja las pruebas fijar la hora. Un reloj inválido da `null`
+         * y no tira el registro (ver `isoOrNull`).
+         *
+         * @returns El fragmento `,"ts":…` que pino pega en la línea.
+         */
         timestamp: () => `,"ts":${JSON.stringify(isoOrNull(parts.clock.now()))}`,
-        formatters: { level: (label) => ({ level: label }) },
+        formatters: {
+          /**
+           * Escribe el nivel como texto (`info`, `warn`…) en lugar del número de pino.
+           *
+           * @param label - Nombre del nivel que pasa pino.
+           * @returns El campo `level` de la línea.
+           */
+          level: (label) => ({ level: label }),
+        },
       },
       fanout,
     );

@@ -43,10 +43,35 @@ export interface LogFileSystem {
  * evitan que un enlace plantado lleve las líneas a otro archivo.
  */
 export const nodeLogFileSystem = {
+  /**
+   * Crea la carpeta de logs y sus padres, y comprueba que no sea un enlace simbólico.
+   *
+   * Porqué: la carpeta la eligió el shell; si fuera un enlace, las líneas irían a otro lugar. Se chequea después de
+   * crearla porque `mkdir` con `recursive` no dice si el último tramo es un enlace.
+   *
+   * @param path - Carpeta de logs, absoluta.
+   * @throws {Error} Si la carpeta es un enlace simbólico (el mensaje es fijo, sin la ruta).
+   *
+   * Efectos: E/S de disco. Idempotencia: sí, no falla si la carpeta ya existe.
+   */
   mkdir: async (path: string): Promise<void> => {
     await mkdir(path, { recursive: true, mode: LOG_DIR_MODE });
     if ((await lstat(path)).isSymbolicLink()) throw new Error('log folder is a symbolic link');
   },
+  /**
+   * Abre un archivo de log para agregar al final, con el modo que pide el llamador.
+   *
+   * Porqué: `create` crea el archivo con `LOG_FILE_MODE` si falta, y `existing` sirve para buscar el último archivo
+   * rotado sin crear ninguno. El modo de creación solo vale cuando el archivo es nuevo: si ya existía con más permisos,
+   * `RotatingLogFile` le quita los bits de grupo y de otros.
+   *
+   * @param path - Ruta del archivo, absoluta.
+   * @param mode - `create` (lo predeterminado) o `existing`.
+   * @returns El archivo abierto para agregar al final.
+   * @throws {Error} Si el archivo no existe con `existing`, si es un enlace simbólico o si el SO no lo abre.
+   *
+   * Efectos: E/S de disco, y crea el archivo con `create` si falta.
+   */
   open: (path: string, mode: LogFileOpenMode = 'create'): Promise<LogFileHandle> =>
     open(path, mode === 'create' ? APPEND_OR_CREATE : APPEND_EXISTING, LOG_FILE_MODE),
 } satisfies LogFileSystem;
