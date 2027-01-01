@@ -2,8 +2,8 @@
 // convierten una corrida completa en parcial y verde, una capa que se cuela en la validación con un salto de línea, y
 // archivos que Stryker muta en la corrida completa pero que ninguna capa puntúa ni ninguna corrida por capa muta. Todo
 // corre en árboles temporales con un npm-run.sh falso: nunca se lanza Stryker ni Docker.
-import { chmodSync, copyFileSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { chmodSync, existsSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 import * as fc from 'fast-check';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -12,7 +12,8 @@ import { layerMutate, MUTATION_LAYERS } from '../../../scripts/mutation-score/la
 import { inScope } from '../../../scripts/mutation-score/scope.ts';
 import { toPosixPath, walkFiles } from '../../../scripts/tooling/files.ts';
 import { runBounded } from '../../support/bounded-spawn.ts';
-import { makeTree, removeTrees, REPO_ROOT, type ToolRun } from './fixture-tree.ts';
+import { makeTree, removeTrees, REPO_ROOT } from './fixture-tree.ts';
+import { CODE, envWith, layerRun, mutationTree, score, unownedTree } from './mutation-tree.ts';
 
 afterEach(removeTrees);
 
@@ -24,47 +25,8 @@ const MUTATE = [
   '!src/frontend/**',
   '!src/backend/tla-tsTest/**',
 ];
-const CODE = 'export const a = 1;\n';
 const PAST_SECONDS = 3600;
 const SEED = 20_270_101;
-
-// Anota la capa que recibió por DBM_MUTATION_LAYER («<sin capa>» si la variable no existe).
-const FAKE_NPM_RUN =
-  '#!/usr/bin/env bash\nprintf \'%s\\n\' "$@" > "$(dirname "$0")/npm-run.args"\n' +
-  'printf \'%s\' "${DBM_MUTATION_LAYER-<sin capa>}" > "$(dirname "$0")/npm-run.layer"\nexit 0\n';
-const MUTATION_SCRIPTS = [
-  'scripts/dev/test-mutation.sh',
-  'scripts/dev/pending.sh',
-  'scripts/mutation-layers.ts',
-  'scripts/mutation-score/layers.ts',
-  'scripts/quality-thresholds.ts',
-  'scripts/tooling/files.ts',
-];
-
-/** Árbol con el Makefile y los scripts reales de la mutación, un npm-run.sh falso y código en lib y domain. */
-function mutationTree(): string {
-  const root = makeTree({
-    'scripts/dev/npm-run.sh': FAKE_NPM_RUN,
-    'src/backend/lib/a.ts': CODE,
-    'src/backend/domain/b.ts': CODE,
-  });
-  copyFileSync(join(REPO_ROOT, 'Makefile'), join(root, 'Makefile'));
-  for (const file of MUTATION_SCRIPTS) {
-    mkdirSync(dirname(join(root, file)), { recursive: true });
-    copyFileSync(join(REPO_ROOT, file), join(root, file));
-  }
-  return root;
-}
-
-/** Entorno mínimo para los hijos: PATH y lo que se agregue. */
-function envWith(extra: Readonly<Record<string, string>>): NodeJS.ProcessEnv {
-  return { PATH: process.env['PATH'], HOME: process.env['HOME'], ...extra };
-}
-
-/** Capa con la que terminó corriendo npm run test:mutation en el árbol. */
-function layerRun(root: string): string {
-  return readFileSync(join(root, 'scripts/dev/npm-run.layer'), 'utf8');
-}
 
 describe('a full mutation run with a forgotten variable in the environment', () => {
   // Categoría: nulos y faltantes / idempotencia del entorno. Un DBM_MUTATION_LAYER que quedó exportado de una corrida
@@ -155,13 +117,6 @@ describe('test-mutation.sh layer validation', () => {
   );
 });
 
-/** Corre mutation-score.ts en `root` sobre su report.json, con el entorno dado. */
-function score(root: string, env: Readonly<Record<string, string>>): ToolRun {
-  const args = [resolve(REPO_ROOT, 'scripts/mutation-score.ts'), join(root, 'report.json')];
-  const result = runBounded(process.execPath, args, { cwd: root, env: envWith(env) });
-  return { status: result.status, stdout: result.stdout, stderr: result.stderr };
-}
-
 /** Árbol con los archivos dados (todos viejos) y un reporte con `killed` de 100 mutantes muertos en cada uno. */
 function reportedTree(files: readonly string[], killed: number): string {
   const root = makeTree(Object.fromEntries(files.map((file) => [file, CODE])));
@@ -204,6 +159,47 @@ describe('mutation-score with DBM_MUTATION_LAYER left in the environment', () =>
 // src/backend/ (por ejemplo los tipos generados de drivers/proto/) o un archivo suelto.
 const OUTSIDE = ['src/backend/drivers/proto/gen.ts', 'src/backend/tools/x.mts', 'src/backend/a.ts', 'src/z.cts'];
 
+/** Resultado de una corrida de la mutación en un árbol con un archivo sin capa. */
+interface NamedRun {
+  readonly name: string;
+  readonly status: number | null;
+  readonly output: string;
+}
+
+/**
+ * Corre, cada una en su árbol, todas las vías de la mutación con un archivo sin capa: las dos listas de
+ * mutation-layers.ts, --ready, la corrida de una capa, la completa y mutation-score.ts sobre un reporte aprobado.
+ */
+function unownedRuns(path: string): NamedRun[] {
+  const shell = (name: string, args: readonly string[]): NamedRun => {
+    const root = unownedTree(path);
+    const result = runBounded('bash', [join(root, 'scripts/dev/test-mutation.sh'), ...args], {
+      cwd: root,
+      env: envWith({}),
+    });
+    // Si el npm-run.sh falso corrió, Stryker se habría lanzado: cuenta como corrida exitosa aunque después falle.
+    const launched = existsSync(join(root, 'scripts/dev/npm-run.args'));
+    return { name, status: launched ? 0 : result.status, output: result.stdout + result.stderr };
+  };
+  const layersCli = (name: string, args: readonly string[]): NamedRun => {
+    const root = unownedTree(path);
+    const result = runBounded(process.execPath, [join(root, 'scripts/mutation-layers.ts'), ...args], {
+      cwd: root,
+      env: envWith({}),
+    });
+    return { name, status: result.status, output: result.stdout + result.stderr };
+  };
+  const scored = score(unownedTree(path), {});
+  return [
+    layersCli('mutation-layers.ts', []),
+    layersCli('mutation-layers.ts --with-code', ['--with-code']),
+    shell('test-mutation.sh --ready', ['--ready']),
+    shell('test-mutation.sh ts lib', ['ts', 'lib']),
+    shell('test-mutation.sh ts (full)', ['ts', '']),
+    { name: 'mutation-score.ts', status: scored.status, output: scored.stdout + scored.stderr },
+  ];
+}
+
 describe('coherence between the layers and what Stryker mutates', () => {
   it('the MUTATE list of this file is the one in stryker.config.mjs (control)', () => {
     const script = `import(${JSON.stringify(join(REPO_ROOT, 'stryker.config.mjs'))}).then((m) => process.stdout.write(JSON.stringify(m.default.mutate)))`;
@@ -213,11 +209,20 @@ describe('coherence between the layers and what Stryker mutates', () => {
   });
 
   // Categoría: coherencia de invariantes. Con la matriz nocturna partida por capa ya no hay corrida completa: un
-  // archivo que la corrida completa mutaría pero que ninguna capa cubre no se mutaría nunca.
-  it.each(OUTSIDE)('some layer run mutates %s, which the full run mutates', (path) => {
+  // archivo que la corrida completa mutaría pero que ninguna capa cubre no se mutaría nunca. §16.8 fija las capas y no
+  // dice qué hacer con un archivo fuera de ellas; el contrato es que nunca pasa en silencio: o una capa lo muta, o toda
+  // corrida (la lista de capas, --ready, la de una capa, la completa y el puntaje) sale con un código distinto de 0 y lo
+  // nombra, hasta que alguien defina su capa.
+  it.each(OUTSIDE)('some layer run mutates %s, or every mutation run fails naming it', (path) => {
     expect(inScope({ mutate: MUTATE }, path)).toBe(true);
     const layers = MUTATION_LAYERS.filter((layer) => inScope({ mutate: layerMutate(MUTATE, layer.layer) }, path));
-    expect(layers.map((layer) => layer.layer)).not.toEqual([]);
+    if (layers.length > 0) {
+      return;
+    }
+    for (const run of unownedRuns(path)) {
+      expect([run.name, run.status === 0]).toEqual([run.name, false]);
+      expect([run.name, run.output]).toEqual([run.name, expect.stringContaining(path)]);
+    }
   });
 
   // Y en la corrida completa, sus mutantes sobrevivientes no pueden desaparecer del puntaje en silencio.
