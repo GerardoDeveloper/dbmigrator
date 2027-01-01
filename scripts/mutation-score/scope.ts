@@ -28,32 +28,36 @@ const NO_SCOPE: ReportScope = { mutate: [] };
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+/** Claves del reporte de Stryker que describen la corrida, ya parseadas pero sin validar su forma. */
+export interface ReportHeader {
+  /** Raíz del árbol donde corrió Stryker. */
+  readonly projectRoot?: unknown;
+  /** Configuración de la corrida, con sus globs `mutate`. */
+  readonly config?: unknown;
+}
+
 /**
- * Lee el alcance de la corrida desde el reporte de Stryker.
+ * Lee el alcance de la corrida desde el reporte de Stryker ya parseado.
  *
- * @param json - Contenido del reporte, tal como lo escribió Stryker.
+ * @param report - Reporte parseado y validado por `readReport` (score.ts); solo se leen `projectRoot` y `config`.
  * @param root - Raíz desde la que corre el control. Un reporte de otro árbol no excusa nada.
  * @returns El alcance con los globs `mutate`. Devuelve un alcance vacío si falta `projectRoot` o `config`, si `mutate`
  * no es un arreglo, si algún glob no es texto o si el reporte es de otro árbol.
  *
- * Errores: lanza si `json` no es JSON válido. Con un reporte así el control no sigue.
- *
  * Por qué: con un alcance vacío, todo archivo sin mutantes cuenta como faltante. Es el lado seguro: ante la duda, la
  * corrida no se aprueba.
- * Complejidad: O(r); n = r, tamaño del reporte (un parseo del JSON).
+ * Complejidad: O(g); n = g, globs de `mutate`.
  */
-export function scopeOf(json: string, root: string): ReportScope {
-  const parsed: unknown = JSON.parse(json);
-  if (!isRecord(parsed) || typeof parsed['projectRoot'] !== 'string' || !isRecord(parsed['config'])) {
+export function scopeOf(report: ReportHeader, root: string): ReportScope {
+  const { projectRoot, config } = report;
+  if (typeof projectRoot !== 'string' || !isRecord(config)) {
     return NO_SCOPE;
   }
-  const mutate = parsed['config']['mutate'];
+  const mutate = config['mutate'];
   const globs = Array.isArray(mutate) ? mutate.filter((glob: unknown): glob is string => typeof glob === 'string') : [];
-  const sameTree = resolve(parsed['projectRoot']) === resolve(root);
+  const sameTree = resolve(projectRoot) === resolve(root);
   // Un glob que no es texto deja el alcance sin saber: no se excusa nada.
-  return sameTree && Array.isArray(mutate) && globs.length === mutate.length
-    ? { mutate: globs }
-    : NO_SCOPE;
+  return sameTree && Array.isArray(mutate) && globs.length === mutate.length ? { mutate: globs } : NO_SCOPE;
 }
 
 /**

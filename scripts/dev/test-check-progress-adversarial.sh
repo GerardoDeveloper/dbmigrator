@@ -48,8 +48,8 @@ sed 's/$/\r/' "$real" > "$tmp/crlf.md";                                         
 build_case tildecode "$(entry 2027-01-02 '001 T100' $'- Salida:\n  ~~~\n  - Reescritura: no\n  ~~~')"; expect tildecode 1
 # Y un encabezado adentro de «~~~» no abre otra entrada (con fecha vieja cambiaría el SHA-256 de las viejas).
 build_case tildeheading "$(entry 2027-01-02 '001 T100' $'- Reescritura: no\n~~~\n## 2020-01-01 sin nada\n~~~')"; expect tildeheading 0
-# Lo mismo con «```» sin sangría: el caso codeheading de test-check-progress.sh tiene el encabezado sangrado, y un
-# encabezado sangrado no es encabezado para el control aunque no hubiera bloque.
+# Lo mismo con «```» sin sangría: el caso codeheading de test-check-progress.sh sangra el encabezado, pero HEADING_RE
+# acepta hasta 3 espacios, así que ese caso no prueba el bloque sin sangría; este sí.
 build_case tickheading "$(entry 2027-01-02 '001 T100' $'- Reescritura: no\n```\n## 2020-01-01 sin nada\n```')"; expect tickheading 0
 # Un bloque de cuatro comillas que cita uno de tres no se cierra con el de adentro.
 build_case fourticks "$(entry 2027-01-02 '001 T100' $'- Salida:\n  ````\n  ```\n  - Reescritura: no\n  ```\n  ````')"; expect fourticks 1

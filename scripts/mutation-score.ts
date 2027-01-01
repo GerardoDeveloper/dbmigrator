@@ -3,9 +3,8 @@
 // del código actual (mutation-score/completeness.ts); si no, la capa falla. Una capa sin mutantes válidos solo se avisa (y
 // no falla) si de verdad no tiene código: si todos sus mutantes son errores o están ignorados, la corrida no midió nada.
 // Un archivo de solo tipos (un puerto) no genera mutantes y Stryker 10.2 no lo lista: no cuenta (mutation-score/runtime.ts).
-// Uso: node scripts/mutation-score.ts [--write-baseline | --partial] [reporte], desde la raíz del repositorio. Salida:
-// 0 si todas cumplen; 1 si alguna no llega, si la corrida está rota o es incompleta, o si el reporte o la base faltan o
-// son inválidos; 3 con --partial, que informa el puntaje de una corrida parcial declarada sin aprobarla ni tocar la base.
+// Uso: node scripts/mutation-score.ts [--write-baseline] [reporte], desde la raíz del repositorio. Salida: 0 si todas
+// cumplen; 1 si alguna no llega, si la corrida está rota o es incompleta, o si el reporte o la base faltan o son inválidos.
 // Regla de «no bajar» (015 FR-012, T010): cada capa tampoco puede quedar debajo de su puntaje en
 // scripts/mutation-baseline.json; con --write-baseline, una corrida aprobada sube la base (nunca la baja).
 import { readFileSync, statSync } from 'node:fs';
@@ -14,16 +13,13 @@ import { isAbsolute, join } from 'node:path';
 import { raiseBaseline, readBaseline, roundScore, writeBaseline, type Baseline } from './mutation-score/baseline.ts';
 import { layerGaps, type LayerGaps, type ReportEvidence } from './mutation-score/completeness.ts';
 import { scopeOf } from './mutation-score/scope.ts';
-import { layerPrefix, parseReport, scoreLayers, type LayerResult } from './mutation-score/score.ts';
+import { layerPrefix, readReport, scoreLayers, statusesOf, type LayerResult } from './mutation-score/score.ts';
 import { LAYER_THRESHOLDS } from './quality-thresholds.ts';
 import { toPosixPath } from './tooling/files.ts';
 
 const DEFAULT_REPORT = 'reports/mutation/mutation.json';
 const BASELINE_FILE = 'scripts/mutation-baseline.json';
 const WRITE_FLAG = '--write-baseline';
-const PARTIAL_FLAG = '--partial';
-// Código de salida de --partial: ni aprobado (0) ni falla de la capa (1), para que nadie lo lea como aprobación.
-const PARTIAL_EXIT = 3;
 
 /** Datos de una corrida del control: el reporte, su alcance y la base. */
 interface Run extends ReportEvidence {
@@ -127,25 +123,6 @@ function reportScore(run: Run, score: LayerResult): boolean {
 }
 
 /**
- * Informa el score de cada capa medida en una corrida parcial declarada, sin aprobar ninguna.
- *
- * @param scores - Puntajes de todas las capas; las que no tienen score se omiten.
- *
- * Efectos: escribe en stdout una línea «PARCIAL» por capa medida y una final que dice que no aprueba.
- *
- * Por qué: correr Stryker sobre un archivo sirve para ver cómo va, pero no mide la capa entera: no se compara con la
- * base ni se aprueba.
- */
-function reportPartial(scores: readonly LayerResult[]): void {
-  for (const { layer, score, minimum } of scores) {
-    if (score !== undefined) {
-      process.stdout.write(`PARCIAL: ${layer} ${roundScore(score).toFixed(2)} % (mínimo ${String(minimum)} %)\n`);
-    }
-  }
-  process.stdout.write('PARCIAL: corrida parcial declarada: no aprueba ninguna capa ni toca la base\n');
-}
-
-/**
  * Sube la base con los puntajes de una corrida aprobada, o avisa qué capas la superan.
  *
  * @param run - Corrida con la raíz y la base actual.
@@ -180,8 +157,6 @@ interface Options {
   readonly reportPath: string;
   /** `--write-baseline`: una corrida aprobada sube la base. */
   readonly write: boolean;
-  /** `--partial`: corrida parcial declarada; solo informa. */
-  readonly partial: boolean;
 }
 
 /**
@@ -189,17 +164,16 @@ interface Options {
  *
  * @param args - Argumentos después del script.
  * @returns Las opciones; sin reporte, `DEFAULT_REPORT`.
- * @throws {Error} Si un argumento empieza con «--» y no es una opción conocida, si hay más de un reporte o si se piden
- * `--partial` y `--write-baseline` juntas (una corrida parcial nunca toca la base).
+ * @throws {Error} Si un argumento empieza con «--» y no es `--write-baseline`, o si hay más de un reporte.
  */
 function parseArgs(args: readonly string[]): Options {
   const flags = new Set(args.filter((arg) => arg.startsWith('--')));
   const paths = args.filter((arg) => !arg.startsWith('--'));
-  const unknown = [...flags].filter((flag) => flag !== WRITE_FLAG && flag !== PARTIAL_FLAG);
-  if (unknown.length > 0 || paths.length > 1 || (flags.has(WRITE_FLAG) && flags.has(PARTIAL_FLAG))) {
-    throw new Error(`uso: node scripts/mutation-score.ts [${WRITE_FLAG} | ${PARTIAL_FLAG}] [reporte]`);
+  const unknown = [...flags].filter((flag) => flag !== WRITE_FLAG);
+  if (unknown.length > 0 || paths.length > 1) {
+    throw new Error(`uso: node scripts/mutation-score.ts [${WRITE_FLAG}] [reporte]`);
   }
-  return { reportPath: paths[0] ?? DEFAULT_REPORT, write: flags.has(WRITE_FLAG), partial: flags.has(PARTIAL_FLAG) };
+  return { reportPath: paths[0] ?? DEFAULT_REPORT, write: flags.has(WRITE_FLAG) };
 }
 
 /**
@@ -208,16 +182,17 @@ function parseArgs(args: readonly string[]): Options {
  * @param reportPath - Ruta del reporte de Stryker.
  * @returns La corrida (raíz = directorio de trabajo, archivos del reporte, alcance, fecha y base) y los estados de los
  * mutantes por archivo.
- * @throws {Error} Si el reporte o la base son inválidos (ver `parseReport` y `readBaseline`), o si el reporte no existe
+ * @throws {Error} Si el reporte o la base son inválidos (ver `readReport` y `readBaseline`), o si el reporte no existe
  * (lo lanza `readFileSync`).
  *
  * Efectos: lee el reporte, su fecha y la base; si falta la base, lo avisa en stdout. La raíz es el directorio de trabajo,
  * así que el control se corre desde la raíz del repositorio.
  */
-function loadRun(reportPath: string): { run: Run; statuses: ReturnType<typeof parseReport> } {
+function loadRun(reportPath: string): { run: Run; statuses: ReturnType<typeof statusesOf> } {
   const root = process.cwd();
-  const json = readFileSync(reportPath, 'utf8');
-  const statuses = parseReport(json);
+  // Un solo parseo: los estados y el alcance salen del mismo reporte validado.
+  const report = readReport(readFileSync(reportPath, 'utf8'));
+  const statuses = statusesOf(report);
   const reported = new Set([...statuses.keys()].map((file) => (isAbsolute(file) ? toPosixPath(root, file) : file)));
   const baseline = readBaseline(join(root, BASELINE_FILE), new Set(LAYER_THRESHOLDS.map((t) => t.layer)));
   if (baseline === undefined) {
@@ -226,7 +201,7 @@ function loadRun(reportPath: string): { run: Run; statuses: ReturnType<typeof pa
   const run: Run = {
     root,
     reported,
-    scope: scopeOf(json, root),
+    scope: scopeOf(report, root),
     writtenAtMs: statSync(reportPath).mtimeMs,
     baseline: baseline ?? new Map(),
   };
@@ -236,10 +211,10 @@ function loadRun(reportPath: string): { run: Run; statuses: ReturnType<typeof pa
 /**
  * Punto de entrada: lee el reporte de Stryker, calcula el score por capa y fija el código de salida.
  *
- * Uso: `node scripts/mutation-score.ts [--write-baseline | --partial] [reporte]`, desde la raíz.
+ * Uso: `node scripts/mutation-score.ts [--write-baseline] [reporte]`, desde la raíz.
  * Código de salida: 0 si todas las capas cumplen; 1 si alguna no llega a su mínimo o a su base, si la corrida está
- * rota o incompleta, o si el reporte o la base son inválidos; 3 con `--partial`. Un reporte o una base inválidos lanzan
- * antes de calcular: no hay score parcial. Si falta la base, avisa y rigen solo los mínimos.
+ * rota o incompleta, si el reporte o la base son inválidos o si una opción es desconocida. Un reporte o una base
+ * inválidos lanzan antes de calcular: no hay score parcial. Si falta la base, avisa y rigen solo los mínimos.
  *
  * Efectos: escribe en stdout. Con `--write-baseline` y todas las capas aprobadas, reemplaza `BASELINE_FILE`.
  */
@@ -247,11 +222,6 @@ function main(): void {
   const options = parseArgs(process.argv.slice(2));
   const { run, statuses } = loadRun(options.reportPath);
   const scores = scoreLayers(statuses, LAYER_THRESHOLDS);
-  if (options.partial) {
-    reportPartial(scores);
-    process.exitCode = PARTIAL_EXIT;
-    return;
-  }
   const failed = scores.filter((score) => !reportScore(run, score)).length;
   if (failed === 0) {
     updateBaseline(run, scores, options.write);

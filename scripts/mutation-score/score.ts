@@ -13,10 +13,16 @@ const UNDETECTED: ReadonlySet<MutantStatus> = new Set(['Survived', 'NoCoverage']
 const ERRORED: ReadonlySet<MutantStatus> = new Set(['CompileError', 'RuntimeError']);
 const PERCENT = 100;
 
-// Forma mínima del reporte que usa el control; las demás claves de Stryker se descartan.
+// Forma mínima del reporte que usa el control; las demás claves de Stryker se descartan. `projectRoot` y `config` se
+// conservan sin validar: los lee scope.ts, que ante cualquier forma inesperada deja el alcance vacío en vez de rechazar.
 const REPORT_SCHEMA = z.object({
   files: z.record(z.string(), z.object({ mutants: z.array(z.object({ status: z.enum(STATUSES) })) })),
+  projectRoot: z.unknown().optional(),
+  config: z.unknown().optional(),
 });
+
+/** Reporte de Stryker ya parseado y validado contra `REPORT_SCHEMA`. */
+export type StrykerReport = z.infer<typeof REPORT_SCHEMA>;
 
 /**
  * Resultado de una capa: su score frente al mínimo y los mutantes con error.
@@ -47,31 +53,58 @@ interface Tally {
 }
 
 /**
- * Lee el reporte JSON de Stryker (esquema mutation-testing-report) y devuelve los estados por archivo.
+ * Parsea el reporte JSON de Stryker (esquema mutation-testing-report) y lo valida.
  *
  * @param json - Contenido del reporte, tal como lo escribió Stryker.
- * @returns Mapa de ruta de archivo (con «/») a la lista de estados de sus mutantes.
+ * @returns El reporte validado, con `files`, `projectRoot` y `config`.
  * @throws {SyntaxError} Si `json` no es JSON válido.
  * @throws {Error} Si falta `files`, un archivo no tiene la lista `mutants` o un mutante no trae un estado final de
  * Stryker (ausente, mal escrito, `Pending` o que no es texto).
  *
- * Por qué: las rutas se normalizan a «/» para que coincidan con las del repositorio en Windows. Un estado desconocido
- * no se puede contar ni como detectado ni como no detectado: el reporte entero se rechaza en el borde.
+ * Por qué: un estado desconocido no se puede contar ni como detectado ni como no detectado: el reporte entero se
+ * rechaza en el borde.
  * Complejidad: O(r); n = r, tamaño del reporte.
  */
-export function parseReport(json: string): Map<string, MutantStatus[]> {
+export function readReport(json: string): StrykerReport {
   const parsed = REPORT_SCHEMA.safeParse(JSON.parse(json));
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
     const where = issue === undefined ? '' : ` en «${issue.path.join('.')}»`;
     throw new Error(`reporte de Stryker inválido${where}: ${issue?.message ?? 'forma desconocida'}`);
   }
+  return parsed.data;
+}
+
+/**
+ * Obtiene los estados de los mutantes por archivo de un reporte ya validado.
+ *
+ * @param report - Reporte validado (ver `readReport`).
+ * @returns Mapa de ruta de archivo (con «/») a la lista de estados de sus mutantes.
+ *
+ * Por qué: las rutas se normalizan a «/» para que coincidan con las del repositorio en Windows.
+ * Complejidad: O(m); n = m, mutantes del reporte.
+ */
+export function statusesOf(report: StrykerReport): Map<string, MutantStatus[]> {
   return new Map(
-    Object.entries(parsed.data.files).map(([file, entry]) => [
+    Object.entries(report.files).map(([file, entry]) => [
       file.replaceAll('\\', '/'),
       entry.mutants.map((mutant) => mutant.status),
     ]),
   );
+}
+
+/**
+ * Lee el reporte JSON de Stryker y devuelve los estados por archivo: `readReport` seguido de `statusesOf`.
+ *
+ * @param json - Contenido del reporte, tal como lo escribió Stryker.
+ * @returns Mapa de ruta de archivo (con «/») a la lista de estados de sus mutantes.
+ * @throws {SyntaxError} Si `json` no es JSON válido.
+ * @throws {Error} Si el reporte no tiene la forma de `REPORT_SCHEMA` (ver `readReport`).
+ *
+ * Complejidad: O(r); n = r, tamaño del reporte.
+ */
+export function parseReport(json: string): Map<string, MutantStatus[]> {
+  return statusesOf(readReport(json));
 }
 
 /**

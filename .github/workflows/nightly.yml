@@ -77,7 +77,7 @@ jobs:
     needs: detect
     if: github.ref_name == github.event.repository.default_branch && needs.detect.outputs.mutation-langs != '[]'
     runs-on: ubuntu-24.04
-    # ts: unos 60 a 90 min con 4 núcleos según la medición de 001 T034; el tope solo corta una corrida colgada.
+    # ts: unos 60 a 90 min con 4 núcleos, estimados (no medidos) en 001 T034; el tope solo corta una corrida colgada.
     timeout-minutes: 180
     permissions:
       contents: read
