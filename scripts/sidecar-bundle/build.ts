@@ -3,12 +3,13 @@
 // que Node los cargue igual aunque la carpeta se copie fuera del repositorio (el shell de 012 la incluye como recurso).
 // Patrón: ninguno; es una función que arma opciones y llama a esbuild.
 import { readFileSync } from 'node:fs';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 
 import { build, type Metafile, type Plugin } from 'esbuild';
 
 import { type BundleEntry, type BundleResult, sidecarEntries } from './entries.ts';
-import { claimOutDir, isOwnedOutputName, OUTPUT_PACKAGE_JSON, type OutputFile, replaceOutDir } from './out-dir.ts';
+import { isOwnedOutputName } from './names.ts';
+import { claimOutDir, OUTPUT_PACKAGE_JSON, type OutputFile, recoverOutDir, replaceOutDir } from './out-dir.ts';
 
 /** Dónde empaquetar y, solo para pruebas, plugins extra de esbuild (por ejemplo, uno que agrega ruido a un módulo). */
 export interface BundleOptions {
@@ -168,6 +169,46 @@ async function runEsbuild(options: BundleOptions, entries: readonly BundleEntry[
   return { files, metafile: result.metafile };
 }
 
+/** Lo que se usa de un mensaje de esbuild (`Message`): el texto y, si la tiene, la ubicación. */
+interface EsbuildMessage {
+  readonly text: string;
+  readonly location: { readonly file: string; readonly line: number } | null;
+}
+
+/**
+ * Dice si lo atrapado es un `BuildFailure` de esbuild con al menos un mensaje de error.
+ *
+ * @param error - Lo que lanzó `build`.
+ * @returns `true` si trae `errors` con un primer mensaje de texto.
+ */
+function hasEsbuildErrors(
+  error: unknown,
+): error is { readonly errors: readonly [EsbuildMessage, ...EsbuildMessage[]] } {
+  if (typeof error !== 'object' || error === null || !('errors' in error) || !Array.isArray(error.errors)) return false;
+  const first: unknown = error.errors[0];
+  return typeof first === 'object' && first !== null && 'text' in first && typeof first.text === 'string';
+}
+
+/**
+ * Arma el detalle de `SIDECAR_BUILD_FAILED`: el primer mensaje de esbuild con su archivo (relativo a la raíz) y línea.
+ *
+ * Porqué: el mensaje de `BuildFailure` empieza con «Build failed with N errors», que no dice qué falló. Sin rutas del
+ * equipo: un archivo absoluto se muestra relativo a la raíz (o solo su nombre si está afuera) y la raíz se quita del texto.
+ *
+ * @param error - Lo que se atrapó al correr esbuild.
+ * @param root - Raíz del repositorio.
+ * @returns El detalle, en una línea.
+ */
+function buildFailureDetail(error: unknown, root: string): string {
+  if (!hasEsbuildErrors(error)) return error instanceof Error ? (error.message.split('\n')[0] ?? '') : 'esbuild';
+  const { text, location } = error.errors[0];
+  const message = (text.split('\n')[0] ?? '').replaceAll(resolve(root), '.');
+  if (location === null) return message;
+  const rel = isAbsolute(location.file) ? relative(root, location.file) : location.file;
+  const file = rel.startsWith('..') || isAbsolute(rel) ? basename(rel) : rel.replaceAll('\\', '/');
+  return `${file}:${String(location.line)}: ${message}`;
+}
+
 /**
  * Empaqueta `core`, `engine` y los hilos en memoria y, solo si salió bien, reemplaza con ellos la salida de `outDir`.
  *
@@ -175,10 +216,11 @@ async function runEsbuild(options: BundleOptions, entries: readonly BundleEntry[
  * `outDir`) y plana; `better-sqlite3` queda externo y se carga recién al usarse. No escribe en stdout ni en stderr. Si
  * falla el empaquetado o la carpeta no es salida nuestra, no toca nada; al reemplazar no queda ningún hilo viejo.
  *
- * Errores: `SIDECAR_DUPLICATE_ENTRY`, `SIDECAR_BAD_ENGINES`, `SIDECAR_BUILD_FAILED` (con el primer mensaje de esbuild),
+ * Errores: `SIDECAR_DUPLICATE_ENTRY`, `SIDECAR_BAD_ENTRY_NAME`, `SIDECAR_BAD_ENGINES`, `SIDECAR_BUILD_FAILED` (con el primer mensaje de esbuild),
  * `SIDECAR_OUT_DIR_NOT_OWNED` o `SIDECAR_WRITE_FAILED` (ver `out-dir.ts`).
  *
- * Efectos: escribe en `outDir` y quita de ahí solo archivos propios que ya no se generan. Complejidad: O(s) tiempo y memoria; s = tamaño del código que entra al paquete.
+ * Efectos: escribe la salida nueva en una carpeta hermana y la cambia por `outDir` (ver `out-dir.ts`); solo borra
+ * archivos propios. Complejidad: O(s) tiempo y memoria; s = tamaño del código que entra al paquete.
  *
  * @param options - Raíz del repositorio, carpeta de salida y plugins extra.
  * @returns Los archivos escritos y las fuentes que entraron, o el error.
@@ -192,9 +234,11 @@ export async function bundleSidecars(options: BundleOptions): Promise<BundleResu
   try {
     built = await runEsbuild(options, entries.value, node.value);
   } catch (error) {
-    const detail = error instanceof Error ? (error.message.split('\n')[0] ?? '') : 'esbuild';
-    return { ok: false, error: { code: 'SIDECAR_BUILD_FAILED', detail } };
+    return { ok: false, error: { code: 'SIDECAR_BUILD_FAILED', detail: buildFailureDetail(error, options.root) } };
   }
+  // Un reemplazo cortado de una corrida anterior se termina o se deshace antes de mirar la salida.
+  const recovered = recoverOutDir(options.outDir);
+  if (!recovered.ok) return recovered;
   // Se comprueba recién ahora, pegado a la escritura, para achicar la ventana entre mirar la carpeta y escribir en ella.
   const previous = claimOutDir(options.outDir);
   if (!previous.ok) return previous;

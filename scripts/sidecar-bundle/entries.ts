@@ -5,6 +5,7 @@
 import { basename, join } from 'node:path';
 
 import { toPosixPath, walkFiles } from '../tooling/files.ts';
+import { isOwnedOutputName } from './names.ts';
 
 /** Una entrada de esbuild: el archivo fuente (relativo a la raíz, con «/») y el nombre de salida sin extensión. */
 export interface BundleEntry {
@@ -16,6 +17,7 @@ export interface BundleEntry {
 export interface BundleError {
   readonly code:
     | 'SIDECAR_DUPLICATE_ENTRY'
+    | 'SIDECAR_BAD_ENTRY_NAME'
     | 'SIDECAR_BAD_ENGINES'
     | 'SIDECAR_BUILD_FAILED'
     | 'SIDECAR_OUT_DIR_NOT_OWNED'
@@ -60,9 +62,11 @@ export function findWorkerEntries(root: string): BundleEntry[] {
 /**
  * Arma la lista completa de entradas: los procesos y después los hilos.
  *
- * Porqué: la salida es plana, así que dos entradas con el mismo nombre se pisarían. Se rechaza en vez de elegir una.
+ * Porqué: la salida es plana, así que dos entradas con el mismo nombre se pisarían. Se rechaza en vez de elegir una. Un
+ * hilo cuyo `<nombre>.js` la carpeta de salida no reconoce como propio (mayúsculas, puntos, no ASCII…) también se
+ * rechaza acá: empaquetado, la próxima corrida rechazaría su propia salida. La regla es `isOwnedOutputName`.
  *
- * Errores: `SIDECAR_DUPLICATE_ENTRY` con el nombre repetido.
+ * Errores: `SIDECAR_BAD_ENTRY_NAME` con la ruta fuente del hilo; `SIDECAR_DUPLICATE_ENTRY` con el nombre repetido.
  *
  * Efectos: lee el sistema de archivos (ver `findWorkerEntries`). Complejidad: O(f) tiempo y O(w) memoria; f = archivos
  * de `src/backend`, w = hilos; la detección de repetidos usa un `Set`.
@@ -74,6 +78,9 @@ export function sidecarEntries(root: string): BundleResult<readonly BundleEntry[
   const entries = [...PROCESS_ENTRIES, ...findWorkerEntries(root)];
   const names = new Set<string>();
   for (const entry of entries) {
+    if (!isOwnedOutputName(`${entry.out}.js`)) {
+      return { ok: false, error: { code: 'SIDECAR_BAD_ENTRY_NAME', detail: entry.in } };
+    }
     if (names.has(entry.out)) return { ok: false, error: { code: 'SIDECAR_DUPLICATE_ENTRY', detail: entry.out } };
     names.add(entry.out);
   }
