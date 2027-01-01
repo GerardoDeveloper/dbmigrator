@@ -15,7 +15,7 @@ La primera vez se construyen las imágenes y se bajan dependencias, así que nec
 
 Todo se corre desde la raíz del repositorio.
 
-1. **Clonó y parate en la rama de trabajo**, que es `gerardo`.
+1. **Cloná y parate en la rama de trabajo**, que es `gerardo`.
 
    ```bash
    git fetch origin gerardo

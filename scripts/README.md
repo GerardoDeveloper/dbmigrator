@@ -32,7 +32,7 @@ Corren con Node 24.21.0 directamente, sin paso de compilación: `node scripts/<a
 | `check-tla-shape/model-shape.ts` | Piezas de `check-tla-shape.ts`. Revisa las sentencias de un modelo: sin imports ni otras vías de exportación, y con al menos una acción y un invariante o propiedad. No es un comando. | — |
 | `check-tla-shape/export-kind.ts` | Piezas de `check-tla-shape.ts`. Decide si una función exportada es acción, comprobación o restricción. Refleja cómo lee las exportaciones `tla-ts` 0.0.22: al subir de versión se revisa junto con `dev/tla-evidence.awk`. No es un comando. | — |
 | `test-inventory.ts` | Lista los símbolos exportados y los métodos públicos de `src/`, busca las pruebas que los nombran y reescribe la tabla entre las marcas de `documentation/TEST_MATRIX.md`. Su lógica está en `test-inventory/`. | `npm run test:inventory` |
-| `mutation-score.ts` | Lee el reporte JSON de Stryker y compara el score de cada capa con su umbral y con su base. Con `--write-baseline`, una corrida aprobada actualiza la base. Con `--partial`, informa el score de una corrida parcial declarada y sale con 3: no aprueba ninguna capa, no toca la base y no se combina con `--write-baseline`. Ver «Mutación». | `npm run test:mutation` (corre Stryker y después este control) |
+| `mutation-score.ts` | Lee el reporte JSON de Stryker y compara el score de cada capa con su umbral y con su base. Con `--write-baseline`, una corrida aprobada actualiza la base. Ver «Mutación». | `npm run test:mutation` (corre Stryker y después este control) |
 | `typecheck.ts` | Corre `tsc --noEmit` por cada configuración. Una configuración sin archivos todavía se avisa y se omite. | `npm run typecheck` |
 | `vitest-project.ts` | Corre un proyecto de Vitest. Un proyecto sin pruebas avisa y sale con 0. | `npm run test`, `test:native`, `test:integration`, `test:contract`, `test:chaos`, `test:bench`, `test:coverage` |
 | `component-tests.ts` | Corre `ng test` con cobertura (umbrales en `angular.json`) para las pruebas de componentes de `src/frontend/`. Hoy corre las de la primera pantalla (`app.spec.ts` y `main.spec.ts`). Sin ningún `.spec.ts` ahí, avisa y sale con 0. | `npm run test:components` |
@@ -76,8 +76,6 @@ docker compose -f docker/compose.yaml run --rm dev bash scripts/dev/npm-run.sh t
 - Nunca baja un valor. Una capa sin puntaje conserva el suyo.
 - Sin la bandera, avisa qué capas superan su base.
 - No edites la base a mano para que pase una corrida: agregá pruebas.
-
-**Corrida parcial (`--partial`).** Sirve para ver cómo va una parte de la capa, por ejemplo un solo archivo. Informa cada score con la línea «PARCIAL», sale con código 3 y no aprueba ninguna capa ni toca la base. No se combina con `--write-baseline`: `mutation-score.ts` lo rechaza.
 
 ## Control de documentación (`check:docs`)
 
@@ -215,7 +213,7 @@ Sale con `0` si cumple, `1` con incumplimientos y `2` si falta el archivo o la s
 - Regla general: `0` cumple; `1` falla, con el detalle en stderr.
 - `check-lessons.py`: `1` si hay incumplimientos y `2` si falta el archivo o su sección.
 - `test-mutation.sh`: con `ts`, el código de la instalación y la corrida (`1` si falla `npm ci`, o si el puntaje no llega); `1` con un lenguaje pendiente; `2` con un valor que no es `ts`, `go`, `java` ni `rust`; `0` con `--ready`.
-- `mutation-score.ts`: `0` si todas las capas cumplen; `1` si alguna no llega a su mínimo o a su base, si la corrida está rota o incompleta (ver «Corrida completa»), o si el reporte o la base son inválidos; `3` con `--partial`, que informa sin aprobar.
+- `mutation-score.ts`: `0` si todas las capas cumplen; `1` si alguna no llega a su mínimo o a su base, si la corrida está rota o incompleta (ver «Corrida completa»), o si el reporte o la base son inválidos.
 - `check-progress.py`: `0`, `1` o `2`. Ver «Campo «Reescritura»».
 - `check-claude-deny.py` y `check-chromium-pin.py`: `2` si los argumentos están mal; `1` si hay una falla o no se puede leer un archivo.
 - `e2e-web.sh`: el código de `npm run test:e2e:web`. Sale con `1` si falta `DBM_CHROMIUM`, si `DBM_WEB_BASE_URL` no es `http(s)://host[:puerto]/`, si su host no se resuelve, si el puerto de `DBM_WEB_BASE_URL` ya está ocupado, si falla `npm ci` o si el servidor muere o no responde a tiempo; en esos casos las pruebas no corren.
