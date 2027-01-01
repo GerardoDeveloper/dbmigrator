@@ -1,18 +1,26 @@
 // test-breaker de 001 T043 (bloqueo de la carpeta de datos y barrido de temporales): ataca la defensa de instancia
-// única de core con el archivo de bloqueo borrado, reemplazado, de solo lectura, con contenido ajeno o carpeta, con la
-// carpeta alcanzada por otra ruta, y la carrera entre dos core que crean el archivo a la vez. El barrido se ataca con
+// única de core con el archivo de bloqueo borrado o reemplazado (con la App DB tomada por el primer dueño), de solo
+// lectura, con contenido ajeno o carpeta, con la carpeta alcanzada por otra ruta, y la carrera entre dos core que crean
+// el archivo a la vez. El barrido se ataca con
 // nombres parecidos, Unicode difícil, enlaces duros y simbólicos, y miles de entradas. Las que fallan por un defecto
 // real quedan en rojo.
 import { randomUUID } from 'node:crypto';
 import * as fs from 'node:fs';
 import { join } from 'node:path';
 
+import Sqlite, { type Database } from 'better-sqlite3';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { storageConditionOf } from '@infrastructure/app-db/AppDbOpenError';
 import { sweepOrphanSnapshots } from '@infrastructure/app-db/appDbBackup';
-import { INSTANCE_LOCK_FILE, InstanceLock } from '@infrastructure/app-db/instanceLock';
+import { holdAppDb, INSTANCE_LOCK_FILE, InstanceLock } from '@infrastructure/app-db/instanceLock';
+import { FOUNDATION_MIGRATIONS } from '@infrastructure/app-db/migrations/foundation';
+import { openAppDb } from '@infrastructure/app-db/openAppDb';
 
+import { foundationPlus, tableMigration } from './app-db-fixtures.ts';
 import { removeTempDirs, tempDir } from './temp-dirs.ts';
+
+const APP_DB_FILE = 'dbmigrator.db';
 
 // Interceptor de `lstatSync` para meter, de forma determinista, un paso de otro proceso entre la consulta y la creación
 // del archivo de bloqueo. Sin interceptor, pasa al original.
@@ -29,6 +37,7 @@ vi.mock('node:fs', async (importOriginal) => {
 });
 
 const held: InstanceLock[] = [];
+const databases: Database[] = [];
 
 function acquire(dir: string): ReturnType<typeof InstanceLock.acquire> {
   const result = InstanceLock.acquire(dir);
@@ -36,36 +45,105 @@ function acquire(dir: string): ReturnType<typeof InstanceLock.acquire> {
   return result;
 }
 
+// Primer dueño como lo deja el arranque de core: carpeta tomada, App DB abierta y migrada, con una fila propia, y la
+// base tomada en exclusiva.
+function heldAppDb(): { dir: string; path: string } {
+  const dir = tempDir();
+  const lock = acquire(dir);
+  if (!lock.ok) throw new Error(lock.error.code);
+  const path = join(dir, APP_DB_FILE);
+  const opened = openAppDb({ path, migrations: FOUNDATION_MIGRATIONS, busyTimeoutMs: 0 });
+  if (!opened.ok) throw new Error(opened.error.code);
+  const db = opened.value.connection;
+  databases.push(db);
+  const taken = holdAppDb(lock.value, db);
+  if (!taken.ok) throw new Error(taken.error.code);
+  db.exec('CREATE TABLE owner_data (x TEXT)');
+  db.prepare('INSERT INTO owner_data VALUES (?)').run('del primer dueño');
+  return { dir, path };
+}
+
+// Código con que falla leer la base desde una conexión cruda, o `readable`.
+function rawRead(path: string, readonly: boolean): string {
+  let db: Database | undefined;
+  try {
+    db = new Sqlite(path, { readonly, fileMustExist: true, timeout: 0 });
+    db.prepare('SELECT count(*) FROM owner_data').get();
+    return 'readable';
+  } catch (error) {
+    return error instanceof Error && 'code' in error ? String(error.code) : 'unknown';
+  } finally {
+    db?.close();
+  }
+}
+
+// El segundo core intenta todo lo que haría el arranque: tomar la carpeta (puede lograrlo, el archivo ya no es el del
+// primero), abrir y migrar la App DB con una migración pendiente, y leerla por fuera. Después se cierra el primer dueño
+// y se mira cómo quedó la base: versión, tablas, copias `.bak-*` y la fila del primero.
+function secondOwnerAttempt(dir: string, path: string): Record<string, unknown> {
+  acquire(dir);
+  const second = openAppDb({ path, migrations: foundationPlus(tableMigration), busyTimeoutMs: 0 });
+  const attempt = {
+    open: second.ok ? 'opened' : storageConditionOf(second.error),
+    readOnly: rawRead(path, true),
+    readWrite: rawRead(path, false),
+    backups: fs.readdirSync(dir).filter((name) => name.includes('.bak-')),
+  };
+  for (const db of databases.splice(0)) db.close();
+  const after = new Sqlite(path, { readonly: true, fileMustExist: true });
+  try {
+    return {
+      ...attempt,
+      versions: after.prepare('SELECT version FROM schema_version').all(),
+      migratedTables: after.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name = 't2'").get(),
+      ownerRows: after.prepare('SELECT x FROM owner_data').all(),
+    };
+  } finally {
+    after.close();
+  }
+}
+
+// Lo que tiene que ver el segundo: la condición `locked` al abrir (el arranque la traduce a `already_running`),
+// `SQLITE_BUSY` al leer por fuera, y la base sin migrar ni copiar, con la fila del primero.
+const LOCKED_OUT = {
+  open: 'locked',
+  readOnly: 'SQLITE_BUSY',
+  readWrite: 'SQLITE_BUSY',
+  backups: [],
+  versions: [{ version: FOUNDATION_MIGRATIONS.length }],
+  migratedTables: { n: 0 },
+  ownerRows: [{ x: 'del primer dueño' }],
+};
+
 afterEach(() => {
   delete lstatHook.before;
+  for (const db of databases.splice(0)) db.close();
   for (const lock of held.splice(0)) lock.release();
   removeTempDirs();
 });
 
 describe('InstanceLock against a tampered lock file', () => {
-  // Categoría: concurrencia / seguridad. El bloqueo es el inodo, no el nombre: borrar el archivo con el dueño vivo no
-  // puede dejar entrar a un segundo core sobre la misma App DB.
-  it('keeps a second owner out after the lock file is deleted while the first owner is alive', () => {
-    const dir = tempDir();
-    expect(acquire(dir).ok).toBe(true);
+  // Categoría: concurrencia / seguridad. Lo que se protege es la App DB, no el archivo de bloqueo suelto: con el primer
+  // dueño vivo y su base tomada en exclusiva (`holdAppDb`), borrar `dbmigrator.lock` puede dejar que otro tome la
+  // carpeta, pero no que abra, lea ni migre la base; su apertura falla con la condición `locked`, que el arranque
+  // traduce a `already_running`.
+  it('keeps a second owner out of the held App DB after the lock file is deleted while the first owner is alive', () => {
+    const { dir, path } = heldAppDb();
 
     fs.rmSync(join(dir, INSTANCE_LOCK_FILE));
-    const second = acquire(dir);
 
-    expect(second.ok ? 'acquired' : second.error.code).toBe('held');
+    expect(secondOwnerAttempt(dir, path)).toEqual(LOCKED_OUT);
   });
 
   // Categoría: concurrencia / seguridad. Lo mismo si otro archivo reemplaza al de bloqueo con un `rename` atómico.
-  it('keeps a second owner out after the lock file is replaced by rename while the first owner is alive', () => {
-    const dir = tempDir();
-    expect(acquire(dir).ok).toBe(true);
+  it('keeps a second owner out of the held App DB after the lock file is replaced by rename while the first owner is alive', () => {
+    const { dir, path } = heldAppDb();
 
     const impostor = join(dir, 'impostor');
     fs.writeFileSync(impostor, '');
     fs.renameSync(impostor, join(dir, INSTANCE_LOCK_FILE));
-    const second = acquire(dir);
 
-    expect(second.ok ? 'acquired' : second.error.code).toBe('held');
+    expect(secondOwnerAttempt(dir, path)).toEqual(LOCKED_OUT);
   });
 
   // Categoría: concurrencia. Dos core que arrancan a la vez sobre una carpeta nueva: entre el `lstat` que no encuentra
