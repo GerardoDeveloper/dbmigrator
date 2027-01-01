@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# Prueba de scripts/dev/secrets-scan.sh (015 T027): un secreto falso sembrado hace fallar gitleaks en el árbol de trabajo
+# (archivo nuevo o versionado con cambios) y en la historia (commiteado y después borrado); un repo limpio, un archivo
+# ignorado por Git y la excepción acotada de .gitleaks.toml pasan; la misma ruta exceptuada con otro valor falla.
+# Corre en `make verify`, sobre repos temporales con el .gitleaks.toml real del proyecto.
+# Las claves se arman al correr, por partes: este archivo no contiene el literal de ninguna (así no lo marcan gitleaks ni
+# Trivy al escanear el repo). No son claves reales: el cuerpo es inventado.
+# Salida: 0 si todos los casos se comportan como se espera; 1 si alguno no.
+set -uo pipefail
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+scan=$here/secrets-scan.sh
+config=$here/../../.gitleaks.toml
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+fails=0
+# Forma de una clave de acceso de AWS (prefijo + 16 caracteres A-Z2-7), que las reglas por defecto de gitleaks reconocen.
+prefix=AKIA
+fake_key="${prefix}QZ7XK4MBV2R6T3WH"
+# El valor que .gitleaks.toml exceptúa solo en scripts/dev/test-check-lessons.sh.
+allowed_key="${prefix}ABCDEFGHIJKLMNOP"
+
+# new_repo <nombre>: crea un repo con un commit limpio (y el .gitleaks.toml real) e imprime su ruta.
+new_repo() {
+  local r=$tmp/$1
+  mkdir -p "$r/scripts/dev" && cp "$config" "$r/.gitleaks.toml" && printf 'node_modules/\n*.local\n' > "$r/.gitignore"
+  printf 'echo hola\n' > "$r/scripts/dev/test-check-lessons.sh"
+  git -C "$r" init -q && git -C "$r" add -A \
+    && git -C "$r" -c user.name=prueba -c user.email=prueba@example.invalid -c commit.gpgsign=false commit -qm base
+  echo "$r"
+}
+
+# commit_all <repo> <mensaje>: commitea todo lo que hay en el árbol.
+commit_all() {
+  git -C "$1" add -A && git -C "$1" -c user.name=prueba -c user.email=prueba@example.invalid -c commit.gpgsign=false \
+    commit -qm "$2"
+}
+
+# expect <nombre> <código esperado> <repo>: corre el control y compara el código; con falla, exige el mensaje y que la
+# clave no aparezca en la salida (--redact).
+expect() {
+  local out rc
+  out=$(bash "$scan" "$3" 2>&1); rc=$?
+  if [ "$rc" -ne "$2" ]; then
+    echo "FALLA: $1 (código $rc, esperado $2)"; echo "    ${out//$'\n'/$'\n'    }"; fails=$((fails + 1)); return
+  fi
+  if [ "$2" -ne 0 ] && ! grep -qF "posibles secretos" <<< "$out"; then
+    echo "FALLA: $1 (sin el mensaje de hallazgo)"; fails=$((fails + 1)); return
+  fi
+  if grep -qF "$fake_key" <<< "$out"; then echo "FALLA: $1 (la salida muestra la clave)"; fails=$((fails + 1)); return; fi
+  echo "ok: $1"
+}
+
+r=$(new_repo limpio); expect "repo limpio pasa (control positivo)" 0 "$r"
+
+r=$(new_repo nuevo); printf 'aws_key = "%s"\n' "$fake_key" > "$r/config.txt"
+expect "secreto en un archivo nuevo sin commitear falla" 1 "$r"
+
+r=$(new_repo commiteado); printf 'echo hola\nkey="%s"\n' "$fake_key" > "$r/scripts/dev/otro.sh"; commit_all "$r" otro
+expect "secreto commiteado falla" 1 "$r"
+
+r=$(new_repo historia); printf 'aws_key = "%s"\n' "$fake_key" > "$r/viejo.txt"; commit_all "$r" siembra
+rm "$r/viejo.txt"; commit_all "$r" borrado
+expect "secreto borrado del árbol pero en la historia falla" 1 "$r"
+
+# Archivo versionado con un cambio sin commitear, en la ruta que .gitleaks.toml exceptúa pero con otro valor.
+r=$(new_repo cambio-sin-commit); printf 'echo hola\nkey="%s"\n' "$fake_key" > "$r/scripts/dev/test-check-lessons.sh"
+expect "cambio sin commitear en la ruta exceptuada, con otro valor, falla" 1 "$r"
+
+r=$(new_repo ignorado); mkdir -p "$r/node_modules/x"; printf 'k="%s"\n' "$fake_key" > "$r/node_modules/x/a.js"
+printf 'k="%s"\n' "$fake_key" > "$r/config.local"
+expect "secreto en archivos que Git ignora no cuenta (no se suben)" 0 "$r"
+
+r=$(new_repo exceptuado); printf 'echo hola\nkey="%s"\n' "$allowed_key" > "$r/scripts/dev/test-check-lessons.sh"
+commit_all "$r" exceptuado
+expect "valor exceptuado en su ruta exceptuada pasa" 0 "$r"
+
+r=$(new_repo borrado-sin-commit); rm "$r/scripts/dev/test-check-lessons.sh"
+expect "archivo versionado borrado sin commitear no rompe el análisis" 0 "$r"
+
+# Sin gitleaks el control falla (no se omite en silencio): PATH sin el binario, con las herramientas básicas.
+nogl=$tmp/bin; mkdir -p "$nogl"
+for t in bash git tar mktemp rm cat dirname; do ln -s "$(command -v "$t")" "$nogl/$t"; done
+out=$(PATH=$nogl bash "$scan" "$tmp/limpio" 2>&1); rc=$?
+if [ "$rc" -eq 1 ] && grep -qF "gitleaks no está instalado" <<< "$out"; then echo "ok: sin gitleaks falla"
+else echo "FALLA: sin gitleaks (código $rc): $out"; fails=$((fails + 1)); fi
+
+if [ "$fails" -gt 0 ]; then echo "test-secrets-scan: $fails caso(s) fallaron" >&2; exit 1; fi
+echo "test-secrets-scan: todos los casos pasaron"

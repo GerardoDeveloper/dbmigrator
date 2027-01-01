@@ -41,7 +41,7 @@ RUN --mount=type=secret,id=extra_ca,required=false \
 RUN --mount=type=secret,id=extra_ca,required=false with-ca.sh install-tool.sh go && /usr/local/go/bin/go version
 
 # Herramientas en Go compiladas con el Go fijado (el porqué está en tools.lock). Etapa aparte para que el código fuente y las
-# cachés no queden en la imagen final. Un cambio en tools.lock vuelve a correr las cuatro RUN; con los montajes de caché,
+# cachés no queden en la imagen final. Un cambio en tools.lock vuelve a correr las cinco RUN; con los montajes de caché,
 # en la misma máquina, Go recompila solo lo que cambió.
 FROM base AS go-tools
 ENV DBM_TOOLS_OUT=/out PATH=/usr/local/go/bin:$PATH
@@ -54,6 +54,8 @@ RUN --mount=type=secret,id=extra_ca,required=false --mount=type=cache,target=/ro
     with-ca.sh install-tool.sh gitleaks
 RUN --mount=type=secret,id=extra_ca,required=false --mount=type=cache,target=/root/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     with-ca.sh install-tool.sh actionlint
+RUN --mount=type=secret,id=extra_ca,required=false --mount=type=cache,target=/root/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    with-ca.sh install-tool.sh osv-scanner
 
 # Entorno completo de desarrollo. La imagen `dev` (última etapa, la que se construye por defecto) es esta misma; la etapa
 # `e2e` la extiende con Chromium.
@@ -65,7 +67,8 @@ RUN --mount=type=secret,id=extra_ca,required=false with-ca.sh install-tool.sh ru
 RUN --mount=type=secret,id=extra_ca,required=false with-ca.sh install-tool.sh shellcheck
 COPY --from=go-tools /out/ /usr/local/bin/
 RUN actionlint -version | sed -n 1p && terraform version | sed -n 1p && shellcheck --version | sed -n 2p \
-    && golangci-lint --version | sed -n 1p && gitleaks version
+    && golangci-lint --version | sed -n 1p && gitleaks version \
+    && osv-scanner --version | sed -n 1p | grep -F "$(. /usr/local/share/dbm/tools.lock && echo "version: $OSV_SCANNER_VERSION")"
 
 # GitHub Spec-kit (015 FR-040): CLI `specify` fijado por versión y hash, para `make speckit-init` y sus actualizaciones.
 # Los comandos /speckit-* ya están versionados en el repo (.claude/skills/ y .specify/): para usarlos no hace falta el CLI.

@@ -12,8 +12,9 @@
 # el de reescrituras de PROGRESS.md (FR-034, T025) y su prueba,
 # las pruebas de npm-run.sh, check-docs.sh y e2e-web.sh, la prueba de la guarda de AWS, las licencias de cargo-deny contra
 # ci.yml, los bloqueos de publicación y firma de .claude/settings.json (FR-031) y su prueba, el pin de Chromium (T022) y su
-# prueba, el pin de tla-ts y los modelos de tla-ts (`make test-tla`, T034) y el control de Spec-kit (FR-040). gitleaks y zizmor corren si la imagen los trae; si falta el binario, avisan y se
-# omiten.
+# prueba, el pin de tla-ts y los modelos de tla-ts (`make test-tla`, T034), el control de Spec-kit (FR-040), gitleaks sobre
+# la historia y el árbol de trabajo y su prueba (T027), y la prueba de OSV-Scanner (T027). Con package-lock.json, OSV-Scanner
+# sobre cada uno (T027); sin red para actualizar su base, falla. zizmor corre si la imagen lo trae; si falta, avisa y se omite.
 # No incluye `spikes/` (son exploraciones, no producto). No escribe en el repo: terraform trabaja sobre una copia temporal.
 # Salida: 0 si todo pasa, 1 si algún control falla (se listan al final); cada control corre aunque falle uno anterior.
 set -uo pipefail
@@ -143,10 +144,22 @@ require_manifests() {
 }
 
 # optional_tool <nombre> <comando...>: corre el control con `step` si el binario <nombre> está instalado; si no, avisa en
-# una línea (no se omite en silencio). Por qué opcional: la imagen dev trae gitleaks pero todavía no zizmor (lo corre CI).
+# una línea (no se omite en silencio). Por qué opcional: la imagen dev todavía no trae zizmor (lo corre CI).
 optional_tool() {
   local tool=$1; shift
   if command -v "$tool" >/dev/null; then step "$tool" "$@"; else echo "AVISO: omitido $tool: no está instalado en esta imagen"; fi
+}
+
+# osv_parts: corre OSV-Scanner (scripts/dev/osv-scan.sh) UNA vez con todos los package-lock.json del producto, para cargar
+# la base de vulnerabilidades una sola vez; sin ninguno, avisa. Complejidad: O(p); p = package-lock.json del producto.
+osv_parts() {
+  local locks=()
+  mapfile -t locks < <(find_manifests package-lock.json | sort)
+  if [ "${#locks[@]}" -eq 0 ]; then
+    echo "AVISO: omitido OSV-Scanner: no hay package-lock.json (todavía no existe esa parte del producto)"
+    return 0
+  fi
+  step "vulnerabilidades conocidas en ${locks[*]} (OSV-Scanner, 015 T027)" bash scripts/dev/osv-scan.sh "${locks[@]}"
 }
 
 # terraform_validate: valida infra/aws sobre una copia temporal para no crear .terraform ni el lock en el repo.
@@ -217,8 +230,15 @@ run_gradle_roots
 if [ -d .github/workflows ]; then step "actionlint" actionlint; else echo "AVISO: omitido actionlint: no hay .github/workflows"; fi
 if [ -d infra/aws ]; then step "terraform (fmt, init, validate) en infra/aws" terraform_validate; else echo "AVISO: omitido terraform: no hay infra/aws"; fi
 step "shellcheck (scripts/ y docker/)" shell_lint
-# gitleaks con la configuración del repo (.gitleaks.toml), sobre la historia como en ci.yml (secrets-scan).
-optional_tool gitleaks gitleaks git --config .gitleaks.toml --redact --no-banner --exit-code 1 .
+# gitleaks con la configuración del repo (.gitleaks.toml), sobre la historia como en ci.yml (secrets-scan) y sobre el árbol
+# de trabajo (015 T027). Obligatorio: la imagen dev lo trae; sin el binario, falla.
+step "secretos con gitleaks: historia y árbol de trabajo (015 T027)" bash scripts/dev/secrets-scan.sh .
+step "prueba de la búsqueda de secretos (secreto falso sembrado)" bash scripts/dev/test-secrets-scan.sh
+# Vulnerabilidades conocidas de las dependencias (015 T027, FR-018). TypeScript: OSV-Scanner sobre cada package-lock.json.
+# Go (govulncheck), Rust (cargo audit; hoy los avisos ya los revisa cargo-deny en verify-rust.sh) y Java (OWASP
+# Dependency-Check) se suman con el primer go.mod, Cargo.toml y build.gradle* del producto.
+osv_parts
+step "prueba de OSV-Scanner (dependencia vulnerable sembrada, base de ejemplo)" bash scripts/dev/test-osv-scan.sh
 optional_tool zizmor zizmor --min-severity medium .github/workflows
 step "licencias de cargo-deny iguales a allow-licenses de ci.yml (011 T032)" \
   python3 scripts/dev/check-rust.py licenses .github/workflows/ci.yml scripts/rust/deny.toml
