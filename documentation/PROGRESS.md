@@ -829,3 +829,38 @@
      Duration  4.03s (environment 71%, tests 18%, import 5%, transform 3%, setup 2%)
   verify: todos los controles que corresponden a esta etapa pasaron (ver los AVISO de lo omitido)
   ```
+
+### 2027-01-01 · 001 T034 y 015 T010 (parte TypeScript), T025 · Mutación por capa y control de reescrituras
+- Qué quedó: `make test-mutation` corre Stryker y exige por capa el mínimo y la base de `scripts/mutation-baseline.json`, que solo sube; Go, Java y Rust fallan nombrando su tarea. `scripts/dev/check-progress.py`, dentro de `make verify`, exige el campo «Reescritura» desde hoy y una sola por tarea. `make docs` corre `check:docs`
+- Falta: **ninguna corrida completa de mutación todavía**, solo la de `lib/uuid` (50 de 51 mutantes, 98,04 %). La base está vacía, así que la regla de «no bajar» no frena nada hasta hacerla; tampoco se sabe qué capas llegan a su mínimo. 015 T010 sigue abierta por Go, Java, Rust y el *fuzzing*
+- `test-breaker`: 28 de 42 pruebas nuevas fallaron por defectos reales, corregidos. El más grave: la corrida de un solo archivo aprobaba la capa entera y subía su base para siempre
+- `code-reviewer`: «corregir», sin bloqueantes; aplicado. Se sacó `--partial`, que ninguna spec pedía. Su otra observación era la autoría de la documentación: la escribieron los agentes de la línea siguiente
+- Agentes: expert-platform-ops y test-breaker (Opus 5.5) · code-reviewer (Fable 5.1) · documentación: doc-writer-arquitectura (Sonnet) y doc-writer (Haiku), aunque los commits que la integran llevan otra firma · orquestó Opus 5.6 (**Desvío**) · Reescritura: no
+- Comando: `bash scripts/dev/verify.sh`. Código de salida: 0
+
+  ```
+   Test Files  233 passed (233)
+        Tests  3685 passed (3685)
+     Duration  141.67s (tests 93%, import 5%, worker 1%, transform 1%)
+   Test Files  50 passed (50)
+        Tests  600 passed (600)
+     Duration  4.22s (environment 71%, tests 19%, import 5%, transform 3%, setup 2%)
+  check-progress: 58 entrada(s) en documentation/PROGRESS.md, campo «Reescritura» y una sola por tarea
+  verify: todos los controles que corresponden a esta etapa pasaron (ver los AVISO de lo omitido)
+  ```
+
+### 2027-01-01 · 015 T020, T024 y T030 · Guías, README y prueba de la delegación
+- Qué quedó: `onboarding.md`, `docker.md`, `glosario.md` y `mapa-de-trazabilidad.md` nuevos; `arquitectura.md` y `pruebas.md` completos para lo que existe hoy; README por capa del backend; `README.md` de la raíz con la estructura de FR-039. Enlaces relativos comprobados: ninguno roto
+- T024, prueba de `verify-runner` (2027-01-01): en un árbol descartable se cambió `<=` por `<` en `src/backend/lib/file-name/index.ts:171`. Devolvió código 1, `tests/unit/lib/file-name/file-name.test.ts:107` y el extracto real de abajo, y no editó nada (el diff tenía la misma huella antes y después). Su causa probable fue genérica: el resumen sirve para ubicar la falla, y la causa la confirma quien corrige
+
+  ```
+  expected 'conout$.x' to be '_conout$.x'
+  Tests  1 failed | 195 passed
+  ```
+- Agentes: documentación: doc-writer-arquitectura (Sonnet) y doc-writer (Haiku), aunque los commits que la integran llevan otra firma · verify-runner (Haiku) · code-reviewer (Fable 5.1) · orquestó Opus 5.6 (**Desvío**) · Reescritura: no
+- Comando: `bash scripts/dev/verify.sh`. Código de salida: 0, la misma corrida de la entrada anterior
+
+### 2027-01-01 · 001 T016, T017, T019 y T022 · Cierre de las pruebas de capas y del latido de `engine`
+- Comprobado, sin código nuevo: `depcruise.test.ts` y `depcruise-edges.ts` cubren AC-F0-1 (T016) y los imports de drivers fuera de `plugins`; `check-forbidden*.test.ts` cubre los nombres de motor (T017); `engine-host/main.ts` y `heartbeat.ts`, con latido cada 2 s, existen desde 012 T002 (T019). Todas pasaron en la corrida de abajo (T022)
+- Agentes: orquestó Opus 5.6 (**Desvío**) · Reescritura: no
+- Comando: `bash scripts/dev/verify.sh`. Código de salida: 0, la misma corrida de la primera entrada de este grupo

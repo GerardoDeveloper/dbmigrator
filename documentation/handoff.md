@@ -2,7 +2,7 @@
 
 > Ayuda memoria para el próximo agente. Leelo **antes** que cualquier otro archivo y actualizalo **al terminar** cada sesión: reescribí las secciones con el estado nuevo (no agregues historia; la historia va en `documentation/REVISION.md` y `documentation/PROGRESS.md`). Mantenelo en una pantalla.
 
-**Última actualización**: 2027-01-01 (registro de eventos, nombres de archivo y vectores dorados) · **Fase del proyecto**: Etapa 1 en curso en Linux x64 (la Etapa 0 sigue abierta en otras plataformas). Está la primera pantalla de Angular, con textos y tema; de `src/backend/` existen el catálogo de textos, los estados del Run, `Result`, los identificadores, los puertos de reloj, identificadores y registro, la autorización de operaciones que escriben, el contrato del IPC con su router, el protocolo del motor y los procesos `core` y `engine`, que ya se hablan entre sí.
+**Última actualización**: 2027-01-01 (mutación por capa, control de reescrituras y guías) · **Fase del proyecto**: Etapa 1 en curso en Linux x64 (la Etapa 0 sigue abierta en otras plataformas). Está la primera pantalla de Angular, con textos y tema; de `src/backend/` existen el catálogo de textos, los estados del Run, `Result`, los identificadores, los puertos de reloj, identificadores y registro, la autorización de operaciones que escriben, el contrato del IPC con su router, el protocolo del motor y los procesos `core` y `engine`, que ya se hablan entre sí.
 
 ## Objetivo
 
@@ -33,6 +33,7 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 - **001 T041 y T043**: arranque y cierre ordenados de `core` en `src/backend/main/lifecycle/`. Un paso nuevo apila su deshacer en `UndoStack`. El shell tiene que aprender `StartupFailed` (012 T004).
 - **001 T042**: App DB. 003 T004 y 006 T011 suman sus migraciones a la lista en el *composition root*; adentro no se puede usar PRAGMA ni controlar la transacción. Las pruebas que cargan `better-sqlite3` van en `*.native.test.ts`. Para instalar dependencias, `bash scripts/dev/npm-run.sh`: `npm ci` a secas intenta compilar `better-sqlite3` y falla.
 - **001 T045, T046 (parte de `core` y `engine`), T054 y T060**: logs, redacción, nombres de archivo y `tests/golden/`. Para cambiar un vector, seguí `tests/golden/README.md`: el control exige versión nueva y huella. Quien cierre un Run (007) tiene que avisar a `LogFiles.closeRun` por un puerto que todavía no existe. 001 T021 comprueba que pino se empaqueta bien con esbuild.
+- **001 T034, 015 T020, T024, T025 y T030**: `make test-mutation` (TypeScript), guías y README. La base `scripts/mutation-baseline.json` está vacía: falta la primera corrida completa (`make test-mutation` y después `node scripts/mutation-score.ts --write-baseline`), con la máquina sin otra tarea. Si una capa no llega a su mínimo, sumá pruebas; no bajes el mínimo. Cada entrada de `PROGRESS.md` lleva «Reescritura: no» o «sí, motivo», o falla `make verify`.
 - **015 T026 y T029, parte de hoy**: `check:forbidden` rechaza un email en cabeceras o URL y los singletons globales. Guía en `scripts/README.md`.
 - **`make verify` en Docker**: corre `npm run verify` y `check:docs` (más de 1000 pruebas de los controles y 227 de la UI). Go, Rust y Java se saltean con aviso hasta que existan sus manifiestos. En el contenedor del agente hace falta red del anfitrión y un espejo local de Terraform (L-001).
 - **Spikes hechos en Linux x64**: 012 S1–S6 (ADR-0005 a 0010; S7 = sección «Validación por spikes» en ADR-0002), 011 T001/T003/T024 (ADR-0011 a 0013), 014 T002/T003 (ADR-0014, 0015). Aceptados para Linux x64 (Gerardo, 2026-12-29); faltan las corridas de Windows, ARM64 y SQL Server 2008 R2 (scripts listos en cada `spikes/*/README.md`).
@@ -96,7 +97,6 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
   - 007 T013 define cuánto vale un permiso y para qué alcance, y sus pruebas necesitan una regla que permita.
   - El Zod de `Environment` en `shared/contracts` se deriva de `ENVIRONMENTS` del dominio.
   - `AppError {code, category}`, que usa la 007, no tiene tarea que lo cree.
-  - `npm run test:mutation` completo falla en su corrida inicial (001 T034): una prueba compila la copia instrumentada y otra busca `docker/compose.yaml`, que Stryker no copia.
   - Toda prueba que lanza un proceso usa `runBounded` (`tests/support/bounded-spawn.ts`).
 - Lo anterior (los dos Analyze, ADR-0030 y ADR-0031, equipo de agentes, `tla-ts` y features 016 a 019) está en `documentation/REVISION.md`, `documentation/PROGRESS.md` y sus ADR.
 
@@ -106,6 +106,8 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 
 | Sección del proyecto | Archivo o carpeta | Qué falló | Por qué | Qué hacer |
 |---|---|---|---|---|
+| 001 T034 | `scripts/mutation-score.ts` | La corrida de un solo archivo aprobaba la capa y subía su base | Se daba por completa toda corrida con puntaje | Un reporte vale solo si trae todos los archivos de la capa y el código no cambió después |
+| 015 T025 | `scripts/dev/check-progress.py` | Entradas con otro nivel de encabezado, sangría o bloque sin cerrar escapaban del control | Listaba una sola forma de escribir y salteaba el resto sin avisar | Lo que no tiene la forma permitida es error (L-020) |
 | 001 T043 | `infrastructure/app-db/instanceLock.ts` | Dos `core` a la vez podían perder el bloqueo los dos | `BEGIN EXCLUSIVE` de SQLite toma primero un bloqueo compartido, y cada uno frena al otro | `BEGIN IMMEDIATE`, medido con pares sincronizados (L-025) |
 | 001 T042 | `infrastructure/app-db/` | El repositorio guardaba datos que después se leían distintos (sustitutos Unicode, fechas, `-0`) y una migración podía salirse de su transacción | Se confió en que SQLite y JSON devuelven lo que reciben, y en que una migración se porta bien | Rehecho: se comprueba la ida y vuelta antes de guardar y la migración recibe solo lo que puede usar (L-024) |
 | 001 T046 | `infrastructure/logging/LogFiles.ts` | Con el disco colgado, dos escrituras a la vez sobre el archivo del mismo Run y memoria que crecía | Al desalojar un Run se cerraba su archivo sin que nadie recordara ese cierre pendiente | Rehecho: un Run que vuelve recupera el mismo objeto, y hay un tope de archivos abiertos más cerrándose |
@@ -158,7 +160,7 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 1. **Agente**: seguir la Etapa 1 con `claude --agent orchestrator`, en el orden de `documentation/ROADMAP.md`, paso 5: subir 012 T001 y la parte Rust de T003 y T005 cuando Gerardo responda la licencia; después T004 (espera la decisión de `Channel`) y T006.
 2. **Gerardo (persona), antes de la tarea indicada**: licencia `Apache-2.0 WITH LLVM-exception` (antes de subir 012 T001); `Channel` frente a eventos globales core→UI (antes de 012 T004); formato Linux del updater y PAC/proxy autenticado (antes de 012 T021 y 001 T037).
 3. **Gerardo (persona), sin frenar la Etapa 1 en Linux**: ratificar ADR-0033 y ADR-0034; correr los scripts de Windows, ARM64 y SQL Server 2008 R2 de `spikes/*/README.md`; fijar el RPM de AWS Emulator; revisión legal de JCC, Teradata y ojdbc; claves GPG y del updater; PC con Hyper-V; ratificar las 109 NC pendientes (lista en `documentation/DECISIONS.md`) y las «Contradicciones encontradas» de 016 a 018.
-4. **Agente, resto de la Etapa 0**: actualizar las herramientas de la imagen `dev` que marca Trivy (si Gerardo lo pide); 015 T021 completa, T024 y T028; `code-reviewer` sobre `docker/`, `Makefile` y `scripts/dev/`; zizmor dentro de `dev`. 015 T003 y T004 van después de 012 T001. T003 suma lo de NC-015.10 (app en Docker con noVNC, en la PC o en un servidor por túnel SSH) y tiene que medir si WebKitGTK abre con `cap_drop: [ALL]`.
+4. **Agente, resto de la Etapa 0**: actualizar las herramientas de la imagen `dev` que marca Trivy (si Gerardo lo pide); 015 T021 completa y T028; `code-reviewer` sobre `docker/`, `Makefile` y `scripts/dev/`; zizmor dentro de `dev`. 015 T003 y T004 van después de 012 T001. T003 suma lo de NC-015.10 (app en Docker con noVNC, en la PC o en un servidor por túnel SSH) y tiene que medir si WebKitGTK abre con `cap_drop: [ALL]`.
 
 ## Recordatorios para agentes
 
