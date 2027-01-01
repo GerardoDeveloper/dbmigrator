@@ -111,7 +111,10 @@ function reportMeasured(run: Run, score: LayerResult & { readonly score: number 
  *
  * @param run - Corrida con la raíz, los archivos del reporte y la base.
  * @param score - Capa con su score y su mínimo.
- * @returns `true` si la capa aprueba.
+ * @returns `true` si la capa aprueba. Sin score, aprueba solo si no tiene mutantes con error o ignorados y el reporte la
+ * cubre entera (`reportUnscored`).
+ *
+ * Efectos: escribe en stdout las fallas de cobertura o de mutantes y el puntaje de la capa.
  * Complejidad: la de `layerGaps` sobre la carpeta de la capa.
  */
 function reportScore(run: Run, score: LayerResult): boolean {
@@ -203,10 +206,13 @@ function parseArgs(args: readonly string[]): Options {
  * Lee el reporte y la base, y arma la corrida.
  *
  * @param reportPath - Ruta del reporte de Stryker.
- * @returns La corrida y los estados de los mutantes por archivo.
- * @throws {Error} Si el reporte o la base son inválidos (ver `parseReport` y `readBaseline`).
+ * @returns La corrida (raíz = directorio de trabajo, archivos del reporte, alcance, fecha y base) y los estados de los
+ * mutantes por archivo.
+ * @throws {Error} Si el reporte o la base son inválidos (ver `parseReport` y `readBaseline`), o si el reporte no existe
+ * (lo lanza `readFileSync`).
  *
- * Efectos: lee el reporte, su fecha y la base; si falta la base, lo avisa en stdout.
+ * Efectos: lee el reporte, su fecha y la base; si falta la base, lo avisa en stdout. La raíz es el directorio de trabajo,
+ * así que el control se corre desde la raíz del repositorio.
  */
 function loadRun(reportPath: string): { run: Run; statuses: ReturnType<typeof parseReport> } {
   const root = process.cwd();

@@ -33,8 +33,8 @@ export function roundScore(value: number): number {
  * @param path - Ruta del archivo, para nombrarlo en el error.
  * @param text - Contenido completo del archivo.
  * @returns El objeto capa → porcentaje, sin capas repetidas.
- * @throws {Error} «base de mutación inválida en <ruta>» si el texto no es JSON (por ejemplo, cortado a la mitad), si no es
- * un objeto de porcentajes de 0 a 100 o si repite una clave.
+ * @throws {Error} «base de mutación inválida en `<ruta>`» si el texto no es JSON (por ejemplo, cortado a la mitad), si no
+ * es un objeto de porcentajes de 0 a 100 o si repite una clave.
  *
  * Por qué: `JSON.parse` se queda en silencio con el último valor de una clave repetida, y eso puede bajar la base
  * (un conflicto de fusión mal resuelto). Como todos los valores son números, contar los textos del archivo cuenta las
@@ -42,6 +42,12 @@ export function roundScore(value: number): number {
  * Complejidad: O(c); n = c, caracteres del archivo.
  */
 function parseBaseline(path: string, text: string): Record<string, number> {
+  /**
+   * Arma el error de una base inválida, con la ruta del archivo y el motivo.
+   *
+   * @param reason - Motivo corto en español, sin la ruta (por ejemplo, «repite una capa»).
+   * @returns El `Error` listo para lanzar, con el mensaje que nombra el archivo.
+   */
   const invalid = (reason: string): Error => new Error(`base de mutación inválida en ${path}: ${reason}`);
   let json: unknown;
   try {

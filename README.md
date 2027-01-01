@@ -69,7 +69,8 @@ Los targets que todavía no tienen código fallan con un mensaje que dice qué t
 | `make test-integration` | Pruebas de integración. Avisa si todavía no hay. |
 | `make test-e2e-web` | Pruebas web en Chromium. |
 | `make test-tla` | Modelos de diseños concurrentes. |
-| `make test-mutation` | Mutación de TypeScript, con un mínimo por capa. Es lenta. |
+| `make test-mutation` | Mutación de TypeScript, con un mínimo por capa. Es lenta. Con `LANG_TARGET=go`, `java` o `rust` falla y nombra la tarea que lo habilita. |
+| `make docs` | Control de documentación de TypeScript (`check:docs`): TSDoc de cada función de `src/`, `scripts/` y la raíz. |
 | `make bench` | Benchmarks. Avisa si todavía no hay. |
 
 Todavía pendientes: `make test-e2e` (`tauri-driver`), `make test-hardened` y la mutación de Go, Java y Rust.

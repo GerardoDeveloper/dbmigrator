@@ -93,6 +93,7 @@ make test-mutation LANG_TARGET=ts
 
 - `go`, `java` y `rust` fallan a propósito y nombran la tarea que los habilita (015 T010).
 - Cada capa tiene un mínimo (`scripts/quality-thresholds.ts`). Además, no puede quedar debajo de su base en `scripts/mutation-baseline.json`.
+- Una capa se aprueba solo con el reporte completo: todos sus archivos con código, y ninguno cambiado después del reporte. Una corrida de un archivo no aprueba nada; para verla sin aprobarla, `node scripts/mutation-score.ts --partial <reporte>` informa con código 3.
 - Es lenta. No forma parte de `make verify`; la corre el trabajo nocturno ([CI/CD](ci-cd.md#workflows)).
 
 Cómo se sube la base: [`scripts/README.md`](../scripts/README.md#mutación).

@@ -35,10 +35,12 @@ export interface LayerGaps {
  *
  * @param evidence - Reporte y raíz de la corrida.
  * @param file - Ruta absoluta del archivo, como la da `walkFiles`.
- * @returns `'missing'` si tiene código y la corrida no lo tuvo en su entrada, `'stale'` si cambió después del reporte
- * y `'ok'` en cualquier otro caso (no es fuente mutable, es de solo tipos, o el reporte lo cubre).
+ * @returns `'missing'` si el archivo tiene código de ejecución, no figura en el reporte y no cae en los globs `mutate` de
+ * la corrida. `'stale'` si la corrida lo tuvo (en el reporte o en sus globs) y el archivo cambió después de escribirse el
+ * reporte. `'ok'` en cualquier otro caso: no es fuente mutable, es de solo tipos, o está cubierto y no cambió.
  *
- * Efectos: consulta la fecha del archivo y, si no figura en el reporte, lo lee.
+ * Efectos: si el archivo no figura en el reporte, lo lee para ver si tiene código; consulta su fecha cuando hace falta
+ * decidir entre `'stale'` y `'ok'`.
  * Complejidad: O(c + g); n = c + g, con c caracteres del archivo y g globs de `mutate`.
  */
 function classify(evidence: ReportEvidence, file: string): 'missing' | 'stale' | 'ok' {

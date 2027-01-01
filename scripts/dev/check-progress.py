@@ -67,12 +67,19 @@ class Entry:
 
 
 def normalize(line: str) -> str:
-    """Quita el fin de línea (LF o CRLF) y un BOM inicial, y pasa la línea a NFC."""
+    """Devuelve la línea sin su fin (LF o CRLF), sin un BOM al comienzo, en forma NFC.
+
+    Recibe una línea tal como la leyó el archivo. Por qué: «sí» con la tilde combinada tiene que comparar igual que
+    con la precompuesta, y el BOM no debe pegarse al primer encabezado ni a un campo.
+    """
     return unicodedata.normalize("NFC", line.rstrip("\r\n").removeprefix("\ufeff"))
 
 
 class Reader:
     """Lee PROGRESS.md de a una línea y arma sus entradas, saltando los bloques de código.
+
+    Guarda las entradas (memoria O(E)), no el texto del archivo. Cada `feed` recibe una línea y la clasifica: cerca de
+    bloque de código, encabezado (abre una entrada o una sección) o contenido de la última entrada.
 
     Por qué: los bloques de código de una entrada pegan salidas reales, que pueden traer «#» o «Reescritura:» sin serlo.
     """
@@ -150,13 +157,21 @@ def is_rewrite(value: str) -> bool | None:
 
 
 def expand_range(match: re.Match[str]) -> str:
-    """Reemplaza un rango «T101 a T103» por sus tareas «T101 T102 T103»; uno al revés nombra las mismas tareas."""
+    """Reemplaza un rango de tareas por la lista de sus tareas, para que `tasks_of` las cuente.
+
+    Recibe el `re.Match` de `RANGE_RE` y devuelve el texto «T101 T102 T103» para «T101 a T103». Un rango al revés
+    («T103 a T101») da las mismas tareas: el error lo marca `scope_problems`, no esta función.
+    """
     low, high = sorted((int(match[1]), int(match[2])))
     return " ".join(f"T{n:03d}" for n in range(low, high + 1))
 
 
 def scope_of(entry: Entry) -> str | None:
-    """Ámbito del encabezado, o None si el encabezado no tiene la forma de la plantilla."""
+    """Devuelve el ámbito del encabezado (entre el primer y el segundo «·»), o None si no tiene la plantilla.
+
+    Recibe una entrada. Sin ámbito, `tasks_of` no encuentra tareas, y desde VIGENCIA `check_entry` rechaza
+    el encabezado.
+    """
     match = TEMPLATE_RE.match(entry.heading)
     return match[2] if match else None
 
@@ -183,7 +198,13 @@ def tasks_of(entry: Entry) -> set[str]:
 
 
 def scope_problems(entry: Entry, where: str) -> list[str]:
-    """Problemas del ámbito: rangos al revés y un «sí» que no nombra ninguna tarea."""
+    """Devuelve los problemas del ámbito de una entrada, cada uno con el lugar `where` («línea N») delante.
+
+    Son dos: un rango al revés («T103 a T101») y un «sí» cuyo ámbito no nombra tarea. Lista vacía = ámbito correcto.
+
+    Por qué: el FR-034 exige que una reescritura diga qué tarea rehizo. Sin esa tarea, el tope de una reescritura por
+    tarea no se puede controlar.
+    """
     problems = [f"{where}: el rango «{m[0]}» está al revés" for m in RANGE_RE.finditer(scope_of(entry) or "")
                 if int(m[1]) > int(m[2])]
     if any(is_rewrite(value) for value in entry.fields) and not tasks_of(entry):

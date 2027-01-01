@@ -26,7 +26,7 @@ El proyecto de compose se llama `dbmigrator`.
 | `aws-emulator` | `test-integration`, `test-hardened` | AWS Emulator, construido desde `docker/aws-emulator/` | `aws-emulator-up`, `test-aws` |
 | `aws-cli` | `test-integration`, `test-hardened` | CLI de AWS, en la red del emulador | `test-aws` |
 
-Targets que hoy fallan a propósito: `test-hardened`, `test-e2e`, `test-mutation`, `dev`, `docs`, `build-linux`, `build-windows` y `test-legacy-sqlserver`. El mensaje dice qué tarea los habilita.
+Targets que hoy fallan a propósito: `test-hardened`, `test-e2e`, `dev`, `build-linux`, `build-windows` y `test-legacy-sqlserver`. El mensaje dice qué tarea los habilita. `test-mutation` corre para TypeScript (el valor por defecto de `LANG_TARGET`) y falla solo con `LANG_TARGET=go`, `java` o `rust`, cada uno con su tarea. `docs` corre `check:docs` (TSDoc).
 
 Los motores usan hoy la configuración por defecto de cada imagen. La configuración endurecida (TLS, mínimo privilegio, auditoría) llega con 015 T012 a T016.
 

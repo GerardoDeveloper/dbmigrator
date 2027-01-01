@@ -32,13 +32,13 @@ Corren con Node 24.21.0 directamente, sin paso de compilación: `node scripts/<a
 | `check-tla-shape/model-shape.ts` | Piezas de `check-tla-shape.ts`. Revisa las sentencias de un modelo: sin imports ni otras vías de exportación, y con al menos una acción y un invariante o propiedad. No es un comando. | — |
 | `check-tla-shape/export-kind.ts` | Piezas de `check-tla-shape.ts`. Decide si una función exportada es acción, comprobación o restricción. Refleja cómo lee las exportaciones `tla-ts` 0.0.22: al subir de versión se revisa junto con `dev/tla-evidence.awk`. No es un comando. | — |
 | `test-inventory.ts` | Lista los símbolos exportados y los métodos públicos de `src/`, busca las pruebas que los nombran y reescribe la tabla entre las marcas de `documentation/TEST_MATRIX.md`. Su lógica está en `test-inventory/`. | `npm run test:inventory` |
-| `mutation-score.ts` | Lee el reporte JSON de Stryker y compara el score de cada capa con su umbral y con su base. Con `--write-baseline`, una corrida aprobada actualiza la base. Ver «Mutación». | `npm run test:mutation` (corre Stryker y después este control) |
+| `mutation-score.ts` | Lee el reporte JSON de Stryker y compara el score de cada capa con su umbral y con su base. Con `--write-baseline`, una corrida aprobada actualiza la base. Con `--partial`, informa el score de una corrida parcial declarada y sale con 3: no aprueba ninguna capa, no toca la base y no se combina con `--write-baseline`. Ver «Mutación». | `npm run test:mutation` (corre Stryker y después este control) |
 | `typecheck.ts` | Corre `tsc --noEmit` por cada configuración. Una configuración sin archivos todavía se avisa y se omite. | `npm run typecheck` |
 | `vitest-project.ts` | Corre un proyecto de Vitest. Un proyecto sin pruebas avisa y sale con 0. | `npm run test`, `test:native`, `test:integration`, `test:contract`, `test:chaos`, `test:bench`, `test:coverage` |
 | `component-tests.ts` | Corre `ng test` con cobertura (umbrales en `angular.json`) para las pruebas de componentes de `src/frontend/`. Hoy corre las de la primera pantalla (`app.spec.ts` y `main.spec.ts`). Sin ningún `.spec.ts` ahí, avisa y sale con 0. | `npm run test:components` |
 | `quality-thresholds.ts` | Umbrales de cobertura y de mutación por capa (§16.8). No es un comando: lo importan `mutation-score.ts` y la configuración de cobertura. | — |
 | `vitest-projects.ts` | Lista de proyectos de Vitest, fuente única. No es un comando. | — |
-| `mutation-score/` | Piezas de `mutation-score.ts`: `baseline.ts` lee, sube y escribe la base, `score.ts` calcula el score por capa, `runtime.ts` decide si un archivo tiene código de ejecución y `scope.ts` lee qué archivos tuvo Stryker en su entrada. Un archivo con código que el reporte no trae y Stryker no tuvo en su entrada hace fallar la corrida. No es un comando. | — |
+| `mutation-score/` | Piezas de `mutation-score.ts`: `baseline.ts` lee, sube y escribe la base, `score.ts` calcula el score por capa, `runtime.ts` decide si un archivo tiene código de ejecución, `scope.ts` lee qué archivos tuvo Stryker en su entrada y `completeness.ts` decide si el reporte vale como corrida de la capa entera: trae todos sus archivos con código (o los tuvo en sus globs `mutate`) y ningún archivo de la capa cambió después de escribirse el reporte. Un hueco de esos hace fallar la capa. No es un comando. | — |
 | `vitest-reporters/skipped-tests.ts` | Reporter de Vitest. Una prueba salteada o pendiente por su propio código hace fallar la corrida (código 1) y se lista en stderr. Lo carga `vitest.config.ts`. | Cada corrida de Vitest |
 | `tooling/files.ts` | Recorrido de archivos, rutas con `/` y extensiones, compartidos por los controles. No es un comando. | — |
 | `eslint/throws-type-processor.ts` | Procesador de `check:docs`. Descarta solo los avisos de `tsdoc/syntax` sobre las llaves de `@throws {Tipo}`; el resto de la sintaxis TSDoc se sigue revisando. No es un comando. | — |
@@ -62,7 +62,9 @@ Corren con Node 24.21.0 directamente, sin paso de compilación: `node scripts/<a
 
 **Por qué sin `tests/unit/tooling/`.** Esas pruebas revisan `scripts/` y el repositorio entero, no el código que se muta. Dentro del sandbox de Stryker ven una copia incompleta e instrumentada. Ninguna importa código que se mute, y `tests/unit/tooling/mutation-config.test.ts` lo comprueba.
 
-**Regla de «no bajar» (015 FR-012).** Cada capa medida tiene que llegar a su mínimo y a su base. Los dos se comparan con dos decimales. El archivo de la base tiene que existir: una prueba lo exige.
+**Regla de «no bajar» (015 FR-012).** Cada capa medida tiene que llegar a su mínimo y a su base. El mínimo se compara sin redondear: 79,996 % no llega a 80 %. La base se compara con el puntaje redondeado a dos decimales, igual que se guarda, para que la corrida que la escribió vuelva a pasar. El archivo de la base tiene que existir: una prueba lo exige.
+
+**Corrida completa.** Un reporte vale como corrida de una capa solo si trae todos los archivos de la capa que tienen código y si el código no cambió después de escribirse el reporte. Si no, la capa falla aunque su score llegue al mínimo. Una capa sin mutantes válidos, pero con mutantes `Ignored` o con error de compilación o de ejecución, falla: la corrida no midió nada. Una capa sin mutantes de ningún tipo solo avisa.
 
 Para subir la base, corré la mutación con la bandera y versioná el archivo:
 
@@ -74,6 +76,8 @@ docker compose -f docker/compose.yaml run --rm dev bash scripts/dev/npm-run.sh t
 - Nunca baja un valor. Una capa sin puntaje conserva el suyo.
 - Sin la bandera, avisa qué capas superan su base.
 - No edites la base a mano para que pase una corrida: agregá pruebas.
+
+**Corrida parcial (`--partial`).** Sirve para ver cómo va una parte de la capa, por ejemplo un solo archivo. Informa cada score con la línea «PARCIAL», sale con código 3 y no aprueba ninguna capa ni toca la base. No se combina con `--write-baseline`: `mutation-score.ts` lo rechaza.
 
 ## Control de documentación (`check:docs`)
 
@@ -132,8 +136,9 @@ docker compose -f docker/compose.yaml run --rm dev bash scripts/dev/npm-run.sh t
 | `dev/npm-run.sh` | Instala con `npm ci --ignore-scripts` y, si se le pasa un nombre, corre ese script de npm. | `make test-unit` (usa `npm-run.sh test`) |
 | `dev/npm-install-scripts.allow` | Lista de paquetes que sí pueden correr sus scripts de instalación. Lo lee `npm-run.sh`. | No se corre: lo consume `npm-run.sh` |
 | `dev/check-lessons.py` | Valida la sección «Lecciones aprendidas» de `CLAUDE.md`. | `python3 scripts/dev/check-lessons.py CLAUDE.md` |
-| `dev/check-progress.py` | Valida el campo «Reescritura» de `documentation/PROGRESS.md` (015 FR-034). Ver «Campo «Reescritura»». | `python3 -I scripts/dev/check-progress.py documentation/PROGRESS.md` (lo corre `make verify`) |
+| `dev/check-progress.py` | Valida el campo «Reescritura» de `documentation/PROGRESS.md` (015 FR-034). Reconoce encabezados y bloques de código según CommonMark. Ver «Campo «Reescritura»». | `python3 -I scripts/dev/check-progress.py documentation/PROGRESS.md` (lo corre `make verify`) |
 | `dev/test-check-progress.sh` | Prueba de `check-progress.py`: copia el `PROGRESS.md` real, le suma o cambia entradas y compara el código de salida. | Lo corre `make verify` |
+| `dev/test-check-progress-adversarial.sh` | Prueba adversarial de `check-progress.py` (015 T025 (d)): formas con las que una entrada nueva podría escapar del control (encabezado con otro nivel o con sangría, BOM, CRLF, bloque `~~~` o sin cerrar, rangos y tareas escritos de otra forma) y entradas correctas que el control no tiene que rechazar. Sale con 1 si algún caso no se comporta como se espera. | Lo corre `make verify` |
 | `dev/check-speckit.sh` | Revisa la instalación versionada de Spec-kit. | Lo corre `make verify` |
 | `dev/check-frozen.sh` | Verifica los hashes de los archivos congelados de la especificación. | Lo corre `make verify` |
 | `dev/check-docs.sh` | Control de documentación de `make verify`: corre `npm run check:docs`, rechaza `SKIP_DOCS` en CI y, con `SKIP_DOCS=1` fuera de CI, se omite con un aviso. Con `--rust-root <carpeta>` (una por workspace de Rust) corre además `verify-rust.sh --docs` ahí, y `SKIP_DOCS=1` omite esa parte también. Su guarda lee todo `.github/` salvo los `.md`. | Lo corre `make verify`; `make verify SKIP_DOCS=1` lo omite |
@@ -173,13 +178,15 @@ docker compose -f docker/compose.yaml run --rm dev bash scripts/dev/npm-run.sh t
 
 **Por qué.** Una solución mediocre se rehace desde cero, y se permite **una** reescritura por tarea (FR-034). Sin un campo obligatorio, ese tope no se puede controlar.
 
-**Qué es una entrada.** Cada encabezado `##` o `###` después de `## Entradas`, fuera de los bloques de código. Por eso no uses subtítulos `###` dentro de una entrada.
+**Qué es una entrada.** Cada encabezado `##` o `###` después de `## Entradas`, fuera de los bloques de código. Se reconoce según CommonMark: hasta 3 espacios de sangría, BOM y fin de línea CRLF no cambian nada. Por eso no uses subtítulos `###` dentro de una entrada.
+
+**Bloques de código.** Una cerca con «```» o «~~~» abre un bloque que tiene que cerrarse. Uno sin cerrar es error, porque escondería las entradas que siguen.
 
 **Qué exige** desde el 2027-01-01:
 
 - Encabezado `### <fecha> · <ámbito> · <título>`, con una fecha real.
 - Un campo `Reescritura: no` o `Reescritura: sí: <motivo>`, como punto de la lista o después de «·». Dentro de un bloque de código no cuenta.
-- Como máximo un «sí» por tarea entre todas las entradas. Las tareas salen del ámbito: `001 T007`, `001 T101 a T103` o `015/T200 y 011/T300`. Un «sí» vale para todas las tareas de la entrada, así que si rehiciste dos, hacé dos entradas.
+- Como máximo un «sí» por tarea entre todas las entradas. Las tareas salen del ámbito: `001 T007`, `001 T101 a T103` o `015/T200 y 011/T300`. Un rango al revés (`001 T103 a T101`) es error. Un «sí» vale para todas las tareas de la entrada, así que si rehiciste dos, hacé dos entradas. Un «sí» cuyo ámbito no nombra ninguna tarea también es error.
 
 **Entradas anteriores.** No se les pide la plantilla y no se reescriben. Sus encabezados quedan fijados por un SHA-256 (`LEGACY_SHA256`): así una entrada nueva no escapa de la regla con una fecha vieja. Toda entrada, vieja o nueva, necesita una fecha.
 
@@ -208,7 +215,7 @@ Sale con `0` si cumple, `1` con incumplimientos y `2` si falta el archivo o la s
 - Regla general: `0` cumple; `1` falla, con el detalle en stderr.
 - `check-lessons.py`: `1` si hay incumplimientos y `2` si falta el archivo o su sección.
 - `test-mutation.sh`: con `ts`, el código de la instalación y la corrida (`1` si falla `npm ci`, o si el puntaje no llega); `1` con un lenguaje pendiente; `2` con un valor que no es `ts`, `go`, `java` ni `rust`; `0` con `--ready`.
-- `mutation-score.ts`: `0` si todas las capas cumplen; `1` si alguna no llega a su mínimo o a su base, si la corrida está rota o si el reporte o la base son inválidos.
+- `mutation-score.ts`: `0` si todas las capas cumplen; `1` si alguna no llega a su mínimo o a su base, si la corrida está rota o incompleta (ver «Corrida completa»), o si el reporte o la base son inválidos; `3` con `--partial`, que informa sin aprobar.
 - `check-progress.py`: `0`, `1` o `2`. Ver «Campo «Reescritura»».
 - `check-claude-deny.py` y `check-chromium-pin.py`: `2` si los argumentos están mal; `1` si hay una falla o no se puede leer un archivo.
 - `e2e-web.sh`: el código de `npm run test:e2e:web`. Sale con `1` si falta `DBM_CHROMIUM`, si `DBM_WEB_BASE_URL` no es `http(s)://host[:puerto]/`, si su host no se resuelve, si el puerto de `DBM_WEB_BASE_URL` ya está ocupado, si falla `npm ci` o si el servidor muere o no responde a tiempo; en esos casos las pruebas no corren.
