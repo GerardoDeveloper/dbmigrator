@@ -4,20 +4,122 @@
 
 **Qué supone**: que sabés TypeScript, que conocés Vitest (`describe`, `it`, `expect`) y la notación O(n). Todo corre dentro de Docker.
 
-> Esqueleto (015 T036a). Hoy están completas las secciones «Pruebas de escala», «Prueba web en Chromium» y «Verificación formal con `tla-ts`». Las demás las completa la tarea que figura en el índice.
+> La guía describe lo que hoy existe. Lo que falta figura como «pendiente: <tarea>».
 
 ## Índice
 
 | Sección | Estado |
 |---|---|
-| Cómo correr las pruebas | pendiente: 015 T020 |
-| Capas de prueba: unitarias, integración y E2E (FR-008) | pendiente: 015 T020 |
-| Pruebas adversariales, propiedades, *fuzzing* y mutación (FR-009 a FR-012) | pendiente: 015 T010 y T020 |
-| Entorno que emula producción (FR-019 a FR-022) | pendiente: 015 T012 a T016 y T020 |
+| [Cómo correr las pruebas](#cómo-correr-las-pruebas) | completa |
+| [Capas de prueba](#capas-de-prueba) (FR-008) | completa para TypeScript; Go, Java y Rust, pendiente: 015 T010 |
+| [Adversariales, propiedades, *fuzzing* y mutación](#adversariales-propiedades-fuzzing-y-mutación) (FR-009 a FR-012) | completa para TypeScript; el resto, pendiente: 015 T010 |
+| [Entorno que emula producción](#entorno-que-emula-producción) (FR-019 a FR-022) | parcial; pendiente: 015 T012 a T016 |
 | [Pruebas de escala](#pruebas-de-escala) | completa |
 | [Prueba web en Chromium](#prueba-web-en-chromium) | completa (015 T022) |
 | Prueba de heap de `core` y `engine` | pendiente: 015 T036a (d), Etapa 4 |
 | [Verificación formal con `tla-ts`](#verificación-formal-con-tla-ts) | completa (015 T034) |
+
+## Cómo correr las pruebas
+
+Todo se corre desde la raíz del repositorio, dentro de Docker. `make` entra al contenedor solo.
+
+| Comando | Qué corre |
+|---|---|
+| `make verify` | Todos los controles de la etapa. Incluye las pruebas unitarias y nativas con cobertura, las de componentes y los modelos `tla-ts`. No corre mutación, integración ni E2E web. |
+| `make test-unit` | Solo el proyecto `unit`. |
+| `make test-integration` | Proyecto `integration`. Hoy avisa que no tiene pruebas. |
+| `make test-e2e-web` | Prueba web en Chromium. |
+| `make test-mutation` | Mutación de TypeScript. |
+| `make test-tla` | Modelos de diseños concurrentes. |
+| `make bench` | Benchmarks. Hoy avisa que no hay. |
+
+Para un proyecto sin target propio, o para un solo archivo, usá `npm-run.sh` dentro del contenedor:
+
+```bash
+docker compose -f docker/compose.yaml run --rm dev bash scripts/dev/npm-run.sh test:native
+docker compose -f docker/compose.yaml run --rm dev bash scripts/dev/npm-run.sh test -- tests/unit/lib/framing/decoder.property.test.ts
+```
+
+`npm-run.sh` corre `npm ci` antes, así que las dependencias salen del lock.
+
+Empezá por lo más chico: el archivo que tocaste. Al final, `make verify` completo. Un proyecto sin archivos avisa y sale con 0: un verde ahí no probó nada.
+
+## Capas de prueba
+
+Los proyectos de Vitest se definen en `scripts/vitest-projects.ts`.
+
+| Capa | Dónde | Estado |
+|---|---|---|
+| Unitarias | `tests/unit/**/*.test.ts` (proyecto `unit`) | existe |
+| Nativas | `tests/unit/**/*.native.test.ts` (proyecto `native`) | existe |
+| Componentes Angular | `*.spec.ts` junto al código de `src/frontend/` (`npm run test:components`) | existe |
+| Integración con bases reales | `tests/integration/` | sin pruebas todavía; las trae cada feature |
+| Contrato | `tests/contract/` | sin pruebas todavía (002 y 004) |
+| Caos | `tests/chaos/` | sin pruebas todavía (007) |
+| E2E web | `tests/e2e/*.spec.ts` | existe ([abajo](#prueba-web-en-chromium)) |
+| E2E de la app con `tauri-driver` | — | pendiente: 015 T011 |
+| Go, Java y Rust | — | pendiente: 015 T010 (propiedades, *fuzzing* y mutación por lenguaje) |
+
+**Por qué hay un proyecto nativo.** Las pruebas que cargan `better-sqlite3` usan el mismo Node que se empaqueta como sidecar. `unit` no carga binarios. Si una prueba arranca `core` completo, va en `*.native.test.ts` y usa su propia carpeta de datos temporal.
+
+Toda prueba es determinista y tiene al menos una aserción. No se usan `.skip` ni `.only`. Las reglas completas están en [`scripts/README.md`](../scripts/README.md#reglas-de-las-pruebas).
+
+## Adversariales, propiedades, *fuzzing* y mutación
+
+### Adversariales
+
+Las escribe `test-breaker`, que no es quien escribió el código (FR-009). Primero trabaja desde la spec y el contrato, y después mira el código. Su objetivo es romperlo (FR-010). Lo que falla se corrige en el código, nunca en la prueba.
+
+Se reconocen por el nombre: `*.adversarial*.test.ts`.
+
+### Propiedades y *fuzzing*
+
+Una prueba de ejemplo mira los casos que se te ocurrieron. Una propiedad dice algo que vale para **toda** entrada, y `fast-check` genera las entradas. Se usa también para *fuzzing* de parsers y deserializadores (FR-012).
+
+- Usá `PROPERTY_PARAMS` de `tests/support/property.ts`. Fija la semilla, así la prueba es determinista y el caso reducido se repite.
+- La aserción es `fc.assert`.
+- Ejemplo real: `tests/unit/lib/framing/decoder.property.test.ts`.
+
+La configuración completa de *fuzzing* por lenguaje es de 015 T010.
+
+### Mutación
+
+La mutación cambia el código a propósito (un mutante) y corre las pruebas. Si ninguna falla, esa línea no está comprobada. La cobertura no lo ve: ejecutar una línea no es comprobarla.
+
+```bash
+make test-mutation                  # TypeScript (por defecto)
+make test-mutation LANG_TARGET=ts
+```
+
+- `go`, `java` y `rust` fallan a propósito y nombran la tarea que los habilita (015 T010).
+- Cada capa tiene un mínimo (`scripts/quality-thresholds.ts`). Además, no puede quedar debajo de su base en `scripts/mutation-baseline.json`.
+- Una capa se aprueba solo con el reporte completo: todos sus archivos con código, y ninguno cambiado después del reporte. Una corrida de un archivo no aprueba nada: simplemente falla, y se lee en el reporte de Stryker.
+- Es lenta. No forma parte de `make verify`; la corre el trabajo nocturno ([CI/CD](ci-cd.md#workflows)).
+
+Cómo se sube la base: [`scripts/README.md`](../scripts/README.md#mutación).
+
+## Entorno que emula producción
+
+La meta es que las pruebas de migración corran contra servidores configurados como en producción (FR-019 a FR-022). Hoy existe solo una parte.
+
+**Lo que existe:**
+
+- `make db-up` levanta PostgreSQL, MySQL, MariaDB y SQL Server 2022, con imágenes fijadas por digest, en la red `dbm-test`. Los puertos se publican solo en `127.0.0.1`.
+- Esos motores corren con la **configuración por defecto** de cada imagen. No están endurecidos.
+- El contenedor de pruebas corre sin privilegios (`cap_drop: [ALL]` y `no-new-privileges`).
+- AWS Emulator, con TLS, para las pruebas de AWS (`make test-aws`).
+
+**Lo que falta:**
+
+| Qué | Tarea |
+|---|---|
+| Perfil endurecido por motor (`docker/hardened/<motor>/`) | 015 T012 |
+| CA privada, certificados y TLS viejo | 015 T013 |
+| Redes internas, bastión SSH, Toxiproxy y Samba AD | 015 T014 |
+| Datos adversariales generados por script | 015 T015 |
+| Integración y migración en `test-hardened` por defecto | 015 T016 |
+
+`make test-hardened` falla hoy a propósito. Una prueba contra los motores de `make db-up` no cuenta como prueba endurecida.
 
 ## Pruebas de escala
 

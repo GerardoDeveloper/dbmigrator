@@ -15,8 +15,9 @@ permissions: {}
 jobs:
   # hashFiles no está disponible en el `if` de un job: se detecta en un job previo. Cada job nocturno se activa solo cuando
   # existe lo que realmente necesita; hasta entonces queda «skipped» (gris), no rojo:
-  #   - mutation: el target test-mutation ya implementado (su receta dentro del contenedor no llama a pending.sh) y, por
-  #     lenguaje, su manifiesto (package.json, go.mod, build.gradle*, Cargo.toml). La matriz sale de esa lista.
+  #   - mutation: un lenguaje entra en la matriz si scripts/dev/test-mutation.sh --ready lo lista (ya tiene mutación) y
+  #     existe su manifiesto (package.json, go.mod, build.gradle*, Cargo.toml). Un lenguaje pendiente no lanza un trabajo
+  #     que solo fallaría en pending.sh y gastaría minutos en armar la imagen.
   #   - bench: el target bench implementado y la variable de repositorio HAS_BENCH_RUNNER=true, que una persona define
   #     cuando registra el runner propio [self-hosted, linux, bench] (sin runner, el job quedaría esperando y fallaría).
   #   - legacy-sqlserver: scripts/ci/legacy-sqlserver.ps1 y la variable HAS_HYPERV_RUNNER=true (runner Hyper-V propio).
@@ -43,12 +44,24 @@ jobs:
             recipe=$(awk -v t="$1:" '$1 == t { getline; print; found = 1 } END { exit !found }' Makefile) || return 1
             [[ "$recipe" != *pending.sh* ]]
           }
+          # has_manifest <lenguaje>: 0 si existe el manifiesto del código de ese lenguaje.
+          has_manifest() {
+            case "$1" in
+              ts) [ -f package.json ] ;;
+              go) [ -f src/backend/drivers/go/go.mod ] ;;
+              java) compgen -G 'src/backend/drivers/jvm/build.gradle*' >/dev/null ;;
+              rust) [ -f src/backend/shell/Cargo.toml ] ;;
+              *) return 1 ;;
+            esac
+          }
           langs=()
-          if [ -f Makefile ] && target_ready test-mutation; then
-            if [ -f package.json ]; then langs+=('"ts"'); fi
-            if [ -f src/backend/drivers/go/go.mod ]; then langs+=('"go"'); fi
-            if compgen -G 'src/backend/drivers/jvm/build.gradle*' >/dev/null; then langs+=('"java"'); fi
-            if [ -f src/backend/shell/Cargo.toml ]; then langs+=('"rust"'); fi
+          if [ -f scripts/dev/test-mutation.sh ]; then
+            # En una variable y no con «< <(…)»: así, con set -e, un --ready que falla hace fallar el paso en lugar de
+            # dejar la matriz vacía y la mutación nocturna apagada en verde.
+            ready=$(bash scripts/dev/test-mutation.sh --ready)
+            while read -r lang; do
+              if has_manifest "$lang"; then langs+=("\"$lang\""); fi
+            done <<< "$ready"
           fi
           bench=false; legacy=false
           if [ -f Makefile ] && target_ready bench; then bench=true; fi
@@ -64,7 +77,8 @@ jobs:
     needs: detect
     if: github.ref_name == github.event.repository.default_branch && needs.detect.outputs.mutation-langs != '[]'
     runs-on: ubuntu-24.04
-    timeout-minutes: 240
+    # ts: unos 60 a 90 min con 4 núcleos, estimados (no medidos) en 001 T034; el tope solo corta una corrida colgada.
+    timeout-minutes: 180
     permissions:
       contents: read
     strategy:

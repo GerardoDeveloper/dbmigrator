@@ -3,7 +3,9 @@
 // (`npm run test:mutation` corre los dos). Por eso acá `break` queda en null.
 const config = {
   testRunner: 'vitest',
-  vitest: { configFile: 'vitest.config.ts', related: false },
+  // vitest.mutation.config.ts es la configuración del repositorio sin las pruebas de tests/unit/tooling/: esas prueban
+  // scripts/ y el repositorio entero, no el código que se muta, y dentro del sandbox ven una copia incompleta.
+  vitest: { configFile: 'vitest.mutation.config.ts', related: false },
   plugins: ['@stryker-mutator/vitest-runner'],
   // Sin los modelos de tla-ts (015 T034): los comprueba `make test-tla` y ninguna prueba de Vitest mataría sus mutantes.
   mutate: [

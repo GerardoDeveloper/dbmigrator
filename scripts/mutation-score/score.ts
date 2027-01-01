@@ -1,10 +1,28 @@
+import { z } from 'zod';
+
 import type { LayerThreshold } from '../quality-thresholds.ts';
 
-const DETECTED: ReadonlySet<string> = new Set(['Killed', 'Timeout']);
-const UNDETECTED: ReadonlySet<string> = new Set(['Survived', 'NoCoverage']);
+// Estados finales que escribe Stryker (esquema mutation-testing-report). Es la lista de lo permitido: un estado fuera de
+// ella, ausente o que no es texto invalida el reporte, porque no se sabe si el mutante se detectó. «Pending» no está: un
+// reporte con mutantes sin evaluar no es el de una corrida terminada.
+const STATUSES = ['Killed', 'Timeout', 'Survived', 'NoCoverage', 'CompileError', 'RuntimeError', 'Ignored'] as const;
+type MutantStatus = (typeof STATUSES)[number];
+const DETECTED: ReadonlySet<MutantStatus> = new Set(['Killed', 'Timeout']);
+const UNDETECTED: ReadonlySet<MutantStatus> = new Set(['Survived', 'NoCoverage']);
 // Mutantes que Stryker no pudo evaluar: si una capa solo tiene estos, la corrida está rota, no vacía.
-const ERRORED: ReadonlySet<string> = new Set(['CompileError', 'RuntimeError']);
+const ERRORED: ReadonlySet<MutantStatus> = new Set(['CompileError', 'RuntimeError']);
 const PERCENT = 100;
+
+// Forma mínima del reporte que usa el control; las demás claves de Stryker se descartan. `projectRoot` y `config` se
+// conservan sin validar: los lee scope.ts, que ante cualquier forma inesperada deja el alcance vacío en vez de rechazar.
+const REPORT_SCHEMA = z.object({
+  files: z.record(z.string(), z.object({ mutants: z.array(z.object({ status: z.enum(STATUSES) })) })),
+  projectRoot: z.unknown().optional(),
+  config: z.unknown().optional(),
+});
+
+/** Reporte de Stryker ya parseado y validado contra `REPORT_SCHEMA`. */
+export type StrykerReport = z.infer<typeof REPORT_SCHEMA>;
 
 /**
  * Resultado de una capa: su score frente al mínimo y los mutantes con error.
@@ -20,54 +38,73 @@ export interface LayerScore {
   readonly errors: number;
 }
 
+/** Resultado de una capa con el conteo de mutantes ignorados, que no cuentan para el score ni son errores. */
+export interface LayerResult extends LayerScore {
+  /** Mutantes `Ignored`. Una capa con mutantes y todos ignorados no está vacía: su corrida no midió nada. */
+  readonly ignored: number;
+}
+
 /** Conteos de una capa mientras se recorren sus archivos. */
 interface Tally {
   detected: number;
   undetected: number;
   errors: number;
+  ignored: number;
 }
 
 /**
- * Indica si un valor es un objeto común (no `null` ni arreglo).
+ * Parsea el reporte JSON de Stryker (esquema mutation-testing-report) y lo valida.
  *
- * @param value - Valor a revisar, sin tipo conocido.
- * @returns `true` si `value` es un objeto que se puede leer por clave.
- */
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
-/**
- * Extrae el estado de cada mutante de un archivo del reporte.
+ * @param json - Contenido del reporte, tal como lo escribió Stryker.
+ * @returns El reporte validado, con `files`, `projectRoot` y `config`.
+ * @throws {SyntaxError} Si `json` no es JSON válido.
+ * @throws {Error} Si falta `files`, un archivo no tiene la lista `mutants` o un mutante no trae un estado final de
+ * Stryker (ausente, mal escrito, `Pending` o que no es texto).
  *
- * @param entry - Entrada de `files` del reporte, con su lista `mutants`.
- * @returns Un estado por mutante (`Killed`, `Survived`…). Vacío si el archivo no tiene mutantes.
- * @throws {Error} Si la entrada no tiene una lista `mutants`.
+ * Por qué: un estado desconocido no se puede contar ni como detectado ni como no detectado: el reporte entero se
+ * rechaza en el borde.
+ * Complejidad: O(r); n = r, tamaño del reporte.
  */
-function statusesOf(entry: unknown): string[] {
-  const mutants = isRecord(entry) ? entry['mutants'] : undefined;
-  if (!Array.isArray(mutants)) {
-    throw new Error('reporte de Stryker inválido: un archivo no tiene la lista «mutants»');
+export function readReport(json: string): StrykerReport {
+  const parsed = REPORT_SCHEMA.safeParse(JSON.parse(json));
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    const where = issue === undefined ? '' : ` en «${issue.path.join('.')}»`;
+    throw new Error(`reporte de Stryker inválido${where}: ${issue?.message ?? 'forma desconocida'}`);
   }
-  return mutants.map((mutant: unknown) => (isRecord(mutant) ? String(mutant['status']) : ''));
+  return parsed.data;
 }
 
 /**
- * Lee el reporte JSON de Stryker (esquema mutation-testing-report) y devuelve los estados por archivo.
+ * Obtiene los estados de los mutantes por archivo de un reporte ya validado.
+ *
+ * @param report - Reporte validado (ver `readReport`).
+ * @returns Mapa de ruta de archivo (con «/») a la lista de estados de sus mutantes.
+ *
+ * Por qué: las rutas se normalizan a «/» para que coincidan con las del repositorio en Windows.
+ * Complejidad: O(m); n = m, mutantes del reporte.
+ */
+export function statusesOf(report: StrykerReport): Map<string, MutantStatus[]> {
+  return new Map(
+    Object.entries(report.files).map(([file, entry]) => [
+      file.replaceAll('\\', '/'),
+      entry.mutants.map((mutant) => mutant.status),
+    ]),
+  );
+}
+
+/**
+ * Lee el reporte JSON de Stryker y devuelve los estados por archivo: `readReport` seguido de `statusesOf`.
  *
  * @param json - Contenido del reporte, tal como lo escribió Stryker.
  * @returns Mapa de ruta de archivo (con «/») a la lista de estados de sus mutantes.
  * @throws {SyntaxError} Si `json` no es JSON válido.
- * @throws {Error} Si falta `files` o un archivo no tiene la lista `mutants`.
+ * @throws {Error} Si el reporte no tiene la forma de `REPORT_SCHEMA` (ver `readReport`).
  *
- * Por qué: las rutas se normalizan a «/» para que coincidan con las del repositorio en Windows.
+ * Complejidad: O(r); n = r, tamaño del reporte.
  */
-export function parseReport(json: string): Map<string, string[]> {
-  const parsed: unknown = JSON.parse(json);
-  const files = isRecord(parsed) ? parsed['files'] : undefined;
-  if (!isRecord(files)) {
-    throw new Error('reporte de Stryker inválido: falta «files»');
-  }
-  return new Map(Object.entries(files).map(([file, entry]) => [file.replaceAll('\\', '/'), statusesOf(entry)]));
+export function parseReport(json: string): Map<string, MutantStatus[]> {
+  return statusesOf(readReport(json));
 }
 
 /**
@@ -98,18 +135,19 @@ function layerOf(file: string, thresholds: readonly LayerThreshold[]): string | 
  * @param thresholds - Capas que cuentan.
  * @returns Un conteo por capa que tenga archivos en el reporte. Los archivos fuera de todas las capas se ignoran.
  */
-function tally(statusesByFile: ReadonlyMap<string, readonly string[]>, thresholds: readonly LayerThreshold[]) {
+function tally(statusesByFile: ReadonlyMap<string, readonly MutantStatus[]>, thresholds: readonly LayerThreshold[]) {
   const tallies = new Map<string, Tally>();
   for (const [file, statuses] of statusesByFile) {
     const layer = layerOf(file, thresholds);
     if (layer === undefined) {
       continue;
     }
-    const current = tallies.get(layer) ?? { detected: 0, undetected: 0, errors: 0 };
+    const current = tallies.get(layer) ?? { detected: 0, undetected: 0, errors: 0, ignored: 0 };
     for (const status of statuses) {
       current.detected += DETECTED.has(status) ? 1 : 0;
       current.undetected += UNDETECTED.has(status) ? 1 : 0;
       current.errors += ERRORED.has(status) ? 1 : 0;
+      current.ignored += status === 'Ignored' ? 1 : 0;
     }
     tallies.set(layer, current);
   }
@@ -128,9 +166,9 @@ function tally(statusesByFile: ReadonlyMap<string, readonly string[]>, threshold
  * Complejidad: O(m), m = mutantes del reporte (las capas son una lista fija).
  */
 export function scoreLayers(
-  statusesByFile: ReadonlyMap<string, readonly string[]>,
+  statusesByFile: ReadonlyMap<string, readonly MutantStatus[]>,
   thresholds: readonly LayerThreshold[],
-): LayerScore[] {
+): LayerResult[] {
   const tallies = tally(statusesByFile, thresholds);
   return thresholds.flatMap(({ layer, mutation }) => {
     if (mutation === undefined) {
@@ -138,8 +176,10 @@ export function scoreLayers(
     }
     const counts = tallies.get(layer);
     const total = counts === undefined ? 0 : counts.detected + counts.undetected;
-    const score = counts === undefined || total === 0 ? undefined : (counts.detected / total) * PERCENT;
-    return [{ layer, minimum: mutation, score, errors: counts?.errors ?? 0 }];
+    // Multiplicar antes de dividir: con una sola división, un score exacto (20000 de 25000) da justo el mínimo y uno
+    // debajo nunca se redondea hasta él, así el mínimo se compara sin redondear.
+    const score = counts === undefined || total === 0 ? undefined : (counts.detected * PERCENT) / total;
+    return [{ layer, minimum: mutation, score, errors: counts?.errors ?? 0, ignored: counts?.ignored ?? 0 }];
   });
 }
 
