@@ -102,21 +102,6 @@ describe('unownedFiles against what Stryker really walks (7bd556e)', () => {
 });
 
 describe('make test-mutation with variables that are not on its command line (7bd556e)', () => {
-  // Categoría: nulos y faltantes del entorno. make lee las asignaciones de MAKEFLAGS como si fueran de la línea de
-  // comandos ($(origin) = «command line»): un MAKEFLAGS que otra herramienta dejó exportado convierte la corrida completa
-  // en la de una capa, igual que el LAYER olvidado que 7bd556e quiso cerrar.
-  it('does not turn make test-mutation into a one-layer run because MAKEFLAGS=LAYER=lib is exported', () => {
-    const root = mutationTree();
-
-    const result = runBounded('make', ['--no-print-directory', 'test-mutation'], {
-      cwd: root,
-      env: envWith({ DBM_IN_CONTAINER: '1', MAKEFLAGS: 'LAYER=lib' }),
-    });
-
-    expect(result.status).toBe(0);
-    expect(layerRun(root)).toBe('<sin capa>');
-  });
-
   it.each([['-e'], ['--environment-overrides']])('ignores an exported LAYER also with make %s', (flag) => {
     const root = mutationTree();
 

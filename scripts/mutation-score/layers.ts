@@ -2,15 +2,15 @@
 // capa y el puntaje a esa capa. La lista sale de scripts/quality-thresholds.ts (las capas con mínimo de mutación), así no
 // hay una segunda lista que mantener. Este módulo solo usa módulos de Node: lo cargan stryker.config.mjs y, en el trabajo
 // `detect` de nightly.yml, scripts/mutation-layers.ts, que corre sin `npm ci`.
-import { join, matchesGlob } from 'node:path';
+import { type Dirent, globSync } from 'node:fs';
+import { join, matchesGlob, relative, sep } from 'node:path';
 
 import { LAYER_THRESHOLDS, type LayerThreshold } from '../quality-thresholds.ts';
-import { toPosixPath, walkFiles } from '../tooling/files.ts';
 
 // Glob de inclusión de MUTATE que se reubica en la carpeta de la capa.
 const SOURCE_ROOT = 'src/**/';
-// Carpeta que recorre `unownedFiles`: todo lo que MUTATE puede incluir vive debajo.
-const SOURCE_DIR = 'src';
+// Carpetas que Stryker no recorre nunca, en ninguna profundidad (ALWAYS_IGNORE de su ProjectReader).
+const STRYKER_ALWAYS_IGNORED: ReadonlySet<string> = new Set(['node_modules', '.git']);
 
 /**
  * Globs `mutate` de la corrida completa de Stryker, en orden (un «!» al principio excluye). Los usa stryker.config.mjs.
@@ -31,19 +31,6 @@ export const MUTATE: readonly string[] = [
 export const MUTATION_LAYERS: readonly LayerThreshold[] = LAYER_THRESHOLDS.filter(
   (threshold) => threshold.mutation !== undefined,
 );
-
-/**
- * Indica si Stryker debe mutar un archivo, según la configuración del repositorio.
- *
- * @param file - Ruta del archivo.
- * @returns `true` para `.ts`, `.mts` y `.cts` que no son declaraciones (`.d.ts`) ni pruebas (`.spec.ts`).
- *
- * Por qué: debe coincidir con stryker.config.mjs. Si no coincide, `mutation-score` marcaría archivos que
- * Stryker nunca mutó como faltantes.
- */
-export function isMutatedSource(file: string): boolean {
-  return /\.[mc]?ts$/.test(file) && !/\.d\.[mc]?ts$/.test(file) && !file.endsWith('.spec.ts');
-}
 
 /**
  * Indica si una lista de globs `mutate` incluye una ruta.
@@ -119,47 +106,67 @@ export function layerMutate(globs: readonly string[], name: string): string[] {
 }
 
 /**
- * Indica si una capa tiene al menos un archivo que Stryker mutaría.
+ * Lista los archivos que Stryker muta con unos globs `mutate`, con la misma semántica que Stryker.
  *
- * @param root - Raíz del repositorio.
- * @param threshold - Capa.
- * @returns `true` en cuanto encuentra un archivo con `isMutatedSource`; `false` si la carpeta no existe o no tiene ninguno.
+ * @param root - Raíz del repositorio (el directorio desde el que corre Stryker).
+ * @param globs - Globs `mutate` en orden (un «!» al principio excluye; gana el último que casa, ver `matchesMutate`).
+ * @returns Las rutas relativas a `root`, con «/» y ordenadas; vacío si ninguna casa o si `root` no existe.
  *
- * Efectos: recorre la carpeta de la capa.
- * Complejidad: O(f); n = f, archivos de la carpeta; corta en el primero mutable.
+ * Efectos: recorre el sistema de archivos bajo `root` con `fs.globSync`.
+ * Por qué: es la única forma de listar archivos mutables del módulo, así la lista de capas, los archivos sin capa y la
+ * completitud del reporte ven lo mismo que muta Stryker. Como Stryker, cuenta toda entrada que no es carpeta (también
+ * un enlace simbólico) y entra en dist, coverage o target; solo saltea `STRYKER_ALWAYS_IGNORED`. Sus `ignorePatterns`
+ * (stryker.config.mjs) no se aplican: un archivo de más hace fallar en voz alta, uno de menos pasaría en silencio.
+ * Complejidad: O(e·g + f log f); n = e entradas recorridas bajo `root`, g globs, f archivos que casan.
+ * Memoria O(f).
  */
-export function hasMutableFiles(root: string, threshold: LayerThreshold): boolean {
-  for (const file of walkFiles(join(root, layerPrefix(threshold)))) {
-    if (isMutatedSource(toPosixPath(root, file))) {
-      return true;
+export function mutatedFiles(root: string, globs: readonly string[]): string[] {
+  const includes = globs.filter((glob) => !glob.startsWith('!'));
+  const entries = globSync(includes, {
+    cwd: root,
+    withFileTypes: true,
+    exclude: (entry: Dirent) => STRYKER_ALWAYS_IGNORED.has(entry.name),
+  });
+  const files = new Set<string>();
+  for (const entry of entries) {
+    const path = relative(root, join(entry.parentPath, entry.name)).split(sep).join('/');
+    if (!entry.isDirectory() && matchesMutate(globs, path)) {
+      files.add(path);
     }
   }
-  return false;
+  return [...files].sort();
+}
+
+/**
+ * Indica si una capa tiene al menos un archivo que Stryker mutaría en la corrida de esa capa.
+ *
+ * @param root - Raíz del repositorio.
+ * @param threshold - Capa de `MUTATION_LAYERS`.
+ * @returns `true` si `mutatedFiles` con los globs de la capa no está vacío.
+ * @throws {Error} Si la capa no tiene mutación (ver `layerMutate`).
+ *
+ * Complejidad: la de `mutatedFiles` sobre la carpeta de la capa.
+ */
+export function hasMutableFiles(root: string, threshold: LayerThreshold): boolean {
+  return mutatedFiles(root, layerMutate(MUTATE, threshold.layer)).length > 0;
 }
 
 /**
  * Lista los archivos que la corrida completa muta pero que ninguna capa de `MUTATION_LAYERS` cubre.
  *
  * @param root - Raíz del repositorio.
- * @returns Las rutas relativas con «/», en el orden del recorrido; vacío si todo archivo mutable cae en una capa.
+ * @returns Las rutas relativas con «/», ordenadas; vacío si todo archivo mutable cae en una capa.
  *
- * Efectos: recorre `src/` bajo `root` (sin `SKIPPED_DIRS`); si no existe, devuelve vacío.
+ * Efectos: recorre `root` con `mutatedFiles`.
  * Por qué: la matriz nocturna corre una capa por trabajo, así que un archivo fuera de toda capa no lo mutaría nadie y
  * su puntaje no lo vería nadie. Quien llama falla en voz alta nombrándolos: es una sola regla para la corrida completa,
  * la de una capa y la lista de `--ready`, sin excepciones por carpeta.
- * Complejidad: O(f); n = f, archivos de `src/` (por cada uno, una pasada por las capas y sus globs, que son listas fijas).
- * Memoria O(u + p); u = archivos sin capa, p = profundidad del árbol.
+ * Complejidad: la de `mutatedFiles` más O(f); n = f, archivos que muta la corrida completa (por cada uno, una pasada por
+ * las capas y sus globs, que son listas fijas).
  */
 export function unownedFiles(root: string): string[] {
   const layerGlobs = MUTATION_LAYERS.map((layer) => layerMutate(MUTATE, layer.layer));
-  const unowned: string[] = [];
-  for (const file of walkFiles(join(root, SOURCE_DIR))) {
-    const path = toPosixPath(root, file);
-    if (matchesMutate(MUTATE, path) && !layerGlobs.some((globs) => matchesMutate(globs, path))) {
-      unowned.push(path);
-    }
-  }
-  return unowned;
+  return mutatedFiles(root, MUTATE).filter((path) => !layerGlobs.some((globs) => matchesMutate(globs, path)));
 }
 
 /**

@@ -17,7 +17,7 @@ import { isAbsolute, join } from 'node:path';
 import { raiseBaseline, readBaseline, roundScore, writeBaseline, type Baseline } from './mutation-score/baseline.ts';
 import { layerGaps, type LayerGaps, type ReportEvidence } from './mutation-score/completeness.ts';
 import { scopeOf } from './mutation-score/scope.ts';
-import { layerPrefix, mutationLayer, unownedFiles, unownedMessage } from './mutation-score/layers.ts';
+import { layerMutate, MUTATE, mutationLayer, unownedFiles, unownedMessage } from './mutation-score/layers.ts';
 import { readReport, scoreLayers, statusesOf, type LayerResult } from './mutation-score/score.ts';
 import { LAYER_THRESHOLDS, type LayerThreshold } from './quality-thresholds.ts';
 import { toPosixPath } from './tooling/files.ts';
@@ -117,11 +117,10 @@ function reportMeasured(run: Run, score: LayerResult & { readonly score: number 
  * cubre entera (`reportUnscored`).
  *
  * Efectos: escribe en stdout las fallas de cobertura o de mutantes y el puntaje de la capa.
- * Complejidad: la de `layerGaps` sobre la carpeta de la capa.
+ * Complejidad: la de `layerGaps` sobre los archivos de la capa.
  */
 function reportScore(run: Run, score: LayerResult): boolean {
-  const threshold = LAYER_THRESHOLDS.find((candidate) => candidate.layer === score.layer);
-  const complete = threshold === undefined || reportGaps(score.layer, layerGaps(run, layerPrefix(threshold)));
+  const complete = reportGaps(score.layer, layerGaps(run, layerMutate(MUTATE, score.layer)));
   if (score.score === undefined) {
     return reportUnscored(score) && complete;
   }

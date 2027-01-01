@@ -110,6 +110,10 @@ $(error LANG_TARGET='$(LANG_TARGET)' no es un lenguaje del proyecto: usá uno de
 endif
 ifneq ($(LAYER),)
 MUTATION_LAYERS := $(shell node scripts/mutation-layers.ts)
+# Si la lista falla (un archivo sin capa), ya nombró la causa en stderr: no se la presenta como un LAYER inválido.
+ifneq ($(.SHELLSTATUS),0)
+$(error LAYER='$(LAYER)' no se validó: scripts/mutation-layers.ts salió con $(.SHELLSTATUS))
+endif
 ifneq ($(filter-out $(MUTATION_LAYERS),$(LAYER))$(word 2,$(LAYER)),)
 $(error LAYER='$(LAYER)' no es una capa con mutación: usá una de $(MUTATION_LAYERS))
 endif

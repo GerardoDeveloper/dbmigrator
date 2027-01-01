@@ -5,8 +5,7 @@
 import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { toPosixPath, walkFiles } from '../tooling/files.ts';
-import { isMutatedSource } from './layers.ts';
+import { mutatedFiles } from './layers.ts';
 import { hasRuntimeCode } from './runtime.ts';
 import { inScope, type ReportScope } from './scope.ts';
 
@@ -34,20 +33,17 @@ export interface LayerGaps {
  * Clasifica un archivo de la capa frente al reporte.
  *
  * @param evidence - Reporte y raíz de la corrida.
- * @param file - Ruta absoluta del archivo, como la da `walkFiles`.
+ * @param path - Ruta del archivo relativa a la raíz y con «/», como la da `mutatedFiles`.
  * @returns `'missing'` si el archivo tiene código de ejecución, no figura en el reporte y no cae en los globs `mutate` de
  * la corrida. `'stale'` si la corrida lo tuvo (en el reporte o en sus globs) y el archivo cambió después de escribirse el
- * reporte. `'ok'` en cualquier otro caso: no es fuente mutable, es de solo tipos, o está cubierto y no cambió.
+ * reporte. `'ok'` en cualquier otro caso: es de solo tipos, o está cubierto y no cambió.
  *
  * Efectos: si el archivo no figura en el reporte, lo lee para ver si tiene código; consulta su fecha cuando hace falta
  * decidir entre `'stale'` y `'ok'`.
  * Complejidad: O(c + g); n = c + g, con c caracteres del archivo y g globs de `mutate`.
  */
-function classify(evidence: ReportEvidence, file: string): 'missing' | 'stale' | 'ok' {
-  const path = toPosixPath(evidence.root, file);
-  if (!isMutatedSource(path)) {
-    return 'ok';
-  }
+function classify(evidence: ReportEvidence, path: string): 'missing' | 'stale' | 'ok' {
+  const file = join(evidence.root, path);
   if (!evidence.reported.has(path)) {
     if (!hasRuntimeCode(path, readFileSync(file, 'utf8'))) {
       return 'ok';
@@ -60,19 +56,20 @@ function classify(evidence: ReportEvidence, file: string): 'missing' | 'stale' |
 }
 
 /**
- * Cuenta los archivos de una carpeta de capa que el reporte no cubre o que cambiaron después de él.
+ * Cuenta los archivos que muta la corrida de una capa y que el reporte no cubre o que cambiaron después de él.
  *
  * @param evidence - Reporte y raíz de la corrida.
- * @param prefix - Carpeta de la capa, relativa a la raíz y con «/» final.
+ * @param globs - Globs `mutate` de la corrida de la capa (`layerMutate`).
  * @returns Los faltantes y los cambiados. Los dos en cero = el reporte vale como corrida de la capa.
  *
- * Efectos: recorre la carpeta (si no existe, no hay archivos).
- * Complejidad: O(c + f·g); n = c + f·g, con c caracteres de los archivos sin reporte, f archivos y g globs.
+ * Efectos: lista los archivos con `mutatedFiles`, la misma lista que muta Stryker.
+ * Complejidad: la de `mutatedFiles` más O(c + f·g); n = c + f·g, con c caracteres de los archivos sin reporte, f
+ * archivos de la capa y g globs.
  */
-export function layerGaps(evidence: ReportEvidence, prefix: string): LayerGaps {
+export function layerGaps(evidence: ReportEvidence, globs: readonly string[]): LayerGaps {
   let missing = 0;
   let stale = 0;
-  for (const file of walkFiles(join(evidence.root, prefix))) {
+  for (const file of mutatedFiles(evidence.root, globs)) {
     const kind = classify(evidence, file);
     missing += kind === 'missing' ? 1 : 0;
     stale += kind === 'stale' ? 1 : 0;
