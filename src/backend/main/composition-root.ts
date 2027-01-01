@@ -55,7 +55,8 @@ interface CoreBase {
  * Idempotencia: no; un proceso, una corrida. Complejidad: la del arranque (ver `startServices`).
  *
  * @param proc - Lo que `core` toma de su proceso: argumentos, entorno, tuberías y datos del SO.
- * @param signal - Pide el cierre: antes de terminar el arranque lo corta entre pasos; después, corta la escucha.
+ * @param signal - Pide el cierre, igual que un `Shutdown` (lo dispara SIGTERM): antes de terminar el arranque lo corta
+ * entre pasos y no se lanza `engine`; después, corta la escucha y cierra en orden.
  * @returns Código de salida: 0, 1 o `CORE_STARTUP_FAILED`.
  */
 export async function startCore(proc: CoreProcess, signal: AbortSignal): Promise<number> {
@@ -74,6 +75,11 @@ export async function startCore(proc: CoreProcess, signal: AbortSignal): Promise
     if (started.error.kind === 'aborted') return CORE_EXIT_CODES.shutdown;
     await reportStartupFailure(base, started.error.code);
     return CORE_STARTUP_FAILED;
+  }
+  if (signal.aborted) {
+    // El cierre llegó durante el arranque (por ejemplo SIGTERM): se cierra como con un `Shutdown`, sin lanzar `engine`.
+    await teardown.unwind();
+    return CORE_EXIT_CODES.shutdown;
   }
   const { args } = validated.value;
   const exit = await runCore(

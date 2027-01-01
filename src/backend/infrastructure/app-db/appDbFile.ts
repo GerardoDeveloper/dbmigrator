@@ -6,7 +6,7 @@ import { dirname } from 'node:path';
 
 import { err, ok, type Result } from '@shared/result';
 
-import { withStorageCode, type AppDbOpenError } from './AppDbOpenError';
+import { storageCodeOf, withStorageCode, type AppDbOpenError } from './AppDbOpenError';
 
 /** Permisos de la App DB, de sus archivos `-wal` y `-shm` y de sus copias `.bak-<versión>`. */
 export const APP_DB_FILE_MODE = 0o600;
@@ -39,14 +39,54 @@ export function createOwnerOnlyFile(path: string): void {
  * Deja lista la ruta de la App DB: la crea vacía si falta (un archivo vacío es una base SQLite vacía), rechaza un
  * enlace o algo que no es un archivo común y comprueba que el archivo y su carpeta se puedan escribir.
  *
+ * Si otro proceso crea el archivo entre la consulta y la creación (`EEXIST` de `O_EXCL`), es el mismo caso que
+ * encontrarlo ya creado: se vuelve a mirar qué hay y se sigue con eso, sin pisarlo. Así dos `core` que arrancan a la vez
+ * no se ven como «carpeta no disponible»; quien llama decide después quién se queda con el bloqueo.
+ *
+ * Complejidad: O(1) tiempo y memoria.
+ *
  * @param path - Ruta de la App DB.
  * @returns `ok` o `unsafe_path`, `read_only` u `open_failed`. No escribe nada en un archivo que ya existía.
  */
 export function prepareAppDbFile(path: string): Result<void, AppDbOpenError> {
   try {
     const stats = lstatSync(path, { throwIfNoEntry: false });
-    if (stats === undefined) createOwnerOnlyFile(path);
-    else if (!stats.isFile()) return err({ code: 'unsafe_path' });
+    if (stats === undefined && !createUnlessPresent(path)) return prepareExisting(path);
+    if (stats !== undefined && !stats.isFile()) return err({ code: 'unsafe_path' });
+  } catch (error) {
+    return err({ code: 'open_failed', ...withStorageCode(error) });
+  }
+  return checkWritable(path);
+}
+
+/**
+ * Crea el archivo solo para el dueño, salvo que otro proceso lo haya creado antes.
+ *
+ * @param path - Ruta del archivo.
+ * @returns `true` si lo creó; `false` si ya existía (`EEXIST`).
+ * @throws {Error} Cualquier otro error del SO, con su código.
+ */
+function createUnlessPresent(path: string): boolean {
+  try {
+    createOwnerOnlyFile(path);
+    return true;
+  } catch (error) {
+    if (storageCodeOf(error) === 'EEXIST') return false;
+    throw error;
+  }
+}
+
+/**
+ * Valida una ruta que ya existe: tiene que ser un archivo común (no se sigue un enlace) que se pueda escribir.
+ *
+ * @param path - Ruta que otro proceso acaba de crear.
+ * @returns `ok` o `unsafe_path`, `read_only` u `open_failed` (también si desapareció otra vez).
+ */
+function prepareExisting(path: string): Result<void, AppDbOpenError> {
+  try {
+    const stats = lstatSync(path, { throwIfNoEntry: false });
+    if (stats === undefined) return err({ code: 'open_failed', storageCode: 'ENOENT' });
+    if (!stats.isFile()) return err({ code: 'unsafe_path' });
   } catch (error) {
     return err({ code: 'open_failed', ...withStorageCode(error) });
   }

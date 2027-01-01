@@ -13,6 +13,11 @@ const VALID = [
 ];
 const INVALID = { ok: false, error: { code: 'CORE_INVALID_ARGS' } };
 
+// VALID con el valor de una opción reemplazado.
+function swap(prefix: string, value: string): string[] {
+  return VALID.map((arg) => (arg.startsWith(prefix) ? `${prefix}${value}` : arg));
+}
+
 describe('parseCoreArgs', () => {
   it('reads the five startup arguments', () => {
     expect(parseCoreArgs(VALID)).toEqual({
@@ -51,6 +56,12 @@ describe('parseCoreArgs strictness', () => {
     ['a dot-relative engine entry', ['--engine-entry=./engine.js', ...VALID.slice(1)]],
     ['a repeated option in the spaced form', [...VALID, '--logs-dir', '/other']],
     ['the same option twice with the same value', [...VALID, VALID[0] ?? '']],
+    ['a relative data folder', swap('--user-data-dir=', 'dbm')],
+    ['a dot-relative data folder', swap('--user-data-dir=', '../dbm')],
+    ['a data folder with a NUL byte', swap('--user-data-dir=', '/home/u/a\u0000b')],
+    ['a relative logs folder', swap('--logs-dir=', 'logs')],
+    ['a logs folder with a NUL byte', swap('--logs-dir=', '/l/a\u0000b')],
+    ['an engine entry with a NUL byte', swap('--engine-entry=', '/app/e\u0000.js')],
   ])('rejects %s', (_name, argv) => {
     expect(parseCoreArgs(argv)).toEqual({ ok: false, error: { code: 'CORE_INVALID_ARGS' } });
   });

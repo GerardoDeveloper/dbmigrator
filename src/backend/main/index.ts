@@ -1,6 +1,7 @@
 // Punto de entrada del sidecar `core` (012 T002, 001 T018): lo lanza el shell con stdin/stdout como canal enmarcado y
 // los argumentos de `core-args.ts`. Lo primero es la guarda de stdout (012 FR-005 (a)). El código de salida queda en
 // `process.exitCode`: el proceso termina cuando se vacían las tuberías, sin `process.exit`, que cortaría la última trama.
+// SIGTERM cierra igual que `Shutdown`.
 // Si el shell no lee stdout, la tubería no se vacía nunca: pasado el plazo, `process.exit` (FR-008).
 import { arch, release, tmpdir } from 'node:os';
 import type { Writable } from 'node:stream';
@@ -43,6 +44,14 @@ function flushed(stream: Writable, deadlineMs: number): Promise<boolean> {
 }
 
 const stdout = claimStdout(process, globalThis);
+// SIGTERM (cierre de sesión o apagado del sistema en Linux) pide el mismo cierre ordenado que `Shutdown` (§26.6): cierra
+// `engine`, la App DB y la carpeta. Se engancha antes de cargar el resto para que una señal durante el arranque también
+// lo corte entre pasos. `on` y no `once`: una segunda señal no vuelve a la acción por defecto, que mataría a `core` a
+// mitad del cierre; `abort` es idempotente, así que el cierre corre una sola vez.
+const termination = new AbortController();
+process.on('SIGTERM', () => {
+  termination.abort();
+});
 // Import dinámico a propósito: el resto de la app se evalúa recién con stdout ya tomado, así una dependencia que
 // escribe al importarse no mete bytes en el protocolo. Un import estático se evaluaría antes de `claimStdout`.
 const { startCore } = await import('./composition-root');
@@ -58,6 +67,9 @@ process.exitCode = await startCore(
     stderr: process.stderr,
     host: { platform: process.platform, release: release(), arch: arch(), tempDir: tmpdir() },
   },
-  new AbortController().signal,
+  termination.signal,
 );
+// Ya no se lee nada del shell. Tras SIGTERM (o un `Shutdown` sin cierre de stdin) la lectura pendiente de stdin
+// mantendría vivo al proceso para siempre.
+process.stdin.destroy();
 if (!(await flushed(stdout, FLUSH_DEADLINE_MS))) process.exit();

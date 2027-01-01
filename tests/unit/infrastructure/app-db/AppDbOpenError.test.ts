@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  isLockedByOther,
   readFailure,
   storageCodeOf,
   storageConditionOf,
@@ -57,6 +58,9 @@ describe('storageConditionOf (001 T043)', () => {
     ['SQLITE_READONLY', 'permission_denied'],
     ['SQLITE_READONLY_DIRECTORY', 'permission_denied'],
     ['SQLITE_PERM', 'permission_denied'],
+    ['SQLITE_BUSY', 'locked'],
+    ['SQLITE_BUSY_RECOVERY', 'locked'],
+    ['SQLITE_LOCKED', 'locked'],
     ['SQLITE_CANTOPEN', undefined],
     ['SQLITE_IOERR_WRITE', undefined],
   ] as const)('reads %s as %s', (storageCode, condition) => {
@@ -66,5 +70,23 @@ describe('storageConditionOf (001 T043)', () => {
   it('says nothing for an error without a storage code', () => {
     expect(storageConditionOf({ code: 'corrupt' })).toBeUndefined();
     expect(storageConditionOf({ code: 'open_failed' })).toBeUndefined();
+  });
+});
+
+describe('isLockedByOther (001 T043)', () => {
+  it.each([
+    ['SQLITE_BUSY', true],
+    ['SQLITE_BUSY_TIMEOUT', true],
+    ['SQLITE_LOCKED_SHAREDCACHE', true],
+    ['SQLITE_CANTOPEN', false],
+    ['EBUSY', false],
+  ] as const)('reads %s as %s', (code, expected) => {
+    expect(isLockedByOther(Object.assign(new Error('x'), { code }))).toBe(expected);
+  });
+
+  it('says false for something that is not an error with a code', () => {
+    expect(isLockedByOther('SQLITE_BUSY')).toBe(false);
+    expect(isLockedByOther(null)).toBe(false);
+    expect(isLockedByOther({ code: 42 })).toBe(false);
   });
 });

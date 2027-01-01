@@ -1,17 +1,17 @@
 // Arranque ordenado de `core` (001 T043, §26.1 pasos 2, 4, 5 y 6, FR-019): logs → carpeta de datos con su bloqueo →
-// App DB con sus migraciones y copia → vault → controladores IPC. Cada paso que arranca apila su deshacer en la
-// `UndoStack`; si uno falla, quien llama deshace lo apilado en orden inverso. Lanzar `engine` y aceptar pedidos viene
-// después (`runCore`). La instancia única, la ventana, la CSP y el diálogo son del shell (012 FR-004); el TraceStore
-// (002), el banner de reanudación y la búsqueda de actualizaciones (001 T044) se suman acá cuando existan. Patrón:
-// ninguno; una lista de pasos con su deshacer.
+// App DB con sus migraciones y copia, tomada en exclusiva → barrido de temporales → vault → controladores IPC. Cada
+// paso que arranca apila su deshacer en la `UndoStack`; si uno falla, quien llama deshace lo apilado en orden inverso.
+// Lanzar `engine` y aceptar pedidos viene después (`runCore`). La instancia única, la ventana, la CSP y el diálogo son
+// del shell (012 FR-004); el TraceStore (002), el banner de reanudación y la búsqueda de actualizaciones (001 T044) se
+// suman acá cuando existan. Patrón: ninguno; una lista de pasos con su deshacer.
 import { join } from 'node:path';
 
 import type { Clock } from '@application/ports/Clock';
 import type { Logger } from '@application/ports/Logger';
 import { sweepOrphanSnapshots } from '@infrastructure/app-db/appDbBackup';
-import { InstanceLock } from '@infrastructure/app-db/instanceLock';
+import { holdAppDb, InstanceLock } from '@infrastructure/app-db/instanceLock';
 import { FOUNDATION_MIGRATIONS } from '@infrastructure/app-db/migrations/foundation';
-import { openAppDb } from '@infrastructure/app-db/openAppDb';
+import { openAppDb, type OpenedAppDb } from '@infrastructure/app-db/openAppDb';
 import {
   createProcessLogging,
   createRendererLogging,
@@ -70,9 +70,9 @@ interface CoreLogging {
  * Errores: devuelve `failed` con un código de la lista cerrada, o `aborted`. Puede lanzar si algo inesperado lanza
  * (un defecto): quien llama lo trata como `internal`.
  *
- * Efectos: crea la carpeta de datos, toma su bloqueo, borra los temporales huérfanos de la copia, abre y migra la App
- * DB y escribe en el log. Complejidad: O(p·log p + m + f) tiempo y O(1) memoria; p = páginas de la App DB, m =
- * migraciones, f = entradas de la carpeta de datos.
+ * Efectos: crea la carpeta de datos, toma su bloqueo, abre y migra la App DB, toma su bloqueo exclusivo, borra los
+ * temporales huérfanos de la copia y escribe en el log. Complejidad: O(p·log p + m + f) tiempo y O(1) memoria; p =
+ * páginas de la App DB, m = migraciones, f = entradas de la carpeta de datos.
  *
  * @param input - Argumentos, datos de la app, reloj y logger a stderr.
  * @param teardown - Pila donde cada paso deja su deshacer.
@@ -123,26 +123,36 @@ interface StepContext {
 }
 
 /**
- * Toma la carpeta de datos y abre la App DB. El bloqueo va antes que todo lo que escribe en la carpeta: recién con él
- * se pueden borrar los temporales huérfanos de la copia, porque ningún otro `core` puede estar escribiendo uno.
+ * Toma la carpeta de datos, abre la App DB, ata el bloqueo a la base y recién entonces borra los temporales huérfanos
+ * de la copia: con la base tomada, ningún otro `core` puede estar escribiendo uno, aunque alguien haya borrado o
+ * reemplazado `dbmigrator.lock`.
  *
  * @param dir - Carpeta de datos del usuario.
  * @param context - Logger, pila de deshacer y señal.
  * @returns `ok`, o por qué se paró.
  */
 function openStorage(dir: string, context: StepContext): Result<void, StartupStop> {
-  const locked = lockDataDir(dir, context);
-  return locked.ok ? openDatabase(join(dir, APP_DB_FILE_NAME), context) : locked;
+  const path = join(dir, APP_DB_FILE_NAME);
+  const lock = lockDataDir(dir, context);
+  if (!lock.ok) return lock;
+  const opened = openDatabase(path, context);
+  if (!opened.ok) return opened;
+  const held = holdAppDb(lock.value, opened.value);
+  if (!held.ok) return err(failed(lockFailure(held.error)));
+  const swept = sweepOrphanSnapshots(lock.value, path);
+  if (!swept.ok) context.logger.warn('app db snapshot sweep failed');
+  else if (swept.value > 0) context.logger.warn('orphan app db snapshots removed');
+  return ok(undefined);
 }
 
 /**
- * Crea la carpeta de datos si falta, toma su bloqueo y borra los temporales huérfanos de la copia de la App DB.
+ * Crea la carpeta de datos si falta y toma su bloqueo.
  *
  * @param dir - Carpeta de datos del usuario.
  * @param context - Logger, pila de deshacer y señal.
- * @returns `ok`, `aborted`, o la falla (`already_running`, `no_permission`, `no_space`, `data_dir_unavailable`).
+ * @returns El bloqueo, `aborted`, o la falla (`already_running`, `no_permission`, `no_space`, `data_dir_unavailable`).
  */
-function lockDataDir(dir: string, context: StepContext): Result<void, StartupStop> {
+function lockDataDir(dir: string, context: StepContext): Result<InstanceLock, StartupStop> {
   if (context.signal.aborted) return err({ kind: 'aborted' });
   const lock = InstanceLock.acquire(dir);
   if (!lock.ok) return err(failed(lockFailure(lock.error)));
@@ -153,32 +163,31 @@ function lockDataDir(dir: string, context: StepContext): Result<void, StartupSto
       lock.value.release();
     },
   });
-  const swept = sweepOrphanSnapshots(lock.value, join(dir, APP_DB_FILE_NAME));
-  if (!swept.ok) context.logger.warn('app db snapshot sweep failed');
-  else if (swept.value > 0) context.logger.warn('orphan app db snapshots removed');
-  return ok(undefined);
+  return ok(lock.value);
 }
 
 /**
- * Abre y migra la App DB, con la copia `.bak-<versión>` antes de migrar.
+ * Abre y migra la App DB, con la copia `.bak-<versión>` antes de migrar. Sin espera por bloqueo: con la carpeta tomada,
+ * una base ocupada solo puede ser de otro `core` vivo, y el usuario tiene que saberlo enseguida (`already_running`).
  *
  * @param path - Ruta de la App DB.
  * @param context - Logger, pila de deshacer y señal.
- * @returns `ok`, `aborted` (entre migraciones), o la falla de la App DB.
+ * @returns La conexión abierta (su cierre ya quedó apilado), `aborted` (entre migraciones), o la falla de la App DB.
  */
-function openDatabase(path: string, context: StepContext): Result<void, StartupStop> {
+function openDatabase(path: string, context: StepContext): Result<OpenedAppDb['connection'], StartupStop> {
   if (context.signal.aborted) return err({ kind: 'aborted' });
-  const db = openAppDb({ path, migrations: FOUNDATION_MIGRATIONS, signal: context.signal });
+  const db = openAppDb({ path, migrations: FOUNDATION_MIGRATIONS, signal: context.signal, busyTimeoutMs: 0 });
   if (!db.ok) return db.error.code === 'aborted' ? err({ kind: 'aborted' }) : err(failed(appDbFailure(db.error)));
+  const connection = db.value.connection;
   context.teardown.push({
     phase: 'app-db',
-    /** Cierra la conexión de la App DB; al cerrarla se vuelca el WAL a la base. */
+    /** Cierra la conexión de la App DB; al cerrarla se vuelca el WAL a la base y se suelta su bloqueo exclusivo. */
     undo: () => {
-      db.value.connection.close();
+      connection.close();
     },
   });
   if (db.value.backup !== null) context.logger.info('app db migrated after a backup');
-  return ok(undefined);
+  return ok(connection);
 }
 
 /**

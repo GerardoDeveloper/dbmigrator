@@ -83,8 +83,11 @@ export function readFailure(error: unknown): AppDbOpenError {
   return { code: 'open_failed', ...withStorageCode(error) };
 }
 
-/** Qué dice un código del almacén o del SO que el usuario puede resolver: disco lleno o sin permiso. */
-export type StorageCondition = 'disk_full' | 'permission_denied';
+/**
+ * Qué dice un código del almacén o del SO que importa para el usuario: disco lleno, sin permiso, o el archivo tomado
+ * por otra conexión (`locked`: con el bloqueo de la carpeta en la mano, solo puede ser otro `core` vivo).
+ */
+export type StorageCondition = 'disk_full' | 'permission_denied' | 'locked';
 
 const DISK_FULL: ReadonlySet<string> = new Set(['ENOSPC', 'EDQUOT', 'SQLITE_FULL']);
 const PERMISSION_DENIED: ReadonlySet<string> = new Set([
@@ -98,18 +101,42 @@ const PERMISSION_DENIED: ReadonlySet<string> = new Set([
   'SQLITE_READONLY_CANTLOCK',
 ]);
 
+// Códigos de SQLite (primarios y extendidos) que dicen que otra conexión tiene el archivo bloqueado.
+const LOCKED: ReadonlySet<string> = new Set([
+  'SQLITE_BUSY',
+  'SQLITE_BUSY_RECOVERY',
+  'SQLITE_BUSY_SNAPSHOT',
+  'SQLITE_BUSY_TIMEOUT',
+  'SQLITE_LOCKED',
+  'SQLITE_LOCKED_SHAREDCACHE',
+]);
+
 /**
- * Lee del `storageCode` de un error si dice disco lleno o falta de permiso. Así quien arma el mensaje para el usuario no
+ * Dice si lo que lanzó SQLite es que otra conexión tiene el archivo bloqueado.
+ *
+ * Complejidad: O(1) tiempo y memoria.
+ *
+ * @param error - Lo que se capturó; puede ser cualquier cosa.
+ * @returns `true` con `SQLITE_BUSY` o `SQLITE_LOCKED` (y sus códigos extendidos).
+ */
+export function isLockedByOther(error: unknown): boolean {
+  const code = storageCodeOf(error);
+  return code !== undefined && LOCKED.has(code);
+}
+
+/**
+ * Lee del `storageCode` de un error si dice disco lleno, falta de permiso o archivo tomado por otra conexión. Así quien arma el mensaje para el usuario no
  * necesita conocer los códigos de SQLite ni del SO.
  *
  * Complejidad: O(1) tiempo y memoria.
  *
  * @param error - Error de la App DB o del bloqueo de la carpeta.
- * @returns `disk_full`, `permission_denied` o `undefined` si el código no dice ninguna de las dos (o no hay código).
+ * @returns `disk_full`, `permission_denied`, `locked` o `undefined` si el código no dice ninguna (o no hay código).
  */
 export function storageConditionOf(error: AppDbOpenError): StorageCondition | undefined {
   const storageCode = 'storageCode' in error ? error.storageCode : undefined;
   if (storageCode === undefined) return undefined;
   if (DISK_FULL.has(storageCode)) return 'disk_full';
-  return PERMISSION_DENIED.has(storageCode) ? 'permission_denied' : undefined;
+  if (PERMISSION_DENIED.has(storageCode)) return 'permission_denied';
+  return LOCKED.has(storageCode) ? 'locked' : undefined;
 }

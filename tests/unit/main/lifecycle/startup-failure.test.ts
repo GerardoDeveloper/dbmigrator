@@ -35,6 +35,10 @@ describe('appDbFailure', () => {
     [{ code: 'migration_failed', version: 1, storageCode: 'SQLITE_READONLY' }, 'no_permission'],
     [{ code: 'open_failed', storageCode: 'SQLITE_CANTOPEN' }, 'app_db_unavailable'],
     [{ code: 'migration_failed', version: 1, storageCode: 'SQLITE_CONSTRAINT' }, 'app_db_migration_failed'],
+    // Otra conexión tiene la App DB: otro core vivo aunque el archivo de bloqueo se haya borrado.
+    [{ code: 'open_failed', storageCode: 'SQLITE_BUSY' }, 'already_running'],
+    [{ code: 'migration_failed', version: 1, storageCode: 'SQLITE_BUSY_SNAPSHOT' }, 'already_running'],
+    [{ code: 'open_failed', storageCode: 'SQLITE_LOCKED' }, 'already_running'],
   ] as const)('lets the storage code of %j say %s', (error, expected) => {
     expect(appDbFailure(error)).toBe(expected);
   });

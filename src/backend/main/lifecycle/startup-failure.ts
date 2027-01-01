@@ -6,10 +6,12 @@ import type { InstanceLockError } from '@infrastructure/app-db/instanceLock';
 
 import type { StartupFailureCode } from '../shell-protocol';
 
-// Disco lleno y sin permiso mandan sobre el código del paso, porque dicen qué puede hacer el usuario.
+// Disco lleno y sin permiso mandan sobre el código del paso, porque dicen qué puede hacer el usuario. Una App DB tomada
+// por otra conexión es otro `core` vivo sobre la misma base aunque el archivo de bloqueo se haya borrado o reemplazado.
 const BY_CONDITION: Readonly<Record<StorageCondition, StartupFailureCode>> = {
   disk_full: 'no_space',
   permission_denied: 'no_permission',
+  locked: 'already_running',
 };
 
 const APP_DB: Readonly<Record<AppDbOpenError['code'], StartupFailureCode>> = {
@@ -35,7 +37,8 @@ const APP_DB: Readonly<Record<AppDbOpenError['code'], StartupFailureCode>> = {
  * Complejidad: O(1) tiempo y memoria.
  *
  * @param error - Error de `openAppDb`.
- * @returns `no_space` o `no_permission` si el código del almacén lo dice; si no, el del paso.
+ * @returns `no_space`, `no_permission` o `already_running` (la base la tiene otra conexión) si el código del almacén lo
+ * dice; si no, el del paso.
  */
 export function appDbFailure(error: AppDbOpenError): StartupFailureCode {
   return byStorageCode(error) ?? APP_DB[error.code];
@@ -57,10 +60,10 @@ export function lockFailure(error: InstanceLockError): StartupFailureCode {
 }
 
 /**
- * Código para el shell si el almacén dice disco lleno o sin permiso.
+ * Código para el shell si el almacén dice disco lleno, sin permiso o tomado por otra conexión.
  *
  * @param error - Error con `storageCode` opcional.
- * @returns `no_space`, `no_permission` o `undefined`.
+ * @returns `no_space`, `no_permission`, `already_running` o `undefined`.
  */
 function byStorageCode(error: AppDbOpenError): StartupFailureCode | undefined {
   const condition = storageConditionOf(error);

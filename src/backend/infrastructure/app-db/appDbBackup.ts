@@ -101,7 +101,7 @@ export function discard(snapshot: Snapshot): void {
 /**
  * Borra los temporales `<base>.bak-<versión>.tmp-<uuid>` que dejó una apertura que murió antes de publicar o descartar
  * su copia. Pide el bloqueo de la carpeta tomado: sin él, otra apertura podría estar escribiendo su temporal. Lo llama
- * `lockDataDir` (`main/lifecycle/startup.ts`) apenas toma el bloqueo y antes de abrir la App DB.
+ * `openStorage` (`main/lifecycle/startup.ts`) con la App DB ya abierta y tomada en exclusiva (`holdAppDb`).
  *
  * Efectos: borra archivos de la carpeta de datos (E/S). Idempotente: una segunda pasada no encuentra temporales nuevos
  * y devuelve 0, salvo que otra apertura haya dejado uno en el medio.
