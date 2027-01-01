@@ -13,7 +13,10 @@ import type { InvalidMigrationsError } from './AppDbMigration';
  * - `not_a_database` / `corrupt`: el archivo no es SQLite, o lo es pero está dañado.
  * - `unrecognized_database`: es SQLite pero no es una App DB (tablas sin `schema_version`, o `schema_version` con
  *   otra cosa que una fila entera no negativa).
+ * - `invalid_migrations`: la lista de migraciones está mal armada; es un defecto de quien arma la app, no del usuario.
+ * - `backup_failed`: no se pudo tomar o publicar la copia `.bak-<versión>` (disco o permisos). La base no se migró.
  * - `newer_schema`: la base es de una app más nueva (*downgrade*); no se toca.
+ * - `migration_failed`: una migración falló y se deshizo; la copia `.bak-<versión>` queda junto a la base.
  * - `concurrent_change`: otra conexión migró la base mientras se hacía la copia, más veces que el tope de reintentos,
  *   y todavía quedan migraciones pendientes.
  * - `aborted`: la señal se disparó antes de la copia o entre migraciones.

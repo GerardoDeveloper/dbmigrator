@@ -43,6 +43,13 @@ export class InstanceLock {
   /**
    * Crea la carpeta de datos si falta y toma el bloqueo, sin esperar: si otro proceso lo tiene, falla enseguida.
    *
+   * Errores: `held` si otro proceso tiene el bloqueo; `open_failed`, `read_only` u otros de `AppDbOpenError` si no se
+   * puede preparar la carpeta o el archivo.
+   *
+   * Efectos: crea la carpeta si falta (solo del dueño) y abre una conexión sobre `dbmigrator.lock`. No toca la App DB.
+   * Porqué: la transacción exclusiva la suelta el SO aunque el proceso muera, así que no queda un bloqueo viejo que
+   * haya que adivinar por PID.
+   *
    * @param dir - Carpeta de datos del usuario que eligió el shell.
    * @returns El bloqueo, o el error. Con error no queda ninguna conexión abierta.
    */

@@ -38,9 +38,9 @@ export interface Snapshot {
  * Toma la instantánea en un archivo temporal propio, de nombre único por intento y solo del dueño, y la baja a disco.
  *
  * Si el proceso muere antes de publicarla o descartarla (corte de luz, SIGKILL), el temporal `<target>.tmp-<uuid>`
- * queda en la carpeta y no se limpia al arrancar. Es a propósito: el nombre no es el de una copia, así que nadie lo
- * lee, y un barrido por patrón podría borrar el temporal de otra apertura que está escribiendo en ese momento. Ocupa
- * disco hasta que alguien lo borre a mano.
+ * queda en la carpeta. La siguiente apertura lo borra con `sweepOrphanSnapshots`, pero solo con el bloqueo de la
+ * carpeta tomado: así no borra el temporal de otra apertura que todavía escribe. Mientras tanto nadie lo lee, porque
+ * su nombre no es el de una copia.
  *
  * Complejidad: O(p) tiempo y O(1) memoria; p = páginas de la base (SQLite copia página por página).
  *
@@ -100,7 +100,11 @@ export function discard(snapshot: Snapshot): void {
 
 /**
  * Borra los temporales `<base>.bak-<versión>.tmp-<uuid>` que dejó una apertura que murió antes de publicar o descartar
- * su copia. Pide el bloqueo de la carpeta tomado: sin él, otra apertura podría estar escribiendo su temporal.
+ * su copia. Pide el bloqueo de la carpeta tomado: sin él, otra apertura podría estar escribiendo su temporal. Lo llama
+ * `lockDataDir` (`main/lifecycle/startup.ts`) apenas toma el bloqueo y antes de abrir la App DB.
+ *
+ * Efectos: borra archivos de la carpeta de datos (E/S). Idempotente: una segunda pasada no encuentra temporales nuevos
+ * y devuelve 0, salvo que otra apertura haya dejado uno en el medio.
  *
  * Complejidad: O(f) tiempo y O(1) memoria; f = entradas de la carpeta de datos (se recorre sin cargarla entera).
  *

@@ -126,6 +126,10 @@ export async function runCore(parts: CoreParts, signal: AbortSignal): Promise<Co
    * Registra la falla de una tarea de pedido sin su error, que podría traer datos del pedido.
    *
    * Porqué: el mensaje de error de un handler puede citar el contenido recibido. Solo queda el texto fijo del log.
+   *
+   * Efectos: escribe una línea `error` en el log de `core`.
+   *
+   * @returns `undefined`.
    */
   const onFailure = (): void => {
     parts.logger.error('request task failed');

@@ -15,7 +15,10 @@ export class LockedSecretVault implements SecretVault {
   }
 
   /**
-   * No hace nada: no hay nada en memoria que borrar.
+   * No hace nada: no hay nada en memoria que borrar. `core` lo llama al cerrar, antes de cerrar la App DB (§26.6, pila
+   * de deshacer en orden inverso).
+   *
+   * Errores: ninguno; nunca lanza.
    *
    * @returns `undefined`.
    */
