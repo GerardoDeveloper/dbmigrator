@@ -79,3 +79,34 @@ export function readFailure(error: unknown): AppDbOpenError {
   if (storageCode !== undefined && CORRUPT.has(storageCode)) return { code: 'corrupt' };
   return { code: 'open_failed', ...withStorageCode(error) };
 }
+
+/** Qué dice un código del almacén o del SO que el usuario puede resolver: disco lleno o sin permiso. */
+export type StorageCondition = 'disk_full' | 'permission_denied';
+
+const DISK_FULL: ReadonlySet<string> = new Set(['ENOSPC', 'EDQUOT', 'SQLITE_FULL']);
+const PERMISSION_DENIED: ReadonlySet<string> = new Set([
+  'EACCES',
+  'EPERM',
+  'EROFS',
+  'SQLITE_PERM',
+  'SQLITE_READONLY',
+  'SQLITE_READONLY_DIRECTORY',
+  'SQLITE_READONLY_CANTINIT',
+  'SQLITE_READONLY_CANTLOCK',
+]);
+
+/**
+ * Lee del `storageCode` de un error si dice disco lleno o falta de permiso. Así quien arma el mensaje para el usuario no
+ * necesita conocer los códigos de SQLite ni del SO.
+ *
+ * Complejidad: O(1) tiempo y memoria.
+ *
+ * @param error - Error de la App DB o del bloqueo de la carpeta.
+ * @returns `disk_full`, `permission_denied` o `undefined` si el código no dice ninguna de las dos (o no hay código).
+ */
+export function storageConditionOf(error: AppDbOpenError): StorageCondition | undefined {
+  const storageCode = 'storageCode' in error ? error.storageCode : undefined;
+  if (storageCode === undefined) return undefined;
+  if (DISK_FULL.has(storageCode)) return 'disk_full';
+  return PERMISSION_DENIED.has(storageCode) ? 'permission_denied' : undefined;
+}

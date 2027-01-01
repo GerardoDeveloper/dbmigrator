@@ -3,8 +3,8 @@
 // el `-wal`), en un archivo temporal que se baja a disco y recién después se renombra al nombre final: un corte de luz
 // deja la copia anterior o la nueva completa, nunca una a medias.
 import { randomUUID } from 'node:crypto';
-import { renameSync, rmSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { opendirSync, renameSync, rmSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 
 import type { Database } from 'better-sqlite3';
 
@@ -12,6 +12,10 @@ import { err, ok, type Result } from '@shared/result';
 
 import { withStorageCode, type AppDbOpenError } from './AppDbOpenError';
 import { createOwnerOnlyFile, syncToDisk } from './appDbFile';
+import type { InstanceLock } from './instanceLock';
+
+// Lo que sigue a `<base>.bak-` en el nombre de un temporal de `takeSnapshot`: `<versión>.tmp-<uuid de randomUUID>`.
+const SNAPSHOT_TEMP_SUFFIX = /^\d{1,10}\.tmp-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 
 /**
  * Nombre de la copia de una base en `version` (§26.1: `*.bak-<versión>`).
@@ -92,4 +96,53 @@ export function discard(snapshot: Snapshot): void {
     // Limpieza de mejor esfuerzo: el error que importa es el que ya se devuelve. Un temporal que queda no tiene el
     // nombre de una copia y no se confunde con ella.
   }
+}
+
+/**
+ * Borra los temporales `<base>.bak-<versión>.tmp-<uuid>` que dejó una apertura que murió antes de publicar o descartar
+ * su copia. Pide el bloqueo de la carpeta tomado: sin él, otra apertura podría estar escribiendo su temporal.
+ *
+ * Complejidad: O(f) tiempo y O(1) memoria; f = entradas de la carpeta de datos (se recorre sin cargarla entera).
+ *
+ * @param lock - Bloqueo de la carpeta de datos, tomado.
+ * @param path - Ruta de la App DB.
+ * @returns Cuántos temporales borró, o `sweep_failed` si el bloqueo ya no está o la carpeta no se pudo recorrer.
+ */
+export function sweepOrphanSnapshots(
+  lock: InstanceLock,
+  path: string,
+): Result<number, { readonly code: 'sweep_failed' }> {
+  if (!lock.held) return err({ code: 'sweep_failed' });
+  try {
+    return ok(removeOrphans(dirname(path), `${basename(path)}.bak-`));
+  } catch {
+    return err({ code: 'sweep_failed' });
+  }
+}
+
+/**
+ * Recorre la carpeta y borra los archivos comunes cuyo nombre es el de un temporal de `takeSnapshot`.
+ *
+ * Complejidad: O(f) tiempo y O(1) memoria; f = entradas de la carpeta.
+ *
+ * @param dir - Carpeta de la App DB.
+ * @param prefix - `<base>.bak-`.
+ * @returns Cuántos borró.
+ * @throws {Error} El error del SO al abrir, leer o borrar.
+ */
+function removeOrphans(dir: string, prefix: string): number {
+  let removed = 0;
+  const entries = opendirSync(dir);
+  try {
+    for (let entry = entries.readSync(); entry !== null; entry = entries.readSync()) {
+      // Un enlace o una carpeta con ese nombre no los creó `takeSnapshot`: no se tocan.
+      if (!entry.isFile() || !entry.name.startsWith(prefix)) continue;
+      if (!SNAPSHOT_TEMP_SUFFIX.test(entry.name.slice(prefix.length))) continue;
+      rmSync(join(dir, entry.name), { force: true });
+      removed += 1;
+    }
+  } finally {
+    entries.closeSync();
+  }
+  return removed;
 }

@@ -44,7 +44,7 @@ const IpcResultSchema = z.discriminatedUnion('ok', [
 
 /**
  * Por qué `core` no pudo arrancar (001 T043, §26.1, §26.3, historia 6). Lista cerrada: el shell elige el texto del
- * diálogo por el código; nunca llega un mensaje del SO, de SQLite ni una ruta.
+ * diálogo por el código; nunca llega un mensaje del SO, del almacén ni una ruta.
  */
 export const STARTUP_FAILURE_CODES = [
   // Argumentos de arranque mal formados: un defecto del shell, no del usuario.

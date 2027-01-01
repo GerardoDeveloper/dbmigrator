@@ -3,6 +3,9 @@
 // la señal del tope, y `kill` mata el grupo de procesos entero (también `engine` cuando el lanzado es `core`), así no
 // quedan huérfanos aunque la prueba falle. Sin dormir: se espera por eventos. No entra en el producto.
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { FRAME_MAGIC, MAX_FRAME_PAYLOAD_BYTES } from '@engine-host/protocol';
@@ -136,7 +139,8 @@ export class Sidecar {
       check();
     });
     const outcome = await raceAbort(done, AbortSignal.timeout(CAP_MS));
-    if (outcome === ABORTED) throw new Error(`el sidecar no escribió «${text}» en ${String(CAP_MS)} ms\n${this.#stderr}`);
+    if (outcome === ABORTED)
+      throw new Error(`el sidecar no escribió «${text}» en ${String(CAP_MS)} ms\n${this.#stderr}`);
     return outcome;
   }
 
@@ -195,13 +199,26 @@ export class Sidecar {
   }
 }
 
-// Mismos argumentos de arranque que pasaría el shell, con la ruta del engine de src/.
-export function coreArgs(engineEntry = ENGINE_ENTRY): string[] {
+// Carpetas de datos de `coreArgs`: se borran al terminar el proceso de la prueba.
+const dataDirs: string[] = [];
+process.once('exit', () => {
+  for (const dir of dataDirs) rmSync(dir, { recursive: true, force: true });
+});
+
+// Carpeta de datos nueva y vacía: `core` toma su bloqueo, así que dos pruebas en paralelo no pueden compartir una.
+export function freshDataDir(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'dbm-core-data-'));
+  dataDirs.push(dir);
+  return dir;
+}
+
+// Mismos argumentos de arranque que pasaría el shell, con la ruta del engine de src/ y una carpeta de datos propia.
+export function coreArgs(engineEntry = ENGINE_ENTRY, dataDir = freshDataDir()): string[] {
   return [
     `--engine-entry=${engineEntry}`,
     '--app-version=0.0.0-test',
-    '--user-data-dir=/tmp/dbm-test/data',
-    '--logs-dir=/tmp/dbm-test/logs',
+    `--user-data-dir=${dataDir}`,
+    `--logs-dir=${join(dataDir, 'logs')}`,
     '--secrets-backend=os_keystore',
   ];
 }
