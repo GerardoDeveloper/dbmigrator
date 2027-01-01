@@ -228,6 +228,7 @@ step "prueba del control de lecciones" bash scripts/dev/test-check-lessons.sh
 step "campo «Reescritura» y una sola por tarea (documentation/PROGRESS.md, 015 FR-034)" \
   python3 -I scripts/dev/check-progress.py documentation/PROGRESS.md
 step "prueba del control de reescrituras" bash scripts/dev/test-check-progress.sh
+step "prueba adversarial del control de reescrituras" bash scripts/dev/test-check-progress-adversarial.sh
 step "prueba de la instalación npm reproducible (scripts/dev/npm-run.sh)" bash scripts/dev/test-npm-run.sh
 step "prueba del control de documentación (scripts/dev/check-docs.sh)" bash scripts/dev/test-check-docs.sh
 step "bloqueos de publicación y firma (.claude/settings.json, 015 FR-031)" \

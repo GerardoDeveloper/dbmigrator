@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Control de «Rigor, no parches» (015 FR-034, T025 (d)): valida el campo «Reescritura» de documentation/PROGRESS.md.
 
-Qué es una entrada: cada encabezado de nivel 2 o 3 después de «## Entradas» (fuera de los bloques de código), hasta el
-encabezado siguiente. Su fecha es la que abre el encabezado (AAAA-MM-DD).
+Qué es una entrada: cada encabezado ATX de CommonMark después de «## Entradas» (hasta 3 espacios de sangría, BOM y fin de
+línea CRLF incluidos, fuera de los bloques de código con «```» o «~~~»), hasta el encabezado siguiente. Su fecha es la que
+abre el encabezado (AAAA-MM-DD). Cada línea se lee en NFC, así «sí» es el mismo texto con la tilde combinante o sin ella.
+Una entrada es de nivel 2 o 3; otro nivel es un error, y un bloque de código sin cerrar también, porque escondería las
+entradas que siguen.
 
 Reglas:
 1. Toda entrada tiene fecha. Sin fecha no se puede saber si rige la plantilla, así que no se acepta.
@@ -14,9 +17,10 @@ Reglas:
    Así una entrada nueva no escapa de la regla 2 con una fecha vieja, ni se agrega una entrada antigua a mano.
 4. Una tarea declara como máximo una reescritura («sí»), sumando todas las entradas, viejas y nuevas. Las tareas de una
    entrada salen de su ámbito: cada «NNN» (feature, no precedido de «FR-», «NC-» ni otra palabra) fija la feature de los
-   «Tnnn» que le siguen; «T001 a T009» y «T001–T002» son rangos. Un «sí» vale para todas las tareas de la entrada, porque
-   el texto no dice cuál se rehízo: si una entrada rehízo dos tareas distintas, va en dos entradas. Dos «sí» en una misma
-   entrada también fallan.
+   «Tnnn» que le siguen; «T001 a T009», «T001 al T009» y «T001–T002» (también con «—» o «-») son rangos, y uno al revés
+   es un error. «T025 (d)» es la tarea T025. Un «sí» vale para todas las tareas de la entrada, porque el texto no dice
+   cuál se rehízo: si una entrada rehízo dos tareas distintas, va en dos entradas. Dos «sí» en una misma entrada también
+   fallan, y un «sí» exige que el ámbito nombre al menos una tarea, también en un ODD.
 
 Uso: check-progress.py [ruta-al-PROGRESS.md]   (por defecto documentation/PROGRESS.md del directorio actual)
 Código de salida: 0 si todo cumple; 1 si hay incumplimientos (uno por línea); 2 si falta el archivo o «## Entradas».
@@ -27,56 +31,104 @@ import datetime
 import hashlib
 import re
 import sys
+import unicodedata
 from pathlib import Path
 
 VIGENCIA = datetime.date(2027, 1, 1)
 # Encabezados de las 55 entradas anteriores a VIGENCIA, unidos con «\n» (ver legacy_digest).
 LEGACY_SHA256 = "30c809232d9c963f517b751a5522a9c6da7ebbbe25c0efd775a9321f60a075b5"
-ENTRIES_HEADING = "## Entradas"
-HEADING_RE = re.compile(r"^(##|###) (.*)$")
+ENTRIES_HEADING = "Entradas"
+ENTRY_LEVELS = (2, 3)
+# Encabezado ATX de CommonMark: hasta 3 espacios, de 1 a 6 «#» y después un espacio, un tabulador o el fin de la línea.
+HEADING_RE = re.compile(r"^ {0,3}(#{1,6})(?:[ \t]+(.*?))?[ \t]*$")
+# Cerca de un bloque de código: 3 o más «`» o «~». Se acepta con cualquier sangría, porque dentro de una lista va corrida.
+FENCE_RE = re.compile(r"^[ \t]*(`{3,}|~{3,})(.*)$")
 DATE_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})\b")
 TEMPLATE_RE = re.compile(r"^### (\d{4}-\d{2}-\d{2}) · (.+?) · (.+)$")
 FIELD_RE = re.compile(r"(?:^\s*- |\s·\s)Reescritura:\s*([^·]*)")
-FEATURE_RE = re.compile(r"(?<![\w.-])(\d{3})(?![\w.-])")
-TASK_RE = re.compile(r"(?<![\w-])T(\d{3})([a-z]?)(?!\w)")
-RANGE_RE = re.compile(r"(?<![\w-])T(\d{3})\s*(?:a|–|-)\s*T(\d{3})(?!\w)")
+VALUE_RE = re.compile(r"(sí|no)\b")
+# Lo permitido alrededor de una feature o una tarea: el principio del ámbito o un separador. Cualquier otra cosa (un
+# «FR-», un «NC-», una letra, un punto) la deja afuera.
+BEFORE = r"(?:^|(?<=[\s/(,;]))"
+AFTER = r"(?=$|[\s/),;:])"
+FEATURE_RE = re.compile(BEFORE + r"(\d{3})" + AFTER)
+TASK_RE = re.compile(BEFORE + r"T(\d{3})([a-z]?)" + AFTER)
+RANGE_RE = re.compile(BEFORE + r"T(\d{3})[ \t]*(?:al|a|–|—|-)[ \t]*T(\d{3})" + AFTER)
 
 
 class Entry:
-    """Una entrada de PROGRESS.md: su encabezado, su línea y el valor de cada campo «Reescritura» que trae."""
+    """Una entrada de PROGRESS.md: su encabezado, su nivel, su línea y el valor de cada campo «Reescritura» que trae."""
 
-    def __init__(self, line_number: int, heading: str) -> None:
+    def __init__(self, line_number: int, heading: str, level: int) -> None:
         self.line_number = line_number
         self.heading = heading
+        self.level = level
         self.fields: list[str] = []
 
 
-def read_entries(path: Path) -> list[Entry] | None:
-    """Lee las entradas de a una línea, sin cargar el archivo entero. Retorna None si no existe «## Entradas».
+def normalize(line: str) -> str:
+    """Quita el fin de línea (LF o CRLF) y un BOM inicial, y pasa la línea a NFC."""
+    return unicodedata.normalize("NFC", line.rstrip("\r\n").removeprefix("\ufeff"))
+
+
+class Reader:
+    """Lee PROGRESS.md de a una línea y arma sus entradas, saltando los bloques de código.
 
     Por qué: los bloques de código de una entrada pegan salidas reales, que pueden traer «#» o «Reescritura:» sin serlo.
     """
-    entries: list[Entry] = []
-    in_entries = in_code = False
-    with path.open(encoding="utf-8") as lines:
+
+    def __init__(self) -> None:
+        self.entries: list[Entry] = []
+        self.in_entries = False
+        self.fence: tuple[str, int, int] | None = None  # carácter, largo y línea de la cerca que abrió el bloque
+
+    def in_fence(self, number: int, line: str) -> bool:
+        """Abre o cierra un bloque de código con esta línea. True si la línea es del bloque o es su cerca."""
+        match = FENCE_RE.match(line)
+        if self.fence is not None:
+            char, length, _ = self.fence
+            fence = match[1] if match else ""
+            if fence.startswith(char) and len(fence) >= length and match[2].strip() == "":
+                self.fence = None
+            return True
+        if match and not (match[1][0] == "`" and "`" in match[2]):
+            self.fence = (match[1][0], len(match[1]), number)
+            return True
+        return False
+
+    def feed(self, number: int, raw: str) -> None:
+        """Procesa una línea: cerca, encabezado (que abre una entrada o una sección) o contenido de la última entrada."""
+        line = normalize(raw)
+        if self.in_fence(number, line):
+            return
+        heading = HEADING_RE.match(line)
+        if heading and self.in_entries:
+            self.entries.append(Entry(number, line.lstrip(" "), len(heading[1])))
+        elif heading:
+            self.in_entries = len(heading[1]) == 2 and heading[2] == ENTRIES_HEADING
+        elif self.entries:
+            self.entries[-1].fields.extend(value.strip() for value in FIELD_RE.findall(line))
+
+
+def read_entries(path: Path) -> tuple[list[Entry] | None, list[str]]:
+    """Lee las entradas de a una línea, sin cargar el archivo entero.
+
+    Retorna las entradas (None si no existe «## Entradas») y los problemas de estructura: un bloque sin cerrar.
+    """
+    reader = Reader()
+    with path.open(encoding="utf-8", newline="") as lines:
         for number, line in enumerate(lines, start=1):
-            line = line.rstrip("\n")
-            if line.strip().startswith("```"):
-                in_code = not in_code
-                continue
-            heading = None if in_code else HEADING_RE.match(line)
-            if heading and in_entries:
-                entries.append(Entry(number, line))
-            elif heading:
-                in_entries = line.strip() == ENTRIES_HEADING
-            elif entries and not in_code:
-                entries[-1].fields.extend(value.strip() for value in FIELD_RE.findall(line))
-    return entries if in_entries else None
+            reader.feed(number, line)
+    problems = []
+    if reader.fence is not None:
+        char, length, number = reader.fence
+        problems.append(f"línea {number}: el bloque de código que abre «{char * length}» no se cierra nunca")
+    return (reader.entries if reader.in_entries else None), problems
 
 
 def entry_date(entry: Entry) -> datetime.date | None:
     """Devuelve la fecha con la que abre el encabezado, o None si no tiene una fecha real del calendario."""
-    match = DATE_RE.match(HEADING_RE.match(entry.heading).group(2))
+    match = DATE_RE.match(HEADING_RE.match(entry.heading)[2] or "")
     if not match:
         return None
     try:
@@ -93,12 +145,20 @@ def legacy_digest(entries: list[Entry]) -> str:
 
 def is_rewrite(value: str) -> bool | None:
     """True para «sí…», False para «no…» y None para cualquier otro valor (el campo no dice si hubo reescritura)."""
-    lowered = value.lower()
-    if lowered.startswith("sí"):
-        return True
-    if re.match(r"no\b", lowered):
-        return False
-    return None
+    match = VALUE_RE.match(value.lower())
+    return None if match is None else match[1] == "sí"
+
+
+def expand_range(match: re.Match[str]) -> str:
+    """Reemplaza un rango «T101 a T103» por sus tareas «T101 T102 T103»; uno al revés nombra las mismas tareas."""
+    low, high = sorted((int(match[1]), int(match[2])))
+    return " ".join(f"T{n:03d}" for n in range(low, high + 1))
+
+
+def scope_of(entry: Entry) -> str | None:
+    """Ámbito del encabezado, o None si el encabezado no tiene la forma de la plantilla."""
+    match = TEMPLATE_RE.match(entry.heading)
+    return match[2] if match else None
 
 
 def tasks_of(entry: Entry) -> set[str]:
@@ -106,10 +166,10 @@ def tasks_of(entry: Entry) -> set[str]:
 
     Complejidad: O(c + r); c = caracteres del ámbito, r = tareas de sus rangos.
     """
-    match = TEMPLATE_RE.match(entry.heading)
-    if not match:
+    scope = scope_of(entry)
+    if scope is None:
         return set()
-    scope = RANGE_RE.sub(lambda m: " ".join(f"T{n:03d}" for n in range(int(m[1]), int(m[2]) + 1)), match.group(2))
+    scope = RANGE_RE.sub(expand_range, scope)
     tokens = sorted([(m.start(), "f", m[1]) for m in FEATURE_RE.finditer(scope)]
                     + [(m.start(), "t", m[1] + m[2]) for m in TASK_RE.finditer(scope)])
     tasks: set[str] = set()
@@ -122,13 +182,24 @@ def tasks_of(entry: Entry) -> set[str]:
     return tasks
 
 
+def scope_problems(entry: Entry, where: str) -> list[str]:
+    """Problemas del ámbito: rangos al revés y un «sí» que no nombra ninguna tarea."""
+    problems = [f"{where}: el rango «{m[0]}» está al revés" for m in RANGE_RE.finditer(scope_of(entry) or "")
+                if int(m[1]) > int(m[2])]
+    if any(is_rewrite(value) for value in entry.fields) and not tasks_of(entry):
+        problems.append(f"{where}: «Reescritura: sí» exige que el ámbito nombre la tarea rehecha (FR-034)")
+    return problems
+
+
 def check_entry(entry: Entry) -> list[str]:
     """Valida una entrada: fecha real, y desde VIGENCIA la forma de la plantilla y el campo con un valor válido."""
     where = f"línea {entry.line_number}"
     date = entry_date(entry)
     if date is None:
         return [f"{where}: la entrada no abre con una fecha real (AAAA-MM-DD): «{entry.heading}»"]
-    problems = []
+    problems = scope_problems(entry, where)
+    if entry.level not in ENTRY_LEVELS:
+        problems.append(f"{where}: una entrada es de nivel 2 o 3 («##» o «###»), no de nivel {entry.level}")
     if date >= VIGENCIA and not TEMPLATE_RE.match(entry.heading):
         problems.append(f"{where}: desde {VIGENCIA} el encabezado es «### <fecha> · <ámbito> · <título>»")
     if date >= VIGENCIA and not entry.fields:
@@ -163,11 +234,11 @@ def main(argv: list[str]) -> int:
     if not path.is_file():
         print(f"check-progress: no existe {path}", file=sys.stderr)
         return 2
-    entries = read_entries(path)
+    entries, problems = read_entries(path)
     if entries is None:
-        print(f"check-progress: {path} no tiene la sección «{ENTRIES_HEADING}»", file=sys.stderr)
+        print(f"check-progress: {path} no tiene la sección «## {ENTRIES_HEADING}»", file=sys.stderr)
         return 2
-    problems = [problem for entry in entries for problem in check_entry(entry)]
+    problems += [problem for entry in entries for problem in check_entry(entry)]
     if legacy_digest(entries) != LEGACY_SHA256:
         problems.append(f"las entradas anteriores a {VIGENCIA} cambiaron o hay una nueva con fecha vieja: una entrada nueva"
                         " lleva la fecha del día y la plantilla; si se corrigió un encabezado viejo, actualizá LEGACY_SHA256")

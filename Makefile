@@ -10,7 +10,14 @@ COMPOSE := docker compose -f docker/compose.yaml
 # LANG_TARGET (make test-mutation LANG_TARGET=go, nightly.yml). Si un workflow pasa otra variable a make, sumala acá.
 # SKIP_DOCS y GITHUB_ACTIONS no van acá: las pasa docker/compose.yaml desde el entorno (make exporta a la receta lo
 # definido en su línea de comandos), así llegan igual con `make verify SKIP_DOCS=1` y con `docker compose run`.
-FORWARD_VARS := $(if $(ENGINE),ENGINE=$(ENGINE)) $(if $(LANG_TARGET),LANG_TARGET=$(LANG_TARGET))
+# Se leen con $(value …) y quedan como variables simples: make no expande su texto nunca, ni al usarlas ni al exportarlas
+# a una receta, así un «$(shell …)» en el valor es texto. Cada una va al contenedor como un solo argumento entre comillas
+# simples (shell_quote): un valor con espacios, «;» o comillas llega entero, no corre como comando ni suma otro target.
+override ENGINE := $(value ENGINE)
+override LANG_TARGET := $(value LANG_TARGET)
+shell_quote = '$(subst ','\'',$(1))'
+FORWARD_VARS := $(if $(ENGINE),$(call shell_quote,ENGINE=$(ENGINE))) \
+  $(if $(LANG_TARGET),$(call shell_quote,LANG_TARGET=$(LANG_TARGET)))
 # Enlaza el contenedor con el usuario del anfitrión para que los archivos generados no queden de root.
 HOST_USER := DBM_UID=$$(id -u) DBM_GID=$$(id -g)
 RUN_DEV = $(HOST_USER) $(COMPOSE) run --rm dev make $@ $(FORWARD_VARS)
@@ -39,7 +46,7 @@ help: ## Lista los targets
 	  dev-gallery 'Galería de componentes de shared-ui en 127.0.0.1:4200 (mismo puerto que dev-web): npm ci y npm run dev:gallery (010 T016)' \
 	  bench 'Benchmarks: npm ci y npm run test:bench; avisa si todavía no hay benchmarks (los primeros: 007 T027)' \
 	  db-up 'Levanta PostgreSQL, MySQL, MariaDB y SQL Server 2022 de prueba' \
-	  docs 'Genera la documentación (pendiente: 015 T020)' \
+	  docs 'Control de documentación: npm ci y npm run check:docs (015 T008)' \
 	  build-linux 'Instaladores Linux sin firmar sobre Ubuntu 22.04 (pendiente: feature 012)' \
 	  build-windows 'Instalador NSIS sin firmar: nativo en Windows o cargo-xwin experimental (pendiente: 015 T004/T028)' \
 	  test-legacy-sqlserver 'SQL Server 2008-2016 en VM Hyper-V creadas por script, solo Windows (pendiente: 015 T028)' \
@@ -84,6 +91,16 @@ test-legacy-sqlserver:
 else
 # ---- Dentro del contenedor: corren directo ----
 
+# make test-mutation valida LANG_TARGET contra la lista cerrada (la del `case` de scripts/dev/test-mutation.sh) antes de
+# correr nada: una sola palabra de la lista, o vacío (= ts). Así no entra «--ready», que sale 0 sin mutar, ni un valor
+# que la receta pegaría como comando. Los demás targets no usan LANG_TARGET.
+MUTATION_LANGS := ts go java rust
+ifneq ($(filter test-mutation,$(MAKECMDGOALS)),)
+ifneq ($(filter-out $(MUTATION_LANGS),$(LANG_TARGET))$(word 2,$(LANG_TARGET)),)
+$(error LANG_TARGET='$(LANG_TARGET)' no es un lenguaje del proyecto: usá uno de $(MUTATION_LANGS))
+endif
+endif
+
 verify:
 	@bash scripts/dev/verify.sh
 
@@ -127,8 +144,9 @@ dev-gallery:
 	@bash scripts/dev/npm-run.sh dev:gallery -- --host 0.0.0.0
 bench:
 	@bash scripts/dev/npm-run.sh test:bench
+# Control de documentación de TypeScript (015 T008): npm ci y npm run check:docs, lo mismo que corre make verify.
 docs:
-	@bash scripts/dev/pending.sh $@ "015 T020 (esqueleto de documentación) y T008 (check:docs)"
+	@bash scripts/dev/npm-run.sh check:docs
 build-linux:
 	@bash scripts/dev/pending.sh $@ "la feature 012 (shell Tauri en src/backend/shell/)"
 build-windows:

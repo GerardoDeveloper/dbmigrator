@@ -36,7 +36,8 @@ build_case empty "$(entry 2027-01-02 '001 T100' '- Reescritura:')";             
 build_case nothing "$(entry 2027-01-02 '001 T100' '- Reescritura: nota')";                expect nothing 1
 # Un campo dentro de un bloque de código es salida pegada, no el campo de la entrada.
 build_case incode "$(entry 2027-01-02 '001 T100' $'- Salida:\n  ```\n  - Reescritura: no\n  ```')"; expect incode 1
-# Y un encabezado dentro de un bloque de código no abre otra entrada.
+# Y un encabezado dentro de un bloque de código no abre otra entrada. Con dos espacios sigue siendo un encabezado en
+# CommonMark: sin el bloque abriría una entrada con fecha vieja y cambiaría el SHA-256 de las viejas (sale 1).
 build_case codeheading "$(entry 2027-01-02 '001 T100' $'- Reescritura: no\n  ```\n  ## 2020-01-01 sin nada\n  ```')"; expect codeheading 0
 build_case oldform $'## 2027-01-02 — Otra forma de encabezado\n- Reescritura: no';           expect oldform 1
 build_case twosegments $'### 2027-01-02 · Sin ámbito\n- Reescritura: no';                    expect twosegments 1

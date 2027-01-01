@@ -56,9 +56,12 @@ jobs:
           }
           langs=()
           if [ -f scripts/dev/test-mutation.sh ]; then
+            # En una variable y no con «< <(…)»: así, con set -e, un --ready que falla hace fallar el paso en lugar de
+            # dejar la matriz vacía y la mutación nocturna apagada en verde.
+            ready=$(bash scripts/dev/test-mutation.sh --ready)
             while read -r lang; do
               if has_manifest "$lang"; then langs+=("\"$lang\""); fi
-            done < <(bash scripts/dev/test-mutation.sh --ready)
+            done <<< "$ready"
           fi
           bench=false; legacy=false
           if [ -f Makefile ] && target_ready bench; then bench=true; fi

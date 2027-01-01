@@ -25,7 +25,6 @@ expect() {
 }
 
 entry() { printf '### %s · %s · Título\n- Qué se hizo: algo\n%s\n' "$1" "$2" "$3"; }
-NO='- Reescritura: no'
 YES='- Reescritura: sí, el diseño se evadía'
 BODY=$'- Qué se hizo: algo\n- Pendiente: nada'
 
