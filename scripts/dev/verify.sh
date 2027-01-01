@@ -238,11 +238,14 @@ step "shellcheck (scripts/ y docker/)" shell_lint
 # de trabajo (015 T027). Obligatorio: la imagen dev lo trae; sin el binario, falla.
 step "secretos con gitleaks: historia y árbol de trabajo (015 T027)" bash scripts/dev/secrets-scan.sh .
 step "prueba de la búsqueda de secretos (secreto falso sembrado)" bash scripts/dev/test-secrets-scan.sh
+step "prueba adversarial de la búsqueda de secretos (excepciones, atributos, GIT_*)" \
+  bash scripts/dev/test-secrets-scan-adversarial.sh
 # Vulnerabilidades conocidas de las dependencias (015 T027, FR-018). TypeScript: OSV-Scanner sobre cada package-lock.json.
 # Go (govulncheck), Rust (cargo audit; hoy los avisos ya los revisa cargo-deny en verify-rust.sh) y Java (OWASP
 # Dependency-Check) se suman con el primer go.mod, Cargo.toml y build.gradle* del producto.
 osv_parts
 step "prueba de OSV-Scanner (dependencia vulnerable sembrada, base de ejemplo)" bash scripts/dev/test-osv-scan.sh
+step "prueba adversarial de OSV-Scanner (excepciones, bases y locks dañados)" bash scripts/dev/test-osv-scan-adversarial.sh
 optional_tool zizmor zizmor --min-severity medium .github/workflows
 step "licencias de cargo-deny iguales a allow-licenses de ci.yml (011 T032)" \
   python3 scripts/dev/check-rust.py licenses .github/workflows/ci.yml scripts/rust/deny.toml

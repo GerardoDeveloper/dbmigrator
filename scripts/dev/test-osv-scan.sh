@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Prueba de scripts/dev/osv-scan.sh (015 T027): una dependencia con una vulnerabilidad conocida sembrada en un lock de
 # prueba hace fallar OSV-Scanner; la versión corregida pasa (control positivo); una excepción vigente pasa y una vencida
-# falla; sin base, sin red para actualizarla (aun con una base vieja en caché), sin la herramienta o con un lock ausente
-# falla con su mensaje. Corre en `make verify`.
+# falla; una excepción fuera del contrato (clave no permitida) falla; sin base, sin permiso de escritura sobre ella, sin red
+# para actualizarla (aun con una base vieja en caché), sin la herramienta o con un lock ausente falla con su mensaje. Corre en `make verify`.
 # Determinista: usa una base local de ejemplo con un aviso inventado (DBM-TEST-0001) sobre un paquete inventado
 # (dbm-fixture-vulnerable); no depende de qué vulnerabilidades existan hoy ni de la red. Las fechas de las excepciones son
 # 2000 y 2999, lejos de cualquier reloj real.
@@ -80,6 +80,21 @@ expect "excepción vigente en osv-scanner.toml pasa" 0 "DBM-TEST-0001" \
   env DBM_OSV_DB_DIR="$db" bash "$scan" --cached-db "$tmp/ignored/package-lock.json"
 expect "excepción vencida falla" 1 "vulnerabilidades conocidas sin exceptuar" \
   env DBM_OSV_DB_DIR="$db" bash "$scan" --cached-db "$tmp/expired/package-lock.json"
+
+# Excepción fuera del contrato: falla con el motivo y analiza sin ninguna excepción, aunque el lock esté limpio.
+lock "$tmp/clave-rara" 1.0.1
+printf '[[IgnoredVulns]]\nid = "X"\nignoreUntil = 2999-01-01\nreason = "x"\nsevero = 1\n' > "$tmp/clave-rara/osv-scanner.toml"
+expect "clave no permitida en IgnoredVulns falla aunque el lock esté limpio" 1 "clave «severo» no permitida" \
+  env DBM_OSV_DB_DIR="$db" bash "$scan" --cached-db "$tmp/clave-rara/package-lock.json"
+lock "$tmp/mixto" 1.0.0; cp "$tmp/ignored/osv-scanner.toml" "$tmp/mixto/"
+expect "con un osv-scanner.toml fuera del contrato no se aplica ninguna excepción, tampoco las válidas" 1 \
+  "vulnerabilidades conocidas sin exceptuar" \
+  env DBM_OSV_DB_DIR="$db" bash "$scan" --cached-db "$tmp/mixto/package-lock.json" "$tmp/clave-rara/package-lock.json"
+
+# Base que el usuario no puede escribir (de otro uid o de solo lectura): lo dice, sin culpar a la red. /proc/1 no se puede
+# escribir ni siendo root.
+expect "base sin permiso de escritura falla y lo dice" 1 "no se puede escribir con el usuario" \
+  env DBM_OSV_DB_DIR=/proc/1 bash "$scan" "$tmp/fixed/package-lock.json"
 
 # Sin base o sin red: nunca un verde. La red se corta con un proxy a un puerto cerrado (sin depender del entorno).
 mkdir -p "$tmp/empty"
