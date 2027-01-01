@@ -37,7 +37,7 @@ Depende de 001 Fases 1–2 (salvo T015: la parte (a) va con T002 y la (b), en la
 **Salida**: Historia 3 demostrada (instalador que funciona en una máquina limpia sin Node, Go ni Java); FR-010 y FR-014 con su verificación; SC-004 y SC-005 comprobados en las plataformas de la matriz.
 
 ## Fase 3: Adaptar el resto — Etapa 1
-- [x] T012 Actualizar 001 (spec, plan, tasks, quickstart), 002 (PDF), 003 (vault) y 011 según `.specify/memory/supersede.md`. **Estado**: 001 (spec, plan, tasks), 003 (spec) y 011 ya reflejan Tauri. **Resta**: revisar el `quickstart.md` de 001 y los textos de 002 (PDF en Rust, NC-012.3). **Criterio de salida**: `grep -rilE "electron|preload|safeStorage|printToPDF" documentation/specs/00[1-3]-*/{spec,plan,tasks,quickstart}.md` solo devuelve menciones marcadas «reemplazado» o «feature 012», y cada reemplazo figura en `.specify/memory/supersede.md`.
+- [x] T012 Actualizar 001 (spec, plan, tasks, quickstart), 002 (PDF), 003 (vault) y 011 según `.specify/memory/supersede.md`. **Estado**: 001 (spec, plan, tasks), 003 (spec) y 011 ya reflejan Tauri. **Hecho 2027-01-01**: revisado el `quickstart.md` de 001 y los textos de 002 (PDF en Rust, NC-012.3). **Criterio de salida**: `grep -rilE "electron|preload|safeStorage|printToPDF" documentation/specs/00[1-3]-*/{spec,plan,tasks,quickstart}.md` solo devuelve menciones marcadas «reemplazado» o «feature 012», y cada reemplazo figura en `.specify/memory/supersede.md`.
 - [x] T013 Reescribir `CLAUDE.md` «Entorno» para Node normal y Tauri.
 - [ ] T014 Validar `quickstart.md` y registrar la salida de `make verify` en `documentation/PROGRESS.md`.
 
