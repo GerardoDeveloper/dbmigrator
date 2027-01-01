@@ -46,50 +46,12 @@ if [ "$cached" -eq 0 ] && { [ ! -w "$db" ] || [ -n "$(find "$db" ! -writable -pr
   exit 1
 fi
 
-# check_configs <lock>...: revisa el osv-scanner.toml junto a cada lock (el único que OSV-Scanner aplica) con tomllib
-# (tomli en el Python 3.10 de la imagen) y una lista de lo permitido (L-020). [[IgnoredVulns]]: solo id, ignoreUntil (fecha TOML) y reason, los tres presentes y no
-# vacíos. [[PackageOverrides]]: solo name, version, ecosystem, group, license, effectiveUntil y reason; las claves ignore y vulnerability quedan fuera porque esconden avisos sin vencimiento. Otra clave de
-# primer nivel, o un archivo ilegible, tampoco pasa.
+# check_configs <lock>...: revisa el osv-scanner.toml junto a cada lock contra el contrato de las excepciones
+# (scripts/dev/osv-config.py: id, ignoreUntil y reason; sin ignore ni vulnerability en PackageOverrides).
 # Retorno: 0 si todos cumplen (o no hay ninguno); 1 si alguno no, con un renglón FALLA por problema en stderr.
 # Complejidad: O(c) tiempo y memoria, c = bytes de los osv-scanner.toml; un solo proceso para todos los locks.
 check_configs() {
-  python3 -I - "$@" <<'PY'
-import datetime, os, sys
-try:
-    import tomllib
-except ModuleNotFoundError:  # Python 3.10 de la imagen dev: tomli, fijado como en rust_manifests.py
-    import tomli as tomllib
-VULN_KEYS = {"id", "ignoreUntil", "reason"}
-PKG_KEYS = {"name", "version", "ecosystem", "group", "license", "effectiveUntil", "reason"}
-bad = []
-for path in sorted({os.path.join(os.path.dirname(os.path.abspath(l)), "osv-scanner.toml") for l in sys.argv[1:]}):
-    if not os.path.lexists(path):
-        continue
-    try:
-        with open(path, "rb") as f:
-            doc = tomllib.load(f)
-    except (OSError, tomllib.TOMLDecodeError) as e:
-        bad.append(f"{path}: no se puede leer como TOML ({type(e).__name__})"); continue
-    for key in sorted(doc.keys() - {"IgnoredVulns", "PackageOverrides"}):
-        bad.append(f"{path}: clave «{key}» no permitida")
-    for kind, allowed in (("IgnoredVulns", VULN_KEYS), ("PackageOverrides", PKG_KEYS)):
-        entries = doc.get(kind, [])
-        if not isinstance(entries, list) or not all(isinstance(e, dict) for e in entries):
-            bad.append(f"{path}: {kind} tiene que ser una lista de tablas ([[{kind}]])"); continue
-        for i, e in enumerate(entries, 1):
-            for key in sorted(e.keys() - allowed):
-                bad.append(f"{path}: {kind} n.º {i}: clave «{key}» no permitida")
-            if kind != "IgnoredVulns":
-                continue
-            for key in ("id", "reason"):
-                if not isinstance(e.get(key), str) or not e[key].strip():
-                    bad.append(f"{path}: IgnoredVulns n.º {i}: falta {key} o está vacío")
-            if not isinstance(e.get("ignoreUntil"), datetime.date):
-                bad.append(f"{path}: IgnoredVulns n.º {i}: falta ignoreUntil (una fecha TOML)")
-for line in bad:
-    print(f"FALLA: {line}", file=sys.stderr)
-sys.exit(1 if bad else 0)
-PY
+  python3 -I "$(dirname "${BASH_SOURCE[0]}")/osv-config.py" "$@"
 }
 
 args=(scan source --offline --local-db-path "$db")
