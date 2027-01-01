@@ -24,6 +24,12 @@ export type ConfirmationId = Brand<string, 'ConfirmationId'>;
 export type AuthorizationId = Brand<string, 'AuthorizationId'>;
 
 /**
+ * Identificador de un borrador de plan guardado en la App DB (001 T042, §14). Es un UUID v7 canónico: el Repository
+ * rechaza otro formato al escribir, y al leer marca como dañada la fila cuyo `id` no lo cumple.
+ */
+export type DraftId = Brand<string, 'DraftId'>;
+
+/**
  * Catálogo de identificadores: nombre de la marca → tipo. Un identificador nuevo es una línea acá y su alias arriba.
  */
 export interface Identifiers {
@@ -32,6 +38,7 @@ export interface Identifiers {
   readonly ProfileId: ProfileId;
   readonly ConfirmationId: ConfirmationId;
   readonly AuthorizationId: AuthorizationId;
+  readonly DraftId: DraftId;
 }
 
 /** Nombre de un identificador del catálogo. */

@@ -1,0 +1,112 @@
+// Archivo de la App DB en el SO (001 T042, §14, §10.7): solo el dueño lo lee y escribe, no se sigue un enlace
+// simbólico y una base que no se puede escribir se informa antes de abrirla. Patrón: ninguno; son pasos del SO que
+// usa openAppDb, y las pruebas los ejercitan contra archivos reales en una carpeta temporal.
+import { accessSync, chmodSync, closeSync, constants, fsyncSync, lstatSync, openSync } from 'node:fs';
+import { dirname } from 'node:path';
+
+import { err, ok, type Result } from '@shared/result';
+
+import { withStorageCode, type AppDbOpenError } from './AppDbOpenError';
+
+/** Permisos de la App DB, de sus archivos `-wal` y `-shm` y de sus copias `.bak-<versión>`. */
+export const APP_DB_FILE_MODE = 0o600;
+// Bits de grupo y otros: si alguno está prendido, el archivo no es solo del dueño.
+const GROUP_AND_OTHER = 0o077;
+// SQLite crea estos archivos junto a la base en modo WAL.
+const COMPANION_SUFFIXES = ['', '-wal', '-shm'] as const;
+// Windows no tiene `O_NOFOLLOW` ni permisos POSIX, aunque los tipos de Node declaren la constante.
+const IS_WINDOWS = process.platform === 'win32';
+const optionalFlags: { readonly O_NOFOLLOW?: number } = constants;
+const CREATE_NEW = constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | (optionalFlags.O_NOFOLLOW ?? 0);
+const READ_ONLY_CODES: ReadonlySet<string> = new Set(['EACCES', 'EPERM', 'EROFS']);
+
+/**
+ * Crea un archivo vacío solo para el dueño. Falla si ya existe: así nunca pisa una copia ni una base que no es nuestra.
+ * En POSIX también falla si la ruta final es un enlace simbólico (`O_NOFOLLOW`), para que una base no se escriba a
+ * través de un enlace que apunte fuera de la carpeta de datos.
+ *
+ * Complejidad: O(1) tiempo y memoria.
+ *
+ * @param path - Ruta del archivo nuevo.
+ * @returns `undefined`.
+ * @throws {Error} El error del SO (`EEXIST`, `ENOSPC`, `EACCES`…), con su código.
+ */
+export function createOwnerOnlyFile(path: string): void {
+  closeSync(openSync(path, CREATE_NEW, APP_DB_FILE_MODE));
+}
+
+/**
+ * Deja lista la ruta de la App DB: la crea vacía si falta (un archivo vacío es una base SQLite vacía), rechaza un
+ * enlace o algo que no es un archivo común y comprueba que el archivo y su carpeta se puedan escribir.
+ *
+ * @param path - Ruta de la App DB.
+ * @returns `ok` o `unsafe_path`, `read_only` u `open_failed`. No escribe nada en un archivo que ya existía.
+ */
+export function prepareAppDbFile(path: string): Result<void, AppDbOpenError> {
+  try {
+    const stats = lstatSync(path, { throwIfNoEntry: false });
+    if (stats === undefined) createOwnerOnlyFile(path);
+    else if (!stats.isFile()) return err({ code: 'unsafe_path' });
+  } catch (error) {
+    return err({ code: 'open_failed', ...withStorageCode(error) });
+  }
+  return checkWritable(path);
+}
+
+/**
+ * Comprueba que el archivo y su carpeta se puedan escribir (WAL crea `-wal` y `-shm` junto a la base).
+ *
+ * @param path - Ruta de la App DB, que ya existe.
+ * @returns `ok`, `read_only` si el SO lo niega, u `open_failed` con el código si falla por otra causa.
+ */
+function checkWritable(path: string): Result<void, AppDbOpenError> {
+  try {
+    accessSync(path, constants.W_OK);
+    accessSync(dirname(path), constants.W_OK);
+    return ok(undefined);
+  } catch (error) {
+    const { storageCode } = withStorageCode(error);
+    if (storageCode !== undefined && READ_ONLY_CODES.has(storageCode)) return err({ code: 'read_only' });
+    return err({ code: 'open_failed', ...withStorageCode(error) });
+  }
+}
+
+/**
+ * Quita los permisos de grupo y otros de la base y de sus archivos `-wal` y `-shm`, si existen. Nunca agrega permisos
+ * y no sigue enlaces. Se llama antes y después de fijar WAL, porque SQLite crea `-wal` y `-shm` al cambiar el modo y
+ * esos archivos nacen con los permisos del proceso. En Windows no hace nada: los permisos son ACL y los hereda la
+ * carpeta de datos del usuario.
+ *
+ * @param path - Ruta de la App DB.
+ * @returns `undefined`.
+ * @throws {Error} El error del SO si `chmod` falla sobre un archivo que existe.
+ */
+export function restrictToOwner(path: string): void {
+  if (IS_WINDOWS) return;
+  for (const suffix of COMPANION_SUFFIXES) {
+    const stats = lstatSync(`${path}${suffix}`, { throwIfNoEntry: false });
+    if (stats?.isFile() === true && (stats.mode & GROUP_AND_OTHER) !== 0)
+      chmodSync(`${path}${suffix}`, APP_DB_FILE_MODE);
+  }
+}
+
+/**
+ * Baja a disco el contenido de un archivo, o la entrada de una carpeta. Sin la carpeta, un `rename` puede perderse en un
+ * corte de luz aunque el archivo ya esté completo.
+ *
+ * Complejidad: O(1) tiempo y memoria para quien llama; el `fsync` espera al disco.
+ *
+ * @param path - Archivo o carpeta. En Windows una carpeta no se puede abrir así, y se omite.
+ * @param isDirectory - `true` si es la carpeta que contiene un archivo recién renombrado.
+ * @returns `undefined`.
+ * @throws {Error} El error del SO si `open` o `fsync` fallan.
+ */
+export function syncToDisk(path: string, isDirectory = false): void {
+  if (isDirectory && IS_WINDOWS) return;
+  const fd = openSync(path, constants.O_RDONLY);
+  try {
+    fsyncSync(fd);
+  } finally {
+    closeSync(fd);
+  }
+}

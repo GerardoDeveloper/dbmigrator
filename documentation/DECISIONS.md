@@ -220,6 +220,10 @@ NC-015.11 (2026-12-31, `make test-tla` busca bloqueos y excepciones y exige evid
 
 NC-015.12 (2026-12-31, regla propia de ESLint para `OnPush`; `shared-ui/` solo importa `shared-ui/`; directivas y pipes también llevan prueba) la eligió el agente y espera ratificación. El recuento queda en 229 NC y **108 pendientes**.
 
+NC-001.17 (2027-01-01, si falla una migración de varias, las anteriores quedan aplicadas y la copia `.bak` guarda el estado previo) la eligió el agente y espera ratificación. El recuento queda en 230 NC y **109 pendientes**.
+
+Decisiones de implementación de 001 T042 (2027-01-01, las eligió el agente; no cambian la spec): `synchronous=FULL` en la App DB, porque con WAL y `NORMAL` un corte de luz puede perder el último commit; un dato que no se leería igual se rechaza al guardar; una fila dañada se informa como dañada y no se descarta ni se marca en la base.
+
 Decisiones de implementación de 001 T045, T046, T054 y T060 (2027-01-01, las eligió el agente; no cambian la spec): el archivo de un Run rota solo por tamaño, porque su nombre no lleva día; 10 MB se mide como 10 MiB; `passphrase` se suma a los términos que se tapan; el renderer manda datos de una lista cerrada, sin texto libre; la redacción es por clave, no por valor; una carpeta de logs que es un enlace simbólico se rechaza; un nombre de archivo se corta a 255 bytes sin conservar la extensión y sin prometer que sea único.
 
 **Método del recuento** (H-62, 2026-12-21): se contaron las líneas `- [RESUELTO …` de los `spec.md` de las 19 features con `grep` (incluye las duplicadas que remiten a otra NC): 181 en total (001: 14, 002: 12, 003: 5, 004: 11, 005: 5, 006: 8, 007: 19, 008: 8, 009: 8, 010: 7, 011: 7, 012: 10, 013: 8, 014: 5, 015: 1, 016: 17, 017: 11, 018: 11, 019: 14). Pendientes de ratificación, por grupo de este archivo: 35 (tabla) + 27 (016 a 018) + 10 (019) + 28 (reauditoría; el texto anterior decía 29 y la lista tiene 28) + 6 (`tla-ts`) + 3 (atajos) + 3 (tercera auditoría) = **112**. Estaba desactualizado: decía 99 y 35 porque solo contaba hasta la feature 015.

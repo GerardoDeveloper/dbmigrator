@@ -1,0 +1,42 @@
+// Errores de la App DB (001 T042, L-019): del error capturado solo sale un código con forma de código de SQLite o del
+// SO, nunca el mensaje, y los códigos de archivo ajeno o dañado se traducen a los de la lista cerrada.
+import { describe, expect, it } from 'vitest';
+
+import { readFailure, storageCodeOf, withStorageCode } from '@infrastructure/app-db/AppDbOpenError';
+
+const withCode = (code: unknown): Error => Object.assign(new Error('SELECT secret FROM vault'), { code });
+
+describe('storageCodeOf and withStorageCode', () => {
+  it.each(['SQLITE_FULL', 'SQLITE_IOERR_WRITE', 'ENOSPC', 'EACCES'])('keeps the code %s', (code) => {
+    expect(storageCodeOf(withCode(code))).toBe(code);
+    expect(withStorageCode(withCode(code))).toEqual({ storageCode: code });
+  });
+
+  it.each([
+    ['a message-like code', 'password=hunter2'],
+    ['a lowercase code', 'sqlite_full'],
+    ['a numeric code', 13],
+    ['an overlong code', `SQLITE_${'A'.repeat(50)}`],
+  ])('drops %s', (_case, code) => {
+    expect(storageCodeOf(withCode(code))).toBeUndefined();
+    expect(withStorageCode(withCode(code))).toEqual({});
+  });
+
+  it.each([null, undefined, 'SQLITE_FULL', 42, {}])('returns nothing for a value without a code: %s', (value) => {
+    expect(storageCodeOf(value)).toBeUndefined();
+  });
+});
+
+describe('readFailure', () => {
+  it('maps a file that is not SQLite, a damaged one and any other failure', () => {
+    expect(readFailure(withCode('SQLITE_NOTADB'))).toEqual({ code: 'not_a_database' });
+    expect(readFailure(withCode('SQLITE_CORRUPT'))).toEqual({ code: 'corrupt' });
+    expect(readFailure(withCode('SQLITE_CORRUPT_INDEX'))).toEqual({ code: 'corrupt' });
+    expect(readFailure(withCode('SQLITE_CANTOPEN'))).toEqual({ code: 'open_failed', storageCode: 'SQLITE_CANTOPEN' });
+    expect(readFailure(new Error('no code'))).toEqual({ code: 'open_failed' });
+  });
+
+  it('never carries the message of the error', () => {
+    expect(JSON.stringify(readFailure(withCode('SQLITE_BUSY')))).not.toContain('secret');
+  });
+});
