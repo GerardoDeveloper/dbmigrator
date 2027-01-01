@@ -110,17 +110,21 @@ describe('package.json scripts (§5.1, NC-001.5)', () => {
   // después el shell en release, en ese orden y sin seguir si falla la UI.
   describe('build (012 T001)', () => {
     const BUILD = join(REPO_ROOT, 'scripts/dev/build.sh');
-    // ng y cargo falsos: anotan sus argumentos en calls.txt; FAIL_NG=1 hace fallar a ng.
-    const FAKE = '#!/bin/sh\necho "$(basename "$0") $*" >> calls.txt\n[ "$(basename "$0")" != ng ] || [ -z "$FAIL_NG" ] || exit 4\n';
+    // ng, node y cargo falsos: anotan sus argumentos en calls.txt; FAIL_NG=1 hace fallar a ng y FAIL_NODE=1 a node.
+    const FAKE =
+      '#!/bin/sh\necho "$(basename "$0") $*" >> calls.txt\n[ "$(basename "$0")" != ng ] || [ -z "$FAIL_NG" ] || exit 4\n' +
+      '[ "$(basename "$0")" != node ] || [ -z "$FAIL_NODE" ] || exit 5\n';
 
     function fakeTree(withShell: boolean): string {
       const root = makeTree({
         'bin/ng': FAKE,
         'bin/cargo': FAKE,
+        'bin/node': FAKE,
         ...(withShell ? { 'src/backend/shell/Cargo.toml': '[package]\nname = "s"\n' } : {}),
       });
       chmodSync(join(root, 'bin/ng'), 0o755);
       chmodSync(join(root, 'bin/cargo'), 0o755);
+      chmodSync(join(root, 'bin/node'), 0o755);
       return root;
     }
 
@@ -143,13 +147,13 @@ describe('package.json scripts (§5.1, NC-001.5)', () => {
       expect(existsSync(join(root, 'calls.txt'))).toBe(false);
     });
 
-    it('builds the UI and then the release shell with the custom protocol when the shell exists', () => {
+    it('builds the UI, the sidecars and then the release shell with the custom protocol when the shell exists', () => {
       const root = fakeTree(true);
       const result = run(root);
 
       expect(result.status).toBe(0);
       expect(readFileSync(join(root, 'calls.txt'), 'utf8')).toBe(
-        'ng build\ncargo build --release --locked --manifest-path src/backend/shell/Cargo.toml --features tauri/custom-protocol\n',
+        'ng build\nnode scripts/build-sidecars.ts\ncargo build --release --locked --manifest-path src/backend/shell/Cargo.toml --features tauri/custom-protocol\n',
       );
     });
 
@@ -159,6 +163,18 @@ describe('package.json scripts (§5.1, NC-001.5)', () => {
 
       expect(result.status).toBe(4);
       expect(readFileSync(join(root, 'calls.txt'), 'utf8')).toBe('ng build\n');
+    });
+
+    it('does not build the shell when the sidecar bundle fails', () => {
+      const root = fakeTree(true);
+      const result = run(root, { FAIL_NODE: '1' });
+
+      expect(result.status).toBe(5);
+      expect(readFileSync(join(root, 'calls.txt'), 'utf8')).toBe('ng build\nnode scripts/build-sidecars.ts\n');
+    });
+
+    it('bundles the sidecars with its own npm script', () => {
+      expect(pkg.scripts['build:sidecars']).toBe('node scripts/build-sidecars.ts');
     });
   });
 
@@ -280,6 +296,7 @@ describe('hooks and formatting (T004, §28.5)', () => {
     '.github/workflows/ci.yml',
     'README.md',
     '.angular/cache/22.3.2/dbmigrator/dev-server/vite/deps/core.js',
+    'dist/backend/core.js',
   ])('keeps Prettier away from %s', async (file) => {
     const info = await prettier.getFileInfo(join(REPO_ROOT, file), { ignorePath: join(REPO_ROOT, '.prettierignore') });
 
