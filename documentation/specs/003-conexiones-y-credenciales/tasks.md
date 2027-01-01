@@ -6,7 +6,7 @@ description: "Lista de tareas de la feature 003 — Conexiones y credenciales"
 
 **Prerrequisitos**: features 001 y 002. **Origen**: Fase 3 de §18. Pruebas primero (deben fallar).
 **Rutas**: según §5; lo que no figura en §5 está marcado «(propuesto)».
-**Etapas** (`documentation/ROADMAP.md`): Etapa 2 para T001–T012, T014, T017, T018, T020, T021, T023, T024 y T025 (la prueba de reanudación de T023 se cierra en la Etapa 4); Etapa 3 para T013 y T022 (TS y Go; la parte Java de T022, en la Etapa 8); Etapa 4 para T015, T016 y T019.
+**Etapas** (`documentation/ROADMAP.md`): Etapa 2 para T001–T012, T014, T017, T018, T020, T021, T023, T024, T025 y T026 (agregada 2027-01-01, hueco encontrado en 015 T017) (la prueba de reanudación de T023 se cierra en la Etapa 4); Etapa 3 para T013 y T022 (TS y Go; la parte Java de T022, en la Etapa 8); Etapa 4 para T015, T016 y T019.
 
 ## Fase 1: Preparación
 - [ ] T001 [P] NC-003.1 a NC-003.5 (resueltas): ya incorporadas en `spec.md`; sin trabajo propio. Se prueban en T015 (NC-003.1), 011 T030 (NC-003.2, autenticación integrada), T006 (NC-003.3, credenciales solo en memoria), T010 (NC-003.4, entornos) y T023 (NC-003.5, rotación); se conserva el ID para trazabilidad
@@ -40,6 +40,7 @@ description: "Lista de tareas de la feature 003 — Conexiones y credenciales"
 ## Fase 5: Historia 3 — TLS (P1)
 - [ ] T013 [P] [US3] *(Etapa 3)* Tests de integración con Toxiproxy: certificado no confiable, CA propia, degradación auditada
 - [ ] T014 [US3] *(Etapa 2)* Tests unitarios primero y después la política TLS por perfil (`verify-full` por defecto, degradación con confirmación), badge «Conexión no segura» y `security_event` con el escritor de 002 T037 (ajustado 2026-12-29, segundo Analyze, ER-42)
+- [ ] T026 [P] [US3] *(Etapa 2; agregada 2027-01-01, hueco encontrado en 015 T017)* Tests primero y después la regla de `check:forbidden` que pide la historia 3, escenario 4: rechaza en el código TypeScript de producción (`src/`) `NODE_TLS_REJECT_UNAUTHORIZED`, `rejectUnauthorized: false` y `trustServerCertificate: true`. Usa el *parser* del lenguaje, no expresiones regulares (L-010). La degradación que la persona confirma (historia 3, escenario 2; 005 historia 1, escenario 2) sigue permitida: el valor sale del perfil, no de un literal. Depende de 001 T007. **Salida**: tres *fixtures*, uno por prohibición, hacen fallar `make verify`; los valores seguros (`rejectUnauthorized: true`, `trustServerCertificate: false`) y un valor calculado desde el perfil pasan; la salida real queda en `documentation/PROGRESS.md`.
 
 **Salida**: SC-002 (100 % de las degradaciones TLS en `security_event` y en el reporte); FR-004 y FR-014.
 
