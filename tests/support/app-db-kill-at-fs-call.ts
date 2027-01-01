@@ -30,7 +30,13 @@ const opened = openAppDb({
   path,
   migrations: [
     ...FOUNDATION_MIGRATIONS,
-    { version: 2, name: 'table-2', up: (connection) => connection.exec('CREATE TABLE t2 (x)') },
+    {
+      version: 2,
+      name: 'table-2',
+      up: (connection) => {
+        connection.exec('CREATE TABLE t2 (x)');
+      },
+    },
   ],
 });
 if (opened.ok) opened.value.connection.close();

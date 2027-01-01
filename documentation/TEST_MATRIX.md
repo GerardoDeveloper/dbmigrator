@@ -11,7 +11,7 @@ Lo que está entre las marcas lo escribe `npm run test:inventory`. No se edita a
 <!-- inventario:inicio -->
 Generado por `npm run test:inventory` (§16.7); no editar a mano entre las marcas.
 
-Símbolos: 158 · con prueba: 158 · excepciones: 0 · sin prueba: 0
+Símbolos: 163 · con prueba: 163 · excepciones: 0 · sin prueba: 0
 
 | Símbolo | Declaración | Pruebas que lo referencian |
 |---|---|---|
@@ -42,24 +42,29 @@ Símbolos: 158 · con prueba: 158 · excepciones: 0 · sin prueba: 0
 | `prepareAppDbFile` | `src/backend/infrastructure/app-db/appDbFile.ts:40` | `tests/unit/infrastructure/app-db/appDbFile.test.ts` |
 | `restrictToOwner` | `src/backend/infrastructure/app-db/appDbFile.ts:76` | `tests/unit/infrastructure/app-db/appDbFile.test.ts` |
 | `syncToDisk` | `src/backend/infrastructure/app-db/appDbFile.ts:92` | `tests/unit/infrastructure/app-db/appDbFile.test.ts` |
-| `latestVersion` | `src/backend/infrastructure/app-db/AppDbMigration.ts:38` | `tests/unit/infrastructure/app-db/AppDbMigration.test.ts` |
-| `readFailure` | `src/backend/infrastructure/app-db/AppDbOpenError.ts:68` | `tests/unit/infrastructure/app-db/AppDbOpenError.test.ts` |
+| `latestVersion` | `src/backend/infrastructure/app-db/AppDbMigration.ts:59` | `tests/unit/infrastructure/app-db/AppDbMigration.test.ts` |
+| `readFailure` | `src/backend/infrastructure/app-db/AppDbOpenError.ts:74` | `tests/unit/infrastructure/app-db/AppDbOpenError.test.ts` |
 | `storageCodeOf` | `src/backend/infrastructure/app-db/AppDbOpenError.ts:36` | `tests/unit/infrastructure/app-db/AppDbOpenError.test.ts` |
-| `withStorageCode` | `src/backend/infrastructure/app-db/AppDbOpenError.ts:48` | `tests/unit/infrastructure/app-db/AppDbOpenError.test.ts` |
-| `applyMigration` | `src/backend/infrastructure/app-db/applyMigration.ts:20` | `tests/unit/infrastructure/app-db/applyMigration.native.test.ts` |
-| `openAppDb` | `src/backend/infrastructure/app-db/openAppDb.ts:49` | `tests/unit/infrastructure/app-db/appDbBackup.native.test.ts`<br>`tests/unit/infrastructure/app-db/applyMigration.native.test.ts`<br>`tests/unit/infrastructure/app-db/openAppDb.adversarial.native.test.ts`<br>`tests/unit/infrastructure/app-db/openAppDb.crash.native.test.ts`<br>`tests/unit/infrastructure/app-db/openAppDb.fsFaults.native.test.ts`<br>`tests/unit/infrastructure/app-db/openAppDb.killAtFsCall.native.test.ts`<br>`tests/unit/infrastructure/app-db/openAppDb.native.test.ts`<br>`tests/unit/infrastructure/app-db/schemaVersion.native.test.ts`<br>`tests/unit/infrastructure/app-db/SqliteDraftRepository.native.test.ts`<br>`tests/unit/infrastructure/app-db/SqliteRepositories.adversarial.native.test.ts`<br>`tests/unit/infrastructure/app-db/SqliteSettingsRepository.native.test.ts` |
+| `withStorageCode` | `src/backend/infrastructure/app-db/AppDbOpenError.ts:54` | `tests/unit/infrastructure/app-db/AppDbOpenError.test.ts` |
+| `applyMigration` | `src/backend/infrastructure/app-db/applyMigration.ts:25` | `tests/unit/infrastructure/app-db/applyMigration.native.test.ts`<br>`tests/unit/infrastructure/app-db/migrationSession.native.test.ts` |
+| `MigrationSession.close` | `src/backend/infrastructure/app-db/migrationSession.ts:47` | `tests/unit/infrastructure/app-db/migrationSession.native.test.ts` |
+| `MigrationSession.failure` | `src/backend/infrastructure/app-db/migrationSession.ts:42` | `tests/unit/infrastructure/app-db/migrationSession.native.test.ts` |
+| `openAppDb` | `src/backend/infrastructure/app-db/openAppDb.ts:50` | `tests/unit/infrastructure/app-db/appDbBackup.native.test.ts`<br>`tests/unit/infrastructure/app-db/applyMigration.native.test.ts`<br>`tests/unit/infrastructure/app-db/migrationSession.native.test.ts`<br>`tests/unit/infrastructure/app-db/openAppDb.adversarial.native.test.ts`<br>`tests/unit/infrastructure/app-db/openAppDb.crash.native.test.ts`<br>`tests/unit/infrastructure/app-db/openAppDb.fsFaults.native.test.ts`<br>`tests/unit/infrastructure/app-db/openAppDb.killAtFsCall.native.test.ts`<br>`tests/unit/infrastructure/app-db/openAppDb.native.test.ts`<br>`tests/unit/infrastructure/app-db/schemaVersion.native.test.ts`<br>`tests/unit/infrastructure/app-db/SqliteDraftRepository.native.test.ts`<br>`tests/unit/infrastructure/app-db/SqliteRepositories.adversarial.native.test.ts`<br>`tests/unit/infrastructure/app-db/SqliteRepositories.roundTrip.native.test.ts`<br>`tests/unit/infrastructure/app-db/SqliteSettingsRepository.native.test.ts` |
 | `createSchemaVersion` | `src/backend/infrastructure/app-db/schemaVersion.ts:76` | `tests/unit/infrastructure/app-db/schemaVersion.native.test.ts` |
 | `readSchemaState` | `src/backend/infrastructure/app-db/schemaVersion.ts:27` | `tests/unit/infrastructure/app-db/applyMigration.native.test.ts`<br>`tests/unit/infrastructure/app-db/schemaVersion.native.test.ts` |
 | `writeSchemaVersion` | `src/backend/infrastructure/app-db/schemaVersion.ts:87` | `tests/unit/infrastructure/app-db/schemaVersion.native.test.ts` |
-| `SqliteDraftRepository.delete` | `src/backend/infrastructure/app-db/SqliteDraftRepository.ts:150` | `tests/unit/infrastructure/app-db/SqliteDraftRepository.native.test.ts`<br>`tests/unit/infrastructure/app-db/SqliteRepositories.adversarial.native.test.ts` |
-| `SqliteDraftRepository.get` | `src/backend/infrastructure/app-db/SqliteDraftRepository.ts:100` | `tests/unit/infrastructure/app-db/SqliteDraftRepository.native.test.ts`<br>`tests/unit/infrastructure/app-db/SqliteRepositories.adversarial.native.test.ts` |
-| `SqliteDraftRepository.list` | `src/backend/infrastructure/app-db/SqliteDraftRepository.ts:119` | `tests/unit/infrastructure/app-db/SqliteDraftRepository.native.test.ts`<br>`tests/unit/infrastructure/app-db/SqliteRepositories.adversarial.native.test.ts` |
-| `SqliteDraftRepository.save` | `src/backend/infrastructure/app-db/SqliteDraftRepository.ts:81` | `tests/unit/infrastructure/app-db/SqliteDraftRepository.native.test.ts`<br>`tests/unit/infrastructure/app-db/SqliteRepositories.adversarial.native.test.ts` |
-| `SqliteSettingsRepository.get` | `src/backend/infrastructure/app-db/SqliteSettingsRepository.ts:50` | `tests/unit/infrastructure/app-db/SqliteRepositories.adversarial.native.test.ts`<br>`tests/unit/infrastructure/app-db/SqliteSettingsRepository.native.test.ts` |
-| `SqliteSettingsRepository.set` | `src/backend/infrastructure/app-db/SqliteSettingsRepository.ts:72` | `tests/unit/infrastructure/app-db/SqliteRepositories.adversarial.native.test.ts`<br>`tests/unit/infrastructure/app-db/SqliteSettingsRepository.native.test.ts` |
-| `parseJson` | `src/backend/infrastructure/app-db/storedRows.ts:43` | `tests/unit/infrastructure/app-db/storedRows.test.ts` |
-| `storageFailure` | `src/backend/infrastructure/app-db/storedRows.ts:30` | `tests/unit/infrastructure/app-db/storedRows.test.ts` |
-| `storedNow` | `src/backend/infrastructure/app-db/storedRows.ts:20` | `tests/unit/infrastructure/app-db/storedRows.test.ts` |
+| `SqliteDraftRepository.delete` | `src/backend/infrastructure/app-db/SqliteDraftRepository.ts:160` | `tests/unit/infrastructure/app-db/SqliteDraftRepository.native.test.ts`<br>`tests/unit/infrastructure/app-db/SqliteRepositories.adversarial.native.test.ts`<br>`tests/unit/infrastructure/app-db/SqliteRepositories.roundTrip.native.test.ts` |
+| `SqliteDraftRepository.get` | `src/backend/infrastructure/app-db/SqliteDraftRepository.ts:109` | `tests/unit/infrastructure/app-db/SqliteDraftRepository.native.test.ts`<br>`tests/unit/infrastructure/app-db/SqliteRepositories.adversarial.native.test.ts`<br>`tests/unit/infrastructure/app-db/SqliteRepositories.roundTrip.native.test.ts` |
+| `SqliteDraftRepository.list` | `src/backend/infrastructure/app-db/SqliteDraftRepository.ts:130` | `tests/unit/infrastructure/app-db/SqliteDraftRepository.native.test.ts`<br>`tests/unit/infrastructure/app-db/SqliteRepositories.adversarial.native.test.ts`<br>`tests/unit/infrastructure/app-db/SqliteRepositories.roundTrip.native.test.ts` |
+| `SqliteDraftRepository.save` | `src/backend/infrastructure/app-db/SqliteDraftRepository.ts:88` | `tests/unit/infrastructure/app-db/SqliteDraftRepository.native.test.ts`<br>`tests/unit/infrastructure/app-db/SqliteRepositories.adversarial.native.test.ts`<br>`tests/unit/infrastructure/app-db/SqliteRepositories.roundTrip.native.test.ts` |
+| `SqliteSettingsRepository.get` | `src/backend/infrastructure/app-db/SqliteSettingsRepository.ts:50` | `tests/unit/infrastructure/app-db/SqliteRepositories.adversarial.native.test.ts`<br>`tests/unit/infrastructure/app-db/SqliteRepositories.roundTrip.native.test.ts`<br>`tests/unit/infrastructure/app-db/SqliteSettingsRepository.native.test.ts` |
+| `SqliteSettingsRepository.set` | `src/backend/infrastructure/app-db/SqliteSettingsRepository.ts:75` | `tests/unit/infrastructure/app-db/SqliteRepositories.adversarial.native.test.ts`<br>`tests/unit/infrastructure/app-db/SqliteRepositories.roundTrip.native.test.ts`<br>`tests/unit/infrastructure/app-db/SqliteSettingsRepository.native.test.ts` |
+| `encodeStoredJson` | `src/backend/infrastructure/app-db/storedJson.ts:20` | `tests/unit/infrastructure/app-db/storedJson.test.ts` |
+| `sameJson` | `src/backend/infrastructure/app-db/storedJson.ts:45` | `tests/unit/infrastructure/app-db/storedJson.test.ts` |
+| `isStorableText` | `src/backend/infrastructure/app-db/storedRows.ts:38` | `tests/unit/infrastructure/app-db/storedJson.test.ts` |
+| `parseJson` | `src/backend/infrastructure/app-db/storedRows.ts:61` | `tests/unit/infrastructure/app-db/storedRows.test.ts` |
+| `storageFailure` | `src/backend/infrastructure/app-db/storedRows.ts:48` | `tests/unit/infrastructure/app-db/storedRows.test.ts` |
+| `storedNow` | `src/backend/infrastructure/app-db/storedRows.ts:22` | `tests/unit/infrastructure/app-db/storedJson.test.ts`<br>`tests/unit/infrastructure/app-db/storedRows.test.ts` |
 | `createProcessLogging` | `src/backend/infrastructure/logging/createProcessLogging.ts:69` | `tests/unit/infrastructure/logging/createProcessLogging.test.ts`<br>`tests/unit/infrastructure/logging/PinoLogger.adversarial.test.ts` |
 | `createRendererLogging` | `src/backend/infrastructure/logging/createProcessLogging.ts:87` | `tests/unit/infrastructure/logging/createProcessLogging.test.ts` |
 | `LogFiles.close` | `src/backend/infrastructure/logging/LogFiles.ts:117` | `tests/unit/infrastructure/logging/createProcessLogging.test.ts`<br>`tests/unit/infrastructure/logging/LogFiles.adversarial.test.ts`<br>`tests/unit/infrastructure/logging/LogFiles.test.ts` |

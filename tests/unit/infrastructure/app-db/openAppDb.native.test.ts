@@ -6,6 +6,7 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
+import type { AppDbMigration } from '@infrastructure/app-db/AppDbMigration';
 import { FOUNDATION_MIGRATIONS } from '@infrastructure/app-db/migrations/foundation';
 import { openAppDb, type AppDbOptions, type OpenedAppDb } from '@infrastructure/app-db/openAppDb';
 
@@ -254,7 +255,7 @@ describe('openAppDb rejects what it must not touch', () => {
   it('stops between migrations when the signal fires during one, keeping the finished ones', () => {
     const path = tempDbPath();
     const controller = new AbortController();
-    const abortingMigration = (version: number) => ({
+    const abortingMigration = (version: number): AppDbMigration => ({
       ...tableMigration(version),
       up: (db: Parameters<ReturnType<typeof tableMigration>['up']>[0]) => {
         tableMigration(version).up(db);

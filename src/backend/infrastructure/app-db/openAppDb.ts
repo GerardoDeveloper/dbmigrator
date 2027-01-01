@@ -40,7 +40,8 @@ export interface OpenedAppDb {
 /**
  * Abre la App DB, la migra hasta la última versión y la deja lista para los Repository.
  *
- * Complejidad: O(p + m) en tiempo y O(1) en memoria; p = páginas de la base (copia y `quick_check`), m = migraciones.
+ * Complejidad: O(p·log p + m) en tiempo y O(1) en memoria respecto de los datos; p = páginas de la base (copia e
+ * `integrity_check`, que cruza cada índice con su tabla), m = migraciones.
  *
  * @param options - Ruta, migraciones y señal.
  * @returns La conexión abierta (la cierra quien llama), o un error de {@link AppDbOpenError}; con error, no queda
@@ -55,8 +56,13 @@ export function openAppDb(options: AppDbOptions): Result<OpenedAppDb, AppDbOpenE
   if (!inspected.ok) return inspected;
   const connection = connect(options, false);
   if (!connection.ok) return connection;
-  const result = upgrade(connection.value, options);
-  if (!result.ok) connection.value.close();
+  let result: Result<OpenedAppDb, AppDbOpenError> | undefined;
+  try {
+    result = upgrade(connection.value, options);
+  } finally {
+    // Con error, o si algo lanzó igual, no queda ninguna conexión (ni su bloqueo) abierta.
+    if (result?.ok !== true) connection.value.close();
+  }
   return result;
 }
 
@@ -143,14 +149,16 @@ function configure(db: Database, path: string): Result<void, AppDbOpenError> {
 }
 
 /**
- * `PRAGMA quick_check` antes de copiar y migrar: una base dañada no se migra.
+ * `PRAGMA integrity_check` antes de copiar y migrar: una base dañada no se migra. Se usa en lugar de `quick_check`
+ * porque este no compara el contenido de los índices con sus tablas; cuesta O(p·log p) contra O(p), aceptable en una
+ * base propia chica y solo cuando hay migraciones pendientes.
  *
  * @param db - Conexión de escritura.
  * @returns `ok`, o `corrupt`.
  */
 function checkIntegrity(db: Database): Result<void, AppDbOpenError> {
   try {
-    return db.pragma('quick_check(1)', { simple: true }) === 'ok' ? ok(undefined) : err({ code: 'corrupt' });
+    return db.pragma('integrity_check(1)', { simple: true }) === 'ok' ? ok(undefined) : err({ code: 'corrupt' });
   } catch (error) {
     return err(readFailure(error));
   }

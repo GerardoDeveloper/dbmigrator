@@ -3,6 +3,7 @@
 // devuelve marcado como dañado, nunca se descarta (FR-017). Patrón: Repository (Art. XVIII 1.9.0), con lecturas por
 // páginas por clave (*keyset* sobre el `rowid`, sin OFFSET) para no cargar la tabla entera. Se pagina por `rowid` y
 // no por `id` porque un `id` dañado (NULL o BLOB, que SQLite admite en una clave primaria de texto) rompería el cursor.
+// El `rowid` se lee como bigint: cubre todo el rango de SQLite (−2^63 a 2^63−1) y el cursor siempre avanza.
 import type { Database, Statement } from 'better-sqlite3';
 import { z } from 'zod';
 
@@ -18,7 +19,8 @@ import type { StorageError } from '@application/ports/StorageError';
 import { parseIdentifier, type DraftId } from '@domain/value-objects/Identifier';
 import { err, ok, type Result } from '@shared/result';
 
-import { parseJson, STORED_TIMESTAMP, storageFailure, storedNow } from './storedRows';
+import { encodeStoredJson } from './storedJson';
+import { isStorableText, parseJson, STORED_TIMESTAMP, storageFailure, storedNow } from './storedRows';
 
 /** Tope de borradores por página: acota la memoria de una lectura. */
 export const MAX_DRAFT_PAGE = 100;
@@ -30,10 +32,13 @@ const DRAFT_ROW = z.object({
   updated_at: STORED_TIMESTAMP,
 });
 const PAGE_LIMIT = z.int().min(1).max(MAX_DRAFT_PAGE);
-// El cursor es el `rowid` en decimal, sin ceros a la izquierda y dentro de los enteros seguros de JavaScript.
-const CURSOR = z.string().regex(/^(?:0|[1-9]\d{0,14})$/u);
-const PAGE_ROW = z.object({ cursor: z.int().nonnegative() });
-const COLUMNS = 'SELECT rowid AS cursor, id, name, data, updated_at FROM drafts';
+// El cursor es `rowid + 2^63` en decimal sin ceros a la izquierda: un entero de 0 a 2^64−1, opaco para quien llama.
+const CURSOR_OFFSET = 2n ** 63n;
+const MAX_CURSOR = 2n ** 64n - 1n;
+const CURSOR = z.string().regex(/^(?:0|[1-9]\d{0,19})$/u);
+const PAGE_ROW = z.object({ cursor: z.bigint() });
+const COLUMNS = 'SELECT id, name, data, updated_at FROM drafts';
+const PAGE_COLUMNS = 'SELECT rowid AS cursor, id, name, data, updated_at FROM drafts';
 
 /**
  * Borradores sobre better-sqlite3. Requiere la tabla `drafts` (migración 1 de FOUNDATION_MIGRATIONS).
@@ -45,7 +50,8 @@ export class SqliteDraftRepository<TData> implements DraftRepository<TData> {
   readonly #schema: z.ZodType<TData>;
   readonly #statements: {
     readonly select: Statement<[string]>;
-    readonly page: Statement<[number, number]>;
+    readonly first: Statement<[number]>;
+    readonly page: Statement<[bigint, number]>;
     readonly upsert: Statement<[string, string | null, string, string]>;
     readonly remove: Statement<[string]>;
   };
@@ -60,7 +66,8 @@ export class SqliteDraftRepository<TData> implements DraftRepository<TData> {
     this.#schema = deps.schema;
     this.#statements = {
       select: db.prepare(`${COLUMNS} WHERE id = ?`),
-      page: db.prepare(`${COLUMNS} WHERE rowid > ? ORDER BY rowid LIMIT ?`),
+      first: db.prepare<[number]>(`${PAGE_COLUMNS} ORDER BY rowid LIMIT ?`).safeIntegers(true),
+      page: db.prepare<[bigint, number]>(`${PAGE_COLUMNS} WHERE rowid > ? ORDER BY rowid LIMIT ?`).safeIntegers(true),
       upsert: db.prepare(
         'INSERT INTO drafts (id, name, data, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET ' +
           'name = excluded.name, data = excluded.data, updated_at = excluded.updated_at',
@@ -75,14 +82,16 @@ export class SqliteDraftRepository<TData> implements DraftRepository<TData> {
    * Complejidad: O(b + log n); b = tamaño de `data` serializado, n = borradores guardados.
    *
    * @param draft - Borrador a guardar.
-   * @returns `ok`, `invalid_data` si el id, el nombre o `data` no son válidos o no se pueden serializar a JSON, o
-   * `storage_failed`.
+   * @returns `ok`, `invalid_data` si el id, el nombre o `data` no son válidos o no se leerían igual (ver
+   * {@link encodeStoredJson}), o `storage_failed` (también si el reloj da una hora que no se puede guardar).
    */
   save(draft: DraftInput<TData>): Result<void, StorageError> {
     const text = this.#serialize(draft);
     if (text === undefined) return err({ code: 'invalid_data' });
+    const stamp = storedNow(this.#clock);
+    if (stamp === undefined) return err({ code: 'storage_failed' });
     try {
-      this.#statements.upsert.run(draft.id, draft.name, text, storedNow(this.#clock));
+      this.#statements.upsert.run(draft.id, draft.name, text, stamp);
       return ok(undefined);
     } catch (error) {
       return storageFailure(error);
@@ -98,6 +107,8 @@ export class SqliteDraftRepository<TData> implements DraftRepository<TData> {
    * @returns La entrada (válida o dañada), `undefined` si no existe, o `storage_failed`.
    */
   get(id: DraftId): Result<DraftEntry<TData> | undefined, StorageError> {
+    // Un id con sustitutos sueltos llegaría cambiado a SQLite y podría encontrar otra fila; ninguno se guardó así.
+    if (!isStorableText(id)) return ok(undefined);
     try {
       const row: unknown = this.#statements.select.get(id);
       return ok(row === undefined ? undefined : this.#toEntry(row, id));
@@ -117,26 +128,25 @@ export class SqliteDraftRepository<TData> implements DraftRepository<TData> {
    * este Repository, o `storage_failed`.
    */
   list(request: DraftPageRequest): Result<DraftPage<TData>, StorageError> {
-    const after = request.after === undefined ? 0 : CURSOR.safeParse(request.after);
-    if (!PAGE_LIMIT.safeParse(request.limit).success || (after !== 0 && !after.success)) {
-      return err({ code: 'invalid_data' });
-    }
+    const after = request.after === undefined ? null : decodeCursor(request.after);
+    if (!PAGE_LIMIT.safeParse(request.limit).success || after === undefined) return err({ code: 'invalid_data' });
+    const { limit } = request;
     const entries: DraftEntry<TData>[] = [];
-    let last = 0;
+    let last: bigint | undefined;
     try {
-      for (const row of this.#statements.page.iterate(
-        after === 0 ? 0 : Number.parseInt(after.data, 10),
-        request.limit,
-      )) {
+      const rows = after === null ? this.#statements.first.iterate(limit) : this.#statements.page.iterate(after, limit);
+      for (const row of rows) {
         const cursor = PAGE_ROW.safeParse(row);
-        last = cursor.success ? cursor.data.cursor : last;
+        // Con `safeIntegers` el rowid siempre llega como bigint; si no, no hay cursor que avance: se informa.
+        if (!cursor.success) return err({ code: 'storage_failed' });
+        last = cursor.data.cursor;
         // Acotado por `limit`: la página nunca pasa de MAX_DRAFT_PAGE entradas.
         entries.push(this.#toEntry(row, rawId(row)));
       }
     } catch (error) {
       return storageFailure(error);
     }
-    return ok({ entries, next: entries.length === request.limit ? String(last) : null });
+    return ok({ entries, next: entries.length === limit && last !== undefined ? String(last + CURSOR_OFFSET) : null });
   }
 
   /**
@@ -148,6 +158,7 @@ export class SqliteDraftRepository<TData> implements DraftRepository<TData> {
    * @returns `true` si existía, o `storage_failed`.
    */
   delete(id: DraftId): Result<boolean, StorageError> {
+    if (!isStorableText(id)) return ok(false);
     try {
       return ok(this.#statements.remove.run(id).changes > 0);
     } catch (error) {
@@ -162,18 +173,10 @@ export class SqliteDraftRepository<TData> implements DraftRepository<TData> {
    * @returns El JSON de `data`, o `undefined` si algo no es válido.
    */
   #serialize(draft: DraftInput<TData>): string | undefined {
-    if (!parseIdentifier('DraftId', draft.id).ok || (draft.name !== null && typeof draft.name !== 'string')) {
+    if (!parseIdentifier('DraftId', draft.id).ok || (draft.name !== null && !isStorableText(draft.name))) {
       return undefined;
     }
-    const parsed = this.#schema.safeParse(draft.data);
-    if (!parsed.success) return undefined;
-    try {
-      // JSON.stringify lanza con un bigint o un ciclo, y devuelve undefined con una función: nada de eso se guarda.
-      const text: unknown = JSON.stringify(parsed.data);
-      return typeof text === 'string' ? text : undefined;
-    } catch {
-      return undefined;
-    }
+    return encodeStoredJson(this.#schema, draft.data);
   }
 
   /**
@@ -205,4 +208,16 @@ export class SqliteDraftRepository<TData> implements DraftRepository<TData> {
 function rawId(row: unknown): string {
   if (typeof row !== 'object' || row === null || !('id' in row)) return '';
   return typeof row.id === 'string' ? row.id : '';
+}
+
+/**
+ * Lee un cursor emitido por {@link SqliteDraftRepository.list}.
+ *
+ * @param text - Cursor recibido.
+ * @returns El `rowid` después del cual sigue la página, o `undefined` si el texto no es un cursor válido.
+ */
+function decodeCursor(text: string): bigint | undefined {
+  if (!CURSOR.safeParse(text).success) return undefined;
+  const value = BigInt(text);
+  return value <= MAX_CURSOR ? value - CURSOR_OFFSET : undefined;
 }

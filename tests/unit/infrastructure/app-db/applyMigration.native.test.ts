@@ -47,7 +47,13 @@ describe('applyMigration', () => {
     const path = migratedPath();
     const db = raw(path);
     let runs = 0;
-    const counted: AppDbMigration = { version: 1, name: 'again', up: () => (runs += 1) };
+    const counted: AppDbMigration = {
+      version: 1,
+      name: 'again',
+      up: () => {
+        runs += 1;
+      },
+    };
 
     expect(applyMigration(db, counted).ok).toBe(true);
     expect(runs).toBe(0);
@@ -82,7 +88,13 @@ describe('applyMigration', () => {
   it('rejects a migration that commits on its own, because its changes could no longer be undone', () => {
     const path = migratedPath();
     const db = raw(path);
-    const commits: AppDbMigration = { version: 2, name: 'commits', up: (connection) => connection.exec('COMMIT') };
+    const commits: AppDbMigration = {
+      version: 2,
+      name: 'commits',
+      up: (connection) => {
+        connection.exec('COMMIT');
+      },
+    };
 
     expect(applyMigration(db, commits)).toEqual({ ok: false, error: { code: 'migration_failed', version: 2 } });
     expect(db.inTransaction).toBe(false);

@@ -8,7 +8,7 @@ import type { SettingEntry, SettingsRepository } from '@application/ports/Settin
 import type { StorageError } from '@application/ports/StorageError';
 import { err, ok, type Result } from '@shared/result';
 
-import { STORED_TIMESTAMP, storageFailure, storedNow } from './storedRows';
+import { isStorableText, STORED_TIMESTAMP, storageFailure, storedNow } from './storedRows';
 
 /** Largo máximo de una clave de configuración, en caracteres UTF-16. */
 export const MAX_SETTING_KEY_LENGTH = 200;
@@ -45,9 +45,11 @@ export class SqliteSettingsRepository implements SettingsRepository {
    *
    * @param key - Clave a leer.
    * @returns La entrada válida, la marca `invalid_row` si la fila no tiene la forma esperada, `undefined` si no
-   * existe, o `storage_failed`.
+   * existe (o si la clave no es texto bien formado, que nunca se acepta al escribir), o `storage_failed`.
    */
   get(key: string): Result<SettingEntry | undefined, StorageError> {
+    // Una clave con sustitutos sueltos llegaría cambiada a SQLite y podría leer otra; ninguna se guardó así.
+    if (!isStorableText(key)) return ok(undefined);
     let row: unknown;
     try {
       row = this.#select.get(key);
@@ -67,12 +69,17 @@ export class SqliteSettingsRepository implements SettingsRepository {
    *
    * @param key - Clave, de 1 a {@link MAX_SETTING_KEY_LENGTH} caracteres.
    * @param value - Valor de texto.
-   * @returns `ok`, `invalid_data` si la clave no es válida, o `storage_failed`.
+   * @returns `ok`, `invalid_data` si la clave no es válida o la clave o el valor no son texto UTF-16 bien formado
+   * (SQLite los guardaría cambiados), o `storage_failed` (también si el reloj da una hora que no se puede guardar).
    */
   set(key: string, value: string): Result<void, StorageError> {
-    if (!SETTING_KEY.safeParse(key).success) return err({ code: 'invalid_data' });
+    if (!SETTING_KEY.safeParse(key).success || !isStorableText(key) || !isStorableText(value)) {
+      return err({ code: 'invalid_data' });
+    }
+    const stamp = storedNow(this.#clock);
+    if (stamp === undefined) return err({ code: 'storage_failed' });
     try {
-      this.#upsert.run(key, value, storedNow(this.#clock));
+      this.#upsert.run(key, value, stamp);
       return ok(undefined);
     } catch (error) {
       return storageFailure(error);

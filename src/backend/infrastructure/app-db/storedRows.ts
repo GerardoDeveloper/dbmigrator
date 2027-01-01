@@ -12,13 +12,31 @@ import { storageCodeOf } from './AppDbOpenError';
 export const STORED_TIMESTAMP = z.iso.datetime();
 
 /**
- * Hora de guardado para `updated_at`.
+ * Hora de guardado para `updated_at`, solo si se va a poder leer igual.
  *
  * @param clock - Reloj inyectado.
- * @returns La hora en ISO 8601 UTC. Es un dato propio de la app, no un dato migrado: por eso puede pasar por `Date`.
+ * @returns La hora en ISO 8601 UTC, o `undefined` si el reloj da algo que no es una fecha o queda fuera de los años
+ * 0000 a 9999 (`toISOString` escribiría `+010000`, que la lectura rechaza). Es un dato propio de la app, no un dato
+ * migrado: por eso puede pasar por `Date`.
  */
-export function storedNow(clock: Clock): string {
-  return new Date(clock.now()).toISOString();
+export function storedNow(clock: Clock): string | undefined {
+  const date = new Date(clock.now());
+  if (Number.isNaN(date.getTime())) return undefined;
+  const stamp = date.toISOString();
+  return STORED_TIMESTAMP.safeParse(stamp).success ? stamp : undefined;
+}
+
+/**
+ * Si un texto llega a SQLite sin cambios: better-sqlite3 lo convierte a UTF-8 y cambia cada sustituto suelto por
+ * U+FFFD, así que dos textos distintos podrían guardarse como el mismo.
+ *
+ * Complejidad: O(c); c = largo del texto.
+ *
+ * @param value - Valor recibido.
+ * @returns `true` si es un texto UTF-16 bien formado.
+ */
+export function isStorableText(value: unknown): value is string {
+  return typeof value === 'string' && value.isWellFormed();
 }
 
 /**

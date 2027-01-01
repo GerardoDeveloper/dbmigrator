@@ -34,8 +34,14 @@ const KNOWN_CODE = /^(?:SQLITE_[A-Z_]{1,40}|E[A-Z]{1,20})$/u;
  * @returns El código, o `undefined`. Nunca el mensaje, que puede traer SQL o rutas.
  */
 export function storageCodeOf(error: unknown): string | undefined {
-  if (typeof error !== 'object' || error === null || !('code' in error)) return undefined;
-  const { code } = error;
+  if (typeof error !== 'object' || error === null) return undefined;
+  let code: unknown;
+  try {
+    // Un getter o un Proxy hostil puede lanzar al leer `code`: un error así no trae un código del almacén.
+    code = 'code' in error ? error.code : undefined;
+  } catch {
+    return undefined;
+  }
   return typeof code === 'string' && KNOWN_CODE.test(code) ? code : undefined;
 }
 

@@ -1,24 +1,45 @@
 // Migraciones de esquema de la App DB (001 T042, §14, §26.1 paso 4, §26.3): solo hacia adelante y numeradas 1, 2, 3…
 // sin huecos. Este módulo es el dueño del mecanismo; cada feature aporta sus migraciones (001 `settings` y `drafts`,
 // 003 T004 `profiles`, `secrets` y `vault_meta`, 006 T011 `preset`) y el composition root las concatena en orden.
-import type { Database } from 'better-sqlite3';
-
 import { err, ok, type Result } from '@shared/result';
 
-/** Lo que una migración puede usar de la conexión: ejecutar SQL y preparar sentencias, nunca abrir ni cerrar. */
-export type MigrationConnection = Pick<Database, 'exec' | 'prepare'>;
+/** Valor que se puede ligar a un parámetro `?` de una sentencia de migración. */
+export type MigrationParam = string | number | bigint | Buffer | null;
+
+/** Sentencia preparada por una migración. Solo vale mientras corre su `up`; después, toda llamada lanza. */
+export interface MigrationStatement {
+  /** Ejecuta la sentencia. */
+  run(...params: readonly MigrationParam[]): undefined;
+  /** Ejecuta la sentencia y devuelve la primera fila (o `undefined`). */
+  get(...params: readonly MigrationParam[]): unknown;
+  /** Devuelve una sentencia igual que entrega solo la primera columna de cada fila. */
+  pluck(): MigrationStatement;
+}
 
 /**
- * Una migración de esquema. `up` corre dentro de la transacción que abre el mecanismo: no debe hacer `BEGIN`,
- * `COMMIT` ni `ROLLBACK` (si la transacción ya no está abierta al volver, la migración falla). Lanzar aborta la
- * migración y la deshace.
+ * Capacidad que recibe una migración: ejecutar **una** sentencia por llamada dentro de la transacción del mecanismo.
+ * No es la conexión: rechaza el control de transacción (`COMMIT`, `ROLLBACK`, `END`, `SAVEPOINT`, `RELEASE`), los
+ * PRAGMA que no devuelven filas, varias sentencias en un texto y todo uso después de que `up` volvió.
+ */
+export interface MigrationConnection {
+  /** Prepara y ejecuta una sola sentencia. */
+  exec(sql: string): undefined;
+  /** Prepara una sola sentencia para ejecutarla con parámetros. */
+  prepare(sql: string): MigrationStatement;
+}
+
+/**
+ * Una migración de esquema. `up` es sincrónica: el retorno `undefined` (no `void`, que admite cualquier función)
+ * rechaza en compilación una función `async` o que devuelve un valor, y la ejecución también lo rechaza. Corre
+ * entera dentro de la transacción que abre el mecanismo. Lanzar, devolver algo o que falle cualquiera de sus
+ * sentencias (aunque `up` capture el error) aborta la migración y la deshace.
  */
 export interface AppDbMigration {
   /** Versión de esquema que deja la migración; la primera es 1. */
   readonly version: number;
   /** Nombre corto en inglés, para diagnóstico. */
   readonly name: string;
-  readonly up: (connection: MigrationConnection) => void;
+  readonly up: (connection: MigrationConnection) => undefined;
 }
 
 /** Lista de migraciones inválida: `index` es la posición de la primera que rompe la secuencia 1, 2, 3… */

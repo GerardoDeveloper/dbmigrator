@@ -68,8 +68,9 @@ describe('openAppDb against migrations that break the contract of up', () => {
     const lateWork: AppDbMigration = {
       version: 2,
       name: 'async',
-      // El tipo `() => void` acepta una función asíncrona: el resto corre después del COMMIT, fuera de la transacción.
-      // eslint-disable-next-line @typescript-eslint/no-misused-promises -- el caso es justamente una migración asíncrona
+      // El resto de una función asíncrona correría después del COMMIT, fuera de la transacción: el tipo de `up` la
+      // rechaza y la prueba comprueba que la ejecución también.
+      // @ts-expect-error -- el caso es justamente una migración asíncrona, que el tipo de `up` no admite
       up: async (connection) => {
         await Promise.resolve();
         try {

@@ -12,7 +12,13 @@ export { removeTempDirs, tempDbPath, tempDir } from './temp-dirs.ts';
 
 /** Migración de prueba que crea una tabla `t<version>`. */
 export function tableMigration(version: number): AppDbMigration {
-  return { version, name: `table-${String(version)}`, up: (db) => db.exec(`CREATE TABLE t${String(version)} (x)`) };
+  return {
+    version,
+    name: `table-${String(version)}`,
+    up: (db) => {
+      db.exec(`CREATE TABLE t${String(version)} (x)`);
+    },
+  };
 }
 
 /** Las migraciones de la fundación más `extra` de prueba a continuación (versiones 2, 3…). */
