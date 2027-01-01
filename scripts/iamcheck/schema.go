@@ -22,19 +22,23 @@ func set(names ...string) map[string]bool {
 	return out
 }
 
+// dependsOn es el meta-argumento que ordena la creación entre recursos; lo admiten todas las formas cerradas.
+const dependsOn = "depends_on"
+
 // resourceShapes son los tipos de recurso que infra/aws usa hoy entre los que tocan IAM, S3, KMS o CloudFront. Un tipo
 // con esos prefijos que no está aquí falla hasta que alguien lo sume a mano (aws_kms_grant, aws_s3_bucket_acl, los
 // access points). Los recursos con política, el bucket y la clave tienen forma cerrada: sin `count`, `for_each`,
-// `provider`, `lifecycle` ni un atributo como `policy` o `acl` que conceda permisos por otra vía; nil es un tipo
-// permitido cuyos atributos no conceden permisos y no se revisan.
+// `provider`, `lifecycle` ni un atributo como `policy` o `acl` que conceda permisos por otra vía, pero con `depends_on`,
+// que solo ordena la creación y no concede nada; nil es un tipo permitido cuyos atributos no conceden permisos y no se
+// revisan.
 var resourceShapes = map[string]*shape{
-	"aws_iam_role":                    {attrs: set("name", "assume_role_policy", "max_session_duration", "description", "tags")},
-	"aws_iam_role_policy":             {attrs: set("name", "role", "policy")},
-	"aws_iam_openid_connect_provider": {attrs: set("count", "url", "client_id_list")},
-	"aws_s3_bucket":                   {attrs: set("bucket")},
-	"aws_s3_bucket_policy":            {attrs: set("bucket", "policy")},
-	"aws_kms_key":                     {attrs: set("description", "enable_key_rotation", "deletion_window_in_days")},
-	"aws_kms_key_policy":              {attrs: set("key_id", "policy")},
+	"aws_iam_role":                    {attrs: set("name", "assume_role_policy", "max_session_duration", "description", "tags", dependsOn)},
+	"aws_iam_role_policy":             {attrs: set("name", "role", "policy", dependsOn)},
+	"aws_iam_openid_connect_provider": {attrs: set("count", "url", "client_id_list", dependsOn)},
+	"aws_s3_bucket":                   {attrs: set("bucket", dependsOn)},
+	"aws_s3_bucket_policy":            {attrs: set("bucket", "policy", dependsOn)},
+	"aws_kms_key":                     {attrs: set("description", "enable_key_rotation", "deletion_window_in_days", dependsOn)},
+	"aws_kms_key_policy":              {attrs: set("key_id", "policy", dependsOn)},
 
 	"aws_kms_alias":                                      nil,
 	"aws_s3_bucket_public_access_block":                  nil,

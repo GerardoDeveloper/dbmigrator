@@ -30,11 +30,16 @@ const (
 	accountSep = ":"
 )
 
-// arnOf dice si v es el ARN de un recurso declarado de uno de types (`T.N.arn` o `T.N[i].arn`), seguido a lo sumo de un
-// sufijo literal. Parámetros: v es el valor; types, los tipos de recurso aceptados en ese lugar. Retorno: el nombre del
-// recurso, el sufijo y true; vacío y false si no es un ARN de esos tipos o si el recurso no está declarado. Efectos: ninguno.
+// arnOf dice si v es el ARN de un recurso declarado de uno de types (`T.N.arn` o `T.N[i].arn`), solo o seguido de un
+// único tramo literal. Un segundo tramo que es otra referencia no entra: su valor no se conoce (`var.x` puede valer
+// `*`) y dejaría el sufijo vacío como si no hubiera nada. Parámetros: v es el valor; types, los tipos de recurso
+// aceptados en ese lugar. Retorno: el nombre del recurso, el sufijo y true; vacío y false si no es un ARN de esos tipos,
+// si lo sigue una referencia o si el recurso no está declarado. Efectos: ninguno.
 func (c *config) arnOf(v value, types map[string]bool) (name, suffix string, ok bool) {
 	if len(v.parts) == 0 || len(v.parts) > 2 || v.parts[0].ref == nil {
+		return "", "", false
+	}
+	if len(v.parts) == 2 && v.parts[1].ref != nil {
 		return "", "", false
 	}
 	s := v.parts[0].ref

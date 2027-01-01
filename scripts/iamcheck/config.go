@@ -24,12 +24,14 @@ func (f finding) String() string {
 }
 
 // config es la configuración de Terraform de un directorio, ya parseada con el parser oficial de HCL. Los recursos y
-// los data se indexan por «tipo.nombre»; los locales, por nombre, para resolverlos al leer un valor.
+// los data se indexan por «tipo.nombre»; los locales, por nombre, para resolverlos al leer un valor, y localMemo
+// guarda el valor ya leído de cada local (ver local).
 type config struct {
 	dir       string
 	resources map[string]*hclsyntax.Block
 	data      map[string]*hclsyntax.Block
 	locals    map[string]*hclsyntax.Attribute
+	localMemo map[string]*localValue
 	findings  []finding
 }
 

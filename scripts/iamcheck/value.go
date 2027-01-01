@@ -16,6 +16,9 @@ const (
 	maxAlternatives = 16
 	// maxLocalDepth es cuántos niveles de locales seguidos se siguen antes de marcar el valor.
 	maxLocalDepth = 8
+	// maxValueSize es el tope de bytes de un valor (literales y pasos de referencias); pasado ese tamaño, el valor se
+	// marca. Acota el costo de cada join aunque los locales se repitan unos a otros.
+	maxValueSize = 4096
 )
 
 // part es un tramo de un valor: un literal (ref nil) o una referencia (ref con sus pasos: raíz, atributos e índices
@@ -106,16 +109,31 @@ func (v value) String() string {
 	return sb.String()
 }
 
+// size es el tamaño de v en bytes: sus literales más los pasos de sus referencias. Complejidad: O(t); t = tramos y
+// pasos de v.
+func (v value) size() int {
+	n := 0
+	for _, p := range v.parts {
+		n += len(p.lit)
+		for _, s := range p.ref {
+			n += len(s)
+		}
+	}
+	return n
+}
+
 // eval lee e sin evaluarla y devuelve sus alternativas. Acepta literales de texto, plantillas, referencias (los locales
-// se reemplazan por su expresión) y condicionales (cada rama es una alternativa, sin mirar la condición); cualquier otra
+// se reemplazan por su valor, leído una sola vez por local; ver local) y condicionales (cada rama es una alternativa, sin mirar la condición); cualquier otra
 // cosa (función, `for`, splat) da false, porque su valor no se conoce sin un plan y el control no adivina.
 // Parámetros: e es la expresión sin evaluar; depth cuenta los niveles de locales ya seguidos.
-// Retorno: las alternativas y true; nil y false si la expresión es de un tipo que no se lee sin un plan. Efectos: ninguno.
-// Complejidad: O(x·A); x = nodos de la expresión, A ≤ maxAlternatives.
+// Retorno: las alternativas y true; nil y false si la expresión es de un tipo que no se lee sin un plan o si un valor
+// pasa maxValueSize. Efectos: guarda en c.localMemo el valor de cada local que lee por primera vez.
+// Complejidad: O(x·A²·S) más, una sola vez por local y config, el costo de leer ese local; x = nodos de la expresión,
+// A ≤ maxAlternatives, S ≤ maxValueSize. Con A y S constantes, lineal en los nodos de la expresión y de los locales.
 func (c *config) eval(e hclsyntax.Expression, depth int) ([]value, bool) {
 	switch x := e.(type) {
 	case *hclsyntax.LiteralValueExpr:
-		if x.Val.Type() == cty.String && x.Val.IsKnown() && !x.Val.IsNull() {
+		if x.Val.Type() == cty.String && x.Val.IsKnown() && !x.Val.IsNull() && len(x.Val.AsString()) <= maxValueSize {
 			return []value{literal(x.Val.AsString())}, true
 		}
 	case *hclsyntax.TemplateWrapExpr:
@@ -132,9 +150,9 @@ func (c *config) eval(e hclsyntax.Expression, depth int) ([]value, bool) {
 
 // concat lee los tramos de una plantilla: el producto de las alternativas de cada tramo, con tope.
 // Parámetros: parts son los tramos de la plantilla; depth, los niveles de locales ya seguidos.
-// Retorno: todas las combinaciones, o false si un tramo no se lee o si el producto pasa maxAlternatives (así el número
-// de valores no crece sin límite). Efectos: ninguno.
-// Complejidad: O(p·A²); p = tramos, A ≤ maxAlternatives.
+// Retorno: todas las combinaciones, o false si un tramo no se lee, si el producto pasa maxAlternatives o si una
+// combinación pasa maxValueSize (así ni el número ni el tamaño de los valores crecen sin límite). Efectos: ninguno.
+// Complejidad: O(p·A²·S) sin contar la lectura de cada tramo; p = tramos, A ≤ maxAlternatives, S ≤ maxValueSize.
 func (c *config) concat(parts []hclsyntax.Expression, depth int) ([]value, bool) {
 	acc := []value{{}}
 	for _, e := range parts {
@@ -145,6 +163,9 @@ func (c *config) concat(parts []hclsyntax.Expression, depth int) ([]value, bool)
 		next := make([]value, 0, len(acc)*len(alts))
 		for _, a := range acc {
 			for _, b := range alts {
+				if a.size()+b.size() > maxValueSize {
+					return nil, false
+				}
 				next = append(next, join(a, b))
 			}
 		}
@@ -169,10 +190,11 @@ func (c *config) either(x *hclsyntax.ConditionalExpr, depth int) ([]value, bool)
 	return out, true
 }
 
-// traversal lee una referencia. `local.<nombre>` se reemplaza por la expresión del local, hasta maxLocalDepth niveles
-// (un ciclo o un local desconocido no se analiza); el resto queda como referencia con sus pasos.
-// Retorno: la referencia como valor, o la expresión del local; false si el local no existe, si hay un ciclo o si se
-// pasa maxLocalDepth. Efectos: ninguno.
+// traversal lee una referencia. `local.<nombre>` se reemplaza por el valor memorizado del local, hasta maxLocalDepth
+// niveles contando los que el local sigue por dentro (un ciclo o un local desconocido no se analiza); el resto queda
+// como referencia con sus pasos.
+// Retorno: la referencia como valor, o las alternativas del local (compartidas: quien llama no las modifica); false si
+// el local no existe o no se lee, si hay un ciclo o si se pasa maxLocalDepth. Efectos: los de local.
 func (c *config) traversal(t hcl.Traversal, depth int) ([]value, bool) {
 	s, ok := steps(t)
 	if !ok {
@@ -181,11 +203,14 @@ func (c *config) traversal(t hcl.Traversal, depth int) ([]value, bool) {
 	if s[0] != "local" {
 		return []value{reference(s...)}, true
 	}
-	attr, known := c.locals[s[len(s)-1]]
-	if len(s) != 2 || !known || depth >= maxLocalDepth {
+	if len(s) != 2 {
 		return nil, false
 	}
-	return c.eval(attr.Expr, depth+1)
+	m := c.local(s[1])
+	if !m.ok || depth+m.height > maxLocalDepth {
+		return nil, false
+	}
+	return m.vals, true
 }
 
 // steps pasa una referencia a sus pasos; false si lleva un splat o un índice que no es un literal.
