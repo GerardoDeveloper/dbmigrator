@@ -69,9 +69,10 @@ Los targets que todavía no tienen código fallan con un mensaje que dice qué t
 | `make test-integration` | Pruebas de integración. Avisa si todavía no hay. |
 | `make test-e2e-web` | Pruebas web en Chromium. |
 | `make test-tla` | Modelos de diseños concurrentes. |
+| `make test-mutation` | Mutación de TypeScript, con un mínimo por capa. Es lenta. |
 | `make bench` | Benchmarks. Avisa si todavía no hay. |
 
-Todavía pendientes: `make test-e2e` (`tauri-driver`), `make test-hardened` y `make test-mutation`.
+Todavía pendientes: `make test-e2e` (`tauri-driver`), `make test-hardened` y la mutación de Go, Java y Rust.
 
 Detalle en la [guía de pruebas](documentation/pruebas.md) y en [`scripts/README.md`](scripts/README.md).
 

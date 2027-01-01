@@ -52,6 +52,8 @@ Todo se corre desde la raíz del repositorio.
 
 6. **Si vas a probar contra bases reales**, levantalas con `make db-up` (detalle en [Docker](docker.md)).
 
+`make test-mutation` ya corre para TypeScript; es lenta y no hace falta el primer día ([guía de pruebas](pruebas.md#mutación)).
+
 La app de escritorio (`make dev`) **todavía no se puede abrir**: falta el shell de Tauri (012) y noVNC (015 T003). Los instaladores (`make build-linux`, `make build-windows`) y `make test-e2e` también están pendientes.
 
 ## Qué leer, en orden
@@ -158,7 +160,7 @@ error y hasta 30 líneas de salida real. No edites nada.
 - `verify-runner` guarda el log en `reports/verify/`, que no se versiona. La evidencia va **en línea** en `PROGRESS.md`.
 - Solo el agente principal escribe `handoff.md` y las lecciones de `CLAUDE.md`.
 
-La prueba de `verify-runner` con una falla sembrada **está pendiente** (015 T024).
+La prueba de `verify-runner` con una falla sembrada se hizo el 2027-01-01 y pasó (015 T024). Encontró el `archivo:línea`, dio el extracto real y no editó nada. Su «causa probable» fue solo una hipótesis, y estaba equivocada en el detalle. Usá el resumen para ubicar la falla; la causa la confirma quien corrige.
 
 ## Problemas frecuentes
 
@@ -178,7 +180,3 @@ La prueba de `verify-runner` con una falla sembrada **está pendiente** (015 T02
 2. Clasificala: SDD u ODD.
 3. Seguí el flujo por tarea.
 4. Si cambiás algo que describe un `README.md`, actualizalo en la misma fusión.
-
-## Contradicciones encontradas
-
-- `documentation/ESTADO-VIGENTE.md` («Reglas de calidad») dice que `SKIP_DOCS=1` todavía no existe (015 T008). `scripts/dev/verify.sh` y `scripts/README.md` ya lo implementan para TypeScript.

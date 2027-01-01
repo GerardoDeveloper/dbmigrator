@@ -110,13 +110,16 @@ function reportUnscored(run: Run, score: LayerScore): boolean {
 }
 
 /**
- * Informa el score de una capa frente a su mínimo, o delega en `reportUnscored` si no hay score.
+ * Informa el score de una capa frente a su mínimo y a su base, o delega en `reportUnscored` si no hay score.
  *
- * @param run - Corrida con la raíz y los archivos del reporte.
+ * @param run - Corrida con la raíz, los archivos del reporte y la base.
  * @param score - Capa con su score y su mínimo.
- * @returns `true` si el score llega al mínimo, o si la capa no tiene score y `reportUnscored` la aprueba.
+ * @returns `true` si el score, redondeado a dos decimales, llega al mínimo y no queda debajo de la base de la capa
+ * (cuando la tiene), o si la capa no tiene score y `reportUnscored` la aprueba.
  *
- * Efectos: escribe en stdout una línea por capa.
+ * Efectos: escribe en stdout una línea por capa y, si bajó de su base, una segunda que lo dice.
+ *
+ * Por qué: el mínimo solo no impide que el puntaje baje entre versiones (FR-012).
  */
 function reportScore(run: Run, score: LayerScore): boolean {
   if (score.score === undefined) {
@@ -143,7 +146,11 @@ function reportScore(run: Run, score: LayerScore): boolean {
  * @param scores - Puntajes de todas las capas.
  * @param write - `true` para escribir la base nueva; `false`, solo avisar.
  *
- * Efectos: con `write`, reemplaza `BASELINE_FILE`; sin él, escribe en stdout una línea por capa que subió.
+ * Efectos: con `write`, reemplaza `BASELINE_FILE` y lo informa en stdout; sin él, escribe en stdout una línea por
+ * cada capa cuya base nueva difiere de la actual, incluidas las que todavía no tenían base.
+ *
+ * Por qué: la base es un archivo versionado y solo cambia si alguien lo pide. No comprueba que la corrida haya
+ * aprobado: eso lo hace quien llama.
  */
 function updateBaseline(run: Run, scores: readonly LayerScore[], write: boolean): void {
   const raised = raiseBaseline(run.baseline, scores);
@@ -164,9 +171,13 @@ function updateBaseline(run: Run, scores: readonly LayerScore[], write: boolean)
 /**
  * Punto de entrada: lee el reporte de Stryker, calcula el score por capa y fija el código de salida.
  *
- * Uso: `node scripts/mutation-score.ts [reporte]`, desde la raíz. Sin argumento toma `DEFAULT_REPORT`.
- * Código de salida: 0 si todas las capas cumplen; 1 si alguna no llega, si la corrida está rota o si el
- * reporte falta o es inválido. Un reporte inválido lanza antes de calcular: no hay score parcial.
+ * Uso: `node scripts/mutation-score.ts [--write-baseline] [reporte]`, desde la raíz. Sin reporte toma
+ * `DEFAULT_REPORT`.
+ * Código de salida: 0 si todas las capas cumplen; 1 si alguna no llega a su mínimo o a su base, si la corrida está
+ * rota o si el reporte o la base son inválidos, o falta el reporte. Un reporte o una base inválidos lanzan antes de
+ * calcular: no hay score parcial. Si falta la base, avisa y rigen solo los mínimos.
+ *
+ * Efectos: escribe en stdout. Con `--write-baseline` y todas las capas aprobadas, reemplaza `BASELINE_FILE`.
  */
 function main(): void {
   const args = process.argv.slice(2);
