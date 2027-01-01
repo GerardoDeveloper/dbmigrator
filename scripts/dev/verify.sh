@@ -45,11 +45,12 @@ step() {
 }
 
 # find_manifests <patrón>...: lista los manifiestos del producto, excluyendo spikes, dependencias y salidas de build. La
-# caché de Angular (.angular/, de ng serve y ng build) trae package.json de las dependencias que empaqueta Vite.
+# caché de Angular (.angular/, de ng serve y ng build) trae package.json de las dependencias que empaqueta Vite, y
+# dist/backend/ (build-sidecars, 001 T021) el package.json que marca los paquetes de core y engine como ESM.
 find_manifests() {
   local args=() p
   for p in "$@"; do args+=(-o -name "$p"); done
-  find . \( -path ./spikes -o -path ./.git -o -path ./.claude/worktrees -o -name node_modules -o -name target -o -name .terraform \
+  find . \( -path ./spikes -o -path ./dist -o -path ./.git -o -path ./.claude/worktrees -o -name node_modules -o -name target -o -name .terraform \
     -o -name .angular \) -prune \
     -o -type f \( -false "${args[@]}" \) -print
 }

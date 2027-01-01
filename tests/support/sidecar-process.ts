@@ -31,6 +31,8 @@ export interface SidecarExit {
 export interface SidecarExtra {
   readonly preloads?: readonly string[];
   readonly env?: Readonly<Record<string, string>>;
+  // `false` para un punto de entrada ya empaquetado (001 T021): corre sin los ganchos de alias, como en producción.
+  readonly hooks?: boolean;
 }
 
 function isPreloadList(extra: readonly string[] | SidecarExtra): extra is readonly string[] {
@@ -55,7 +57,8 @@ export class Sidecar {
   constructor(entry: string, args: readonly string[], extra: readonly string[] | SidecarExtra = []) {
     const options: SidecarExtra = isPreloadList(extra) ? { preloads: extra } : extra;
     const env = options.env ?? {};
-    const imports = [SIDECAR_HOOKS, ...(options.preloads ?? [])].flatMap((file) => ['--import', file]);
+    const hooks = options.hooks === false ? [] : [SIDECAR_HOOKS];
+    const imports = [...hooks, ...(options.preloads ?? [])].flatMap((file) => ['--import', file]);
     this.#child = spawn(process.execPath, [...imports, entry, ...args], {
       detached: true,
       env: { ...env },

@@ -22,3 +22,6 @@ process.exitCode = await startEngineHost(
   },
   new AbortController().signal,
 );
+// Ya no se lee nada de `core`. Si el ciclo se cortó sin que se cerrara stdin (el vigía se detuvo), la lectura pendiente
+// mantendría vivo al proceso para siempre y `engine` no saldría con `ENGINE_WATCHDOG_LOST` (FR-008).
+process.stdin.destroy();

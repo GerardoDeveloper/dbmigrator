@@ -138,6 +138,7 @@ describe('ESLint ignores', () => {
     'infra/x.ts',
     '.claude/worktrees/x/src/a.ts',
     '.angular/cache/22.3.2/dbmigrator/dev-server/vite/deps/core.js',
+    'dist/backend/core.js',
   ])('does not lint %s', async (file) => {
     expect(await eslint.isPathIgnored(join(REPO_ROOT, file))).toBe(true);
   });

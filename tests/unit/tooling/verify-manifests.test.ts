@@ -16,12 +16,13 @@ const RUN_FIND = String.raw`source <(sed -n '/^find_manifests()/,/^}/p' "$1") &&
 afterAll(removeTrees);
 
 describe('verify.sh find_manifests', () => {
-  it('keeps the product manifests and skips the Angular cache and dependencies', () => {
+  it('keeps the product manifests and skips the Angular cache, the build output and dependencies', () => {
     const tree = makeTree({
       'package.json': '{}',
       'src/backend/drivers/x/package.json': '{}',
       '.angular/cache/22.3.2/dbmigrator/dev-server/vite/deps/package.json': '{}',
       'node_modules/a/package.json': '{}',
+      'dist/backend/package.json': '{}',
       'spikes/s/package.json': '{}',
     });
 

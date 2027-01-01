@@ -3,7 +3,7 @@
 **Entrada**: `spec.md`, `plan.md`, `adr-0003-sidecar-java.md` · Prerrequisito: protocolo y suite de conformidad de la 011 (Etapa 3). El sidecar Java es de la **Etapa 8** del ROADMAP; sus spikes son de la Etapa 0 y los motores no empresariales se entregan en las Etapas 9 y 10.
 
 ## Fase 0: Decisiones y spike — Etapa 0
-- [ ] T001 Registrar NC-014.1 a NC-014.5 (resueltas) y ADR-0003 en `documentation/DECISIONS.md`.
+- [x] T001 Registrar NC-014.1 a NC-014.5 (resueltas) y ADR-0003 en `documentation/DECISIONS.md`.
 - [ ] T002 *(parcial: medido en Linux x64, ADR-0014 «Propuesto»; faltan Linux ARM64, Windows x64 y Windows ARM64, de una persona — ver PROGRESS 2026-12-13)* Spike: runtime `jlink` con los módulos que usan JCC, Teradata JDBC, `ojdbc8` y UCanAccess; medir tamaño por plataforma, tiempo de arranque con y sin caché AOT, y memoria en reposo.
 - [x] T003 Spike: dos versiones de `ojdbc` en cargadores de clases aislados dentro de un mismo proceso.
 

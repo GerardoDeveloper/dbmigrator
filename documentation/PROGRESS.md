@@ -942,3 +942,30 @@
    ok: vulnerabilidades conocidas en ./package-lock.json ./scripts/iamcheck/go.mod (OSV-Scanner, 015 T027)
    verify: todos los controles que corresponden a esta etapa pasaron (ver los AVISO de lo omitido)
   ```
+
+### 2027-01-01 · 001 T021 · Empaquetado de `core`, `engine` y sus hilos con esbuild
+- Qué quedó: `npm run build:sidecars` genera `core.js`, `engine.js`, un archivo por cada `*.worker.ts` y un `package.json` en `dist/backend/`. La salida es igual byte a byte en cualquier carpeta. `better-sqlite3` queda afuera y se carga al usarse, así `stdout` se toma antes que los demás módulos. `angular.json` ya compilaba la UI y no cambió
+- Probado con los procesos reales ya empaquetados: `core` contesta `app:getInfo`, abre la App DB, aplica sus migraciones y lanza `engine`; los dos cierran bien
+- Defecto encontrado en `engine`: con el vigía caído y stdin abierto no salía nunca. Ahora cierra stdin al terminar
+- Al leer el primer script se vio que borraba entera la carpeta de salida que le dieran. Ahora solo reemplaza una inexistente, vacía o propia, y sin borrado recursivo
+- `test-breaker`: 3 fallas del script, corregidas (disco lleno a mitad de la escritura, nombres de hilo que después no se reconocían y un error de esbuild sin motivo). Ninguna en los procesos empaquetados
+- `code-reviewer`: aprobado. Quedan dos ajustes menores para la próxima vez que se toque el script: `recoverOutDir` dentro de un `catch` de `out-dir.ts` puede lanzar, y el TSDoc de `nodeTarget` no dice que lanza sin `package.json`
+- Falta: incluir `dist/backend/` en la app y en el manifiesto de hashes (012 T004 y T006). Medido solo en Linux x64
+- Agentes: expert-core-ts y test-breaker (Opus 5.5) · code-reviewer (Fable 5.1) · documentación: doc-writer (Haiku), aunque el commit que la integra lleva otra firma · orquestó Opus 5.6 (**Desvío**) · Reescritura: no
+- Comando: `bash scripts/dev/verify.sh`. Código de salida: 0
+
+  ```
+   Test Files  243 passed (243)
+   Tests  3873 passed (3873)
+   Test Files  50 passed (50)
+   Tests  600 passed (600)
+   ok: documentación (check:docs, 015 T008)
+   No issues found
+   verify: todos los controles que corresponden a esta etapa pasaron (ver los AVISO de lo omitido)
+  ```
+
+### 2027-01-01 · 012 T012 y T013, 011 T004 y T013, 014 T001 · Cierre de tareas de documentación
+- Qué quedó: toda mención de Electron en las specs 001 a 003 está marcada como reemplazada y figura en `supersede.md`; el *quickstart* de 001 avisa qué comandos todavía no funcionan; la lista de revisión pregunta si una función se puede usar solo con su documentación; `DECISIONS.md` registra NC-011.1 a NC-011.7, NC-014.1 a NC-014.5 y ADR-0003; «Entorno» de `CLAUDE.md` ya describía Tauri y Node, y se corrigió un enlace
+- `code-reviewer`: comprobó cada criterio y aprobó
+- Agentes: doc-writer-arquitectura (Sonnet) · code-reviewer (Fable 5.1) · registros y orquestación: Opus 5.6 (**Desvío**) · Reescritura: no
+- Comando: `grep -rilE "electron|preload|safeStorage|printToPDF"` sobre `spec`, `plan`, `tasks` y `quickstart` de 001 a 003. Código de salida: 0; 6 archivos, todas las menciones marcadas
