@@ -1,8 +1,8 @@
 // Composition root de `core` (001 T015 (a) y T043, 012 T002): DI manual de lo que usa el punto de entrada. Orden fijo:
-// argumentos → arranque de `lifecycle/startup.ts` (logs, carpeta de datos con su bloqueo, App DB, vault, router) →
+// argumentos → arranque de `lifecycle/startup.ts` (logs, carpeta de datos, App DB tomada en exclusiva, vault, router) →
 // `runCore` (lanza `engine` y recién entonces acepta pedidos) → cierre con la pila de deshacer en orden inverso (§26.6:
-// `engine`, vault, App DB, bloqueo, logs). Si el arranque falla, se deshace lo hecho, el shell recibe un
-// `StartupFailed` con un código de la lista cerrada y `core` sale con 2. Sin registro de plugins: lo suma 001 T015 (b)
+// `engine`, vault, App DB, logs). Si el arranque falla, se deshace lo hecho, el shell recibe un `StartupFailed` con el
+// paso que falló (y la condición, si se sabe) y `core` sale con 2. Sin registro de plugins: lo suma 001 T015 (b)
 // con 004 T002.
 import { randomFillSync } from 'node:crypto';
 
@@ -22,7 +22,7 @@ import { CORE_EXIT_CODES, runCore } from './core';
 import { buildAppInfo, type AppInfo } from './ipc/controllers/app-info';
 import { startServices, type CoreServices, type StartupStop } from './lifecycle/startup';
 import { UndoStack, type UndoTrouble } from './lifecycle/undo-stack';
-import { SHELL_PROTOCOL_VERSION, type CoreReply, type ShellCommand, type StartupFailureCode } from './shell-protocol';
+import { SHELL_PROTOCOL_VERSION, type CoreReply, type ShellCommand, type StartupFailure } from './shell-protocol';
 
 export { ENGINE_ENV_ALLOWLIST, type CoreProcess } from './channels';
 
@@ -64,25 +64,44 @@ export async function startCore(proc: CoreProcess, signal: AbortSignal): Promise
   const validated = validate(proc);
   if (!validated.ok) {
     base.stderrLogger.error('core startup rejected');
-    await reportStartupFailure(base, validated.error);
+    await reportStartupFailure(base, { code: validated.error });
     return CORE_STARTUP_FAILED;
   }
   const teardown = new UndoStack(reportUndoTrouble(base.stderrLogger));
   const started = safeStart(base, { ...validated.value, teardown, signal });
   if (!started.ok) {
-    // El bloqueo se suelta antes de avisar: si el shell vuelve a lanzar `core` enseguida, la carpeta ya está libre.
+    // La App DB se suelta antes de avisar: si el shell vuelve a lanzar `core` enseguida, la base ya está libre.
     await teardown.unwind();
     if (started.error.kind === 'aborted') return CORE_EXIT_CODES.shutdown;
-    await reportStartupFailure(base, started.error.code);
+    await reportStartupFailure(base, started.error.failure);
     return CORE_STARTUP_FAILED;
   }
-  if (signal.aborted) {
-    // El cierre llegó durante el arranque (por ejemplo SIGTERM): se cierra como con un `Shutdown`, sin lanzar `engine`.
-    await teardown.unwind();
-    return CORE_EXIT_CODES.shutdown;
-  }
-  const { args } = validated.value;
-  const exit = await runCore(
+  // El cierre pudo llegar durante el arranque (por ejemplo SIGTERM): se cierra como con un `Shutdown`, sin `engine`.
+  const exit = signal.aborted
+    ? 'shutdown'
+    : await serve({ proc, base, args: validated.value.args }, started.value, signal);
+  await teardown.unwind();
+  return CORE_EXIT_CODES[exit];
+}
+
+/** Lo que `serve` necesita del proceso y de las partes base. */
+interface ServeParts {
+  readonly proc: CoreProcess;
+  readonly base: CoreBase;
+  readonly args: CoreArgs;
+}
+
+/**
+ * Atiende al shell con el arranque ya terminado: lanza `engine` y acepta pedidos hasta el final (ver `runCore`).
+ *
+ * @param parts - Proceso, partes base y argumentos validados.
+ * @param services - Logger y router del arranque.
+ * @param signal - Pide el cierre, igual que un `Shutdown`.
+ * @returns Por qué terminó `runCore`; el cierre de lo arrancado lo hace quien llama.
+ */
+function serve(parts: ServeParts, services: CoreServices, signal: AbortSignal): ReturnType<typeof runCore> {
+  const { proc, base, args } = parts;
+  return runCore(
     {
       shell: base.shell,
       /**
@@ -91,14 +110,12 @@ export async function startCore(proc: CoreProcess, signal: AbortSignal): Promise
        * @returns El enlace con `engine` en marcha.
        */
       startEngine: () => launchEngine(proc, args, base.format),
-      router: started.value.router,
+      router: services.router,
       nextMessageId: base.nextMessageId,
-      logger: started.value.logger,
+      logger: services.logger,
     },
     signal,
   );
-  await teardown.unwind();
-  return CORE_EXIT_CODES[exit];
 }
 
 /**
@@ -158,7 +175,9 @@ function messageIds(clock: Clock): () => string {
  * @param proc - Argumentos y datos del SO.
  * @returns Argumentos y datos de la app, o `invalid_arguments` / `unsupported_platform`.
  */
-function validate(proc: CoreProcess): Result<{ args: CoreArgs; info: AppInfo }, StartupFailureCode> {
+function validate(
+  proc: CoreProcess,
+): Result<{ args: CoreArgs; info: AppInfo }, 'invalid_arguments' | 'unsupported_platform'> {
   const args = parseCoreArgs(proc.argv);
   if (!args.ok) return err('invalid_arguments');
   const info = buildAppInfo(args.value, proc.host);
@@ -186,24 +205,24 @@ function safeStart(base: CoreBase, request: StartRequest): Result<CoreServices, 
     return startServices(input, request.teardown, request.signal);
   } catch {
     base.stderrLogger.error('core startup failed unexpectedly');
-    return err({ kind: 'failed', code: 'internal' });
+    return err({ kind: 'failed', failure: { code: 'internal' } });
   }
 }
 
 /**
- * Manda al shell el `StartupFailed`, con plazo. Si el shell no lee o la tubería está cerrada, no se reporta: el código
- * de salida 2 dice lo mismo.
+ * Manda al shell el `StartupFailed` (paso y condición), con plazo. Si el shell no lee o la tubería está cerrada, no se
+ * reporta: el código de salida 2 dice lo mismo.
  *
  * @param base - Canal del shell e ids.
- * @param code - Código de la lista cerrada.
+ * @param failure - Paso de la lista cerrada y condición, si se sabe.
  * @returns Promesa que se cumple al enviar o al vencer el plazo; nunca rechaza.
  */
-async function reportStartupFailure(base: CoreBase, code: StartupFailureCode): Promise<void> {
+async function reportStartupFailure(base: CoreBase, failure: StartupFailure): Promise<void> {
   const message: CoreReply = {
     protocolVersion: SHELL_PROTOCOL_VERSION,
     messageId: base.nextMessageId(),
     type: 'StartupFailed',
-    payload: { code },
+    payload: failure,
   };
   await base.shell.send(message, AbortSignal.timeout(STARTUP_REPORT_DEADLINE_MS));
 }

@@ -1,16 +1,20 @@
 // Arranque y cierre ordenados de core (001 T041 y T043, §26.1, §26.3, §26.6, historia 6 escenarios 1 a 3): core crea la
-// carpeta de datos, la bloquea, migra la App DB con su copia y recién entonces atiende pedidos; si un paso falla, deshace
-// lo hecho en orden inverso, el shell recibe un solo StartupFailed con un código de la lista cerrada y core sale con 2
-// sin lanzar engine. Un cierre pedido durante el arranque termina con 0 y sin StartupFailed.
+// carpeta de datos, migra la App DB con su copia, la toma en exclusiva y recién entonces atiende pedidos; si un paso
+// falla, deshace lo hecho en orden inverso, el shell recibe un solo StartupFailed con el paso (y la condición, si la hay)
+// y core sale con 2 sin lanzar engine. Un cierre pedido durante el arranque termina con 0 y sin StartupFailed.
 import { randomUUID } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { InstanceLock } from '@infrastructure/app-db/instanceLock';
+import Sqlite, { type Database } from 'better-sqlite3';
+
+import { holdAppDb } from '@infrastructure/app-db/heldAppDb';
+import { FOUNDATION_MIGRATIONS } from '@infrastructure/app-db/migrations/foundation';
+import { openAppDb } from '@infrastructure/app-db/openAppDb';
 import { APP_DB_FILE_NAME } from '@main/lifecycle/startup';
-import type { CoreReply, StartupFailureCode } from '@main/shell-protocol';
+import type { CoreReply, StartupFailure } from '@main/shell-protocol';
 
 import { digest, raw, rawVersion } from '../../infrastructure/app-db/app-db-fixtures.ts';
 import { coreArgs, ENGINE_ENTRY, freshDataDir } from '../../../support/sidecar-process.ts';
@@ -21,20 +25,36 @@ const SHUTDOWN: ShellMessage = { type: 'Shutdown', payload: {} };
 // Un Node que no existe: si core llegara a lanzar engine, lo diría con «engine did not start».
 const NO_NODE = '/nonexistent/node';
 const locked: string[] = [];
+const holders: Database[] = [];
 
 afterEach(() => {
+  for (const db of holders.splice(0)) db.close();
   for (const dir of locked.splice(0)) chmodSync(dir, 0o700);
 });
 
-function failure(code: StartupFailureCode): CoreReply[] {
-  return [{ protocolVersion: 1, messageId: expect.any(String) as string, type: 'StartupFailed', payload: { code } }];
+function failure(payload: StartupFailure): CoreReply[] {
+  return [{ protocolVersion: 1, messageId: expect.any(String) as string, type: 'StartupFailed', payload }];
 }
 
-// Dice si la carpeta quedó libre: otro dueño puede tomarla.
+// Dice si la App DB quedó libre: otra conexión puede tomarla en exclusiva.
 function isFree(dir: string): boolean {
-  const lock = InstanceLock.acquire(dir);
-  if (lock.ok) lock.value.release();
-  return lock.ok;
+  const path = join(dir, APP_DB_FILE_NAME);
+  if (!existsSync(path)) return true;
+  const db = new Sqlite(path, { fileMustExist: true, timeout: 0 });
+  try {
+    return holdAppDb(db).ok;
+  } finally {
+    db.close();
+  }
+}
+
+// Otro dueño con la App DB de `dir` abierta, migrada y tomada, como la deja el arranque de core.
+function holdAsOtherOwner(dir: string): void {
+  const opened = openAppDb({ path: join(dir, APP_DB_FILE_NAME), migrations: FOUNDATION_MIGRATIONS, busyTimeoutMs: 0 });
+  if (!opened.ok) throw new Error(opened.error.code);
+  holders.push(opened.value.connection);
+  const held = holdAppDb(opened.value.connection);
+  if (!held.ok) throw new Error(held.error.code);
 }
 
 // App DB en la versión 0 con una tabla que choca con la migración 1: la migración falla.
@@ -71,7 +91,7 @@ describe('core startup', () => {
     const { code, replies, stderr } = await failedStartup(dir);
 
     expect(code).toBe(2);
-    expect(replies).toEqual(failure('app_db_migration_failed'));
+    expect(replies).toEqual(failure({ code: 'app_db_migration_failed' }));
     expect(existsSync(`${path}.bak-0`)).toBe(true);
     expect(rawVersion(path)).toBe(0);
     const check = raw(path, true);
@@ -81,7 +101,7 @@ describe('core startup', () => {
     expect(stderr).not.toContain(dir);
   });
 
-  it('undoes in reverse when a later step fails: the folder is free and the logs say why', async () => {
+  it('undoes in reverse when a later step fails: the App DB is free and the logs say why', async () => {
     const dir = freshDataDir();
     conflictingDb(dir);
 
@@ -107,7 +127,7 @@ describe('core startup', () => {
     const { code, replies } = await failedStartup(dir);
 
     expect(code).toBe(2);
-    expect(replies).toEqual(failure('app_db_newer'));
+    expect(replies).toEqual(failure({ code: 'app_db_newer' }));
     expect(digest(path)).toBe(before);
     expect(readdirSync(dir).filter((name) => name.includes('.bak-'))).toEqual([]);
   });
@@ -120,11 +140,11 @@ describe('core startup', () => {
 
     const { replies } = await failedStartup(dir);
 
-    expect(replies).toEqual(failure('app_db_damaged'));
+    expect(replies).toEqual(failure({ code: 'app_db_damaged' }));
     expect(digest(path)).toBe(before);
   });
 
-  it('reports a data folder it cannot write as no_permission', async () => {
+  it('reports a data folder it cannot write as data_dir_unavailable with no_permission', async () => {
     const dir = freshDataDir();
     chmodSync(dir, 0o500);
     locked.push(dir);
@@ -132,33 +152,32 @@ describe('core startup', () => {
     const { code, replies } = await failedStartup(dir);
 
     expect(code).toBe(2);
-    expect(replies).toEqual(failure('no_permission'));
+    expect(replies).toEqual(failure({ code: 'data_dir_unavailable', condition: 'no_permission' }));
   });
 
   it('reports a data folder path that is a file as data_dir_unavailable', async () => {
     const file = join(freshDataDir(), 'a-file');
     writeFileSync(file, '');
 
-    expect((await failedStartup(file)).replies).toEqual(failure('data_dir_unavailable'));
+    expect((await failedStartup(file)).replies).toEqual(failure({ code: 'data_dir_unavailable' }));
   });
 
-  it('refuses a second core on a held folder and leaves its files alone', async () => {
+  it('refuses a second core on a held App DB and leaves its files alone', async () => {
     const dir = freshDataDir();
-    const other = InstanceLock.acquire(dir);
-    if (!other.ok) throw new Error('lock not taken');
+    holdAsOtherOwner(dir);
     const orphan = join(dir, `${APP_DB_FILE_NAME}.bak-0.tmp-${randomUUID()}`);
     writeFileSync(orphan, 'being written by the other core');
+    const before = digest(join(dir, APP_DB_FILE_NAME));
 
     const { code, replies } = await failedStartup(dir);
-    other.value.release();
 
     expect(code).toBe(2);
-    expect(replies).toEqual(failure('already_running'));
+    expect(replies).toEqual(failure({ code: 'already_running' }));
     expect(existsSync(orphan)).toBe(true);
-    expect(existsSync(join(dir, APP_DB_FILE_NAME))).toBe(false);
+    expect(digest(join(dir, APP_DB_FILE_NAME))).toBe(before);
   });
 
-  it('sweeps the temporaries of an interrupted backup once it holds the folder, and keeps the real copies', async () => {
+  it('sweeps the temporaries of an interrupted backup once it holds the App DB, and keeps the real copies', async () => {
     const dir = freshDataDir();
     const orphan = join(dir, `${APP_DB_FILE_NAME}.bak-0.tmp-${randomUUID()}`);
     const backup = join(dir, `${APP_DB_FILE_NAME}.bak-0`);
@@ -176,7 +195,7 @@ describe('core startup', () => {
     const { code, replies, stderr } = await startInProcess(['--password=hunter2']).finish();
 
     expect(code).toBe(2);
-    expect(replies).toEqual(failure('invalid_arguments'));
+    expect(replies).toEqual(failure({ code: 'invalid_arguments' }));
     expect(stderr).not.toContain('hunter2');
   });
 });

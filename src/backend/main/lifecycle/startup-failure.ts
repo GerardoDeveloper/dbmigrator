@@ -1,24 +1,24 @@
-// Traducción de los errores del arranque a la lista cerrada que recibe el shell (001 T043, §26.1, §26.3, historia 6).
-// El shell arma el diálogo con el código; nada del SO, del almacén ni una ruta sale de acá (L-019). Patrón: ninguno; son
-// tablas de búsqueda.
+// Traducción de los errores del arranque a lo que recibe el shell (001 T043, §26.1, §26.3, historia 6): el paso que
+// falló, de una lista cerrada, y la condición (disco lleno o sin permiso) si el SO o el almacén la dijeron. El shell
+// arma el diálogo con eso; nada del SO, del almacén ni una ruta sale de acá (L-019). Patrón: ninguno; son tablas de
+// búsqueda.
 import { storageConditionOf, type AppDbOpenError, type StorageCondition } from '@infrastructure/app-db/AppDbOpenError';
-import type { InstanceLockError } from '@infrastructure/app-db/instanceLock';
+import type { HoldAppDbError } from '@infrastructure/app-db/heldAppDb';
 
-import type { StartupFailureCode } from '../shell-protocol';
+import type { StartupFailure, StartupFailureCode, StartupFailureCondition } from '../shell-protocol';
 
-// Disco lleno y sin permiso mandan sobre el código del paso, porque dicen qué puede hacer el usuario. Una App DB tomada
-// por otra conexión es otro `core` vivo sobre la misma base aunque el archivo de bloqueo se haya borrado o reemplazado.
-const BY_CONDITION: Readonly<Record<StorageCondition, StartupFailureCode>> = {
+// `locked` no es una condición para el usuario: la App DB tomada por otra conexión es otro `core` vivo, y eso es el
+// paso.
+const BY_CONDITION: Readonly<Record<Exclude<StorageCondition, 'locked'>, StartupFailureCondition>> = {
   disk_full: 'no_space',
   permission_denied: 'no_permission',
-  locked: 'already_running',
 };
 
 const APP_DB: Readonly<Record<AppDbOpenError['code'], StartupFailureCode>> = {
   // La lista de migraciones la arma el composition root: mal armada es un defecto de la app.
   invalid_migrations: 'internal',
   unsafe_path: 'app_db_unavailable',
-  read_only: 'no_permission',
+  read_only: 'app_db_unavailable',
   not_a_database: 'app_db_damaged',
   corrupt: 'app_db_damaged',
   unrecognized_database: 'app_db_damaged',
@@ -32,40 +32,63 @@ const APP_DB: Readonly<Record<AppDbOpenError['code'], StartupFailureCode>> = {
 };
 
 /**
- * Código para el shell de un error al abrir la App DB.
+ * Falla para el shell de un error al abrir o migrar la App DB.
  *
  * Complejidad: O(1) tiempo y memoria.
  *
  * @param error - Error de `openAppDb`.
- * @returns `no_space`, `no_permission` o `already_running` (la base la tiene otra conexión) si el código del almacén lo
- * dice; si no, el del paso.
+ * @returns `already_running` si otra conexión tiene la base; si no, el código del paso, con `no_space` o
+ * `no_permission` cuando el almacén o el SO lo dicen (`read_only` es siempre `no_permission`).
  */
-export function appDbFailure(error: AppDbOpenError): StartupFailureCode {
-  return byStorageCode(error) ?? APP_DB[error.code];
+export function appDbFailure(error: AppDbOpenError): StartupFailure {
+  const condition = storageConditionOf(error);
+  if (condition === 'locked') return { code: 'already_running' };
+  return withCondition(APP_DB[error.code], error.code === 'read_only' ? 'no_permission' : conditionOf(condition));
 }
 
 /**
- * Código para el shell de un error al tomar la carpeta de datos.
+ * Falla para el shell de un error al preparar la carpeta de datos.
  *
  * Complejidad: O(1) tiempo y memoria.
  *
- * @param error - Error de `InstanceLock.acquire`.
- * @returns `already_running` si otro `core` la tiene; `no_space` o `no_permission` si el código lo dice; si no,
- * `data_dir_unavailable`.
+ * @param error - Error de `prepareDataDir`.
+ * @returns `data_dir_unavailable`, con `no_space` o `no_permission` cuando el SO lo dice.
  */
-export function lockFailure(error: InstanceLockError): StartupFailureCode {
-  if (error.code === 'held') return 'already_running';
-  if (error.code === 'read_only') return 'no_permission';
-  return byStorageCode(error) ?? 'data_dir_unavailable';
+export function dataDirFailure(error: AppDbOpenError): StartupFailure {
+  const condition = error.code === 'read_only' ? 'no_permission' : conditionOf(storageConditionOf(error));
+  return withCondition('data_dir_unavailable', condition);
 }
 
 /**
- * Código para el shell si el almacén dice disco lleno, sin permiso o tomado por otra conexión.
+ * Falla para el shell de un error al tomar la App DB en exclusiva.
  *
- * @param error - Error con `storageCode` opcional.
- * @returns `no_space`, `no_permission`, `already_running` o `undefined`.
+ * Complejidad: O(1) tiempo y memoria.
+ *
+ * @param error - Error de `holdAppDb`.
+ * @returns `already_running` si otra conexión la tiene; si no, lo mismo que `appDbFailure`.
  */
-function byStorageCode(error: AppDbOpenError): StartupFailureCode | undefined {
-  const condition = storageConditionOf(error);
-  return condition === undefined ? undefined : BY_CONDITION[condition];
+export function holdFailure(error: HoldAppDbError): StartupFailure {
+  return error.code === 'held' ? { code: 'already_running' } : appDbFailure(error);
+}
+
+/**
+ * Condición para el usuario de lo que dijo el almacén.
+ *
+ * @param condition - Lo que devolvió `storageConditionOf`.
+ * @returns `no_space`, `no_permission` o `undefined` (también con `locked`, que no es para el usuario).
+ */
+function conditionOf(condition: StorageCondition | undefined): StartupFailureCondition | undefined {
+  return condition === undefined || condition === 'locked' ? undefined : BY_CONDITION[condition];
+}
+
+/**
+ * Arma la falla sin la clave `condition` cuando no hay, para respetar `exactOptionalPropertyTypes` y el esquema
+ * estricto del protocolo.
+ *
+ * @param code - Paso que falló.
+ * @param condition - Condición, si se sabe.
+ * @returns La falla.
+ */
+function withCondition(code: StartupFailureCode, condition: StartupFailureCondition | undefined): StartupFailure {
+  return condition === undefined ? { code } : { code, condition };
 }

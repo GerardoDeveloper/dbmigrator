@@ -11,7 +11,7 @@ Lo que está entre las marcas lo escribe `npm run test:inventory`. No se edita a
 <!-- inventario:inicio -->
 Generado por `npm run test:inventory` (§16.7); no editar a mano entre las marcas.
 
-Símbolos: 182 · con prueba: 182 · excepciones: 0 · sin prueba: 0
+Símbolos: 185 · con prueba: 185 · excepciones: 0 · sin prueba: 0
 
 | Símbolo | Declaración | Pruebas que lo referencian |
 |---|---|---|
@@ -37,29 +37,30 @@ Símbolos: 182 · con prueba: 182 · excepciones: 0 · sin prueba: 0
 | `backupPath` | `src/backend/infrastructure/app-db/appDbBackup.ts:27` | `tests/unit/infrastructure/app-db/appDbBackup.native.test.ts` |
 | `discard` | `src/backend/infrastructure/app-db/appDbBackup.ts:92` | `tests/unit/infrastructure/app-db/appDbBackup.native.test.ts` |
 | `publishSnapshot` | `src/backend/infrastructure/app-db/appDbBackup.ts:74` | `tests/unit/infrastructure/app-db/appDbBackup.native.test.ts` |
-| `sweepOrphanSnapshots` | `src/backend/infrastructure/app-db/appDbBackup.ts:115` | `tests/unit/infrastructure/app-db/instanceLock.adversarial.native.test.ts`<br>`tests/unit/infrastructure/app-db/instanceLock.native.test.ts` |
+| `sweepOrphanSnapshots` | `src/backend/infrastructure/app-db/appDbBackup.ts:116` | `tests/unit/infrastructure/app-db/sweepOrphanSnapshots.adversarial.native.test.ts`<br>`tests/unit/infrastructure/app-db/sweepOrphanSnapshots.native.test.ts` |
 | `takeSnapshot` | `src/backend/infrastructure/app-db/appDbBackup.ts:52` | `tests/unit/infrastructure/app-db/appDbBackup.native.test.ts`<br>`tests/unit/infrastructure/app-db/openAppDb.concurrentOpen.native.test.ts` |
-| `createOwnerOnlyFile` | `src/backend/infrastructure/app-db/appDbFile.ts:34` | `tests/unit/infrastructure/app-db/appDbFile.test.ts` |
-| `prepareAppDbFile` | `src/backend/infrastructure/app-db/appDbFile.ts:51` | `tests/unit/infrastructure/app-db/appDbFile.test.ts` |
-| `restrictToOwner` | `src/backend/infrastructure/app-db/appDbFile.ts:124` | `tests/unit/infrastructure/app-db/appDbFile.test.ts` |
-| `syncToDisk` | `src/backend/infrastructure/app-db/appDbFile.ts:144` | `tests/unit/infrastructure/app-db/appDbFile.test.ts` |
+| `createOwnerOnlyFile` | `src/backend/infrastructure/app-db/appDbFile.ts:37` | `tests/unit/infrastructure/app-db/appDbFile.test.ts` |
+| `prepareAppDbFile` | `src/backend/infrastructure/app-db/appDbFile.ts:74` | `tests/unit/infrastructure/app-db/appDbFile.race.test.ts`<br>`tests/unit/infrastructure/app-db/appDbFile.test.ts` |
+| `prepareDataDir` | `src/backend/infrastructure/app-db/appDbFile.ts:52` | `tests/unit/infrastructure/app-db/appDbFile.race.test.ts` |
+| `restrictToOwner` | `src/backend/infrastructure/app-db/appDbFile.ts:148` | `tests/unit/infrastructure/app-db/appDbFile.test.ts` |
+| `syncToDisk` | `src/backend/infrastructure/app-db/appDbFile.ts:168` | `tests/unit/infrastructure/app-db/appDbFile.test.ts` |
 | `latestVersion` | `src/backend/infrastructure/app-db/AppDbMigration.ts:90` | `tests/unit/infrastructure/app-db/AppDbMigration.test.ts` |
-| `isLockedByOther` | `src/backend/infrastructure/app-db/AppDbOpenError.ts:123` | `tests/unit/infrastructure/app-db/AppDbOpenError.test.ts` |
+| `isLockedByOther` | `src/backend/infrastructure/app-db/AppDbOpenError.ts:122` | `tests/unit/infrastructure/app-db/AppDbOpenError.test.ts` |
 | `readFailure` | `src/backend/infrastructure/app-db/AppDbOpenError.ts:79` | `tests/unit/infrastructure/app-db/AppDbOpenError.test.ts` |
 | `storageCodeOf` | `src/backend/infrastructure/app-db/AppDbOpenError.ts:41` | `tests/unit/infrastructure/app-db/AppDbOpenError.test.ts` |
-| `storageConditionOf` | `src/backend/infrastructure/app-db/AppDbOpenError.ts:137` | `tests/unit/infrastructure/app-db/AppDbOpenError.test.ts`<br>`tests/unit/infrastructure/app-db/instanceLock.adversarial.native.test.ts` |
+| `storageConditionOf` | `src/backend/infrastructure/app-db/AppDbOpenError.ts:136` | `tests/unit/infrastructure/app-db/AppDbOpenError.test.ts`<br>`tests/unit/infrastructure/app-db/holdAppDb.native.test.ts` |
 | `withStorageCode` | `src/backend/infrastructure/app-db/AppDbOpenError.ts:59` | `tests/unit/infrastructure/app-db/AppDbOpenError.test.ts` |
 | `applyMigration` | `src/backend/infrastructure/app-db/applyMigration.ts:43` | `tests/unit/infrastructure/app-db/applyMigration.native.test.ts`<br>`tests/unit/infrastructure/app-db/migrationConnectionState.native.test.ts`<br>`tests/unit/infrastructure/app-db/migrationSession.escape.native.test.ts`<br>`tests/unit/infrastructure/app-db/migrationSession.native.test.ts` |
-| `holdAppDb` | `src/backend/infrastructure/app-db/instanceLock.ts:132` | `tests/unit/infrastructure/app-db/holdAppDb.native.test.ts`<br>`tests/unit/infrastructure/app-db/instanceLock.adversarial.native.test.ts` |
-| `InstanceLock.acquire` | `src/backend/infrastructure/app-db/instanceLock.ts:57` | `tests/unit/infrastructure/app-db/holdAppDb.native.test.ts`<br>`tests/unit/infrastructure/app-db/instanceLock.adversarial.native.test.ts`<br>`tests/unit/infrastructure/app-db/instanceLock.native.test.ts`<br>`tests/unit/main/lifecycle/startServices.native.test.ts`<br>`tests/unit/main/lifecycle/startup.adversarial.native.test.ts`<br>`tests/unit/main/lifecycle/startup.native.test.ts` |
-| `InstanceLock.held` | `src/backend/infrastructure/app-db/instanceLock.ts:99` | `tests/unit/infrastructure/app-db/instanceLock.native.test.ts` |
-| `InstanceLock.release` | `src/backend/infrastructure/app-db/instanceLock.ts:108` | `tests/unit/infrastructure/app-db/holdAppDb.native.test.ts`<br>`tests/unit/infrastructure/app-db/instanceLock.adversarial.native.test.ts`<br>`tests/unit/infrastructure/app-db/instanceLock.native.test.ts`<br>`tests/unit/main/lifecycle/startServices.native.test.ts`<br>`tests/unit/main/lifecycle/startup.adversarial.native.test.ts`<br>`tests/unit/main/lifecycle/startup.native.test.ts` |
+| `HeldAppDb.held` | `src/backend/infrastructure/app-db/heldAppDb.ts:54` | `tests/unit/infrastructure/app-db/holdAppDb.native.test.ts` |
+| `HeldAppDb.hold` | `src/backend/infrastructure/app-db/heldAppDb.ts:36` | `tests/unit/infrastructure/app-db/holdAppDb.native.test.ts` |
+| `HeldAppDb.path` | `src/backend/infrastructure/app-db/heldAppDb.ts:64` | `tests/unit/infrastructure/app-db/holdAppDb.native.test.ts` |
+| `holdAppDb` | `src/backend/infrastructure/app-db/heldAppDb.ts:87` | `tests/unit/infrastructure/app-db/holdAppDb.native.test.ts`<br>`tests/unit/main/lifecycle/startServices.native.test.ts`<br>`tests/unit/main/lifecycle/startup.adversarial.native.test.ts`<br>`tests/unit/main/lifecycle/startup.native.test.ts`<br>`tests/unit/main/lifecycle/storage.native.test.ts` |
 | `restoreConnection` | `src/backend/infrastructure/app-db/migrationConnectionState.ts:34` | `tests/unit/infrastructure/app-db/migrationConnectionState.native.test.ts` |
 | `suspendForeignKeys` | `src/backend/infrastructure/app-db/migrationConnectionState.ts:18` | `tests/unit/infrastructure/app-db/migrationConnectionState.native.test.ts` |
 | `MigrationSession.close` | `src/backend/infrastructure/app-db/migrationSession.ts:82` | `tests/unit/infrastructure/app-db/migrationSession.native.test.ts` |
 | `MigrationSession.failure` | `src/backend/infrastructure/app-db/migrationSession.ts:72` | `tests/unit/infrastructure/app-db/migrationSession.native.test.ts` |
 | `isAllowedMigrationStatement` | `src/backend/infrastructure/app-db/migrationStatement.ts:42` | `tests/unit/infrastructure/app-db/migrationStatement.test.ts` |
-| `openAppDb` | `src/backend/infrastructure/app-db/openAppDb.ts:71` | `tests/unit/infrastructure/app-db/appDbBackup.native.test.ts`<br>`tests/unit/infrastructure/app-db/applyMigration.native.test.ts`<br>`tests/unit/infrastructure/app-db/instanceLock.adversarial.native.test.ts`<br>`tests/unit/infrastructure/app-db/migrationConnectionState.native.test.ts`<br>`tests/unit/infrastructure/app-db/migrationSession.escape.native.test.ts`<br>`tests/unit/infrastructure/app-db/migrationSession.native.test.ts`<br>`tests/unit/infrastructure/app-db/openAppDb.adversarial.native.test.ts`<br>`tests/unit/infrastructure/app-db/openAppDb.concurrentOpen.native.test.ts`<br>`tests/unit/infrastructure/app-db/openAppDb.crash.native.test.ts`<br>`tests/unit/infrastructure/app-db/openAppDb.fsFaults.native.test.ts`<br>`tests/unit/infrastructure/app-db/openAppDb.killAtFsCall.native.test.ts`<br>`tests/unit/infrastructure/app-db/openAppDb.native.test.ts`<br>`tests/unit/infrastructure/app-db/schemaVersion.native.test.ts`<br>`tests/unit/infrastructure/app-db/SqliteDraftRepository.adversarial2.native.test.ts`<br>`tests/unit/infrastructure/app-db/SqliteDraftRepository.native.test.ts`<br>`tests/unit/infrastructure/app-db/SqliteRepositories.adversarial.native.test.ts`<br>`tests/unit/infrastructure/app-db/SqliteRepositories.roundTrip.native.test.ts`<br>`tests/unit/infrastructure/app-db/SqliteSettingsRepository.native.test.ts` |
+| `openAppDb` | `src/backend/infrastructure/app-db/openAppDb.ts:71` | `tests/unit/infrastructure/app-db/appDbBackup.native.test.ts`<br>`tests/unit/infrastructure/app-db/applyMigration.native.test.ts`<br>`tests/unit/infrastructure/app-db/holdAppDb.native.test.ts`<br>`tests/unit/infrastructure/app-db/migrationConnectionState.native.test.ts`<br>`tests/unit/infrastructure/app-db/migrationSession.escape.native.test.ts`<br>`tests/unit/infrastructure/app-db/migrationSession.native.test.ts`<br>`tests/unit/infrastructure/app-db/openAppDb.adversarial.native.test.ts`<br>`tests/unit/infrastructure/app-db/openAppDb.concurrentOpen.native.test.ts`<br>`tests/unit/infrastructure/app-db/openAppDb.crash.native.test.ts`<br>`tests/unit/infrastructure/app-db/openAppDb.fsFaults.native.test.ts`<br>`tests/unit/infrastructure/app-db/openAppDb.killAtFsCall.native.test.ts`<br>`tests/unit/infrastructure/app-db/openAppDb.native.test.ts`<br>`tests/unit/infrastructure/app-db/schemaVersion.native.test.ts`<br>`tests/unit/infrastructure/app-db/SqliteDraftRepository.adversarial2.native.test.ts`<br>`tests/unit/infrastructure/app-db/SqliteDraftRepository.native.test.ts`<br>`tests/unit/infrastructure/app-db/SqliteRepositories.adversarial.native.test.ts`<br>`tests/unit/infrastructure/app-db/SqliteRepositories.roundTrip.native.test.ts`<br>`tests/unit/infrastructure/app-db/SqliteSettingsRepository.native.test.ts`<br>`tests/unit/main/lifecycle/instance.simultaneous.native.test.ts`<br>`tests/unit/main/lifecycle/startup.adversarial.native.test.ts`<br>`tests/unit/main/lifecycle/startup.native.test.ts`<br>`tests/unit/main/lifecycle/storage.native.test.ts` |
 | `createSchemaVersion` | `src/backend/infrastructure/app-db/schemaVersion.ts:79` | `tests/unit/infrastructure/app-db/schemaVersion.native.test.ts` |
 | `readSchemaState` | `src/backend/infrastructure/app-db/schemaVersion.ts:27` | `tests/unit/infrastructure/app-db/applyMigration.native.test.ts`<br>`tests/unit/infrastructure/app-db/schemaVersion.native.test.ts` |
 | `writeSchemaVersion` | `src/backend/infrastructure/app-db/schemaVersion.ts:99` | `tests/unit/infrastructure/app-db/schemaVersion.native.test.ts` |
@@ -145,14 +146,16 @@ Símbolos: 182 · con prueba: 182 · excepciones: 0 · sin prueba: 0
 | `ipcFailure` | `src/backend/main/ipc/safeHandler.ts:68` | `tests/unit/main/ipc/router.test.ts`<br>`tests/unit/main/ipc/safeHandler.test.ts` |
 | `safeHandler` | `src/backend/main/ipc/safeHandler.ts:91` | `tests/unit/main/ipc/safeHandler.adversarial.test.ts`<br>`tests/unit/main/ipc/safeHandler.test.ts` |
 | `appDbFailure` | `src/backend/main/lifecycle/startup-failure.ts:43` | `tests/unit/main/lifecycle/startup-failure.test.ts` |
-| `lockFailure` | `src/backend/main/lifecycle/startup-failure.ts:56` | `tests/unit/main/lifecycle/startup-failure.test.ts` |
-| `startServices` | `src/backend/main/lifecycle/startup.ts:82` | `tests/unit/main/lifecycle/startServices.native.test.ts` |
+| `dataDirFailure` | `src/backend/main/lifecycle/startup-failure.ts:57` | `tests/unit/main/lifecycle/startup-failure.test.ts` |
+| `holdFailure` | `src/backend/main/lifecycle/startup-failure.ts:70` | `tests/unit/main/lifecycle/startup-failure.test.ts` |
+| `startServices` | `src/backend/main/lifecycle/startup.ts:73` | `tests/unit/main/lifecycle/startServices.native.test.ts` |
+| `openStorage` | `src/backend/main/lifecycle/storage.ts:76` | `tests/unit/main/lifecycle/storage.native.test.ts` |
 | `UndoStack.push` | `src/backend/main/lifecycle/undo-stack.ts:40` | `tests/unit/main/lifecycle/undo-stack.test.ts` |
-| `UndoStack.unwind` | `src/backend/main/lifecycle/undo-stack.ts:53` | `tests/unit/main/lifecycle/startServices.native.test.ts`<br>`tests/unit/main/lifecycle/undo-stack.test.ts` |
+| `UndoStack.unwind` | `src/backend/main/lifecycle/undo-stack.ts:53` | `tests/unit/main/lifecycle/startServices.native.test.ts`<br>`tests/unit/main/lifecycle/storage.native.test.ts`<br>`tests/unit/main/lifecycle/undo-stack.test.ts` |
 | `RequestSlots.settled` | `src/backend/main/request-slots.ts:87` | `tests/unit/main/request-slots.test.ts` |
 | `RequestSlots.tryAdmit` | `src/backend/main/request-slots.ts:49` | `tests/unit/main/request-slots.test.ts` |
-| `decodeCoreReply` | `src/backend/main/shell-protocol.ts:118` | `tests/unit/main/composition-root.native.test.ts`<br>`tests/unit/main/index.process.test.ts`<br>`tests/unit/main/lifecycle/instance.adversarial.process.test.ts`<br>`tests/unit/main/lifecycle/instance.process.test.ts`<br>`tests/unit/main/lifecycle/termination.process.test.ts`<br>`tests/unit/main/shell-protocol.test.ts`<br>`tests/unit/main/sidecars.process.adversarial.test.ts` |
-| `decodeShellCommand` | `src/backend/main/shell-protocol.ts:101` | `tests/unit/main/core.adversarial.test.ts`<br>`tests/unit/main/shell-protocol.test.ts` |
+| `decodeCoreReply` | `src/backend/main/shell-protocol.ts:138` | `tests/unit/main/composition-root.native.test.ts`<br>`tests/unit/main/index.process.test.ts`<br>`tests/unit/main/lifecycle/instance.adversarial.process.test.ts`<br>`tests/unit/main/lifecycle/instance.process.test.ts`<br>`tests/unit/main/lifecycle/instance.simultaneous.native.test.ts`<br>`tests/unit/main/lifecycle/termination.process.test.ts`<br>`tests/unit/main/shell-protocol.test.ts`<br>`tests/unit/main/sidecars.process.adversarial.test.ts` |
+| `decodeShellCommand` | `src/backend/main/shell-protocol.ts:121` | `tests/unit/main/core.adversarial.test.ts`<br>`tests/unit/main/shell-protocol.test.ts` |
 | `isIpcChannel` | `src/backend/shared/contracts/ipc.ts:173` | `tests/unit/shared/contracts/ipc.test.ts` |
 | `isIpcErrorCode` | `src/backend/shared/contracts/ipc.ts:160` | `tests/unit/shared/contracts/ipc.test.ts` |
 | `err` | `src/backend/shared/result.ts:37` | `tests/unit/main/ipc/safeHandler.adversarial.test.ts`<br>`tests/unit/main/ipc/safeHandler.test.ts`<br>`tests/unit/shared/result.test.ts` |

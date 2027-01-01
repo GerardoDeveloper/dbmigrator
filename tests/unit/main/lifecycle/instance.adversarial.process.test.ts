@@ -1,13 +1,12 @@
 // test-breaker de 001 T043 con procesos reales (historia 6 escenario 1): dos core sobre la misma carpeta de datos cuando
-// el archivo de bloqueo se borró con el primero vivo, cuando la carpeta llega por otra ruta, y si `engine` hereda el
-// descriptor del bloqueo o de la App DB y la deja tomada tras la muerte de core. Los core de corta vida corren con
+// la carpeta llega por otra ruta, y si `engine` hereda el descriptor de la App DB y la deja tomada tras la muerte de
+// core. Los core de corta vida corren con
 // `runBounded` (L-018). Las que fallan por un defecto real quedan en rojo.
-import { readdirSync, readFileSync, readlinkSync, rmSync, symlinkSync } from 'node:fs';
+import { readdirSync, readFileSync, readlinkSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { INSTANCE_LOCK_FILE } from '@infrastructure/app-db/instanceLock';
 import { APP_DB_FILE_NAME } from '@main/lifecycle/startup';
 import { decodeCoreReply } from '@main/shell-protocol';
 
@@ -79,23 +78,7 @@ function openFiles(pid: number): string[] {
   });
 }
 
-describe('a second core on a folder whose lock file was tampered with', () => {
-  // Categoría: concurrencia / seguridad. Con el primer core vivo, alguien borra `dbmigrator.lock` (limpieza de disco,
-  // antivirus, el usuario). El segundo core no puede abrir la misma App DB.
-  it('refuses a second core after the lock file is deleted while the first is alive', async () => {
-    const dir = freshDataDir();
-    const first = longLived(dir);
-    await ready(first);
-
-    rmSync(join(dir, INSTANCE_LOCK_FILE));
-    const second = shortLived(dir);
-
-    expect({ status: second.status, code: startupCode(second.stdout) }).toEqual({
-      status: 2,
-      code: 'already_running',
-    });
-  });
-
+describe('a second core on the same folder reached by another path', () => {
   // Categoría: rutas. La misma carpeta por un enlace simbólico es la misma instancia.
   it('refuses a second core that reaches the same folder through a symbolic link', async () => {
     const dir = freshDataDir();
@@ -114,8 +97,8 @@ describe('a second core on a folder whose lock file was tampered with', () => {
 });
 
 describe('engine and the data folder of core', () => {
-  // Categoría: seguridad / recuperación. `engine` no hereda el descriptor del bloqueo ni de la App DB.
-  it('does not inherit the lock file nor the App DB descriptors', async () => {
+  // Categoría: seguridad / recuperación. `engine` no hereda los descriptores de la App DB (ni su `-wal` o `-shm`).
+  it('does not inherit the App DB descriptors', async () => {
     const dir = freshDataDir();
     const core = longLived(dir);
     await ready(core);
@@ -124,11 +107,11 @@ describe('engine and the data folder of core', () => {
     expect(engines).toHaveLength(1);
     const files = openFiles(engines[0] ?? 0);
 
-    expect(files.filter((file) => file.includes(INSTANCE_LOCK_FILE) || file.includes(APP_DB_FILE_NAME))).toEqual([]);
+    expect(files.filter((file) => file.includes(APP_DB_FILE_NAME))).toEqual([]);
   });
 
-  // Categoría: recuperación tras caída. Con core muerto por SIGKILL y su engine todavía vivo, la carpeta ya está libre.
-  it('frees the folder when core is killed even if its engine is still alive', async () => {
+  // Categoría: recuperación tras caída. Con core muerto por SIGKILL y su engine todavía vivo, la App DB ya está libre.
+  it('frees the App DB when core is killed even if its engine is still alive', async () => {
     const dir = freshDataDir();
     const core = longLived(dir);
     await ready(core);
