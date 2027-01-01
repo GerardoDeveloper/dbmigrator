@@ -84,7 +84,7 @@ description: "Lista de tareas de la feature 001 — Fundación de la plataforma"
 ### Implementación
 - [ ] T030 [US3] Aplicar el hardening de la feature 012 (capacidades mínimas, CSP, navegación, instancia única) en `src/backend/shell/` y verificación de integridad de sidecars (NC-012.4)
 - [x] T031 [US3] Implementar `src/backend/shared/contracts/ipc.ts` (mapa único), `src/backend/main/ipc/router.ts` y `safeHandler` (valida request/response; el origen lo valida el relay del shell). El simulador mínimo del IPC (`make dev-web`) nace con el cliente en T020, no acá; los canales posteriores a `app:getInfo` los suma al simulador la tarea de cada uno (RI-15) (ajustado 2026-12-31, contratos de 001). Ningún `bigint` cruza el IPC: los esquemas lo declaran como *string* decimal (FR-014), con su prueba de un valor mayor que 2^53 que llega sin perder dígitos y de un `bigint` sin convertir que el esquema rechaza (ajustado 2026-12-29, tercer Analyze)
-- [ ] T032 [US3] Documentar en `documentation/SECURITY.md` el estado de cada control de la tabla FR-004 (feature 012)
+- [x] T032 [US3] Documentar en `documentation/SECURITY.md` el estado de cada control de la tabla FR-004 (feature 012)
 
 ---
 
