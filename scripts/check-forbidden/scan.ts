@@ -5,8 +5,9 @@ import { readFileSync } from 'node:fs';
 import { extensionOf, toPosixPath } from '../tooling/files.ts';
 import { catalogLines, isShellManifest } from './cargo-catalog.ts';
 import { engineInPath, ignoredEngines, inLibFolder } from './engine-names.ts';
+import { scanGoldenCopy } from './golden-vectors.ts';
 import { scanLines, scanPrivacyLines } from './line-rules.ts';
-import { fileReporter } from './rules.ts';
+import { fileReporter, type Hit } from './rules.ts';
 import { SCRIPT_EXTENSIONS, scanScript } from './script-scan.ts';
 import type { Report } from './types.ts';
 
@@ -45,6 +46,8 @@ const REQUEST_TEXT_EXTENSIONS: ReadonlySet<string> = new Set([
   '.example',
   '.mk',
 ]);
+// Un juego de vectores dorados es un `.json` (001 FR-028).
+const JSON_EXTENSION = '.json';
 const REQUEST_TEXT_NAMES = /(?:^|\/)(?:Dockerfile[^/]*|Containerfile|Makefile)$/u;
 
 /**
@@ -81,15 +84,46 @@ const isRequestText = (path: string): boolean =>
   REQUEST_TEXT_EXTENSIONS.has(extensionOf(path)) || REQUEST_TEXT_NAMES.test(path);
 
 /**
+ * Archivo que no es código, con lo que ya se sabe de él.
+ */
+interface ConfigText {
+  /** Ruta con `/`, relativa a la raíz del repositorio. */
+  readonly path: string;
+  /** Extensión con el punto. */
+  readonly extension: string;
+  /** Informador del archivo. */
+  readonly hit: Hit;
+}
+
+/**
+ * Revisa un archivo que no es código: la privacidad si puede armar una petición y, si es `.json`, que no sea una copia
+ * de vectores dorados.
+ *
+ * Complejidad: O(c); c = caracteres del archivo.
+ *
+ * @param absolutePath - Ruta absoluta para leerlo.
+ * @param file - Ruta relativa, extensión e informador.
+ */
+function scanConfigText(absolutePath: string, file: ConfigText): void {
+  if (!isRequestText(file.path)) return;
+  const text = readFileSync(absolutePath, 'utf8');
+  scanPrivacyLines(text, file.hit);
+  if (file.extension === JSON_EXTENSION) scanGoldenCopy(file.path, text, file.hit);
+}
+
+/**
  * Revisa un archivo: su ruta, sus líneas y, si es TS o JS, su árbol sintáctico.
  *
- * @param target - Archivo a revisar.
- * @param report - Destino de las violaciones.
+ * Porqué: cada tipo de archivo tiene su propia lectura. El código de otros lenguajes se revisa por línea, y solo TS y
+ * JS se parsean, porque ahí hace falta distinguir comentario, cadena y código. El manifiesto de Rust del shell pasa
+ * por las reglas de motores de sus líneas de catálogo, sin la de privacidad.
  *
  * Efectos: lee el archivo completo del disco. Un archivo que no es código solo pasa por la regla de ruta y, si es texto
- * que puede armar una petición, por la de privacidad. El manifiesto de Rust del shell pasa por las reglas de motores de
- * sus líneas de catálogo, sin privacidad.
- * Complejidad: O(c), c = caracteres del archivo (una pasada por línea y, en TS y JS, un recorrido del árbol).
+ * que puede armar una petición, por la de privacidad. Complejidad: O(c), c = caracteres del archivo (una pasada por
+ * línea y, en TS y JS, un recorrido del árbol).
+ *
+ * @param target - Archivo a revisar, con la raíz del repositorio.
+ * @param report - Destino de las violaciones.
  */
 export function scanFile(target: ScannedFile, report: Report): void {
   const path = toPosixPath(target.root, target.absolutePath);
@@ -105,9 +139,7 @@ export function scanFile(target: ScannedFile, report: Report): void {
     return;
   }
   if (!isScannedCode(extension, path)) {
-    if (isRequestText(path)) {
-      scanPrivacyLines(readFileSync(target.absolutePath, 'utf8'), hit);
-    }
+    scanConfigText(target.absolutePath, { path, extension, hit });
     return;
   }
   const text = readFileSync(target.absolutePath, 'utf8');
@@ -122,10 +154,12 @@ export function scanFile(target: ScannedFile, report: Report): void {
  * Revisa solo la regla de privacidad de un archivo de las carpetas de CI, contenedores e infraestructura, que no son
  * código del producto y no pasan por las demás reglas.
  *
- * @param target - Archivo a revisar.
- * @param report - Destino de las violaciones.
+ * Porqué: un email del usuario dentro de una petición sale del equipo aunque el archivo no sea código (015 FR-035).
  *
- * Efectos: lee el archivo si `isRequestText` lo acepta. Complejidad: O(c), c = caracteres del archivo.
+ * Efectos: lee el archivo solo si `isRequestText` lo acepta. Complejidad: O(c), c = caracteres del archivo.
+ *
+ * @param target - Archivo a revisar, con la raíz del repositorio.
+ * @param report - Destino de las violaciones.
  */
 export function scanRequestText(target: ScannedFile, report: Report): void {
   const path = toPosixPath(target.root, target.absolutePath);

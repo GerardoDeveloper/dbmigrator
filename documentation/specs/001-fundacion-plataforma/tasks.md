@@ -118,8 +118,8 @@ description: "Lista de tareas de la feature 001 — Fundación de la plataforma"
 
 ## Fase 9: Historia 7 — Logging (P3)
 
-- [ ] T045 [P] [US7] Test: redacción de `password|secret|token|connectionString|*.password` en `tests/unit/infrastructure/logging/redact.test.ts`. El adaptador de `Logger` copia uno por uno solo los campos de `LogFields` y nunca serializa el objeto recibido, porque el tipo no impide que una variable traiga claves de más; una prueba pasa `{ runId, password }` y comprueba que la clave no aparece en la salida (ajustado 2026-12-31, test-breaker de T011).
-- [ ] T046 [US7] Implementar `src/backend/infrastructure/logging/`, que usa `src/backend/lib/redaction/` para la redacción de secretos (hallazgo 9) (pino, rotación 10 MB/diaria, un archivo por proceso y por Run, canal de logs del renderer con límite de tasa). Por ese canal, el manejador global de errores de T014 manda los errores inesperados al log del backend, y el canal se suma al simulador de T020 (ajustado 2026-12-31, contratos de 001)
+- [x] T045 [P] [US7] Test: redacción de `password|secret|token|connectionString|*.password` en `tests/unit/infrastructure/logging/redact.test.ts`. El adaptador de `Logger` copia uno por uno solo los campos de `LogFields` y nunca serializa el objeto recibido, porque el tipo no impide que una variable traiga claves de más; una prueba pasa `{ runId, password }` y comprueba que la clave no aparece en la salida (ajustado 2026-12-31, test-breaker de T011).
+- [ ] T046 [US7] *(parcial, 2027-01-01: hechos los archivos, la rotación, la redacción y el canal `log:write` en `core`; faltan mandar por ese canal los errores de T014 y sumarlo al simulador, las dos con T020)* Implementar `src/backend/infrastructure/logging/`, que usa `src/backend/lib/redaction/` para la redacción de secretos (hallazgo 9) (pino, rotación 10 MB/diaria, un archivo por proceso y por Run, canal de logs del renderer con límite de tasa). Por ese canal, el manejador global de errores de T014 manda los errores inesperados al log del backend, y el canal se suma al simulador de T020 (ajustado 2026-12-31, contratos de 001)
 
 ---
 
@@ -143,8 +143,8 @@ Las tareas T047–T052 son la campaña final de la Etapa 11 de `documentation/RO
 ## Brechas N1/N2 (ANALISIS-DE-BRECHAS)
 
 - [ ] T053 [P] Generar `THIRD-PARTY-NOTICES` desde el SBOM en `release.yml` y verificación de licencias contra la lista de NC-001.13 (FR-027).
-- [ ] T054 [P] *(Etapa 1)* Crear `tests/golden/` con su *schema* y versión, y un chequeo de CI que falla si una suite usa vectores fuera de esa carpeta (FR-028) (ajustado 2026-12-29, segundo Analyze, ER-43).
-- [ ] T060 [P] *(Etapa 1)* Tests primero y después el saneamiento de nombres de archivo en `src/backend/lib/file-name/` (propuesto), genérico y con su `README.md` (FR-003, §3.3; segundo Analyze, menores): caracteres `<>:"/\|?*` y de control, y nombres reservados de Windows (`CON`, `NUL` y los demás). Complejidad O(n), n = largo del nombre. Depende de T001 y de 015 T033a. Lo usa todo código que arma un nombre de archivo (logs de T046, exportaciones de 002 T025). **Salida**: test de tabla en verde en Linux y Windows.
+- [x] T054 [P] *(Etapa 1)* Crear `tests/golden/` con su *schema* y versión, y un chequeo de CI que falla si una suite usa vectores fuera de esa carpeta (FR-028) (ajustado 2026-12-29, segundo Analyze, ER-43).
+- [ ] T060 [P] *(Etapa 1)* *(parcial, 2027-01-01: hecho y en verde en Linux; falta correr la prueba de tabla en Windows)* Tests primero y después el saneamiento de nombres de archivo en `src/backend/lib/file-name/` (propuesto), genérico y con su `README.md` (FR-003, §3.3; segundo Analyze, menores): caracteres `<>:"/\|?*` y de control, y nombres reservados de Windows (`CON`, `NUL` y los demás). Complejidad O(n), n = largo del nombre. Depende de T001 y de 015 T033a. Lo usa todo código que arma un nombre de archivo (logs de T046, exportaciones de 002 T025). **Salida**: test de tabla en verde en Linux y Windows.
 
 ## Dependencias y orden de ejecución
 

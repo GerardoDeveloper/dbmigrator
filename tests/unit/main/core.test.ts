@@ -11,6 +11,7 @@ import type { CoreReply, ShellCommand } from '@main/shell-protocol';
 
 import { RecordingLogger } from '../../support/logger.ts';
 import { FakeChannel } from '../../support/message-channel.ts';
+import { ignoreLogWrite } from '../../support/ipc-handlers.ts';
 
 const INFO = {
   version: '1.0.0',
@@ -29,7 +30,7 @@ function setup(exit: ChildExit = { kind: 'exited', code: 0, signal: null }) {
   const parts: CoreParts = {
     shell,
     logger,
-    router: createIpcRouter({ 'app:getInfo': createAppInfoHandler(INFO) }, logger),
+    router: createIpcRouter({ 'app:getInfo': createAppInfoHandler(INFO), 'log:write': ignoreLogWrite }, logger),
     nextMessageId: () => `00000000-0000-7000-8000-${String((id += 1)).padStart(12, '0')}`,
     startEngine: () => {
       calls.push('start');

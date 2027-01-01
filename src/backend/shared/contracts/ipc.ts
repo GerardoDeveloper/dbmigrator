@@ -1,7 +1,8 @@
 // Contrato IPC renderer ⇄ core (001 T031, §12.1 ajustado por NC-012.5): mapa único `canal → { request, response }`.
 // Los tipos, el router de `core` y los comandos de Tauri (012 T004) se derivan de este mapa; ningún nombre de canal se
 // escribe suelto fuera de él. Los esquemas solo usan construcciones que `z.toJSONSchema` exporta (NC-012.5): nada de
-// `transform`, `bigint` ni `undefined`. Hoy solo existe `app:getInfo`; cada feature suma sus canales en su tarea.
+// `transform`, `bigint` ni `undefined`. Hoy existen `app:getInfo` y `log:write`; cada feature suma sus canales en su
+// tarea.
 import { z } from 'zod';
 
 // Un entero de 64 bits con o sin signo cabe en 20 dígitos.
@@ -29,6 +30,35 @@ const ShortText = z.string().min(1).max(MAX_SHORT_TEXT);
 
 const FilePath = z.string().min(1).max(MAX_PATH_LENGTH);
 
+// Mayor código de error de Angular en valor absoluto (`NG0` y hasta cuatro cifras), el mismo tope que usa el renderer.
+const MAX_ERROR_CODE = 9_999;
+// Tope de las veces que el renderer vio el mismo error: el mayor entero de 32 bits con signo.
+const MAX_ERROR_COUNT = 2_147_483_647;
+
+/**
+ * Pedido de `log:write`: un aviso del renderer para su log (`renderer-YYYY-MM-DD.log`, 001 T046, §13).
+ *
+ * Contrato: solo datos de una lista cerrada, nunca texto libre. `event` elige el mensaje fijo que escribe `core`;
+ * `errorKind` es el nombre de un tipo de error del código (`TypeError`, `DOMException`, `string`…), `errorCode` el
+ * código numérico de Angular o `null`, y `count` cuántas veces lo vio el renderer.
+ * Porqué: el mensaje, la pila y la causa de un error pueden citar valores de filas o un secreto (001 T014), así que no
+ * cruzan este canal; `errorKind` acepta solo letras y dígitos, sin espacios, para que no lleve una frase.
+ */
+const RendererLogEntry = z.strictObject({
+  event: z.enum(['unhandled-error']),
+  errorKind: z.string().regex(/^[A-Za-z][A-Za-z0-9]{0,31}$/u),
+  errorCode: z.int().min(-MAX_ERROR_CODE).max(MAX_ERROR_CODE).nullable(),
+  count: z.int().min(1).max(MAX_ERROR_COUNT),
+});
+
+/**
+ * Respuesta vacía de `log:write`: `core` responde `{}` también cuando descarta el aviso.
+ *
+ * Porqué: el renderer no reintenta ni necesita confirmación. Un rechazo por límite de tasa no es un error para el
+ * renderer, y por eso el objeto queda vacío en todos los casos.
+ */
+const EmptyResponse = z.strictObject({});
+
 /**
  * Respuesta de `app:getInfo`: versión, sistema operativo, rutas de datos y tipo de almacén de secretos.
  *
@@ -47,11 +77,12 @@ export const AppInfo = z.strictObject({
  * comandos de Tauri (012 T004) salen de acá.
  *
  * Porqué: un solo lugar evita que dos listas de canales se desfasen. Para sumar un canal se agrega una entrada aquí y el
- * compilador exige su handler en el router. Hoy solo existe `app:getInfo`; las demás features suman sus canales en su
- * tarea (pendiente: 006 T004 para los `plan:*` y `presets:*`).
+ * compilador exige su handler en el router. Hoy existen `app:getInfo` y `log:write`; las demás features suman sus
+ * canales en su tarea (pendiente: 006 T004 para los `plan:*` y `presets:*`).
  */
 export const IPC_CONTRACT = {
   'app:getInfo': { request: EmptyRequest, response: AppInfo },
+  'log:write': { request: RendererLogEntry, response: EmptyResponse },
 } as const;
 
 /** Nombre de un canal del contrato: unión literal de las claves de `IPC_CONTRACT`. */

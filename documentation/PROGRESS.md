@@ -769,3 +769,22 @@
         Tests  600 passed (600)
   verify: todos los controles que corresponden a esta etapa pasaron (ver los AVISO de lo omitido)
   ```
+
+### 2027-01-01 · 001 T045, T046 (parte de `core` y `engine`), T054 y T060 · Registro de eventos, vectores dorados y nombres de archivo
+- Qué quedó: logs con pino en `src/backend/infrastructure/logging/` (un archivo por proceso y por Run, rotación por 10 MiB y por día UTC, permisos solo del dueño), `lib/redaction`, canal `log:write` con límite de tasa, `lib/file-name`, y `tests/golden/` con esquema, lector y manifiesto de huellas que obliga a subir la versión de un vector cambiado
+- Falta: los errores de la UI por `log:write` y su simulador (con T020), el `stderr` de `engine` con redacción (012 T006), la retención (006) y la corrida de T060 en Windows. T046 y T060 siguen sin tildar
+- Dependencia nueva: `pino` 10.4.0 (MIT; sus transitivas, MIT e ISC). Todas en la lista permitida
+- `test-breaker`: 10 defectos, corregidos. Los más serios: dos escrituras a la vez sobre el archivo del mismo Run con la memoria creciendo si el disco se cuelga (se rehízo el ciclo de vida de `LogFiles`), y `sanitizeFileName` tardaba 5 s con 160.000 marcas combinantes
+- `code-reviewer`: aprobado con cambios; se aplicaron los siete (entre ellos, `LogFiles.run` valida el `runId` y el oráculo de JSON Schema rechaza palabras que no conoce)
+- Agentes: expert-core-ts y test-breaker (Opus 5.5) · code-reviewer (Fable 5.1) · documentación: doc-writer (Haiku), aunque el commit que la integra lleva otra firma · orquestó Opus 5.6 (**Desvío**) · Reescritura: no
+- Comando: `bash scripts/dev/verify.sh`. Código de salida: 0
+
+  ```
+   Test Files  186 passed (186)
+        Tests  3091 passed (3091)
+     Duration  127.11s (tests 94%, import 5%, worker 1%, transform 1%)
+   Test Files  50 passed (50)
+        Tests  600 passed (600)
+     Duration  4.17s (environment 72%, tests 18%, import 5%, transform 3%, setup 2%)
+  verify: todos los controles que corresponden a esta etapa pasaron (ver los AVISO de lo omitido)
+  ```

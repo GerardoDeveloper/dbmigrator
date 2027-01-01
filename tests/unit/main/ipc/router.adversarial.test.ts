@@ -8,6 +8,7 @@ import { type IpcResponse } from '@shared/contracts/ipc';
 import { ok } from '@shared/result';
 
 import { RecordingLogger } from '../../../support/logger';
+import { ignoreLogWrite } from '../../../support/ipc-handlers.ts';
 
 const SECRET = 'hunter2-S3cr3t!';
 
@@ -42,6 +43,7 @@ function build(logger: Logger = new RecordingLogger(), handler?: IpcHandlers['ap
       calls.count += 1;
       return handler ? handler(request, signal) : Promise.resolve(ok(INFO));
     },
+    'log:write': ignoreLogWrite,
   };
   return { calls, router: createIpcRouter(handlers, logger) };
 }

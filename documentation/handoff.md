@@ -2,7 +2,7 @@
 
 > Ayuda memoria para el próximo agente. Leelo **antes** que cualquier otro archivo y actualizalo **al terminar** cada sesión: reescribí las secciones con el estado nuevo (no agregues historia; la historia va en `documentation/REVISION.md` y `documentation/PROGRESS.md`). Mantenelo en una pantalla.
 
-**Última actualización**: 2026-12-31 (controles de Rust, procesos core y engine, apagado de engine) · **Fase del proyecto**: Etapa 1 en curso en Linux x64 (la Etapa 0 sigue abierta en otras plataformas). Está la primera pantalla de Angular, con textos y tema; de `src/backend/` existen el catálogo de textos, los estados del Run, `Result`, los identificadores, los puertos de reloj, identificadores y registro, la autorización de operaciones que escriben, el contrato del IPC con su router, el protocolo del motor y los procesos `core` y `engine`, que ya se hablan entre sí.
+**Última actualización**: 2027-01-01 (registro de eventos, nombres de archivo y vectores dorados) · **Fase del proyecto**: Etapa 1 en curso en Linux x64 (la Etapa 0 sigue abierta en otras plataformas). Está la primera pantalla de Angular, con textos y tema; de `src/backend/` existen el catálogo de textos, los estados del Run, `Result`, los identificadores, los puertos de reloj, identificadores y registro, la autorización de operaciones que escriben, el contrato del IPC con su router, el protocolo del motor y los procesos `core` y `engine`, que ya se hablan entre sí.
 
 ## Objetivo
 
@@ -30,6 +30,7 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 - **010 T003, T005 y T016**: estados de vacío, carga y error, y galería (`make dev-gallery`). Un componente nuevo de `shared-ui/` va también en la galería, o fallan `npm test` y el E2E.  `e2e-web.sh` borra `node_modules`: no lo corras a la vez que otro control sobre el mismo árbol.
 - **010 T017 (a), T018 (catálogo y servicio) y T019**: `app/keyboard/` y `dbm-tabs`. Un diálogo registra sus atajos con su propio `element`; con un modal abierto solo actúan esos. La página que use `dbm-tabs` pone `dbmTabShortcuts` y `[keyShortcuts]="TAB_KEY_SHORTCUTS"`: ningún control lo exige todavía. 009 T011 suma la parada de emergencia por `SHORTCUT_CATALOG`.
 - **010 T001**: `dbm/no-literal-text`, `dbm-icon` y gráficos con `dbmChart` (`src/frontend/app/charts/`, carga diferida). Si una página va a usar `dbmChart`, decidí antes si pasa a `shared-ui/`. **010 Fases 1 y 2 completas.**
+- **001 T045, T046 (parte de `core` y `engine`), T054 y T060**: logs, redacción, nombres de archivo y `tests/golden/`. Para cambiar un vector, seguí `tests/golden/README.md`: el control exige versión nueva y huella. Quien cierre un Run (007) tiene que avisar a `LogFiles.closeRun` por un puerto que todavía no existe. 001 T021 comprueba que pino se empaqueta bien con esbuild.
 - **015 T026 y T029, parte de hoy**: `check:forbidden` rechaza un email en cabeceras o URL y los singletons globales. Guía en `scripts/README.md`.
 - **`make verify` en Docker**: corre `npm run verify` y `check:docs` (más de 1000 pruebas de los controles y 227 de la UI). Go, Rust y Java se saltean con aviso hasta que existan sus manifiestos. En el contenedor del agente hace falta red del anfitrión y un espejo local de Terraform (L-001).
 - **Spikes hechos en Linux x64**: 012 S1–S6 (ADR-0005 a 0010; S7 = sección «Validación por spikes» en ADR-0002), 011 T001/T003/T024 (ADR-0011 a 0013), 014 T002/T003 (ADR-0014, 0015). Aceptados para Linux x64 (Gerardo, 2026-12-29); faltan las corridas de Windows, ARM64 y SQL Server 2008 R2 (scripts listos en cada `spikes/*/README.md`).
@@ -86,7 +87,7 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
   - Trama: `FF 44 42 4D`, largo uint32 *big-endian* y JSON UTF-8 sin BOM, hasta 16 MiB (`src/backend/lib/framing/README.md`). El lado Rust (012 T003) la copia y pone un tope de espera por pedido: `core` puede descartar uno sin contestar.
   - 001 T021 tiene que emitir `parent-watchdog.worker.js` como entrada propia de esbuild, al lado de `engine.js`: sin ese archivo, todo `engine` sale con código 1.
   - 001 T021: comprobar que `stdout` se toma antes que los demás módulos también en el paquete de esbuild.
-  - 001 T045 y T046: el `stderr` de `engine` llega sin redacción y `StderrLogger` descarta los campos.
+  - 012 T006: el `stderr` de `engine` todavía llega a `core` sin redacción.
   - Las pruebas de procesos leen `/proc`: Windows necesita su equivalente.
 - **Autorización (001 T059)**, para quien siga:
   - 009 T012 tiene que aclarar con `/speckit-clarify` que la parada de emergencia no se puede negar.
@@ -103,6 +104,8 @@ Todo en español de Argentina (`es-AR`, con voseo): UI, comentarios y documentac
 
 | Sección del proyecto | Archivo o carpeta | Qué falló | Por qué | Qué hacer |
 |---|---|---|---|---|
+| 001 T046 | `infrastructure/logging/LogFiles.ts` | Con el disco colgado, dos escrituras a la vez sobre el archivo del mismo Run y memoria que crecía | Al desalojar un Run se cerraba su archivo sin que nadie recordara ese cierre pendiente | Rehecho: un Run que vuelve recupera el mismo objeto, y hay un tope de archivos abiertos más cerrándose |
+| 001 T060 | `lib/file-name/` | 5 s con 160.000 marcas combinantes | NFC es cuadrático en una tira de marcas y la prueba de escala lo daba por lineal | Recortar antes de normalizar; en una prueba de escala no dar por lineal una función del lenguaje sin medirla |
 | 010 T016 | `tests/e2e/support/static-build.ts` | El CI quedó en rojo por `knip` | Un arreglo entró después del `make verify` completo y solo se corrieron lint, tipos y E2E | Correr `make verify` entero sobre el commit que se empuja (L-023) |
 | 010 T005 | `shared-ui/atoms/button/` | El botón perdía clics legítimos | Se filtraba `detail > 1` y Chromium cuenta los clics por tiempo y lugar, no por elemento | No filtrar en el átomo; deshabilitar mientras la acción está en curso |
 | 001 T007 | `scripts/check-forbidden/` | La primera versión se evadía con alias, saltos de línea y comentarios, y marcaba código legítimo | Buscaba con expresiones regulares línea por línea | Rehecho sobre el parser de TypeScript (L-010) |

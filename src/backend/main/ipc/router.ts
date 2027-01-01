@@ -61,8 +61,9 @@ export function createIpcRouter(handlers: IpcHandlers, logger: Logger): IpcRoute
   const log = isolateLogger(logger);
   // Un `Map` y no un objeto: `get('__proto__')` no ve la cadena de prototipos.
   const table = new Map<IpcChannel, SafeIpcHandler<unknown>>();
+  const bound = bindAll(handlers, log);
   for (const channel of Object.keys(IPC_CONTRACT)) {
-    if (isIpcChannel(channel)) table.set(channel, bind(channel, handlers[channel], log));
+    if (isIpcChannel(channel)) table.set(channel, bound[channel]);
   }
   return {
     /**
@@ -89,17 +90,19 @@ export function createIpcRouter(handlers: IpcHandlers, logger: Logger): IpcRoute
 }
 
 /**
- * Envuelve el handler de un canal con `guardHandler`, atado al esquema de ese mismo canal.
+ * Envuelve el handler de cada canal con `guardHandler`, atado al esquema de ese mismo canal.
  *
- * Porqué: el parámetro genérico `C` mantiene en el tipo el mismo canal para el contrato y para el handler.
+ * Porqué: un renglón por canal, con el nombre escrito en el contrato, el esquema y el handler. El tipo mapeado del
+ * retorno hace que un canal sin renglón no compile; un recorrido genérico sobre el mapa no compila con más de un canal,
+ * porque TypeScript resuelve el esquema y el handler como uniones separadas y no puede comprobar que se correspondan.
  *
- * @typeParam C - Canal del contrato.
- * @param channel - Canal al que pertenece el handler.
- * @param handler - Handler de dominio del canal.
- * @param logger - Logger del borde, ya aislado.
- * @returns Handler de borde que nunca rechaza.
+ * @param handlers - Un handler por canal del contrato.
+ * @param log - Logger del borde, ya aislado.
+ * @returns Un handler de borde por canal, que nunca rechaza.
  */
-function bind<C extends IpcChannel>(channel: C, handler: IpcHandlers[C], logger: Logger): SafeIpcHandler<unknown> {
-  // Genérico en `C` para que el contrato y el handler queden atados al mismo canal cuando el mapa tenga varios.
-  return guardHandler(IPC_CONTRACT[channel], handler, logger);
+function bindAll(handlers: IpcHandlers, log: Logger): { readonly [C in IpcChannel]: SafeIpcHandler<IpcResponse<C>> } {
+  return {
+    'app:getInfo': guardHandler(IPC_CONTRACT['app:getInfo'], handlers['app:getInfo'], log),
+    'log:write': guardHandler(IPC_CONTRACT['log:write'], handlers['log:write'], log),
+  };
 }

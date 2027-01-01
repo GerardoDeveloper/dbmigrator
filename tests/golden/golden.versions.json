@@ -1,0 +1,8 @@
+{
+  "description": "Huella sha256 de JSON.stringify(vectors) de cada versión publicada de cada juego de tests/golden/ (001 FR-028). Solo crece: al cambiar un vector, subí la versión del juego y agregá su entrada; las anteriores no se tocan. Lo revisa check:forbidden.",
+  "sets": {
+    "framing": {
+      "1": "55b12860a9beee118496b750ac44c0c96123e8a9cfc1a1d1323b66359e6e0079"
+    }
+  }
+}
