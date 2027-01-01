@@ -151,7 +151,11 @@ optional_tool() {
 }
 
 # osv_parts: corre OSV-Scanner (scripts/dev/osv-scan.sh) UNA vez con todos los package-lock.json del producto, para cargar
-# la base de vulnerabilidades una sola vez; sin ninguno, avisa. Complejidad: O(p); p = package-lock.json del producto.
+# la base de vulnerabilidades una sola vez; sin ninguno, avisa. Sin argumentos. Retorno: el de `step` (0 si pasa o si no
+# hay locks; 1 si OSV-Scanner encuentra vulnerabilidades sin excepción, no hay red para actualizar la base o falla el
+# análisis). Efectos: lee los locks del árbol, baja o usa la base en /cache/osv-scanner y escribe en stdout y stderr.
+# Por qué una sola corrida: cada invocación de osv-scan.sh comprueba y carga la base; una sola la carga una vez.
+# Complejidad: O(p); p = package-lock.json del producto.
 osv_parts() {
   local locks=()
   mapfile -t locks < <(find_manifests package-lock.json | sort)

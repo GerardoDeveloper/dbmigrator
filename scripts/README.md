@@ -147,7 +147,11 @@ docker compose -f docker/compose.yaml run --rm dev bash scripts/dev/npm-run.sh t
 
 | Archivo | Qué hace | Cómo se corre |
 |---|---|---|
-| `dev/verify.sh` | Controles de la etapa: actionlint, terraform, shellcheck, lecciones, instalación de npm, guarda de AWS, Spec-kit, archivos congelados y, si hay `package.json`, `npm run verify`. Si existe el shell de Tauri, compila la UI una vez antes de Rust. Por cada raíz de Rust corre `verify-rust.sh` (ver «Workspace de Rust»). | `make verify` |
+| `dev/verify.sh` | Controles de la etapa: actionlint, terraform, shellcheck, lecciones, instalación de npm, guarda de AWS, Spec-kit, archivos congelados y, si hay `package.json`, `npm run verify`. Si existe el shell de Tauri, compila la UI una vez antes de Rust. Por cada raíz de Rust corre `verify-rust.sh` (ver «Workspace de Rust»). Seguridad (015 T027): gitleaks sobre la historia y el árbol de trabajo (obligatorio), y OSV-Scanner sobre cada `package-lock.json` del producto, con su prueba. | `make verify` |
+| `dev/osv-scan.sh` | Vulnerabilidades conocidas de los `package-lock.json` con OSV-Scanner (015 T027, FR-018). Usa la base sin conexión de OSV en `/cache/osv-scanner` (o en `DBM_OSV_DB_DIR`) y la actualiza en cada corrida: baja unos 220 MB la primera vez y después solo si cambió. Falla ante cualquier vulnerabilidad sin excepción, sin red, sin base o con un lock ilegible. No agrega ninguna excepción. Ver «Excepciones de OSV-Scanner». | `bash scripts/dev/osv-scan.sh [--cached-db] <lock>...` (lo corre `make verify`; `--cached-db` solo lo usan las pruebas) |
+| `dev/test-osv-scan.sh` | Prueba de `osv-scan.sh` con una base de ejemplo que trae un aviso inventado (`DBM-TEST-0001` sobre `dbm-fixture-vulnerable`). Comprueba que falle ante la versión vulnerable, que pase con la corregida, que una excepción vigente pase y una vencida falle, y que falle sin base, sin red, sin lock o sin `osv-scanner`. No depende de la red ni de las vulnerabilidades reales de hoy. | Lo corre `make verify` |
+| `dev/secrets-scan.sh` | Búsqueda de secretos con gitleaks (015 T027, FR-018) sobre la historia de Git y sobre el árbol de trabajo (archivos versionados con sus cambios y archivos nuevos que Git no ignora). El árbol se copia a una carpeta temporal y se analiza como un repo de un solo commit. El valor hallado sale tapado (`--redact`). Configuración: `.gitleaks.toml`. | `bash scripts/dev/secrets-scan.sh [raíz]` (lo corre `make verify` con la raíz `.`) |
+| `dev/test-secrets-scan.sh` | Prueba de `secrets-scan.sh` con repos temporales y el `.gitleaks.toml` real. Un secreto falso sembrado falla en un archivo nuevo, en uno commiteado, en uno borrado pero presente en la historia y en un cambio sin commitear; un repo limpio, un archivo ignorado y la excepción acotada pasan. Las claves se arman por partes para que el propio archivo no dispare gitleaks. | Lo corre `make verify` |
 | `dev/build.sh` | Compila la UI de Angular (`ng build`) y, después, el shell Tauri en release (`cargo build --release --locked`). Sin `src/backend/shell/Cargo.toml` falla con el aviso de tarea pendiente (`pending.sh`). | `npm run build` |
 | `dev/npm-run.sh` | Instala con `npm ci --ignore-scripts` y, si se le pasa un nombre, corre ese script de npm. | `make test-unit` (usa `npm-run.sh test`) |
 | `dev/npm-install-scripts.allow` | Lista de paquetes que sí pueden correr sus scripts de instalación. Lo lee `npm-run.sh`. | No se corre: lo consume `npm-run.sh` |
@@ -246,6 +250,9 @@ Sale con `0` si cumple, `1` con incumplimientos y `2` si falta el archivo o la s
 - `vitest-project.ts`: `1` si el proyecto no existe; si existe, el código que devuelve Vitest.
 - `component-tests.ts`: `0` si todavía no hay ningún `.spec.ts` en `src/frontend/` (con aviso); si hay, el código que devuelve `ng test`.
 - `verify.sh`: corre todos sus controles aunque falle uno, y sale con `1` al final si alguno falló.
+- `osv-scan.sh`: `0` si no hay vulnerabilidades sin exceptuar; `1` si las hay, si no se pudo consultar la base (sin red, sin base o base dañada, o un lock ilegible), si falta `osv-scanner` o si no existe un lock; `2` por error de uso (sin argumentos). Con red caída, la salida es `1`, no `0`.
+- `secrets-scan.sh`: `0` sin hallazgos; `1` si gitleaks encuentra algo, si falta gitleaks o si no se pudo preparar el análisis del árbol.
+- `test-osv-scan.sh` y `test-secrets-scan.sh`: `0` si todos sus casos se comportan como se espera; `1` si alguno no.
 
 ## Pruebas que cargan módulos nativos
 
@@ -461,6 +468,17 @@ Cómo se cambia un vector, paso a paso, está en `tests/golden/README.md`.
 ## Dependencias con override
 
 `package.json` fija `@typescript-eslint/utils` en `8.77.0` dentro de `eslint-plugin-tsdoc` (campo `overrides`). Así el plugin usa la misma copia que el resto del lint y no se instala una segunda copia de TypeScript 5.9. Si se cambia `typescript-eslint`, revisá este override a la par.
+
+`overrides` de `@stryker-mutator/core` → `minimatch` 11.0.33: Stryker 10.2 y 10.3 piden `~10.2.4`, que tiene avisos de OSV sin arreglo en ese rango (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4). Stryker solo usa `minimatch()`, `Minimatch#match`, `#hasMagic` y `#negate`, que son iguales en la 11; se comprobó con la misma lista de archivos mutables y los mismos mutantes. Sacalo cuando `@stryker-mutator/core` acepte minimatch ≥ 11.0.25 en su rango.
+
+## Excepciones de OSV-Scanner
+
+- Una excepción es un bloque `[[IgnoredVulns]]` en un `osv-scanner.toml` junto al `package-lock.json` que analiza `osv-scan.sh`. Lleva tres campos: `id` (el aviso), `ignoreUntil` (hasta cuándo vale) y `reason` (el motivo).
+- La decide Gerardo. Ningún agente ni script la agrega. Hoy no hay ninguna excepción en el producto.
+- La fecha de `ignoreUntil` es obligatoria porque vence: pasada esa fecha, el aviso vuelve a fallar. Así una excepción no queda vigente para siempre.
+- Los `osv-scanner.toml` de `spikes/` no cuentan: `make verify` no escanea `spikes/`.
+- Si el lock no está en la raíz, su `osv-scanner.toml` tampoco va en la raíz: va junto a ese lock.
+- La prueba `dev/test-osv-scan.sh` cubre una excepción vigente (el control pasa) y una vencida (falla).
 
 ## Reglas de consola y de globales de Node
 

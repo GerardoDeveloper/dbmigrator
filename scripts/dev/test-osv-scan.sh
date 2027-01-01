@@ -32,6 +32,8 @@ with zipfile.ZipFile(sys.argv[1], "w") as z:
 PY
 
 # lock <carpeta> <versión>: escribe un package-lock.json (v3) con dbm-fixture-vulnerable en esa versión.
+# Parámetros: $1 carpeta (se crea si falta), $2 versión del paquete. Retorno: el de mkdir y cat (0 salvo error de disco).
+# Efectos: escribe $1/package-lock.json. Sin él, los casos no tendrían un lock que analizar.
 lock() {
   mkdir -p "$1"
   cat > "$1/package-lock.json" <<JSON
@@ -42,6 +44,9 @@ JSON
 }
 
 # expect <nombre> <código esperado> <texto esperado> <comando...>: corre el comando y compara código y mensaje.
+# Parámetros: $1 nombre del caso, $2 código de salida esperado, $3 texto que debe aparecer en la salida combinada, y el
+# comando a correr. Retorno: ninguno (la función siempre vuelve 0). Efectos: suma 1 a `fails` si el caso no se
+# comporta como se espera y escribe «ok» o «FALLA» en stdout. Por qué no corta en el primer fallo: así se ven todos.
 expect() {
   local name=$1 code=$2 text=$3 out rc; shift 3
   out=$("$@" 2>&1); rc=$?

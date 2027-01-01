@@ -20,6 +20,8 @@ fake_key="${prefix}QZ7XK4MBV2R6T3WH"
 allowed_key="${prefix}ABCDEFGHIJKLMNOP"
 
 # new_repo <nombre>: crea un repo con un commit limpio (y el .gitleaks.toml real) e imprime su ruta.
+# Parámetros: $1 nombre de la carpeta dentro de $tmp. Retorno: 0 si el commit sale bien; la ruta va a stdout, para
+# capturarla con $(…). Efectos: crea el repo y su commit base dentro de la carpeta temporal del script.
 new_repo() {
   local r=$tmp/$1
   mkdir -p "$r/scripts/dev" && cp "$config" "$r/.gitleaks.toml" && printf 'node_modules/\n*.local\n' > "$r/.gitignore"
@@ -30,6 +32,8 @@ new_repo() {
 }
 
 # commit_all <repo> <mensaje>: commitea todo lo que hay en el árbol.
+# Parámetros: $1 ruta del repo, $2 mensaje del commit. Retorno: el de git commit. Efectos: agrega un commit al repo; los
+# casos lo usan para dejar un secreto o un borrado en la historia.
 commit_all() {
   git -C "$1" add -A && git -C "$1" -c user.name=prueba -c user.email=prueba@example.invalid -c commit.gpgsign=false \
     commit -qm "$2"
@@ -37,6 +41,9 @@ commit_all() {
 
 # expect <nombre> <código esperado> <repo>: corre el control y compara el código; con falla, exige el mensaje y que la
 # clave no aparezca en la salida (--redact).
+# Parámetros: $1 nombre del caso, $2 código esperado, $3 ruta del repo. Retorno: ninguno (vuelve 0 siempre). Efectos: suma
+# 1 a `fails` ante una diferencia y escribe «ok» o «FALLA» en stdout. Sin el chequeo de la clave, un `--redact` roto
+# pasaría sin que nadie lo note.
 expect() {
   local out rc
   out=$(bash "$scan" "$3" 2>&1); rc=$?
