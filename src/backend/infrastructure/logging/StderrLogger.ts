@@ -1,7 +1,7 @@
-// Logger mínimo a stderr de los sidecars (012 FR-005 (a) y (c)): una línea JSON por aviso con los campos que el puerto
-// asigna al adaptador (§13: `ts`, `level`, `process`, `msg`). Los `fields` no se escriben: copiarlos campo por campo,
-// con la redacción, la rotación y los archivos por proceso, es del adaptador de 001 T045 y T046, que reemplaza a este.
-// Nunca escribe en stdout: recibe la función de escritura de stderr por inyección.
+// Espejo mínimo a stderr de los sidecars (012 FR-005 (a) y (c)): una línea JSON por aviso con `ts`, `level`, `process`
+// y `msg` (§13). No escribe los `fields`, a propósito. El archivo con los campos, copiados y redactados, lo escribe
+// `PinoLogger` (001 T045 y T046), y `createProcessLogging` le pasa a este espejo solo los `warn` y los `error`, vía
+// `TeeLogger`. Nunca escribe en stdout: recibe la función de escritura de stderr por inyección.
 import type { Clock } from '@application/ports/Clock';
 import type { Logger } from '@application/ports/Logger';
 
@@ -22,9 +22,10 @@ export interface StderrLoggerParts {
  *
  * Patrón: Adapter del puerto `Logger`, porque el stderr del proceso y su formato son tecnología externa.
  *
- * Porqué: stdout es solo del protocolo (012 FR-005), así que el log va a stderr. Los `fields` no se escriben todavía:
- * la redacción y la copia campo por campo son de 001 T045 y T046, que reemplazan a esta clase. Hasta entonces el
- * segundo argumento de la interfaz se descarta en silencio.
+ * Porqué: stdout es solo del protocolo (012 FR-005), así que el log va a stderr. No recibe los `fields` a propósito: un
+ * espejo que volcara el detalle de un Run llenaría la tubería que lee el shell, y sin la copia y la redacción de
+ * `PinoLogger` un campo podría llevar un secreto a stderr. El segundo argumento de la interfaz se descarta en silencio;
+ * el archivo con pino es el que los copia y redacta.
  *
  * Efectos: E/S sobre stderr, a través de `write`. Memoria O(1) por línea.
  */

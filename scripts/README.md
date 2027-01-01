@@ -23,6 +23,8 @@ Corren con Node 24.21.0 directamente, sin paso de compilación: `node scripts/<a
 | `check-forbidden/singleton-rules.ts` | Piezas de `script-scan.ts`: la regla `global-singleton` para TS y JS. Ver «Singletons globales». No es un comando. | — |
 | `check-forbidden/singleton-accessors.ts` | Piezas de `singleton-rules.ts`: qué `getInstance` es un acceso de Singleton. No es un comando. | — |
 | `check-forbidden/singleton-holders.ts` | Piezas de `singleton-rules.ts`: qué objetos de módulo se escriben en el mismo archivo. No es un comando. | — |
+| `check-forbidden/golden-manifest.ts` | Piezas de `check-forbidden.ts`: revisa `tests/golden/`. Cada juego tiene en `golden.versions.json` la huella de su versión, y el manifiesto no nombra juegos que no existen. Ver «Vectores dorados (`golden-*`)». No es un comando. | — |
+| `check-forbidden/golden-vectors.ts` | Piezas de `scan.ts`: la regla `golden-vector-outside-golden`, un JSON con la clave `goldenSet` fuera de `tests/golden/`. Ver «Vectores dorados (`golden-*`)». No es un comando. | — |
 | `check-forbidden/engine-names.ts` | Piezas de `check-forbidden.ts`: `ENGINE_NAMES`, la lista de motores que no pueden nombrarse fuera de `plugins/` y `drivers/` (y de las carpetas lib), y la búsqueda con límites de palabra. Es la lista fuente en TypeScript; su copia en Python (`dev/rust_layout.py`) la compara una prueba (`tests/unit/tooling/check-rust.hidden.test.ts`). No es un comando. |
 | `check-forbidden/operation-authorization.ts` | Piezas de `check-forbidden.ts`: control de NC-001.9 (ADR-0034). Revisa `src/backend` y `tests` con el compilador de TypeScript y marca: `mutation-member-without-permit` (miembro de una interfaz que extiende `DatabaseMutationPort` y no toma `permit: Permit<'acción'>` como último parámetro obligatorio; también lo marca un dato, no solo un método); `mutation-marker-outside-interface` (la marca usada fuera del `extends` de una interfaz: alias, intersección, clase o restricción); `application-type-assertion` (aserción de tipo en `src/backend/application/`, salvo `as const` y `policies/`); `permit-forged` (aserción que fabrica un `Permit` fuera de `policies/` y `tests/support/`; `never` o `any` solo en `src/backend`); `mutation-port-widened` (un puerto marcado que se asigna, se pasa o se devuelve como tipo sin la marca, donde hay un tipo esperado). Límites: no ve un puerto que escribe sin extender la marca; un `Pick` de un puerto pierde la marca; un `x as T` con `T` genérico fuera de `application/`; un `declare` que promete un `Permit`; dentro de `policies/` y `tests/support/` no mira las aserciones; un adaptador que ignora el permiso. Sin archivos en `src/backend/application/ports/` no arma ningún programa. Lo corre `npm run check:forbidden`. | — |
 | `check-forbidden/operation-authorization-types.ts` | Piezas de `operation-authorization.ts`: preguntas sobre tipos (si un tipo lleva la marca, si un miembro toma el permiso de una acción, si un tipo contiene un `Permit`). Usa el verificador de TypeScript, no el texto. No es un comando. | — |
@@ -343,6 +345,40 @@ En Rust, dentro del workspace de `src/backend/shell/`: `static mut`, `lazy_stati
 - No sigue valores entre funciones ni variables: `const estado = crearEstado()` no se marca, aunque `crearEstado` devuelva un `Map`.
 - El objeto contenedor compara nombres sin alcances: un parámetro local con el mismo nombre que un objeto de módulo cuenta, y una escritura desde otro archivo no se ve.
 - Go y Java: hoy no tienen control. Arrancan con su primer manifiesto (015 T029, hallazgo 10); para Go se prevé `gochecknoglobals`.
+
+## Vectores dorados (`golden-*`)
+
+**Por qué.** Los juegos de vectores (001 FR-028) son la única fuente de los casos que comparten los lenguajes. Una copia
+fuera de `tests/golden/`, o una versión que no sube cuando cambia un vector, hacen que cada lenguaje pruebe otra cosa.
+
+**Qué rechaza.** Cinco reglas. Las cuatro del manifiesto se informan en la línea 1 de `tests/golden/golden.versions.json`,
+o del juego que falla, con el mensaje que sigue:
+
+- `golden-vector-outside-golden`: un JSON que revisa `check:forbidden` fuera de `tests/golden/` tiene la clave `goldenSet`,
+  la marca del sobre común. Se decide con `JSON.parse`; un JSON con comentarios o roto no cuenta.
+- `golden-version-unchanged`: la huella del juego no es la que el manifiesto tiene para su versión. Cambió un vector y la
+  versión no. El mensaje dice qué subir y qué agregar.
+- `golden-version-unregistered`: la versión del juego no tiene huella en el manifiesto. El mensaje trae la entrada que falta.
+- `golden-manifest-stale`: el manifiesto nombra un juego que no existe en `tests/golden/`.
+- `golden-manifest-invalid`: el manifiesto no se puede leer o no tiene la forma `{"sets": {"<juego>": {"<versión>": "<sha256>"}}}`,
+  o un juego no tiene `version` entera ni `vectors`.
+
+**Qué permite.**
+
+- Un JSON sin la clave `goldenSet` fuera de la carpeta (un `tsconfig` o un `package.json`, por ejemplo).
+- Cambiar `description` o la sangría de un juego sin subir la versión: la huella no los mira.
+
+**Alcance.** El manifiesto y los juegos de `tests/golden/`. La regla de copia, los archivos de texto que revisa
+`check:forbidden` en `src/`, `tests/`, `scripts/` y las carpetas de CI.
+
+**Límites declarados.**
+
+- Es un control contra descuidos. Reescribir una huella vieja queda a la vista en el diff, pero el control no lo impide.
+- El manifiesto se lee con `JSON.parse`: no ve claves repetidas. Eso lo rechaza la suite de TypeScript (`readGoldenSet`).
+- Un vector escrito dentro del código de una prueba no se detecta.
+- No comprueba que la suite use la versión nueva. Eso lo hace `readGoldenSet`, en la prueba que lee el juego.
+
+Cómo se cambia un vector, paso a paso, está en `tests/golden/README.md`.
 
 ## Dependencias con override
 

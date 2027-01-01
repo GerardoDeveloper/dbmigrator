@@ -128,7 +128,7 @@ export class RotatingLogFile {
         await this.#writeBatch(batch);
       } else if (this.#releaseWanted) {
         this.#releaseWanted = false;
-        await this.#release();
+        await this.#closeHandle();
       } else {
         break;
       }
@@ -155,7 +155,7 @@ export class RotatingLogFile {
       // Una escritura que falló pudo dejar una línea cortada: la próxima empieza con `\n` para no pegarse a ella.
       if (writing) this.#torn = true;
       // El error del SO puede citar la ruta; no se registra. Se descarta el lote y se reabre en el siguiente.
-      await this.#release();
+      await this.#closeHandle();
       this.#trouble('write-failed');
     }
   }
@@ -168,7 +168,8 @@ export class RotatingLogFile {
    */
   async #target(incoming: number): Promise<LogFileHandle> {
     const day = this.#today();
-    const sameName = this.#day !== null && this.#parts.path(day, this.#index) === this.#parts.path(this.#day, this.#index);
+    const sameName =
+      this.#day !== null && this.#parts.path(day, this.#index) === this.#parts.path(this.#day, this.#index);
     if (!sameName) this.#index = 0;
     if (this.#handle !== null && sameName) {
       const { size } = await this.#handle.stat();
@@ -178,7 +179,7 @@ export class RotatingLogFile {
       }
       this.#index += 1;
     }
-    await this.#release();
+    await this.#closeHandle();
     return this.#open(day, incoming);
   }
 
@@ -191,6 +192,8 @@ export class RotatingLogFile {
    * @param day - Día UTC.
    * @param incoming - Bytes del lote.
    * @returns El archivo abierto.
+   * @throws {Error} Si no hay lugar para el lote hasta `MAX_ROTATION_INDEX` (`rotation exhausted`), o si el SO falla al
+   * crear la carpeta o abrir el archivo. `#writeBatch` atrapa ambos casos: descarta el lote y avisa `write-failed`.
    */
   async #open(day: string, incoming: number): Promise<LogFileHandle> {
     await this.#parts.fs.mkdir(dirname(this.#parts.path(day, this.#index)));
@@ -248,7 +251,7 @@ export class RotatingLogFile {
   }
 
   /** Cierra el archivo abierto, si hay uno, sin dejar salir errores. */
-  async #release(): Promise<void> {
+  async #closeHandle(): Promise<void> {
     const handle = this.#handle;
     this.#handle = null;
     try {
@@ -258,7 +261,14 @@ export class RotatingLogFile {
     }
   }
 
-  /** Día UTC del reloj; si el reloj es inválido, el último día válido. */
+  /**
+   * Día UTC del reloj, en formato `YYYY-MM-DD`.
+   *
+   * Porqué: el día del nombre del archivo sale del reloj inyectado, no de `Date.now()`, para que las pruebas lo fijen.
+   * Con un reloj inválido no se rota: se sigue con el último día válido, o con `invalid-date` si nunca hubo uno.
+   *
+   * @returns Día UTC del reloj, o el último día válido.
+   */
   #today(): string {
     const date = new Date(this.#parts.clock.now());
     if (Number.isNaN(date.getTime())) return this.#day ?? INVALID_DAY;

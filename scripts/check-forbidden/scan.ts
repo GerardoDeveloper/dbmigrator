@@ -114,13 +114,16 @@ function scanConfigText(absolutePath: string, file: ConfigText): void {
 /**
  * Revisa un archivo: su ruta, sus líneas y, si es TS o JS, su árbol sintáctico.
  *
- * @param target - Archivo a revisar.
- * @param report - Destino de las violaciones.
+ * Porqué: cada tipo de archivo tiene su propia lectura. El código de otros lenguajes se revisa por línea, y solo TS y
+ * JS se parsean, porque ahí hace falta distinguir comentario, cadena y código. El manifiesto de Rust del shell pasa
+ * por las reglas de motores de sus líneas de catálogo, sin la de privacidad.
  *
  * Efectos: lee el archivo completo del disco. Un archivo que no es código solo pasa por la regla de ruta y, si es texto
- * que puede armar una petición, por la de privacidad. El manifiesto de Rust del shell pasa por las reglas de motores de
- * sus líneas de catálogo, sin privacidad.
- * Complejidad: O(c), c = caracteres del archivo (una pasada por línea y, en TS y JS, un recorrido del árbol).
+ * que puede armar una petición, por la de privacidad. Complejidad: O(c), c = caracteres del archivo (una pasada por
+ * línea y, en TS y JS, un recorrido del árbol).
+ *
+ * @param target - Archivo a revisar, con la raíz del repositorio.
+ * @param report - Destino de las violaciones.
  */
 export function scanFile(target: ScannedFile, report: Report): void {
   const path = toPosixPath(target.root, target.absolutePath);
@@ -151,10 +154,12 @@ export function scanFile(target: ScannedFile, report: Report): void {
  * Revisa solo la regla de privacidad de un archivo de las carpetas de CI, contenedores e infraestructura, que no son
  * código del producto y no pasan por las demás reglas.
  *
- * @param target - Archivo a revisar.
- * @param report - Destino de las violaciones.
+ * Porqué: un email del usuario dentro de una petición sale del equipo aunque el archivo no sea código (015 FR-035).
  *
- * Efectos: lee el archivo si `isRequestText` lo acepta. Complejidad: O(c), c = caracteres del archivo.
+ * Efectos: lee el archivo solo si `isRequestText` lo acepta. Complejidad: O(c), c = caracteres del archivo.
+ *
+ * @param target - Archivo a revisar, con la raíz del repositorio.
+ * @param report - Destino de las violaciones.
  */
 export function scanRequestText(target: ScannedFile, report: Report): void {
   const path = toPosixPath(target.root, target.absolutePath);

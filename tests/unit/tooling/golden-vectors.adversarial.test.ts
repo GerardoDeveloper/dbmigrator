@@ -41,7 +41,8 @@ vi.mock('node:fs', async (importOriginal) => {
 
 // Oráculo mínimo de JSON Schema 2020-12 para las palabras que usa golden.schema.json, escrito según la especificación
 // (no según Zod): `integer` es cualquier número sin parte fraccionaria, `minLength` cuenta puntos de código y `pattern`
-// es una expresión ECMA-262 sin anclar.
+// es una expresión ECMA-262 sin anclar, y `not` invierte el veredicto de su subesquema. Una palabra que no conoce hace
+// fallar la prueba: si no, el esquema podría sumar una restricción que nadie compara con Zod.
 interface Schema {
   readonly type?: unknown;
   readonly const?: unknown;
@@ -54,6 +55,41 @@ interface Schema {
   readonly required?: unknown;
   readonly additionalProperties?: unknown;
   readonly items?: unknown;
+  readonly not?: unknown;
+}
+
+// Palabras de validación que el oráculo implementa, más las anotaciones, que no validan nada.
+const VALIDATION_KEYWORDS = new Set([
+  'type',
+  'const',
+  'minLength',
+  'pattern',
+  'minimum',
+  'maximum',
+  'minItems',
+  'properties',
+  'required',
+  'additionalProperties',
+  'items',
+  'not',
+]);
+const ANNOTATION_KEYWORDS = new Set(['$schema', '$id', 'title', 'description']);
+
+// Recorre todos los subesquemas, no solo los que visita un valor: una palabra desconocida en una propiedad que ningún
+// caso trae también se detecta.
+function assertKnownKeywords(schema: unknown, at: string): void {
+  if (!isRecord(schema)) throw new Error(`subesquema que no es un objeto en ${at}`);
+  for (const key of Object.keys(schema)) {
+    if (!VALIDATION_KEYWORDS.has(key) && !ANNOTATION_KEYWORDS.has(key)) {
+      throw new Error(`palabra no soportada por el oráculo en ${at}: ${key}`);
+    }
+  }
+  if (isRecord(schema['properties'])) {
+    for (const [key, child] of Object.entries(schema['properties']))
+      assertKnownKeywords(child, `${at}/properties/${key}`);
+  }
+  if ('items' in schema) assertKnownKeywords(schema['items'], `${at}/items`);
+  if ('not' in schema) assertKnownKeywords(schema['not'], `${at}/not`);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -99,6 +135,7 @@ function objectValid(schema: Schema, value: Record<string, unknown>): boolean {
 
 function schemaValid(schema: Schema, value: unknown): boolean {
   if (!typeMatches(schema.type, value) || !scalarValid(schema, value)) return false;
+  if (isRecord(schema.not) && schemaValid(schema.not, value)) return false;
   if (isRecord(value) && !objectValid(schema, value)) return false;
   if (Array.isArray(value) && isRecord(schema.items)) {
     const items = schema.items;
@@ -108,6 +145,7 @@ function schemaValid(schema: Schema, value: unknown): boolean {
 }
 
 const jsonSchema = JSON.parse(readFileSync(join(GOLDEN_DIR, GOLDEN_SCHEMA_FILE), 'utf8')) as Schema;
+assertKnownKeywords(jsonSchema, '#');
 
 const ENVELOPE = { schemaVersion: 1, goldenSet: 'demo', version: 1, description: 'd' };
 const VECTOR = { name: 'a', input: { x: 1 }, expected: null };
@@ -126,6 +164,7 @@ const SAME_VERDICT: readonly (readonly [string, unknown])[] = [
   ['a set name with a double hyphen', withSet({ goldenSet: 'a--b' })],
   ['a set name with a non-ASCII letter', withSet({ goldenSet: 'año' })],
   ['a set name with a trailing newline', withSet({ goldenSet: 'demo\n' })],
+  ['a set named con', withSet({ goldenSet: 'con' })],
   ['a description of one space', withSet({ description: ' ' })],
   ['an empty description', withSet({ description: '' })],
   ['a description that is a single emoji', withSet({ description: '😀' })],

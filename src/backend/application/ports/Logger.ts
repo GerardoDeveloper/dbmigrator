@@ -1,6 +1,7 @@
-// Puerto de logging (001 T011, logging.md §13, 001 FR-018). El adaptador con pino, la redacción de lib/redaction, la
-// rotación, el archivo por proceso y por Run y el canal del renderer son de 001 T045 y T046. Los logs son técnicos: la
-// fuente de verdad de una migración es el TraceStore.
+// Puerto de logging (001 T011, logging.md §13, 001 FR-018). El adaptador con pino (`PinoLogger`), la redacción de
+// lib/redaction, la rotación, el archivo por proceso y por Run y el canal del renderer están en
+// `infrastructure/logging/` (001 T045 y T046). Los logs son técnicos: la fuente de verdad de una migración es el
+// TraceStore.
 import type { ChunkId, RunId } from '@domain/value-objects/Identifier';
 
 /**
