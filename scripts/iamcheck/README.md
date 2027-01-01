@@ -10,7 +10,7 @@
 - **Rol de publicación**: solo las acciones de `roleActions` (sin borrado y sin comodines), y solo sobre ARN de recursos propios. Un `*` puede ir únicamente después de la última `/`.
 - **Confianza del rol**: una sola acción (`sts:AssumeRoleWithWebIdentity`), un solo principal federado (el proveedor OIDC de GitHub propio), la audiencia de STS y el `sub` exacto `repo:${var.github_repository}:environment:production`.
 - **Bucket de releases**: los Allow solo dejan leer con `s3:GetObject`, a principales de la lista. Tiene que haber una negación de escritura única (`s3:PutObject` sobre `releases/*`, sin `If-None-Match`) para todos. El bucket tiene una sola política.
-- **Clave KMS**: los principales de cada Allow son la cuenta propia o un rol declarado, y los recursos son `*`.
+- **Clave KMS**: los principales de cada Allow son la raíz de la cuenta propia, el rol declarado o un servicio de la lista limitado por `aws:SourceArn` o `aws:SourceAccount`. Los recursos son `*`. Todo principal que no sea la raíz de la cuenta solo puede usar una lista cerrada de acciones (ver `grants.go` y `rules.go`).
 - **Forma de los recursos**: solo atributos y bloques de `resourceShapes` (`schema.go`), y `depends_on` en las formas cerradas (solo ordena la creación y no concede nada). Un recurso de IAM, S3, KMS o CloudFront que no esté en la lista falla. También fallan `dynamic`, `not_actions`, `source_policy_documents` y los aprovisionadores.
 - **Entrada**: marca los `*.tf.json`, los bloques repetidos (como un `_override.tf`), los bloques de primer nivel fuera de la lista (`module`, `import`, `moved`) y los valores que no se pueden leer sin un plan. Nada que revisar no es un pase: sin bucket o sin rol de publicación, falla.
 
@@ -20,7 +20,6 @@
 - Los bloques `provider`. Se aceptan sin mirar qué cuenta ni qué rol usan.
 - Qué repositorio nombra `var.github_repository`. Cada entorno carga su valor (`terraform.tfvars` no se versiona), así que el control exige que la confianza use esa variable con el environment `production`, pero qué repositorio nombra lo comprueba una persona en la cuenta real.
 - Los permisos de otros servicios. Un recurso que no toca IAM, S3, KMS ni CloudFront solo se mira por sus aprovisionadores.
-- Las acciones de la política de la clave KMS. Ahí se revisan los principales y los recursos.
 - La cuenta real de AWS. La comprueba una persona (ver `documentation/ci-cd.md`). El emulador no evalúa IAM.
 
 ## Cómo correrlo
