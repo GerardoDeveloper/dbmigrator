@@ -25,9 +25,9 @@ import { createSchemaVersion, readSchemaState, writeSchemaVersion } from './sche
  * se apagan antes de `BEGIN` (dentro de una transacción el PRAGMA no tiene efecto) y se comprueban con
  * `PRAGMA foreign_key_check` antes del `COMMIT`, como en el procedimiento de SQLite para reconstruir una tabla.
  *
- * Invariante: en todo camino, al volver, la conexión tiene `foreign_keys=ON` y el `max_page_count` que tenía antes,
- * comprobados al releerlos. Si no se pueden restaurar, el resultado es `migration_failed` (quien llama cierra la
- * conexión), aunque la migración haya quedado confirmada.
+ * Invariante: en todo camino, al volver, la conexión tiene `foreign_keys=ON`, comprobado al releerlo. Si no se puede
+ * restaurar, el resultado es `migration_failed` (quien llama cierra la conexión), aunque la migración haya quedado
+ * confirmada.
  *
  * Complejidad: la de `up` más O(f + t); f = filas de las tablas con claves foráneas (lo que recorre
  * `foreign_key_check`), t = objetos del esquema. Memoria O(1) más la de `up`.
@@ -38,10 +38,10 @@ import { createSchemaVersion, readSchemaState, writeSchemaVersion } from './sche
  * algo falla. En ese caso la transacción se deshizo y la base quedó como estaba. No lanza por lo que haga `up`.
  */
 export function applyMigration(db: Database, migration: AppDbMigration): Result<void, AppDbOpenError> {
-  const saved = suspendForeignKeys(db);
-  if (!saved.ok) return migrationFailed(migration, saved.error);
+  const suspended = suspendForeignKeys(db);
+  if (!suspended.ok) return migrationFailed(migration, suspended.error);
   const outcome = applyInTransaction(db, migration);
-  const restored = restoreConnection(db, saved.value);
+  const restored = restoreConnection(db);
   return outcome.ok && !restored ? migrationFailed(migration) : outcome;
 }
 

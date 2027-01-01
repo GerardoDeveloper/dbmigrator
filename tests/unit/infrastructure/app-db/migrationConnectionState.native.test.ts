@@ -1,5 +1,6 @@
 // Ajustes de conexión alrededor de una migración (001 T042, §14 `foreign_keys=ON`): claves foráneas apagadas
-// mientras corre `up`, comprobadas antes del COMMIT, y encendidas de nuevo, igual que `max_page_count`, en todo camino.
+// mientras corre `up`, comprobadas antes del COMMIT, y encendidas de nuevo en todo camino. Una migración no puede
+// cambiar ningún otro ajuste: todo PRAGMA se rechaza antes de compilarse.
 import { afterEach, describe, expect, it } from 'vitest';
 
 import type { AppDbMigration, MigrationConnection } from '@infrastructure/app-db/AppDbMigration';
@@ -85,51 +86,47 @@ describe('foreign keys around a migration', () => {
         connection.exec('INSERT INTO parent_new SELECT id FROM parent');
         connection.exec('DROP TABLE parent');
         connection.exec('ALTER TABLE parent_new RENAME TO parent');
-        seen = connection.prepare('PRAGMA foreign_key_check').get();
+        seen = connection.prepare('SELECT count(*) AS n FROM parent').get();
         return undefined;
       }),
     );
     db.close();
 
+    // El OK dice además que el `foreign_key_check` del mecanismo no encontró huérfanos tras reconstruir.
     expect(result).toEqual(OK);
-    expect(seen).toBeUndefined();
+    expect(seen).toEqual({ n: 1 });
   });
 });
 
 describe('max_page_count set by a migration', () => {
-  it.each([
-    ['fails', true],
-    ['succeeds', false],
-  ])('is restored when the migration %s', (_case, fails) => {
+  it('is refused before it compiles, so the connection keeps its limit', () => {
     const { db } = withParentAndChild();
     const before: unknown = db.pragma('max_page_count', { simple: true });
     const result = applyMigration(
       db,
       v2((connection) => {
         connection.exec(`PRAGMA max_page_count = ${String(SMALL_PAGE_LIMIT)}`);
-        if (fails) throw new Error('boom');
         return undefined;
       }),
     );
     const after: unknown = db.pragma('max_page_count', { simple: true });
     db.close();
 
-    expect(result.ok).toBe(!fails);
+    expect(result).toEqual(FAILED_V2);
     expect(after).toBe(before);
   });
 });
 
 describe('suspendForeignKeys and restoreConnection', () => {
-  it('saves max_page_count, turns foreign keys off, and restores both', () => {
+  it('turns foreign keys off and back on', () => {
     const { db } = withParentAndChild();
-    const saved = suspendForeignKeys(db);
+    const suspended = suspendForeignKeys(db);
     const during: unknown = db.pragma('foreign_keys', { simple: true });
-    db.pragma(`max_page_count = ${String(SMALL_PAGE_LIMIT)}`);
-    const restored = saved.ok && restoreConnection(db, saved.value);
+    const restored = restoreConnection(db);
     const after: unknown = db.pragma('foreign_keys', { simple: true });
     db.close();
 
-    expect(saved.ok && saved.value.maxPageCount).toBeGreaterThan(SMALL_PAGE_LIMIT);
+    expect(suspended.ok).toBe(true);
     expect(during).toBe(0);
     expect(restored).toBe(true);
     expect(after).toBe(1);
@@ -137,10 +134,11 @@ describe('suspendForeignKeys and restoreConnection', () => {
 
   it('reports a connection it cannot restore instead of handing it over as if it were', () => {
     const { db } = withParentAndChild();
-    const pages: unknown = db.pragma('page_count', { simple: true });
-    if (typeof pages !== 'number') throw new Error('page_count is not a number');
-    // Un tope menor que las páginas que ya tiene la base: SQLite no lo acepta y deja otro valor.
-    const restored = restoreConnection(db, { maxPageCount: pages - 1 });
+    suspendForeignKeys(db);
+    // Con una transacción abierta, SQLite ignora `PRAGMA foreign_keys = ON` y la relectura sigue en 0.
+    db.exec('BEGIN');
+    const restored = restoreConnection(db);
+    db.exec('ROLLBACK');
     db.close();
 
     expect(restored).toBe(false);

@@ -11,6 +11,7 @@ import { readSchemaState } from '@infrastructure/app-db/schemaVersion';
 
 import {
   foundationPlus,
+  limitPages,
   raw,
   rawVersion,
   removeTempDirs,
@@ -63,14 +64,14 @@ describe('applyMigration', () => {
   it('undoes everything when the disk fills up in the middle of a migration, and reports SQLITE_FULL', () => {
     const path = migratedPath();
     const db = raw(path);
+    // Limitar la base a unas pocas páginas más de las que tiene simula un disco lleno real, sin llenar el disco de la
+    // máquina. Se fija en la conexión antes de migrar: una migración no puede correr ningún PRAGMA.
+    limitPages(db);
     const fillsDisk: AppDbMigration = {
       version: 2,
       name: 'fills-disk',
       up: (connection) => {
         connection.exec('CREATE TABLE big (b BLOB)');
-        // Limitar la base a las páginas que ya tiene simula un disco lleno real, sin llenar el disco de la máquina.
-        const pages = connection.prepare('PRAGMA page_count').pluck().get();
-        connection.prepare(`PRAGMA max_page_count = ${String(pages)}`).run();
         connection.prepare('INSERT INTO big VALUES (?)').run(Buffer.alloc(LARGE_BLOB_BYTES));
       },
     };

@@ -4,7 +4,8 @@ import type { InvalidMigrationsError } from './AppDbMigration';
 
 /**
  * Por qué no se pudo abrir la App DB. En todos los casos salvo `migration_failed` y `backup_failed` la base no se
- * escribió; en esos dos, la migración en curso se deshizo y el archivo queda en la versión anterior.
+ * escribió; en esos dos, la migración en curso se deshizo y el archivo queda en la última versión confirmada (las
+ * migraciones anteriores que hicieron `COMMIT` siguen aplicadas).
  *
  * - `unsafe_path`: la ruta es un enlace simbólico o no es un archivo común.
  * - `read_only`: el archivo o su carpeta no se pueden escribir.
@@ -13,7 +14,8 @@ import type { InvalidMigrationsError } from './AppDbMigration';
  * - `unrecognized_database`: es SQLite pero no es una App DB (tablas sin `schema_version`, o `schema_version` con
  *   otra cosa que una fila entera no negativa).
  * - `newer_schema`: la base es de una app más nueva (*downgrade*); no se toca.
- * - `concurrent_change`: otra conexión migró la base mientras se hacía la copia, más veces que el tope de reintentos.
+ * - `concurrent_change`: otra conexión migró la base mientras se hacía la copia, más veces que el tope de reintentos,
+ *   y todavía quedan migraciones pendientes.
  * - `aborted`: la señal se disparó antes de la copia o entre migraciones.
  */
 export type AppDbOpenError =

@@ -1,6 +1,6 @@
 // Apertura de la App DB (001 T042, §14, §26.1 paso 4, §26.3, FR-017, FR-020). Orden: validar la lista de migraciones,
-// preparar el archivo, inspeccionar con una conexión de solo lectura (una base más nueva o ajena no se toca: ni
-// permisos, ni PRAGMA, ni checkpoint), abrir la de escritura con los PRAGMA de §14, copiar a `.bak-<versión>` y
+// preparar el archivo, inspeccionar con una conexión de solo lectura (una base más nueva, ajena o dañada no se toca:
+// ni permisos, ni PRAGMA, ni checkpoint), abrir la de escritura con los PRAGMA de §14, copiar a `.bak-<versión>` y
 // aplicar lo pendiente, una migración por transacción. Patrón: Adapter, porque deja a better-sqlite3 detrás de una
 // función que devuelve `Result` con códigos cerrados.
 import Sqlite, { type Database } from 'better-sqlite3';
@@ -49,14 +49,16 @@ export interface OpenedAppDb {
  * - La copia `.bak-<versión>` se publica con un `rename` solo cuando está completa y bajada a disco. El archivo queda
  *   con la copia anterior o con la nueva entera, nunca con una a medias.
  *
- * Qué copia y cuándo: solo si la base tiene datos y hay migraciones pendientes. La copia se toma después de
- * `integrity_check` y antes de la primera migración, con la versión que tiene la base en ese momento. `VACUUM INTO`
+ * Qué copia y cuándo: solo si la base tiene datos y hay migraciones pendientes. Con migraciones pendientes,
+ * `integrity_check` corre en la inspección de solo lectura, antes de escribir nada. La copia se toma antes de la
+ * primera migración, con la versión que tiene la base en ese momento; si otra apertura ya la migró entera mientras
+ * tanto, no hay copia y `backup` vale `null`. `VACUUM INTO`
  * la toma como una instantánea consistente, incluido lo que todavía está en el `-wal`. Si la base estaba vacía no hay
  * copia y `backup` vale `null`.
  *
- * Si una migración falla, las anteriores quedan aplicadas. Ejemplo: con las migraciones 1, 2 y 3, y una base en la
- * versión 1, si la 3 falla, la 2 queda aplicada, la base queda en la versión 2 y `.bak-1` guarda el estado previo a
- * abrir. La copia no se borra al fallar.
+ * Si una migración falla, las anteriores quedan aplicadas y la base queda en la última versión confirmada. Ejemplo:
+ * con las migraciones 1, 2 y 3, y una base en la versión 1, si la 3 falla, la 2 queda aplicada, la base queda en la
+ * versión 2 y `.bak-1` guarda el estado previo a abrir. La copia no se borra al fallar.
  *
  * Complejidad: O(p·log p + m) tiempo y O(1) memoria; p = páginas de la base (copia e `integrity_check`), m = migraciones.
  *
@@ -84,7 +86,11 @@ export function openAppDb(options: AppDbOptions): Result<OpenedAppDb, AppDbOpenE
 }
 
 /**
- * Lee el estado con una conexión de solo lectura y rechaza lo que no se debe tocar.
+ * Lee el estado con una conexión de solo lectura y rechaza lo que no se debe tocar. Si hay migraciones pendientes,
+ * corre además `integrity_check` en esta misma conexión: una base dañada se rechaza antes de escribir nada (ni
+ * permisos, ni `journal_mode`, ni la copia).
+ *
+ * Complejidad: O(p·log p) tiempo y O(1) memoria con migraciones pendientes, O(1) sin ellas; p = páginas de la base.
  *
  * @param options - Opciones de apertura.
  * @param supported - Última versión que conoce la app.
@@ -95,10 +101,12 @@ function inspect(options: AppDbOptions, supported: number): Result<SchemaState, 
   if (!connection.ok) return connection;
   try {
     const state = readSchemaState(connection.value);
-    if (state.ok && state.value.kind === 'versioned' && state.value.version > supported) {
-      return err({ code: 'newer_schema', found: state.value.version, supported });
-    }
-    return state;
+    if (!state.ok) return state;
+    const current = versionIn(state.value);
+    if (current > supported) return err({ code: 'newer_schema', found: current, supported });
+    if (current === supported) return state;
+    const checked = checkIntegrity(connection.value);
+    return checked.ok ? state : checked;
   } finally {
     connection.value.close();
   }
@@ -121,7 +129,8 @@ function connect(options: AppDbOptions, readonly: boolean): Result<Database, App
 }
 
 /**
- * Con la conexión de escritura: permisos, PRAGMA, copia y migraciones pendientes.
+ * Con la conexión de escritura: permisos, PRAGMA, copia y migraciones pendientes. La integridad ya la comprobó
+ * `inspect`; las versiones solo suben, así que lo que otra apertura escriba entre medio lo hizo una migración.
  *
  * @param db - Conexión de escritura.
  * @param options - Opciones de apertura.
@@ -133,11 +142,9 @@ function upgrade(db: Database, options: AppDbOptions): Result<OpenedAppDb, AppDb
   const state = readSchemaState(db);
   if (!state.ok) return state;
   const supported = options.migrations.length;
-  const current = state.value.kind === 'empty' ? 0 : state.value.version;
+  const current = versionIn(state.value);
   if (current > supported) return err({ code: 'newer_schema', found: current, supported });
   if (current === supported) return ok({ connection: db, version: current, backup: null });
-  const checked = checkIntegrity(db);
-  if (!checked.ok) return checked;
   const backup = state.value.kind === 'empty' ? ok(null) : backUp(db, options);
   if (!backup.ok) return backup;
   const migrated = applyPending(db, options, current);
@@ -166,14 +173,15 @@ function configure(db: Database, path: string): Result<void, AppDbOpenError> {
 }
 
 /**
- * `PRAGMA integrity_check` antes de copiar y migrar: una base dañada no se migra. Se usa en lugar de `quick_check`
- * porque este no compara el contenido de los índices con sus tablas. Solo corre cuando hay migraciones pendientes.
+ * `PRAGMA integrity_check` antes de escribir, copiar y migrar: una base dañada no se migra. Se usa en lugar de
+ * `quick_check` porque este no compara el contenido de los índices con sus tablas. Solo corre cuando hay migraciones
+ * pendientes.
  *
  * Complejidad: O(p·log p) tiempo y O(1) memoria; p = páginas de la base. Es el costo que se acepta por una base propia
  * y chica.
  *
- * @param db - Conexión de escritura.
- * @returns `ok`, o `corrupt`.
+ * @param db - Conexión de solo lectura de la inspección.
+ * @returns `ok`, o `corrupt` (también si SQLite lanza un error de base dañada), `not_a_database` u `open_failed`.
  */
 function checkIntegrity(db: Database): Result<void, AppDbOpenError> {
   try {
@@ -186,29 +194,50 @@ function checkIntegrity(db: Database): Result<void, AppDbOpenError> {
 /**
  * Copia la base a `.bak-<versión>`, con la versión que tiene al copiarla. Si otra conexión migró mientras se copiaba,
  * la copia puede no ser de esa versión: se descarta y se intenta otra vez, hasta `MAX_SNAPSHOT_ATTEMPTS` veces. Solo
- * se publica una copia cuya versión no cambió entre la lectura anterior y la posterior.
+ * se publica una copia cuya versión no cambió entre la lectura anterior y la posterior. Cada intento vuelve a mirar si
+ * queda algo pendiente: si otra apertura ya llevó la base a la última versión, no hay nada que proteger y no se copia.
  *
  * Complejidad: O(p) tiempo por intento y O(1) memoria; p = páginas de la base.
  *
  * @param db - Conexión de escritura sin transacción abierta.
- * @param options - Ruta y señal.
- * @returns La ruta de la copia publicada; `aborted` si la señal ya estaba disparada, `concurrent_change` si se agotaron
- * los intentos, o el error de lectura o de copia (`backup_failed`).
+ * @param options - Ruta, migraciones y señal.
+ * @returns La ruta de la copia publicada; `null` si ya no queda ninguna migración pendiente; `aborted` si la señal ya
+ * estaba disparada, `concurrent_change` si se agotaron los intentos con migraciones pendientes, o el error de lectura
+ * o de copia (`backup_failed`).
  */
-function backUp(db: Database, options: AppDbOptions): Result<string, AppDbOpenError> {
+function backUp(db: Database, options: AppDbOptions): Result<string | null, AppDbOpenError> {
   for (let attempt = 0; attempt < MAX_SNAPSHOT_ATTEMPTS; attempt += 1) {
     if (options.signal?.aborted === true) return err({ code: 'aborted' });
-    const before = versionOf(db);
-    if (!before.ok) return before;
-    const snapshot = takeSnapshot(db, backupPath(options.path, before.value));
-    if (!snapshot.ok) return snapshot;
-    const after = versionOf(db);
-    // Las versiones solo suben: si no cambió, nadie migró entre las dos lecturas y la copia es de `before`.
-    if (after.ok && after.value === before.value) return publishSnapshot(snapshot.value);
-    discard(snapshot.value);
-    if (!after.ok) return after;
+    const copied = copyIfPending(db, options);
+    if (copied !== undefined) return copied;
   }
   return err({ code: 'concurrent_change' });
+}
+
+/**
+ * Un intento de `backUp`: si queda algo pendiente, copia y publica la copia solo si la versión no cambió mientras se
+ * tomaba. Las versiones solo suben: si no cambió, nadie migró entre las dos lecturas y la copia es de esa versión; sin
+ * pendientes ahora, no los habrá después.
+ *
+ * Complejidad: O(p) tiempo y O(1) memoria; p = páginas de la base.
+ *
+ * @param db - Conexión de escritura sin transacción abierta.
+ * @param options - Ruta y migraciones.
+ * @returns La ruta publicada, `null` si ya no queda nada pendiente, el error de lectura o de copia, o `undefined` si
+ * otra apertura migró mientras se copiaba y todavía queda algo pendiente (la copia ya se descartó: hay que reintentar).
+ */
+function copyIfPending(db: Database, options: AppDbOptions): Result<string | null, AppDbOpenError> | undefined {
+  const supported = options.migrations.length;
+  const before = versionOf(db);
+  // Otra apertura pudo migrar después de la lectura de `upgrade` o de un intento anterior.
+  if (!before.ok || before.value >= supported) return before.ok ? ok(null) : before;
+  const snapshot = takeSnapshot(db, backupPath(options.path, before.value));
+  if (!snapshot.ok) return snapshot;
+  const after = versionOf(db);
+  if (after.ok && after.value === before.value) return publishSnapshot(snapshot.value);
+  discard(snapshot.value);
+  if (!after.ok) return after;
+  return after.value >= supported ? ok(null) : undefined;
 }
 
 /**
@@ -219,8 +248,17 @@ function backUp(db: Database, options: AppDbOptions): Result<string, AppDbOpenEr
  */
 function versionOf(db: Database): Result<number, AppDbOpenError> {
   const state = readSchemaState(db);
-  if (!state.ok) return state;
-  return ok(state.value.kind === 'empty' ? 0 : state.value.version);
+  return state.ok ? ok(versionIn(state.value)) : state;
+}
+
+/**
+ * Versión de un estado leído; una base vacía cuenta como 0.
+ *
+ * @param state - Estado de `schema_version`.
+ * @returns La versión.
+ */
+function versionIn(state: SchemaState): number {
+  return state.kind === 'empty' ? 0 : state.version;
 }
 
 /**

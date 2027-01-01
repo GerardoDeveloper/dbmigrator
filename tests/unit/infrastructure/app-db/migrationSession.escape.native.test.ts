@@ -2,6 +2,8 @@
 // vías de escapar de la transacción o de dejar la base a medias que la regla «solo lectura y sin filas» no cubre
 // (PRAGMA que cambian la conexión y devuelven filas, PRAGMA que escriben la cabecera, la tabla del mecanismo), y
 // migraciones legítimas que la capacidad rechaza por error (REINDEX, reconstruir una tabla con claves foráneas).
+import { isDeepStrictEqual } from 'node:util';
+
 import { afterEach, describe, expect, it } from 'vitest';
 
 import type { AppDbMigration, MigrationConnection } from '@infrastructure/app-db/AppDbMigration';
@@ -69,7 +71,7 @@ describe('connection settings a migration must not leave behind', () => {
     expect(after).toEqual(before);
   });
 
-  it('does not let a successful migration lock every other connection out of the App DB', () => {
+  it('fails a migration that tries to lock every other connection out of the App DB, and others can still read', () => {
     const path = tempDbPath();
     const opened = openAppDb({
       path,
@@ -81,7 +83,7 @@ describe('connection settings a migration must not leave behind', () => {
         }),
       ],
     });
-    if (!opened.ok) throw new Error(`open failed: ${JSON.stringify(opened.error)}`);
+    if (opened.ok) opened.value.connection.close();
     const other = raw(path, true);
     let readError: unknown;
     try {
@@ -90,10 +92,10 @@ describe('connection settings a migration must not leave behind', () => {
       readError = error;
     } finally {
       other.close();
-      opened.value.connection.close();
     }
 
-    // Esperado: la migración no puede dejar la conexión de la app en modo exclusivo; obtenido: SQLITE_BUSY afuera.
+    // Esperado: la migración falla (ningún PRAGMA dentro de una migración) y la base sigue legible desde afuera.
+    expect(opened).toEqual(FAILED_V2);
     expect(readError).toBeUndefined();
   });
 
@@ -228,14 +230,16 @@ describe('legitimate migrations', () => {
     expect(tableNames(path)).toContain('items');
   });
 
-  it('reads and writes row by row with get, pluck and RETURNING', () => {
+  it('reads and writes row by row with get and RETURNING', () => {
     const { result, db } = applyV2((connection) => {
       connection.exec('CREATE TABLE src (x INTEGER)');
       const insert = connection.prepare('INSERT INTO src VALUES (?)');
       for (let value = 1; value <= 3; value += 1) insert.run(value);
-      const count = connection.prepare('SELECT count(*) FROM src').pluck();
-      const returned = connection.prepare('INSERT INTO src VALUES (?) RETURNING x').pluck().get(7);
-      if (count.get() !== 4 || returned !== 7) throw new Error('unexpected read');
+      const count = connection.prepare('SELECT count(*) AS n FROM src');
+      const returned = connection.prepare('INSERT INTO src VALUES (?) RETURNING x').get(7);
+      if (!isDeepStrictEqual(count.get(), { n: 4 }) || !isDeepStrictEqual(returned, { x: 7 })) {
+        throw new Error('unexpected read');
+      }
       connection.exec('UPDATE src SET x = x * 2');
       return undefined;
     });
@@ -246,16 +250,30 @@ describe('legitimate migrations', () => {
     expect(total).toBe(26);
   });
 
-  it('runs PRAGMA foreign_key_check with exec and with get', () => {
+  it.each(['PRAGMA foreign_key_check', 'PRAGMA table_info(settings)'])(
+    'refuses %s inside a migration: the mechanism checks foreign keys and the schema is in sqlite_schema',
+    (statement) => {
+      const { result, db, path } = applyV2((connection) => {
+        connection.prepare(statement).get();
+        return undefined;
+      });
+      db.close();
+
+      expect(result).toEqual(FAILED_V2);
+      expect(rawVersion(path)).toBe(1);
+    },
+  );
+
+  it('reads the schema from sqlite_schema', () => {
+    let seen: unknown;
     const { result, db } = applyV2((connection) => {
-      connection.exec('PRAGMA foreign_key_check');
-      const violation = connection.prepare('PRAGMA foreign_key_check').get();
-      if (violation !== undefined) throw new Error('unexpected violation');
+      seen = connection.prepare("SELECT name FROM sqlite_schema WHERE type = 'table' AND name = ?").get('settings');
       return undefined;
     });
     db.close();
 
     expect(result).toEqual(OK);
+    expect(seen).toEqual({ name: 'settings' });
   });
 
   it('rebuilds a table that nothing references, in the documented SQLite order', () => {
@@ -303,8 +321,6 @@ describe('legitimate migrations', () => {
       connection.exec('INSERT INTO parent_new (id, a) SELECT id, a FROM parent');
       connection.exec('DROP TABLE parent');
       connection.exec('ALTER TABLE parent_new RENAME TO parent');
-      const violation = connection.prepare('PRAGMA foreign_key_check').get();
-      if (violation !== undefined) throw new Error('orphan rows');
     });
     const opened = openAppDb({ path, migrations: [...FOUNDATION_MIGRATIONS, parentAndChild, rebuild] });
     if (opened.ok) opened.value.connection.close();

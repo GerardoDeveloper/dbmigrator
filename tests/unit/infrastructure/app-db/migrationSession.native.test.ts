@@ -9,7 +9,7 @@ import { MigrationSession } from '@infrastructure/app-db/migrationSession';
 import { FOUNDATION_MIGRATIONS } from '@infrastructure/app-db/migrations/foundation';
 import { openAppDb } from '@infrastructure/app-db/openAppDb';
 
-import { raw, rawVersion, removeTempDirs, tableNames, tempDbPath } from './app-db-fixtures.ts';
+import { limitPages, raw, rawVersion, removeTempDirs, tableNames, tempDbPath } from './app-db-fixtures.ts';
 
 const LARGE_BLOB_BYTES = 1_000_000;
 const FAILED_V2 = { ok: false, error: { code: 'migration_failed', version: 2 } };
@@ -25,10 +25,14 @@ function migratedPath(): string {
   return path;
 }
 
-/** Aplica una migración 2 con `up` sobre una base en versión 1 y devuelve el resultado y el estado del archivo. */
-function applyV2(up: (connection: MigrationConnection) => undefined) {
+/**
+ * Aplica una migración 2 con `up` sobre una base en versión 1 y devuelve el resultado y el estado del archivo. Con
+ * `fullDisk`, la conexión queda limitada a unas pocas páginas más de las que tiene, para simular un disco lleno.
+ */
+function applyV2(up: (connection: MigrationConnection) => undefined, fullDisk = false) {
   const path = migratedPath();
   const db = raw(path);
+  if (fullDisk) limitPages(db);
   const migration: AppDbMigration = { version: 2, name: 'probe', up };
   const result = applyMigration(db, migration);
   const inTransaction = db.inTransaction;
@@ -106,10 +110,9 @@ describe('the capability a migration receives', () => {
   });
 
   it('does not keep writing in autocommit after SQLite rolled the transaction back on a full disk', () => {
+    // El tope de páginas se fija en la conexión antes de migrar: una migración no puede correr ningún PRAGMA.
     const outcome = applyV2((connection) => {
       connection.exec('CREATE TABLE big (b BLOB)');
-      const pages = connection.prepare('PRAGMA page_count').pluck().get();
-      connection.prepare(`PRAGMA max_page_count = ${String(pages)}`).run();
       try {
         connection.prepare('INSERT INTO big VALUES (?)').run(Buffer.alloc(LARGE_BLOB_BYTES));
       } catch {
@@ -117,7 +120,7 @@ describe('the capability a migration receives', () => {
       }
       connection.exec('CREATE TABLE escaped_after_full (x)');
       return undefined;
-    });
+    }, true);
 
     expect(outcome.result).toEqual({ ...FAILED_V2, error: { ...FAILED_V2.error, storageCode: 'SQLITE_FULL' } });
     expect(outcome.version).toBe(1);
@@ -146,19 +149,47 @@ describe('the capability a migration receives', () => {
     db.close();
   });
 
-  it('reads with get and pluck, and a plucked copy does not change the original', () => {
+  it('reads the first row with get, and undefined when there is none', () => {
     let rows: unknown[] = [];
     const outcome = applyV2((connection) => {
       connection.exec('CREATE TABLE r (a, b)');
-      connection.prepare('INSERT INTO r VALUES (?, ?)').run('x', 1n);
       const select = connection.prepare('SELECT a, b FROM r');
-      rows = [select.pluck().get(), select.get()];
+      const empty = select.get();
+      connection.prepare('INSERT INTO r VALUES (?, ?)').run('x', 1n);
+      rows = [empty, select.get()];
       return undefined;
     });
 
     expect(outcome.result).toEqual({ ok: true, value: undefined });
-    expect(rows).toEqual(['x', { a: 'x', b: 1 }]);
+    expect(rows).toEqual([undefined, { a: 'x', b: 1 }]);
   });
+
+  it('fails the migration when get runs a statement that returns no rows', () => {
+    const outcome = applyV2((connection) => {
+      connection.exec('CREATE TABLE r (a)');
+      connection.prepare('INSERT INTO r VALUES (1)').get();
+      return undefined;
+    });
+
+    expect(outcome.result).toMatchObject(FAILED_V2);
+    expect(outcome.tables).not.toContain('r');
+  });
+
+  it.each(["SELECT 'unterminated", 'SELECT "unterminated', 'SELECT 1 /* */ ; COMMIT'])(
+    'fails the migration on %s, which SQLite or better-sqlite3 refuses to compile',
+    (statement) => {
+      const outcome = applyV2((connection) => {
+        connection.exec('CREATE TABLE before_bad (x)');
+        connection.exec(statement);
+        return undefined;
+      });
+
+      expect(outcome.result).toMatchObject(FAILED_V2);
+      expect(outcome.inTransaction).toBe(false);
+      expect(outcome.version).toBe(1);
+      expect(outcome.tables).not.toContain('before_bad');
+    },
+  );
 
   it('fails a migration that returns a value, without throwing, and swallows a late rejection', async () => {
     const outcome = applyV2(() => Promise.reject(new Error('late')) as unknown as undefined);

@@ -53,6 +53,20 @@ export function raw(path: string, readonly = false): Database {
   return new Sqlite(path, { readonly });
 }
 
+// Páginas libres que deja `limitPages`: alcanzan para crear una tabla y subir la versión, no para un BLOB grande.
+const SPARE_PAGES = 4;
+
+/**
+ * Limita la conexión a las páginas que ya tiene la base más unas pocas (`max_page_count`), para simular un disco lleno
+ * real sin llenar el disco de la máquina. Se fija en la conexión cruda antes de `applyMigration`, porque una migración
+ * no puede correr ningún PRAGMA.
+ */
+export function limitPages(db: Database): void {
+  const pages: unknown = db.pragma('page_count', { simple: true });
+  if (typeof pages !== 'number') throw new Error('page_count is not a number');
+  db.pragma(`max_page_count = ${String(pages + SPARE_PAGES)}`);
+}
+
 /** Lee la versión de `schema_version` con una conexión cruda de solo lectura. */
 export function rawVersion(path: string): unknown {
   const db = raw(path, true);

@@ -23,8 +23,8 @@ export interface MigrationFailure {
  * sirve.
  *
  * Invariante: la migración nunca controla la transacción ni cambia la conexión. Solo se compila lo que está en la
- * lista cerrada de `isAllowedMigrationStatement` (DDL, DML, consultas, `REINDEX` y PRAGMA de consulta); el control de
- * transacción, `ATTACH` y los demás PRAGMA fallan antes de compilarse. Por qué: si una migración cerrara su propia
+ * lista cerrada de `isAllowedMigrationStatement` (DDL, DML, consultas y `REINDEX`); el control de transacción,
+ * `ATTACH` y todo PRAGMA fallan antes de compilarse. Por qué: si una migración cerrara su propia
  * transacción o cambiara un ajuste que el ROLLBACK no deshace, el mecanismo no podría saber en qué estado quedó la
  * base ni la conexión.
  */
@@ -60,11 +60,7 @@ export class MigrationSession {
        * @returns La sentencia, protegida por la misma guarda que `exec`.
        * @throws {Error} Si la sesión ya no sirve, el texto tiene varias sentencias o es control de transacción.
        */
-      prepare: (sql) =>
-        this.#wrap(
-          this.#guard(() => this.#prepare(sql)),
-          false,
-        ),
+      prepare: (sql) => this.#wrap(this.#guard(() => this.#prepare(sql))),
     };
   }
 
@@ -137,10 +133,9 @@ export class MigrationSession {
    * Envuelve una sentencia para que pase por la misma guarda que `exec`.
    *
    * @param statement - Sentencia preparada por la sesión.
-   * @param plucked - Si entrega solo la primera columna; se fija en cada llamada, así dos envolturas no se pisan.
    * @returns La sentencia protegida.
    */
-  #wrap(statement: Statement, plucked: boolean): MigrationStatement {
+  #wrap(statement: Statement): MigrationStatement {
     return {
       /**
        * Ejecuta la sentencia con los parámetros dados; una falla queda registrada en la sesión.
@@ -153,22 +148,15 @@ export class MigrationSession {
         this.#guard(() => statement.run(...params));
         return undefined;
       },
-      // `pluck` lanza sobre una sentencia que no devuelve filas, igual que `get`: la falla queda registrada.
+      // `get` lanza sobre una sentencia que no devuelve filas: la falla queda registrada como cualquier otra.
       /**
-       * Ejecuta la sentencia y devuelve la primera fila, o solo su primera columna si la envoltura es `pluck`.
+       * Ejecuta la sentencia y devuelve la primera fila; una falla queda registrada en la sesión.
        *
        * @param params - Valores para los `?`, en orden.
-       * @returns La fila o el valor, o `undefined` si no hay filas.
+       * @returns La fila, o `undefined` si no hay filas.
        * @throws {Error} Si la sesión ya no sirve o SQLite rechaza la ejecución.
        */
-      get: (...params: readonly MigrationParam[]): unknown =>
-        this.#guard(() => statement.pluck(plucked).get(...params)),
-      /**
-       * Devuelve la misma sentencia, pero `get` entrega solo la primera columna de cada fila.
-       *
-       * @returns Una sentencia protegida que entrega la primera columna.
-       */
-      pluck: () => this.#wrap(statement, true),
+      get: (...params: readonly MigrationParam[]): unknown => this.#guard(() => statement.get(...params)),
     };
   }
 }

@@ -6,7 +6,11 @@ import { err, ok, type Result } from '@shared/result';
 /** Valor que se puede ligar a un parámetro `?` de una sentencia de migración. */
 export type MigrationParam = string | number | bigint | Buffer | null;
 
-/** Sentencia preparada por una migración. Solo vale mientras corre su `up`; después, toda llamada lanza. */
+/**
+ * Sentencia preparada por una migración. Solo vale mientras corre su `up`; después, toda llamada lanza. Tiene `get`
+ * además de `run` porque una migración puede tener que leer y escribir fila por fila (por ejemplo, convertir un valor
+ * que SQL no sabe convertir).
+ */
 export interface MigrationStatement {
   /**
    * Ejecuta la sentencia con los parámetros dados.
@@ -17,26 +21,20 @@ export interface MigrationStatement {
    */
   run(...params: readonly MigrationParam[]): undefined;
   /**
-   * Ejecuta la sentencia y devuelve la primera fila, o `undefined` si no hay.
+   * Ejecuta la sentencia y devuelve la primera fila como objeto columna → valor, o `undefined` si no hay.
    *
    * @param params - Valores para los `?`, en orden.
-   * @returns La fila, o `undefined`.
-   * @throws {Error} Si la capacidad ya no sirve o SQLite rechaza la sentencia.
+   * @returns La fila, o `undefined`; es `unknown` y la migración la valida antes de usarla.
+   * @throws {Error} Si la capacidad ya no sirve o SQLite rechaza la sentencia (también si no devuelve filas).
    */
   get(...params: readonly MigrationParam[]): unknown;
-  /**
-   * Devuelve una sentencia que entrega solo la primera columna de cada fila.
-   *
-   * @returns La misma sentencia, en modo de una columna.
-   */
-  pluck(): MigrationStatement;
 }
 
 /**
  * Capacidad que recibe una migración: ejecutar **una** sentencia por llamada dentro de la transacción del mecanismo.
- * No es la conexión: solo admite una lista cerrada (DDL, DML, consultas, `REINDEX`, PRAGMA de consulta como
- * `foreign_key_check` o `table_info`, y `max_page_count = N`, que el mecanismo restaura), y rechaza el control de
- * transacción, `ATTACH`, los demás PRAGMA, varias sentencias en un texto y todo uso después de que `up` volvió.
+ * No es la conexión: solo admite una lista cerrada (DDL, DML, consultas y `REINDEX`), y rechaza el control de
+ * transacción, `ATTACH`, todo PRAGMA, varias sentencias en un texto y todo uso después de que `up` volvió. El esquema
+ * se lee en `sqlite_schema`.
  *
  * Las claves foráneas están apagadas mientras corre `up` (el procedimiento de SQLite para reconstruir una tabla):
  * el mecanismo corre `PRAGMA foreign_key_check` antes del `COMMIT` y falla la migración si quedan filas huérfanas.
@@ -55,7 +53,7 @@ export interface MigrationConnection {
    * Prepara una sola sentencia para ejecutarla con parámetros.
    *
    * @param sql - Texto de una sola sentencia.
-   * @returns La sentencia, lista para `run`, `get` o `pluck`.
+   * @returns La sentencia, lista para `run` o `get`.
    * @throws {Error} Si el texto tiene varias sentencias o está fuera de la lista cerrada.
    */
   prepare(sql: string): MigrationStatement;

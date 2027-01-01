@@ -1,7 +1,7 @@
 // Pruebas adversariales de la apertura y migración de la App DB (001 T042, §26.1 paso 4, FR-017, FR-020, L-019):
 // migraciones que rompen el contrato de `up` (asíncronas, COMMIT propio, errores con getters que lanzan), índices
 // dañados que `quick_check` no ve, tiempos de espera raros y descriptores que quedan abiertos en cada camino de error.
-import { readdirSync, readlinkSync } from 'node:fs';
+import { chmodSync, readdirSync, readlinkSync, statSync } from 'node:fs';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -10,6 +10,7 @@ import { FOUNDATION_MIGRATIONS } from '@infrastructure/app-db/migrations/foundat
 import { openAppDb, type AppDbOptions } from '@infrastructure/app-db/openAppDb';
 
 import {
+  digest,
   foundationPlus,
   listDir,
   raw,
@@ -19,6 +20,10 @@ import {
   tableNames,
   tempDbPath,
 } from './app-db-fixtures.ts';
+
+// Permisos de un archivo que el grupo puede leer: la apertura los bajaría a 0o600 si llegara a escribir.
+const GROUP_READABLE = 0o640;
+const PERMISSION_BITS = 0o777;
 
 const leaked: { close: () => void; open: boolean }[] = [];
 
@@ -174,6 +179,33 @@ describe('openAppDb against damage that quick_check does not see', () => {
     expect(result).toEqual({ ok: false, error: { code: 'corrupt' } });
     expect(rawVersion(path)).toBe(1);
     expect(listDir(path.slice(0, path.lastIndexOf('/'))).some((name) => name.includes('.bak-'))).toBe(false);
+  });
+});
+
+describe('openAppDb against a damaged base with pending migrations', () => {
+  it('rejects it before writing anything: no permission change, no journal mode change, same bytes', () => {
+    const path = seededV1();
+    const db = raw(path);
+    db.pragma('journal_mode = DELETE');
+    db.exec('CREATE TABLE t (a, b); INSERT INTO t VALUES (1, 30), (2, 20), (3, 10); CREATE INDEX i ON t (b)');
+    db.unsafeMode(true);
+    db.pragma('writable_schema = ON');
+    db.exec("UPDATE sqlite_schema SET sql = 'CREATE INDEX i ON t (a)' WHERE name = 'i'");
+    db.close();
+    chmodSync(path, GROUP_READABLE);
+    const before = digest(path);
+
+    const { result, thrown } = attempt({ path, migrations: foundationPlus(tableMigration) });
+    const check = raw(path, true);
+    const journalMode: unknown = check.pragma('journal_mode', { simple: true });
+    check.close();
+
+    expect(thrown).toBeUndefined();
+    expect(result).toEqual({ ok: false, error: { code: 'corrupt' } });
+    // Esperado: la integridad se comprueba en la conexión de solo lectura, antes de los PRAGMA y los permisos.
+    expect(statSync(path).mode & PERMISSION_BITS).toBe(GROUP_READABLE);
+    expect(journalMode).toBe('delete');
+    expect(digest(path)).toBe(before);
   });
 });
 

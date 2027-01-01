@@ -45,8 +45,13 @@ export interface DraftRepository<TData> {
   /**
    * Crea o reemplaza el borrador con la hora del reloj inyectado. Lo que no se leería igual no se guarda.
    *
+   * Invariante: `data` se valida con el esquema de la feature y se guarda solo si el esquema lo devuelve sin cambios.
+   * Un esquema con `.default()` o `.transform()` que altere el valor (agregue un campo, cambie el tipo) se rechaza con
+   * `invalid_data`: lo guardado no sería lo que se escribió ni se leería igual.
+   *
    * @param draft - Borrador a guardar.
-   * @returns `ok`; `invalid_data` si el borrador no se puede guardar para leerlo igual; o `storage_failed`.
+   * @returns `ok`; `invalid_data` si el borrador no se puede guardar para leerlo igual (también si el esquema altera
+   * `data`); o `storage_failed`.
    */
   save(draft: DraftInput<TData>): Result<void, StorageError>;
   /**
