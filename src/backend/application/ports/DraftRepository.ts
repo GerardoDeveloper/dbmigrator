@@ -42,12 +42,33 @@ export interface DraftPage<TData> {
  * lecturas van por páginas para no cargar la tabla entera (memoria O(1) respecto de la cantidad de borradores).
  */
 export interface DraftRepository<TData> {
-  /** Crea o reemplaza el borrador con la hora del reloj inyectado. */
+  /**
+   * Crea o reemplaza el borrador con la hora del reloj inyectado. Lo que no se leería igual no se guarda.
+   *
+   * @param draft - Borrador a guardar.
+   * @returns `ok`; `invalid_data` si el borrador no se puede guardar para leerlo igual; o `storage_failed`.
+   */
   save(draft: DraftInput<TData>): Result<void, StorageError>;
-  /** Lee un borrador; `undefined` si no existe. */
+  /**
+   * Lee un borrador. Una fila dañada vuelve marcada, no se descarta.
+   *
+   * @param id - Borrador a leer.
+   * @returns La entrada válida o dañada; `undefined` si no existe; o `storage_failed`.
+   */
   get(id: DraftId): Result<DraftEntry<TData> | undefined, StorageError>;
-  /** Lee una página. `limit` entre 1 y el tope del adaptador; fuera de rango o un cursor ajeno es `invalid_data`. */
+  /**
+   * Lee una página por cursor, en orden de creación, sin cargar la tabla entera.
+   *
+   * @param request - Cursor (`after`, opaco) y tamaño (`limit`).
+   * @returns La página y el cursor de la siguiente (`null` si no hay más); `invalid_data` si `limit` está fuera de
+   * rango o el cursor no lo emitió este Repository; o `storage_failed`.
+   */
   list(request: DraftPageRequest): Result<DraftPage<TData>, StorageError>;
-  /** Borra el borrador; `true` si existía. */
+  /**
+   * Borra el borrador.
+   *
+   * @param id - Borrador a borrar.
+   * @returns `true` si existía, `false` si no; o `storage_failed`.
+   */
   delete(id: DraftId): Result<boolean, StorageError>;
 }

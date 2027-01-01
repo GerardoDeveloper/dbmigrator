@@ -23,7 +23,10 @@ export type ConfirmationId = Brand<string, 'ConfirmationId'>;
 /** Identificador de una decisión de `OperationAuthorizer` (001 T059, NC-001.9): permiso o rechazo. */
 export type AuthorizationId = Brand<string, 'AuthorizationId'>;
 
-/** Identificador de un borrador de plan guardado en la App DB (001 T042, §14). */
+/**
+ * Identificador de un borrador de plan guardado en la App DB (001 T042, §14). Es un UUID v7 canónico: el Repository
+ * rechaza otro formato al escribir, y al leer marca como dañada la fila cuyo `id` no lo cumple.
+ */
 export type DraftId = Brand<string, 'DraftId'>;
 
 /**

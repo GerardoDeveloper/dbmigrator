@@ -8,11 +8,27 @@ export type MigrationParam = string | number | bigint | Buffer | null;
 
 /** Sentencia preparada por una migración. Solo vale mientras corre su `up`; después, toda llamada lanza. */
 export interface MigrationStatement {
-  /** Ejecuta la sentencia. */
+  /**
+   * Ejecuta la sentencia con los parámetros dados.
+   *
+   * @param params - Valores para los `?`, en orden.
+   * @returns `undefined`.
+   * @throws {Error} Si la capacidad ya no sirve o SQLite rechaza la sentencia; la migración falla entera.
+   */
   run(...params: readonly MigrationParam[]): undefined;
-  /** Ejecuta la sentencia y devuelve la primera fila (o `undefined`). */
+  /**
+   * Ejecuta la sentencia y devuelve la primera fila, o `undefined` si no hay.
+   *
+   * @param params - Valores para los `?`, en orden.
+   * @returns La fila, o `undefined`.
+   * @throws {Error} Si la capacidad ya no sirve o SQLite rechaza la sentencia.
+   */
   get(...params: readonly MigrationParam[]): unknown;
-  /** Devuelve una sentencia igual que entrega solo la primera columna de cada fila. */
+  /**
+   * Devuelve una sentencia que entrega solo la primera columna de cada fila.
+   *
+   * @returns La misma sentencia, en modo de una columna.
+   */
   pluck(): MigrationStatement;
 }
 
@@ -22,9 +38,21 @@ export interface MigrationStatement {
  * PRAGMA que no devuelven filas, varias sentencias en un texto y todo uso después de que `up` volvió.
  */
 export interface MigrationConnection {
-  /** Prepara y ejecuta una sola sentencia. */
+  /**
+   * Prepara y ejecuta una sola sentencia sin parámetros.
+   *
+   * @param sql - Texto de una sola sentencia.
+   * @returns `undefined`.
+   * @throws {Error} Si el texto tiene varias sentencias, es control de transacción o SQLite la rechaza.
+   */
   exec(sql: string): undefined;
-  /** Prepara una sola sentencia para ejecutarla con parámetros. */
+  /**
+   * Prepara una sola sentencia para ejecutarla con parámetros.
+   *
+   * @param sql - Texto de una sola sentencia.
+   * @returns La sentencia, lista para `run`, `get` o `pluck`.
+   * @throws {Error} Si el texto tiene varias sentencias o es control de transacción.
+   */
   prepare(sql: string): MigrationStatement;
 }
 

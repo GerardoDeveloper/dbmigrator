@@ -25,9 +25,11 @@ export class SqliteSettingsRepository implements SettingsRepository {
   readonly #upsert: Statement<[string, string, string]>;
 
   /**
+   * Prepara las sentencias una sola vez, para que `get` y `set` no vuelvan a compilar SQL.
+   *
    * @param db - Conexión abierta por openAppDb, ya migrada.
    * @param clock - Reloj para `updated_at`.
-   * @throws El error de SQLite si la tabla no existe (la base no se migró: error de programación).
+   * @throws {Error} El error de SQLite si la tabla no existe (la base no se migró: error de programación).
    */
   constructor(db: Database, clock: Clock) {
     this.#clock = clock;
@@ -63,14 +65,18 @@ export class SqliteSettingsRepository implements SettingsRepository {
   }
 
   /**
-   * Crea o reemplaza una clave.
+   * Crea o reemplaza una clave con la hora del reloj inyectado. Es un upsert: una sola sentencia, sin una lectura previa
+   * que otra escritura pudiera pisar.
    *
-   * Complejidad: O(log n); n = claves guardadas.
+   * Invariante: lo que no se leería igual no se guarda. SQLite convierte cada sustituto UTF-16 suelto en U+FFFD, así que
+   * la clave o el valor con sustitutos sueltos se rechazan en lugar de guardarse cambiados.
    *
-   * @param key - Clave, de 1 a {@link MAX_SETTING_KEY_LENGTH} caracteres.
+   * Complejidad: O(log n) tiempo y O(1) memoria; n = claves guardadas.
+   *
+   * @param key - Clave, de 1 a `MAX_SETTING_KEY_LENGTH` caracteres.
    * @param value - Valor de texto.
-   * @returns `ok`, `invalid_data` si la clave no es válida o la clave o el valor no son texto UTF-16 bien formado
-   * (SQLite los guardaría cambiados), o `storage_failed` (también si el reloj da una hora que no se puede guardar).
+   * @returns `ok`; `invalid_data` si la clave no es válida o la clave o el valor no son texto bien formado (no se
+   * escribió nada); o `storage_failed`, también si el reloj da una hora que no se puede guardar.
    */
   set(key: string, value: string): Result<void, StorageError> {
     if (!SETTING_KEY.safeParse(key).success || !isStorableText(key) || !isStorableText(value)) {

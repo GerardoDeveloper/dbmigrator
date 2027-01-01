@@ -18,6 +18,13 @@ openAppDb({
     {
       version: 2,
       name: 'killed-midway',
+      /**
+       * Escribe filas hasta llenar varias páginas y se mata con SIGKILL antes del `COMMIT`.
+       *
+       * @param connection - Capacidad de la migración: una sentencia por llamada.
+       * @returns `undefined`; el proceso no llega a volver, muere antes.
+       * @throws {Error} Si una sentencia falla antes del corte.
+       */
       up: (connection) => {
         connection.exec('CREATE TABLE doomed (b BLOB)');
         const insert = connection.prepare('INSERT INTO doomed VALUES (?)');

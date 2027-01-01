@@ -38,14 +38,31 @@ export interface OpenedAppDb {
 }
 
 /**
- * Abre la App DB, la migra hasta la última versión y la deja lista para los Repository.
+ * Abre la App DB, la migra hasta la última versión de `options.migrations` y la deja lista para los Repository.
  *
- * Complejidad: O(p·log p + m) en tiempo y O(1) en memoria respecto de los datos; p = páginas de la base (copia e
- * `integrity_check`, que cruza cada índice con su tabla), m = migraciones.
+ * La lista la arma el composition root: en orden, sin huecos y con cada versión igual a su posición. Cada feature
+ * agrega sus migraciones al final, con la versión siguiente; este módulo no conoce ninguna en particular.
+ *
+ * Ante un corte de luz o la muerte del proceso:
+ * - Cada migración corre en su propia transacción. Si el corte llega antes de su `COMMIT`, SQLite la deshace al
+ *   reabrir; las que ya hicieron `COMMIT` quedan aplicadas.
+ * - La copia `.bak-<versión>` se publica con un `rename` solo cuando está completa y bajada a disco. El archivo queda
+ *   con la copia anterior o con la nueva entera, nunca con una a medias.
+ *
+ * Qué copia y cuándo: solo si la base tiene datos y hay migraciones pendientes. La copia se toma después de
+ * `integrity_check` y antes de la primera migración, con la versión que tiene la base en ese momento. `VACUUM INTO`
+ * la toma como una instantánea consistente, incluido lo que todavía está en el `-wal`. Si la base estaba vacía no hay
+ * copia y `backup` vale `null`.
+ *
+ * Si una migración falla, las anteriores quedan aplicadas. Ejemplo: con las migraciones 1, 2 y 3, y una base en la
+ * versión 1, si la 3 falla, la 2 queda aplicada, la base queda en la versión 2 y `.bak-1` guarda el estado previo a
+ * abrir. La copia no se borra al fallar.
+ *
+ * Complejidad: O(p·log p + m) tiempo y O(1) memoria; p = páginas de la base (copia e `integrity_check`), m = migraciones.
  *
  * @param options - Ruta, migraciones y señal.
- * @returns La conexión abierta (la cierra quien llama), o un error de {@link AppDbOpenError}; con error, no queda
- * ninguna conexión abierta.
+ * @returns La conexión abierta y la copia tomada (la cierra quien llama), o un error de `AppDbOpenError`. Con error no
+ * queda ninguna conexión abierta, ni su bloqueo de escritura.
  */
 export function openAppDb(options: AppDbOptions): Result<OpenedAppDb, AppDbOpenError> {
   const supported = latestVersion(options.migrations);
@@ -150,8 +167,10 @@ function configure(db: Database, path: string): Result<void, AppDbOpenError> {
 
 /**
  * `PRAGMA integrity_check` antes de copiar y migrar: una base dañada no se migra. Se usa en lugar de `quick_check`
- * porque este no compara el contenido de los índices con sus tablas; cuesta O(p·log p) contra O(p), aceptable en una
- * base propia chica y solo cuando hay migraciones pendientes.
+ * porque este no compara el contenido de los índices con sus tablas. Solo corre cuando hay migraciones pendientes.
+ *
+ * Complejidad: O(p·log p) tiempo y O(1) memoria; p = páginas de la base. Es el costo que se acepta por una base propia
+ * y chica.
  *
  * @param db - Conexión de escritura.
  * @returns `ok`, o `corrupt`.
@@ -165,12 +184,16 @@ function checkIntegrity(db: Database): Result<void, AppDbOpenError> {
 }
 
 /**
- * Copia la base a `.bak-<versión>`. Si otra conexión cambió la versión mientras se copiaba, la copia puede ser de
- * otra versión: se descarta y se toma otra.
+ * Copia la base a `.bak-<versión>`, con la versión que tiene al copiarla. Si otra conexión migró mientras se copiaba,
+ * la copia puede no ser de esa versión: se descarta y se intenta otra vez, hasta `MAX_SNAPSHOT_ATTEMPTS` veces. Solo
+ * se publica una copia cuya versión no cambió entre la lectura anterior y la posterior.
  *
- * @param db - Conexión de escritura sin transacción.
+ * Complejidad: O(p) tiempo por intento y O(1) memoria; p = páginas de la base.
+ *
+ * @param db - Conexión de escritura sin transacción abierta.
  * @param options - Ruta y señal.
- * @returns La ruta de la copia, o `aborted`, `backup_failed`, `concurrent_change` o el error de lectura.
+ * @returns La ruta de la copia publicada; `aborted` si la señal ya estaba disparada, `concurrent_change` si se agotaron
+ * los intentos, o el error de lectura o de copia (`backup_failed`).
  */
 function backUp(db: Database, options: AppDbOptions): Result<string, AppDbOpenError> {
   for (let attempt = 0; attempt < MAX_SNAPSHOT_ATTEMPTS; attempt += 1) {

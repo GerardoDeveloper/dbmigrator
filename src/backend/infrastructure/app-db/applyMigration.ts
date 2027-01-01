@@ -15,12 +15,19 @@ import { MigrationSession } from './migrationSession';
 import { createSchemaVersion, readSchemaState, writeSchemaVersion } from './schemaVersion';
 
 /**
- * Aplica `migration` si la base está en la versión anterior; si ya está en esa versión o más, no hace nada.
+ * Aplica `migration` en su propia transacción, con `BEGIN IMMEDIATE`. La migración nunca controla la transacción: la
+ * abre y la cierra este mecanismo, y la migración solo recibe la capacidad de `MigrationSession`, que no deja
+ * `COMMIT`, `ROLLBACK` ni usar la conexión después de que `up` vuelve.
+ *
+ * Contrato: el `COMMIT` es el único punto en que la migración queda aplicada. Si `BEGIN IMMEDIATE` espera el bloqueo
+ * y otra conexión ya la aplicó, la transacción la ve y se saltea en lugar de aplicarla dos veces.
+ *
+ * Complejidad: la de `up` más O(1); la migración escribe todo lo suyo dentro de la transacción.
  *
  * @param db - Conexión de escritura sin transacción abierta.
  * @param migration - Migración a aplicar.
- * @returns `ok` si quedó aplicada (por esta conexión o por otra), o `migration_failed` con el código del almacén;
- * en ese caso la transacción se deshizo y la base quedó como estaba. Nunca lanza por lo que haga `up`.
+ * @returns `ok` si quedó aplicada (por esta conexión o por otra), o `migration_failed` con el código del almacén si
+ * algo falla. En ese caso la transacción se deshizo y la base quedó como estaba. No lanza por lo que haga `up`.
  */
 export function applyMigration(db: Database, migration: AppDbMigration): Result<void, AppDbOpenError> {
   try {
@@ -49,7 +56,7 @@ export function applyMigration(db: Database, migration: AppDbMigration): Result<
  * @param db - Conexión con la transacción abierta.
  * @param migration - Migración a aplicar.
  * @returns `ok` o el error; no cierra la transacción.
- * @throws El error de SQLite al crear o escribir `schema_version` (lo traduce quien llama).
+ * @throws {Error} El error de SQLite al crear o escribir `schema_version` (lo traduce quien llama).
  */
 function migrateInTransaction(db: Database, migration: AppDbMigration): Result<void, AppDbOpenError> {
   const state = readSchemaState(db);
@@ -64,7 +71,8 @@ function migrateInTransaction(db: Database, migration: AppDbMigration): Result<v
 }
 
 /**
- * Corre `up` con una capacidad revocable y decide si terminó bien.
+ * Corre `up` con una capacidad revocable y decide si terminó bien. La capacidad se revoca al volver `up`, pase lo que
+ * pase, y así una promesa que siga corriendo no escribe después del `COMMIT`.
  *
  * @param db - Conexión con la transacción abierta.
  * @param migration - Migración a correr.
@@ -107,9 +115,10 @@ function migrationFailed(migration: AppDbMigration, error?: unknown): Result<nev
 
 /**
  * Si `value` es una promesa, le engancha un manejador vacío: la migración ya se informó como fallida y un rechazo
- * posterior sin manejar tumbaría el proceso (`unhandledRejection`).
+ * posterior sin manejar tumbaría el proceso (`unhandledRejection`). Nunca lanza, aunque `value` sea un Proxy.
  *
  * @param value - Lo que devolvió `up`.
+ * @returns `undefined`.
  */
 function ignoreLateRejection(value: unknown): void {
   // `isPromise` mira la ranura interna: no dispara trampas de un Proxy que haya devuelto la migración.
@@ -117,9 +126,11 @@ function ignoreLateRejection(value: unknown): void {
 }
 
 /**
- * Deshace la transacción abierta, si queda alguna (SQLite puede haberla cerrado solo ante ciertos errores).
+ * Deshace la transacción abierta, si queda alguna. SQLite puede haberla cerrado sola ante errores como `SQLITE_FULL`;
+ * en ese caso no hay nada que deshacer. Si el `ROLLBACK` falla, el cierre de la conexión la deshace igual.
  *
  * @param db - Conexión.
+ * @returns `undefined`.
  */
 function rollback(db: Database): void {
   if (!db.inTransaction) return;

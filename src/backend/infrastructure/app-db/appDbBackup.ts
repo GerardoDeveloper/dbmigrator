@@ -31,13 +31,19 @@ export interface Snapshot {
 }
 
 /**
- * Toma la instantánea en un archivo temporal propio (nombre único, solo del dueño), bajado a disco.
+ * Toma la instantánea en un archivo temporal propio, de nombre único por intento y solo del dueño, y la baja a disco.
  *
- * Complejidad: O(p) en tiempo y O(1) en memoria; p = páginas de la base (SQLite copia página por página).
+ * Si el proceso muere antes de publicarla o descartarla (corte de luz, SIGKILL), el temporal `<target>.tmp-<uuid>`
+ * queda en la carpeta y no se limpia al arrancar. Es a propósito: el nombre no es el de una copia, así que nadie lo
+ * lee, y un barrido por patrón podría borrar el temporal de otra apertura que está escribiendo en ese momento. Ocupa
+ * disco hasta que alguien lo borre a mano.
+ *
+ * Complejidad: O(p) tiempo y O(1) memoria; p = páginas de la base (SQLite copia página por página).
  *
  * @param db - Conexión de escritura sin transacción abierta (`VACUUM` no corre dentro de una).
  * @param target - Nombre final de la copia.
- * @returns La instantánea, o `backup_failed` con el código (disco lleno, permisos); el temporal no queda.
+ * @returns La instantánea, o `backup_failed` con el código del almacén o del SO (disco lleno, permisos); en ese caso el
+ * temporal se borra.
  */
 export function takeSnapshot(db: Database, target: string): Result<Snapshot, AppDbOpenError> {
   // Un nombre único por intento: dos aperturas a la vez no escriben ni borran el temporal de la otra.
@@ -73,9 +79,11 @@ export function publishSnapshot(snapshot: Snapshot): Result<string, AppDbOpenErr
 }
 
 /**
- * Borra el temporal de una instantánea que no se publica.
+ * Borra el temporal de una instantánea que no se publica. Es de mejor esfuerzo: un fallo al borrar no se informa,
+ * porque el error que importa es el que ya devolvió quien llama.
  *
- * @param snapshot - Instantánea a descartar; no toca `target`.
+ * @param snapshot - Instantánea a descartar; no toca `target`, así que una copia publicada antes queda intacta.
+ * @returns `undefined`.
  */
 export function discard(snapshot: Snapshot): void {
   try {

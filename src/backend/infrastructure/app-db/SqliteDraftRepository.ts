@@ -57,9 +57,11 @@ export class SqliteDraftRepository<TData> implements DraftRepository<TData> {
   };
 
   /**
+   * Prepara las sentencias una sola vez. El esquema de `data` lo pone la feature dueña del borrador, no este Repository.
+   *
    * @param db - Conexión abierta por openAppDb, ya migrada.
    * @param deps - Reloj para `updated_at` y esquema Zod de `data` (el de la feature dueña del borrador).
-   * @throws El error de SQLite si la tabla no existe (la base no se migró: error de programación).
+   * @throws {Error} El error de SQLite si la tabla no existe (la base no se migró: error de programación).
    */
   constructor(db: Database, deps: { readonly clock: Clock; readonly schema: z.ZodType<TData> }) {
     this.#clock = deps.clock;
@@ -77,13 +79,18 @@ export class SqliteDraftRepository<TData> implements DraftRepository<TData> {
   }
 
   /**
-   * Valida `data` con el esquema y guarda el borrador.
+   * Valida `data` con el esquema de la feature dueña y guarda el borrador con la hora del reloj inyectado.
    *
-   * Complejidad: O(b + log n); b = tamaño de `data` serializado, n = borradores guardados.
+   * Invariante: lo que no se leería igual no se guarda. Se rechaza con `invalid_data` si el `id` no es un UUID v7
+   * canónico, si el nombre o `data` tienen sustitutos UTF-16 sueltos (SQLite los cambiaría por U+FFFD), o si `data` no
+   * sobrevive a la ida y vuelta por JSON (`-0`, `undefined`, fechas, prototipos ajenos). Por qué: un borrador guardado
+   * distinto del que se escribió es un dato corrupto que nadie ve.
+   *
+   * Complejidad: O(b + log n) tiempo y O(b) memoria; b = tamaño de `data` serializado, n = borradores guardados.
    *
    * @param draft - Borrador a guardar.
-   * @returns `ok`, `invalid_data` si el id, el nombre o `data` no son válidos o no se leerían igual (ver
-   * {@link encodeStoredJson}), o `storage_failed` (también si el reloj da una hora que no se puede guardar).
+   * @returns `ok`; `invalid_data` si algo de lo anterior no se cumple (no se escribió nada); o `storage_failed`, también
+   * si el reloj da una hora que no se puede guardar.
    */
   save(draft: DraftInput<TData>): Result<void, StorageError> {
     const text = this.#serialize(draft);
@@ -99,12 +106,14 @@ export class SqliteDraftRepository<TData> implements DraftRepository<TData> {
   }
 
   /**
-   * Lee un borrador.
+   * Lee un borrador. Una fila dañada no se descarta: vuelve como `damaged` con su motivo, para que quien la lee pueda
+   * informarla.
    *
-   * Complejidad: O(b + log n); b = tamaño de su `data`, n = borradores guardados.
+   * Complejidad: O(b + log n) tiempo y O(b) memoria; b = tamaño de su `data`, n = borradores guardados.
    *
    * @param id - Borrador a leer.
-   * @returns La entrada (válida o dañada), `undefined` si no existe, o `storage_failed`.
+   * @returns La entrada válida o dañada; `undefined` si no existe o si el `id` tiene sustitutos sueltos (nunca se
+   * guardó así); o `storage_failed`.
    */
   get(id: DraftId): Result<DraftEntry<TData> | undefined, StorageError> {
     // Un id con sustitutos sueltos llegaría cambiado a SQLite y podría encontrar otra fila; ninguno se guardó así.
@@ -120,7 +129,7 @@ export class SqliteDraftRepository<TData> implements DraftRepository<TData> {
   /**
    * Lee una página en orden de creación, incluidos los dañados.
    *
-   * Complejidad: O(k·b + log n) en tiempo y O(k·b) en memoria; k = `limit` (como mucho {@link MAX_DRAFT_PAGE}),
+   * Complejidad: O(k·b + log n) en tiempo y O(k·b) en memoria; k = `limit` (como mucho `MAX_DRAFT_PAGE`),
    * b = tamaño de un `data`, n = borradores guardados. La memoria no depende de n.
    *
    * @param request - Cursor (`next` de la página anterior) y tamaño.
@@ -150,12 +159,12 @@ export class SqliteDraftRepository<TData> implements DraftRepository<TData> {
   }
 
   /**
-   * Borra un borrador.
+   * Borra un borrador. Borrar uno que no existe no es un error.
    *
-   * Complejidad: O(log n); n = borradores guardados.
+   * Complejidad: O(log n) tiempo y O(1) memoria; n = borradores guardados.
    *
    * @param id - Borrador a borrar.
-   * @returns `true` si existía, o `storage_failed`.
+   * @returns `true` si existía, `false` si no (o si el `id` tiene sustitutos sueltos); o `storage_failed`.
    */
   delete(id: DraftId): Result<boolean, StorageError> {
     if (!isStorableText(id)) return ok(false);
@@ -167,10 +176,10 @@ export class SqliteDraftRepository<TData> implements DraftRepository<TData> {
   }
 
   /**
-   * Valida y serializa un borrador a guardar.
+   * Valida el `id` y el `name` del borrador, y serializa `data` de forma que se lea igual.
    *
    * @param draft - Borrador recibido.
-   * @returns El JSON de `data`, o `undefined` si algo no es válido.
+   * @returns El JSON de `data`, o `undefined` si el `id`, el `name` o `data` no son válidos.
    */
   #serialize(draft: DraftInput<TData>): string | undefined {
     if (!parseIdentifier('DraftId', draft.id).ok || (draft.name !== null && !isStorableText(draft.name))) {
@@ -211,7 +220,7 @@ function rawId(row: unknown): string {
 }
 
 /**
- * Lee un cursor emitido por {@link SqliteDraftRepository.list}.
+ * Lee un cursor emitido por `SqliteDraftRepository.list`.
  *
  * @param text - Cursor recibido.
  * @returns El `rowid` después del cual sigue la página, o `undefined` si el texto no es un cursor válido.

@@ -20,8 +20,19 @@ export type SettingEntry = SettingRecord | DamagedRecord<string>;
  * persistente y la aplicación no debe conocer su SQL.
  */
 export interface SettingsRepository {
-  /** Lee `key`; `undefined` si no existe. */
+  /**
+   * Lee una clave. Una fila dañada vuelve marcada, no se descarta.
+   *
+   * @param key - Clave a leer.
+   * @returns La entrada válida o dañada; `undefined` si no existe; o `storage_failed`.
+   */
   get(key: string): Result<SettingEntry | undefined, StorageError>;
-  /** Crea o reemplaza `key` con `value` y la hora del reloj inyectado. */
+  /**
+   * Crea o reemplaza una clave con la hora del reloj inyectado. Lo que no se leería igual no se guarda.
+   *
+   * @param key - Clave, de 1 a 200 caracteres de texto bien formado.
+   * @param value - Valor de texto bien formado.
+   * @returns `ok`; `invalid_data` si la clave o el valor no se pueden guardar para leerlos igual; o `storage_failed`.
+   */
   set(key: string, value: string): Result<void, StorageError>;
 }

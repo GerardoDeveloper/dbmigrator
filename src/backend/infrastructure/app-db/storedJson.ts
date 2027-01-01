@@ -88,6 +88,12 @@ function sameScalar(left: unknown, right: unknown): boolean {
  */
 function pushItems(left: readonly unknown[], right: readonly unknown[], pending: Pair[]): boolean {
   // Un arreglo denso y sin extras tiene como claves propias sus índices y `length`.
+  /**
+   * Indica si un arreglo es denso y no tiene propiedades extra.
+   *
+   * @param items - Arreglo a revisar.
+   * @returns `true` si sus claves propias son solo sus índices y `length`.
+   */
   const dense = (items: readonly unknown[]): boolean => Reflect.ownKeys(items).length === items.length + 1;
   if (left.length !== right.length || !dense(left) || !dense(right)) return false;
   for (const [index, item] of left.entries()) pending.push([item, right[index]]);
@@ -104,6 +110,13 @@ function pushItems(left: readonly unknown[], right: readonly unknown[], pending:
  */
 function pushFields(left: object, right: object, pending: Pair[]): boolean {
   const keys = Object.keys(left);
+  /**
+   * Indica si un objeto no tiene más claves propias que las `count` enumerables (ni símbolos ni no enumerables).
+   *
+   * @param value - Objeto a revisar.
+   * @param count - Cantidad de claves enumerables que tiene que tener.
+   * @returns `true` si la cantidad de claves propias coincide.
+   */
   const plain = (value: object, count: number): boolean => Reflect.ownKeys(value).length === count;
   if (!plain(left, keys.length) || !plain(right, keys.length)) return false;
   for (const key of keys) {

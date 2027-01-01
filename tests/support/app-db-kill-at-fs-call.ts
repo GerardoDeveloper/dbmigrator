@@ -19,6 +19,13 @@ const writable = fs as unknown as Record<string, (...args: unknown[]) => unknown
 for (const name of NAMES) {
   const original = writable[name];
   if (original === undefined) throw new Error(`missing fs.${name}`);
+  /**
+   * Cuenta la llamada y, si es la k-ésima, se mata con SIGKILL antes de ejecutarla; si no, delega en la original.
+   *
+   * @param args - Argumentos de la función original, sin cambios.
+   * @returns Lo que devuelve la función original.
+   * @throws {Error} Lo que lance la función original.
+   */
   writable[name] = (...args: unknown[]): unknown => {
     calls += 1;
     if (calls === target) process.kill(process.pid, 'SIGKILL');
@@ -33,6 +40,13 @@ const opened = openAppDb({
     {
       version: 2,
       name: 'table-2',
+      /**
+       * Crea una tabla sin datos: basta para que la migración tenga un paso que puede fallar.
+       *
+       * @param connection - Capacidad de la migración: una sentencia por llamada.
+       * @returns `undefined`.
+       * @throws {Error} Si la sentencia falla.
+       */
       up: (connection) => {
         connection.exec('CREATE TABLE t2 (x)');
       },

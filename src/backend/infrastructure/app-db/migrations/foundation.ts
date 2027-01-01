@@ -11,6 +11,13 @@ export const FOUNDATION_MIGRATIONS: readonly AppDbMigration[] = [
   {
     version: 1,
     name: 'settings-and-drafts',
+    /**
+     * Crea las tablas `settings` y `drafts` con sus restricciones de §14. Corre dentro de la transacción del mecanismo.
+     *
+     * @param connection - Capacidad de la migración: una sentencia por llamada.
+     * @returns `undefined`.
+     * @throws {Error} Si alguna sentencia falla (por ejemplo, si una tabla ya existe); el mecanismo deshace la migración.
+     */
     up: (connection) => {
       connection.exec(SETTINGS);
       connection.exec(DRAFTS);

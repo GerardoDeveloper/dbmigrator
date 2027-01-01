@@ -21,10 +21,15 @@ const CREATE_NEW = constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | (
 const READ_ONLY_CODES: ReadonlySet<string> = new Set(['EACCES', 'EPERM', 'EROFS']);
 
 /**
- * Crea un archivo vacío solo para el dueño; falla si ya existe o si la ruta es un enlace.
+ * Crea un archivo vacío solo para el dueño. Falla si ya existe: así nunca pisa una copia ni una base que no es nuestra.
+ * En POSIX también falla si la ruta final es un enlace simbólico (`O_NOFOLLOW`), para que una base no se escriba a
+ * través de un enlace que apunte fuera de la carpeta de datos.
+ *
+ * Complejidad: O(1) tiempo y memoria.
  *
  * @param path - Ruta del archivo nuevo.
- * @throws El error del SO (`EEXIST`, `ENOSPC`, `EACCES`…).
+ * @returns `undefined`.
+ * @throws {Error} El error del SO (`EEXIST`, `ENOSPC`, `EACCES`…), con su código.
  */
 export function createOwnerOnlyFile(path: string): void {
   closeSync(openSync(path, CREATE_NEW, APP_DB_FILE_MODE));
@@ -67,11 +72,14 @@ function checkWritable(path: string): Result<void, AppDbOpenError> {
 }
 
 /**
- * Quita los permisos de grupo y otros de la base y de sus archivos `-wal` y `-shm`, si existen. En Windows no hace
- * nada: los permisos son ACL y los hereda la carpeta de datos del usuario.
+ * Quita los permisos de grupo y otros de la base y de sus archivos `-wal` y `-shm`, si existen. Nunca agrega permisos
+ * y no sigue enlaces. Se llama antes y después de fijar WAL, porque SQLite crea `-wal` y `-shm` al cambiar el modo y
+ * esos archivos nacen con los permisos del proceso. En Windows no hace nada: los permisos son ACL y los hereda la
+ * carpeta de datos del usuario.
  *
  * @param path - Ruta de la App DB.
- * @throws El error del SO si `chmod` falla sobre un archivo que existe.
+ * @returns `undefined`.
+ * @throws {Error} El error del SO si `chmod` falla sobre un archivo que existe.
  */
 export function restrictToOwner(path: string): void {
   if (IS_WINDOWS) return;
@@ -83,11 +91,15 @@ export function restrictToOwner(path: string): void {
 }
 
 /**
- * Baja a disco el contenido de un archivo (o de una carpeta, para que un `rename` sobreviva a un corte de luz).
+ * Baja a disco el contenido de un archivo, o la entrada de una carpeta. Sin la carpeta, un `rename` puede perderse en un
+ * corte de luz aunque el archivo ya esté completo.
+ *
+ * Complejidad: O(1) tiempo y memoria para quien llama; el `fsync` espera al disco.
  *
  * @param path - Archivo o carpeta. En Windows una carpeta no se puede abrir así, y se omite.
  * @param isDirectory - `true` si es la carpeta que contiene un archivo recién renombrado.
- * @throws El error del SO si `open` o `fsync` fallan.
+ * @returns `undefined`.
+ * @throws {Error} El error del SO si `open` o `fsync` fallan.
  */
 export function syncToDisk(path: string, isDirectory = false): void {
   if (isDirectory && IS_WINDOWS) return;

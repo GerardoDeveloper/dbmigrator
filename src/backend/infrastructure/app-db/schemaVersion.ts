@@ -43,12 +43,14 @@ export function readSchemaState(db: Database): Result<SchemaState, AppDbOpenErro
 }
 
 /**
- * Lee la única fila de `schema_version`.
+ * Lee la única fila de `schema_version`, sin leer la tabla entera.
+ *
+ * Complejidad: O(1) tiempo y memoria; se piden como mucho dos filas, lo justo para distinguir «una» de «varias».
  *
  * @param db - Conexión abierta sobre una base que tiene la tabla.
  * @returns La versión, o `unrecognized_database` si no hay exactamente una fila con un entero no negativo o si la
- * tabla no tiene la columna `version`.
- * @throws El error de SQLite si la lectura falla por otra causa (lo traduce quien llama).
+ * tabla no tiene la columna `version` (error de SQL, no de lectura).
+ * @throws {Error} Si la lectura falla por otra causa que no sea un error de SQL; quien llama la traduce.
  */
 function readVersionRow(db: Database): Result<SchemaState, AppDbOpenError> {
   let rows: unknown[];
@@ -67,22 +69,27 @@ function readVersionRow(db: Database): Result<SchemaState, AppDbOpenError> {
 }
 
 /**
- * Crea `schema_version` en versión 0. Corre dentro de la transacción de la primera migración, así una base nueva
- * queda vacía si esa migración falla.
+ * Crea `schema_version` en versión 0. Corre dentro de la transacción de la primera migración: si esa migración falla,
+ * la tabla desaparece con ella y una base nueva sigue vacía.
  *
  * @param db - Conexión con una transacción abierta sobre una base vacía.
- * @throws El error de SQLite si falla.
+ * @returns `undefined`.
+ * @throws {Error} El error de SQLite si falla.
  */
 export function createSchemaVersion(db: Database): void {
   db.exec('CREATE TABLE schema_version (version INTEGER NOT NULL); INSERT INTO schema_version (version) VALUES (0);');
 }
 
 /**
- * Fija la versión de esquema.
+ * Fija la versión de esquema. Va dentro de la misma transacción que la migración: la versión y el cambio de esquema
+ * se confirman juntos o no se confirma ninguno.
+ *
+ * Complejidad: O(1) tiempo y memoria; la tabla tiene una sola fila.
  *
  * @param db - Conexión con una transacción abierta.
  * @param version - Versión que deja la migración recién aplicada.
- * @throws El error de SQLite si falla.
+ * @returns `undefined`.
+ * @throws {Error} El error de SQLite si falla.
  */
 export function writeSchemaVersion(db: Database, version: number): void {
   db.prepare('UPDATE schema_version SET version = ?').run(version);
