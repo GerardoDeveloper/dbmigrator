@@ -108,7 +108,8 @@ function isOwnedEntry(dir: string, entry: Dirent, checkPackage: boolean): boolea
  * Lista los archivos propios de `dir`, sin modificar nada.
  *
  * Errores: `SIDECAR_OUT_DIR_NOT_OWNED` si `dir` es un enlace simbólico, no es una carpeta, o tiene algo que no es un
- * archivo regular con nombre de salida (o, con `checkPackage`, un `package.json` con otro contenido).
+ * archivo regular con nombre de salida (o, con `checkPackage`, un `package.json` con otro contenido). Lanza el error de
+ * `node:fs` si falla `readdirSync` o la lectura de un `package.json`, porque ese caso no tiene un código propio.
  *
  * Complejidad: O(d) tiempo y memoria; d = entradas de `dir` (no entra en subcarpetas).
  *
@@ -154,6 +155,7 @@ function removeOwnedDir(dir: string, names: readonly string[]): void {
  *
  * Errores: `SIDECAR_OUT_DIR_NOT_OWNED` si es un enlace simbólico, no es una carpeta, o tiene algo que no es un archivo
  * regular con nombre de salida (o un `package.json` con otro contenido); el detalle es la ruta o el nombre culpable.
+ * Lanza el error de `node:fs` en los mismos casos que `ownedEntries`.
  *
  * Efectos: lee `outDir`. Complejidad: O(d) tiempo y memoria; d = entradas de `outDir` (no entra en subcarpetas).
  *
@@ -173,7 +175,8 @@ export function claimOutDir(outDir: string): BundleResult<readonly string[]> {
  * desplazada se vacía. Sin nada que recuperar, no toca nada. Es idempotente.
  *
  * Errores: `SIDECAR_OUT_DIR_NOT_OWNED` si una carpeta hermana tiene algo ajeno (no se borra); `SIDECAR_WRITE_FAILED` con el
- * código del sistema si falla un borrado o un `rename`.
+ * código del sistema si falla un borrado o un `rename`. Lanza el error de `node:fs` si no puede leer una carpeta hermana
+ * (ver `ownedEntries`).
  *
  * Efectos: borra archivos propios y carpetas hermanas vacías, y puede mover la desplazada a `outDir`. Complejidad: O(d)
  * tiempo y memoria; d = archivos de las carpetas hermanas.

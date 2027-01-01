@@ -214,10 +214,12 @@ function buildFailureDetail(error: unknown, root: string): string {
  *
  * Contrato: la salida es reproducible (mismas fuentes y misma versión de esbuild dan los mismos bytes, sea cual sea
  * `outDir`) y plana; `better-sqlite3` queda externo y se carga recién al usarse. No escribe en stdout ni en stderr. Si
- * falla el empaquetado o la carpeta no es salida nuestra, no toca nada; al reemplazar no queda ningún hilo viejo.
+ * falla el empaquetado, no toca la salida. Si la carpeta no es salida nuestra, no la toca, aunque antes termina o deshace
+ * una corrida anterior cortada, que solo mueve sus carpetas hermanas propias. Al reemplazar no queda ningún hilo viejo.
  *
  * Errores: `SIDECAR_DUPLICATE_ENTRY`, `SIDECAR_BAD_ENTRY_NAME`, `SIDECAR_BAD_ENGINES`, `SIDECAR_BUILD_FAILED` (con el primer mensaje de esbuild),
- * `SIDECAR_OUT_DIR_NOT_OWNED` o `SIDECAR_WRITE_FAILED` (ver `out-dir.ts`).
+ * `SIDECAR_OUT_DIR_NOT_OWNED` o `SIDECAR_WRITE_FAILED` (ver `out-dir.ts`). Además lanza el error de `node:fs` si no puede
+ * leer la carpeta de salida (ver `claimOutDir`).
  *
  * Efectos: escribe la salida nueva en una carpeta hermana y la cambia por `outDir` (ver `out-dir.ts`); solo borra
  * archivos propios. Complejidad: O(s) tiempo y memoria; s = tamaño del código que entra al paquete.

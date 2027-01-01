@@ -43,7 +43,8 @@ const SOURCE_DIR = 'src/backend';
  * Busca los hilos de `src/backend/`: todo archivo que termina en `.worker.ts`.
  *
  * Porqué: un hilo nuevo entra al paquete sin tocar este script; la prueba del paquete exige además que todo
- * `new Worker` apunte a un archivo con ese sufijo, así un hilo con otro nombre no queda afuera en silencio.
+ * `new Worker` apunte a `./<nombre>.worker…` (`tests/unit/tooling/sidecar-bundle.test.ts`), así un hilo con otro nombre
+ * no queda afuera en silencio.
  *
  * Efectos: lee el sistema de archivos. Complejidad: O(f) tiempo y O(w + p) memoria; f = archivos de `src/backend`,
  * w = hilos encontrados, p = profundidad del árbol.

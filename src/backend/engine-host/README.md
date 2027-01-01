@@ -20,5 +20,6 @@ Reglas:
 - `stdout` es solo del protocolo.
 - Un mensaje nuevo se suma a la unión de su sentido en `protocol.ts`. Es un cambio de contrato (SDD).
 - Los comandos de un Run se registran y se ignoran hasta la feature 007.
+- Al terminar, `main.ts` destruye `stdin`. Si el ciclo se cortó sin que `core` cerrara la entrada (por ejemplo, porque el vigía se detuvo), la lectura pendiente mantendría vivo el proceso. Así `engine` sale igual, con `ENGINE_WATCHDOG_LOST`.
 
 Salidas: 0 ordenado, 1 canal roto o vigía perdido, 2 argumentos inválidos. Más en [arquitectura](../../../documentation/arquitectura.md#protocolo-enmarcado).
