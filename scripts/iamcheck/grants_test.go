@@ -1,0 +1,151 @@
+package main
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// openStatement es una declaración Allow con un principal abierto, que se siembra en una política de recurso.
+const openStatement = `  statement {
+    actions   = ["s3:GetObject"]
+    resources = ["${aws_s3_bucket.releases.arn}/*"]
+    principals {
+      type        = "*"
+      identifiers = ["*"]
+    }
+  }
+`
+
+// serviceWithoutSource es un Allow a CloudFront sin limitar de qué distribución viene.
+const serviceWithoutSource = `  statement {
+    actions   = ["s3:GetObject"]
+    resources = ["${aws_s3_bucket.releases.arn}/*"]
+    principals {
+      type        = "Service"
+      identifiers = ["cloudfront.amazonaws.com"]
+    }
+  }
+`
+
+// between devuelve el texto de main.tf desde from (incluido) hasta to (excluido), para borrar un bloque entero.
+func between(t *testing.T, from, to string) string {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(realDir, "main.tf"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	start, end := strings.Index(text, from), strings.Index(text, to)
+	if start < 0 || end < start {
+		t.Fatalf("no se encontró el bloque entre %q y %q", from, to)
+	}
+	return text[start:end]
+}
+
+// Controles de la confianza: solo el environment production de este repositorio asume el rol.
+func TestTrustSeededFailures(t *testing.T) {
+	cases := []struct {
+		name  string
+		edits []edit
+		want  string
+	}{
+		{"sub con StringLike", []edit{{subCondition, strings.Replace(subCondition, "StringEquals", "StringLike", 1)}}, "IAM-TRUST-SUB"},
+		{"sub de cualquier ref", []edit{{subValue, `values = ["repo:${var.github_repository}:*"]`}}, "IAM-TRUST-SUB"},
+		{"sub de una rama", []edit{{subValue, `values = ["repo:${var.github_repository}:ref:refs/heads/gerardo"]`}}, "IAM-TRUST-SUB"},
+		{"sub con un segundo valor", []edit{{subValue, `values = ["repo:${var.github_repository}:environment:production", "repo:otro/repo:environment:production"]`}}, "IAM-TRUST-SUB"},
+		{"segunda declaración abierta", []edit{{trustDocHead, trustDocHead + `statement {` + "\n" + `actions = ["sts:AssumeRole"]` + "\n" + `principals {` + "\n" + `type = "AWS"` + "\n" + `identifiers = ["*"]` + "\n}\n}\n"}}, "IAM-TRUST"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := codes(seeded(t, tc.edits, nil)); !got[tc.want] {
+				t.Fatalf("se esperaba %s y se obtuvo %v", tc.want, got)
+			}
+		})
+	}
+}
+
+// Controles de la política del bucket y de la clave: negación de escritura única y principales cerrados.
+func TestBucketSeededFailures(t *testing.T) {
+	cases := []struct {
+		name  string
+		edits []edit
+		want  string
+	}{
+		{"sin la negación", []edit{{between(t, denyStatement, soloTLS), ""}}, "IAM-IMMUTABLE"},
+		{"negación sobre otra carpeta", []edit{{denyResource, strings.Replace(denyResource, "/releases/*", "/updater/*", 1)}}, "IAM-IMMUTABLE"},
+		{"negación con otra condición", []edit{{nullCondition, nullCondition + "\n    condition {\n      test = \"Bool\"\n      variable = \"aws:SecureTransport\"\n      values = [\"false\"]\n    }"}}, "IAM-IMMUTABLE"},
+		{"negación con el valor invertido", []edit{{nullCondition, strings.Replace(nullCondition, `["true"]`, `["false"]`, 1)}}, "IAM-IMMUTABLE"},
+		{"sin política del bucket", []edit{{bucketPolicy, ""}}, "IAM-IMMUTABLE"},
+		{"principal abierto en el bucket", []edit{{soloTLS, openStatement + soloTLS}}, "IAM-PRINCIPAL"},
+		{"principal AWS * en el bucket", []edit{{cloudFrontLee, strings.Replace(strings.Replace(cloudFrontLee, `"Service"`, `"AWS"`, 1), `"cloudfront.amazonaws.com"`, `"*"`, 1)}}, "IAM-PRINCIPAL"},
+		{"servicio sin origen", []edit{{soloTLS, serviceWithoutSource + soloTLS}}, "IAM-PRINCIPAL"},
+		{"el bucket deja escribir", []edit{{cloudFrontLee, strings.Replace(cloudFrontLee, `["s3:GetObject"]`, `["s3:GetObject", "s3:DeleteObject"]`, 1)}}, "IAM-ACTION"},
+		{"principal tomado de una variable", []edit{{kmsAdmin, `identifiers = ["${var.admin}"]`}}, "IAM-PRINCIPAL"},
+		{"clave KMS abierta", []edit{{kmsAdmin, `identifiers = ["*"]`}}, "IAM-PRINCIPAL"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := codes(seeded(t, tc.edits, nil)); !got[tc.want] {
+				t.Fatalf("se esperaba %s y se obtuvo %v", tc.want, got)
+			}
+		})
+	}
+}
+
+// Lo que el control tiene que seguir permitiendo (L-014): cambios que solo achican el acceso.
+func TestNarrowingChangesPass(t *testing.T) {
+	cases := []struct {
+		name  string
+		edits []edit
+	}{
+		{"negación extra en el rol", []edit{{releaseDocHead, releaseDocHead + `statement {` + "\n" + `effect = "Deny"` + "\n" + `actions = ["s3:*"]` + "\n" + `resources = ["*"]` + "\n}\n"}}},
+		{"condición extra en la confianza", []edit{{subValue, subValue + "\n    }\n    condition {\n      test = \"StringEquals\"\n      variable = \"token.actions.githubusercontent.com:repository_owner\"\n      values = [\"dbmigrator\"]"}}},
+		{"acción en mayúsculas permitida", []edit{{subirActions, `sid = "SubirArtefactos"` + "\n" + `actions = ["S3:PutObject"]`}}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if findings := seeded(t, tc.edits, nil); len(findings) != 0 {
+				t.Fatalf("tenía que pasar y dio: %v", findings)
+			}
+		})
+	}
+}
+
+func TestRunExitCodes(t *testing.T) {
+	var out, errOut bytes.Buffer
+	if code := run([]string{realDir}, &out, &errOut); code != exitOK || !strings.Contains(out.String(), "dentro de lo permitido") {
+		t.Fatalf("política real: código %d, salida %q %q", code, out.String(), errOut.String())
+	}
+	if code := run(nil, &out, &errOut); code != exitError {
+		t.Fatalf("sin argumentos: código %d", code)
+	}
+	if code := run([]string{filepath.Join(t.TempDir(), "no-existe")}, &out, &errOut); code != exitError {
+		t.Fatalf("directorio inexistente: código %d", code)
+	}
+	bad := t.TempDir()
+	writeFile(t, filepath.Join(bad, "main.tf"), "resource \"x\" {")
+	if code := run([]string{bad}, &out, &errOut); code != exitError {
+		t.Fatalf("sintaxis inválida: código %d", code)
+	}
+	open := t.TempDir()
+	writeFile(t, filepath.Join(open, "main.tf"), `resource "aws_iam_user" "ci" {`+"\n"+`name = "ci"`+"\n}\n")
+	errOut.Reset()
+	if code := run([]string{open}, &out, &errOut); code != exitFindings || !strings.Contains(errOut.String(), "main.tf:1: IAM-RESOURCE") {
+		t.Fatalf("usuario IAM: código %d, salida %q", code, errOut.String())
+	}
+}
+
+// Un directorio vacío no tiene nada que revisar: pasa, y el que llama decide si eso alcanza (verify.sh lo llama con
+// infra/aws, que existe).
+func TestEmptyDir(t *testing.T) {
+	findings, err := checkDir(t.TempDir())
+	if err != nil || len(findings) != 0 {
+		t.Fatalf("directorio vacío: %v %v", findings, err)
+	}
+	if _, err := os.Stat(realDir); err != nil {
+		t.Fatal(err)
+	}
+}
