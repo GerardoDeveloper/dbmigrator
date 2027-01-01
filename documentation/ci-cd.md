@@ -40,6 +40,23 @@ Los jobs de `ci.yml` no dependen de un interruptor global: cada uno se **activa 
 | `release.yml` | Tag `vX.Y.Z` | Build (firmado cuando exista el certificado; hasta entonces, sin firmar), SBOM CycloneDX, procedencia, aprobación humana, publicación, prueba de humo, GitHub Release |
 | `rollback.yml` | Manual, lanzado desde un ref de tag (`refs/tags/v*`; desde otro ref no corre), con aprobación | Reapunta el manifiesto del updater a una versión ya publicada. Comparte el grupo de concurrencia `release` con `release.yml`: no corren a la vez |
 
+### Job `secrets-scan` de `ci.yml`
+
+Corre en `ubuntu-24.04`, con tope de 10 minutos y `fetch-depth: 0` (necesita toda la historia). Tiene dos pasos:
+
+1. `bash scripts/dev/check-gitleaksignore.sh .gitleaksignore`: falla si `.gitleaksignore` tiene una huella sin commit.
+2. gitleaks v8.30.1, fijado por digest, con `docker run`, sobre la historia completa con estas opciones:
+
+   `git --config /repo/.gitleaks.toml --redact --no-banner --exit-code 1 --ignore-gitleaks-allow -i /repo "--log-opts=--full-history --all --diff-filter=tuxdb --text --no-textconv --no-ext-diff" /repo`
+
+Son las mismas que usa `make verify` (`scripts/dev/secrets-scan.sh`), escritas a mano en el workflow. Por qué cada una:
+
+- `--ignore-gitleaks-allow`: un comentario `gitleaks:allow` en el código no exceptúa nada. La excepción va en `.gitleaks.toml`.
+- `--exit-code 1` e `-i /repo`: falla con hallazgos y toma el `.gitleaksignore` del repositorio, no uno de la carpeta de trabajo.
+- `--log-opts`: recorre todas las ramas y todos los cambios de la historia, en modo texto y sin filtros de diferencias, para que un atributo de Git no esconda el contenido.
+
+La diferencia con `make verify`: `verify` también analiza el árbol de trabajo (archivos versionados con cambios y archivos nuevos no ignorados), y el job solo mira la historia. `test-secrets-scan.sh` comprueba que las dos opciones clave (`--ignore-gitleaks-allow` y el `--log-opts`) y el paso de `.gitleaksignore` estén en `ci.yml` y en `secrets-scan.sh`.
+
 ### Variables del repositorio
 
 Son variables (no secretos) en Settings → Secrets and variables → Actions → Variables. Las define una persona. Ninguna es obligatoria: sin ellas, los jobs afectados se saltean.

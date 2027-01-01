@@ -5,8 +5,9 @@
 # atadas a un commit (commit:archivo:regla:línea), que exceptúan un hallazgo de la historia y nada nuevo.
 #
 # Uso: check-gitleaksignore.sh <archivo>   (si no existe, no hay nada que revisar y sale 0)
-# Salida: 0 si cada línea es vacía, un comentario (#) o una huella con commit; 1 si alguna no lo es (dice cuál) o si el
-#   archivo no se puede leer. Errores de uso: 2.
+# Salida: 0 si cada línea es vacía, un comentario (#) o una huella con commit; 1 si alguna no lo es (dice cuál) o si no es
+#   un archivo común. Si existe pero no se puede leer, awk falla con un código distinto de 0 (no es 1 fijo). Errores de uso: 2.
+#   Cualquier valor distinto de 0 corta secrets-scan.sh y el job secrets-scan de ci.yml.
 # Complejidad: O(b) tiempo, b = bytes del archivo, en una pasada de awk; memoria O(l), l = la línea más larga.
 set -uo pipefail
 [ "$#" -eq 1 ] || { echo "Uso: check-gitleaksignore.sh <archivo>" >&2; exit 2; }

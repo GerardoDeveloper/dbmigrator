@@ -3,7 +3,8 @@
 # secrets-scan de ci.yml) y el árbol de trabajo, para que un secreto todavía sin commitear también haga fallar.
 # Configuración: <raíz>/.gitleaks.toml (reglas por defecto + excepciones acotadas por ruta y valor). Es la única vía de
 # excepción: el comentario gitleaks:allow no cuenta (--ignore-gitleaks-allow) y .gitleaksignore solo admite huellas con
-# commit (check-gitleaksignore.sh). ci.yml aplica la misma regla con los mismos argumentos (gl_args).
+# commit (check-gitleaksignore.sh). ci.yml repite las mismas opciones de gitleaks, escritas a mano (no comparten variable);
+# test-secrets-scan.sh comprueba que coincidan en las opciones clave.
 #
 # Uso: secrets-scan.sh [raíz]   (por defecto, el directorio actual; tiene que ser un repositorio de Git)
 # Árbol de trabajo = archivos versionados (con sus cambios sin commitear) y archivos nuevos que Git no ignora. Los ignorados

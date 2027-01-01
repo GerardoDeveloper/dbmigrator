@@ -19,7 +19,7 @@
 - Las pruebas de permisos y de procesos valen para Linux. En Windows no están verificadas.
 - `csp.spec.ts` corre con `make test-e2e-web`. No entra en `make verify` ni en [ci.yml](../.github/workflows/ci.yml).
 
-Resumen: de 55 filas, **11 cubiertas, 16 parciales, 27 pendientes y 1 no aplica**.
+Resumen: de 55 filas, **12 cubiertas, 15 parciales, 27 pendientes y 1 no aplica**.
 
 ## Límite de confianza
 
@@ -74,7 +74,7 @@ flowchart LR
 | S-06 | Canarios de punta a punta: App DB, logs, trazas, reportes, DOM e IPC | Sí | Pendiente | 003 T006, 002 T019 |
 | S-07 | Paquete de diagnóstico sin secretos | Sí | Pendiente | 002 T031 |
 | S-08 | Datos y logs solo para el dueño (`0600` y `0700`) | Sí | Cubierto (Linux) | [App DB][adb], [logs][cpr], [carpeta y enlaces][il] |
-| S-09 | Sin secretos en el repositorio | Sí | Parcial | gitleaks en [verify.sh][ver] y [ci.yml](../.github/workflows/ci.yml). Sin prueba sembrada: 015 T027 |
+| S-09 | Sin secretos en el repositorio | Sí | Cubierto | gitleaks sobre la historia y el árbol de trabajo en [verify.sh][ver], y sobre la historia en el job `secrets-scan` de [ci.yml](../.github/workflows/ci.yml). Pruebas con un secreto sembrado: [siembra][tss] y [adversarial][tssa] |
 
 ## Comunicaciones y criptografía
 
@@ -105,7 +105,7 @@ flowchart LR
 |---|---|---|---|---|
 | D-01 | `npm ci` con *lock* y sin scripts no permitidos | Sí | Cubierto | [prueba de npm][npm] |
 | D-02 | Crates: avisos, licencias y orígenes (`cargo deny`) | Sí | Parcial | [verify-rust.sh][vr] con [deny.toml][deny]; todavía no hay *workspace* |
-| D-03 | Dependencias vulnerables | Sí | Parcial | Trivy en CI y [OSV semanal][sec]. No corre en `make verify` para npm: 015 T027 |
+| D-03 | Dependencias vulnerables | Sí | Parcial | OSV-Scanner sobre cada `package-lock.json` en [verify.sh][ver], con base sin conexión y excepciones acotadas ([siembra][tos] y [adversarial][tosa]). Además, OSV en [security.yml][sec] y Trivy en [ci.yml](../.github/workflows/ci.yml). Go, Rust y Java quedan pendientes: se suman con su primer manifiesto (015 T027) |
 | D-04 | Análisis estático de seguridad (SAST) | Sí | Pendiente | 015 T018. CodeQL se saltea en repo privado sin GHAS |
 | D-05 | SBOM CycloneDX y procedencia | Sí | Pendiente | 015 T018. [release.yml][rel] los declara |
 | D-06 | Manifiesto de *hashes* de todo lo que se ejecuta o carga | Sí | Pendiente | 012 T010 |
@@ -193,8 +193,7 @@ Las debilidades de memoria (desbordes, uso después de liberar) dependen de Type
 
 ## Contradicciones encontradas
 
-1. 015 FR-018 pide que los escáneres por lenguaje corran dentro de `make verify`, y [ci.yml](../.github/workflows/ci.yml) lo da por hecho en un comentario. [verify.sh][ver] no corre ningún escáner de vulnerabilidades para npm (D-03).
-2. El Art. XVI de la constitución todavía dice que este documento está «pendiente: 015 T017».
+1. El Art. XVI de la constitución todavía dice que este documento está «pendiente: 015 T017».
 
 [sh]: ../tests/unit/main/ipc/safeHandler.test.ts
 [sha]: ../tests/unit/main/ipc/safeHandler.adversarial.test.ts
@@ -233,3 +232,7 @@ Las debilidades de memoria (desbordes, uso después de liberar) dependen de Type
 [den]: ../scripts/dev/test-check-claude-deny.sh
 [aws]: ../scripts/ci/test-aws-guard.sh
 [ver]: ../scripts/dev/verify.sh
+[tss]: ../scripts/dev/test-secrets-scan.sh
+[tssa]: ../scripts/dev/test-secrets-scan-adversarial.sh
+[tos]: ../scripts/dev/test-osv-scan.sh
+[tosa]: ../scripts/dev/test-osv-scan-adversarial.sh

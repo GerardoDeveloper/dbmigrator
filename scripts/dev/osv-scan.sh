@@ -48,7 +48,7 @@ fi
 
 # check_configs <lock>...: revisa el osv-scanner.toml junto a cada lock (el único que OSV-Scanner aplica) con tomllib
 # (tomli en el Python 3.10 de la imagen) y una lista de lo permitido (L-020). [[IgnoredVulns]]: solo id, ignoreUntil (fecha TOML) y reason, los tres presentes y no
-# vacíos. [[PackageOverrides]]: sin ignore ni vulnerability (los dos esconden avisos sin vencimiento). Otra clave de
+# vacíos. [[PackageOverrides]]: solo name, version, ecosystem, group, license, effectiveUntil y reason; las claves ignore y vulnerability quedan fuera porque esconden avisos sin vencimiento. Otra clave de
 # primer nivel, o un archivo ilegible, tampoco pasa.
 # Retorno: 0 si todos cumplen (o no hay ninguno); 1 si alguno no, con un renglón FALLA por problema en stderr.
 # Complejidad: O(c) tiempo y memoria, c = bytes de los osv-scanner.toml; un solo proceso para todos los locks.
