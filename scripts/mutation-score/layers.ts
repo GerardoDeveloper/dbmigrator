@@ -125,6 +125,15 @@ export function mutatedFiles(root: string, globs: readonly string[]): string[] {
   const entries = globSync(includes, {
     cwd: root,
     withFileTypes: true,
+    /**
+     * Indica si el recorrido de `mutatedFiles` saltea una entrada y no baja a ella.
+     *
+     * @param entry - Entrada del directorio que `globSync` está por recorrer.
+     * @returns `true` si el nombre de la entrada está en `STRYKER_ALWAYS_IGNORED`; `false` en otro caso.
+     *
+     * Por qué: así el recorrido no entra en `node_modules` ni en `.git`, igual que Stryker, y la lista de archivos
+     * coincide con la que muta.
+     */
     exclude: (entry: Dirent) => STRYKER_ALWAYS_IGNORED.has(entry.name),
   });
   const files = new Set<string>();
@@ -174,7 +183,7 @@ export function unownedFiles(root: string): string[] {
  * Texto de falla que nombra los archivos mutables fuera de toda capa.
  *
  * @param files - Rutas devueltas por `unownedFiles`; no vacío.
- * @returns Una línea por archivo y, al final, una línea con cómo corregirlo; todas con «\n» final, listas para stderr o
+ * @returns Una línea por archivo y, al final, una línea con cómo corregirlo; todas terminadas en salto de línea, listas para stderr o
  * stdout.
  *
  * Complejidad: O(u); n = u, archivos sin capa.
