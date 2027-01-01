@@ -24,12 +24,15 @@ type target struct {
 
 // Los literales que rodean la cuenta propia en un ARN de IAM: arn:aws:iam::<cuenta>:<resto>.
 const (
+	// iamArnPrefix es el inicio de un ARN de IAM, antes de la cuenta.
 	iamArnPrefix = "arn:aws:iam::"
-	accountSep   = ":"
+	// accountSep separa la cuenta del resto del ARN.
+	accountSep = ":"
 )
 
 // arnOf dice si v es el ARN de un recurso declarado de uno de types (`T.N.arn` o `T.N[i].arn`), seguido a lo sumo de un
-// sufijo literal. Devuelve el nombre del recurso y el sufijo.
+// sufijo literal. Parámetros: v es el valor; types, los tipos de recurso aceptados en ese lugar. Retorno: el nombre del
+// recurso, el sufijo y true; vacío y false si no es un ARN de esos tipos o si el recurso no está declarado. Efectos: ninguno.
 func (c *config) arnOf(v value, types map[string]bool) (name, suffix string, ok bool) {
 	if len(v.parts) == 0 || len(v.parts) > 2 || v.parts[0].ref == nil {
 		return "", "", false
@@ -82,7 +85,8 @@ func (c *config) ownAccount(v value) (string, bool) {
 	return rest, ok && closedText(rest)
 }
 
-// all dice si hay al menos un valor y todos cumplen ok. Complejidad: O(n); n = valores.
+// all dice si hay al menos un valor y todos cumplen ok. Una lista vacía da false: sin valores no hay nada que probar.
+// Complejidad: O(n); n = valores.
 func all(items []value, ok func(value) bool) bool {
 	for _, v := range items {
 		if !ok(v) {
@@ -93,7 +97,8 @@ func all(items []value, ok func(value) bool) bool {
 }
 
 // plainRef devuelve los pasos del atributo name de b si es una sola referencia, sin alternativas; si es otra cosa, lo
-// marca con el formato esperado.
+// marca con el formato esperado (IAM-UNANALYZABLE). Retorno: los pasos de la referencia, o nil si no lo es. Efectos:
+// agrega a c.findings cuando no lo es.
 func (c *config) plainRef(b *hclsyntax.Block, name, want string) []string {
 	v, ok := c.one(b.Body.Attributes, name)
 	if ok && !v.alt && len(v.parts) == 1 && v.parts[0].ref != nil {

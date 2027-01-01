@@ -39,8 +39,13 @@ var topLevel = map[string]bool{
 	"terraform": true, "provider": true, "data": true, "resource": true, "locals": true, "variable": true, "output": true,
 }
 
-// loadConfig lee los *.tf de dir (no recursivo, como Terraform). Rechaza *.tf.json y bloques repetidos: Terraform fusiona
-// los archivos *_override.tf y la sintaxis JSON no se analiza, así que ninguno puede cambiar una política sin ser visto.
+// loadConfig lee los .tf de dir, en orden de nombre, y devuelve la configuración indexada para revisarla.
+//
+// Parámetros: dir es la carpeta de la configuración. No se lee en forma recursiva, igual que Terraform.
+// Retorno: la configuración con los incumplimientos de lectura ya marcados, o error si un archivo no se puede leer o
+// no parsea como HCL. Un .tf.json se marca como IAM-SYNTAX: Terraform lo fusiona con el resto y no se analiza, así que
+// podría cambiar una política sin que el control la vea. Los bloques repetidos (por ejemplo, en un _override.tf) también
+// se marcan, al registrarlos. Efectos: lee la carpeta; no escribe nada.
 // Complejidad: O(f·log f + t); f = archivos del directorio, t = bytes de los .tf.
 func loadConfig(dir string) (*config, error) {
 	entries, err := os.ReadDir(dir)
@@ -67,7 +72,10 @@ func loadConfig(dir string) (*config, error) {
 	return c, nil
 }
 
-// parseFile parsea un .tf y registra sus bloques. Un error de sintaxis corta: no se analiza lo que no se entiende.
+// parseFile parsea el .tf de path y registra sus bloques de primer nivel.
+//
+// Retorno: error si el archivo no se puede leer o si HCL lo rechaza. Un error de sintaxis corta toda la lectura: un
+// bloque que no se entiende podría esconder una política. Efectos: lee el archivo y modifica c.
 func (c *config) parseFile(path string) error {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -83,8 +91,9 @@ func (c *config) parseFile(path string) error {
 	return nil
 }
 
-// register indexa un bloque de primer nivel y marca los tipos no permitidos, las etiquetas de más o de menos (un
-// recurso sin indexar escaparía a las reglas) y las repeticiones.
+// register indexa un bloque de primer nivel. Marca como incumplimiento los tipos que no están en topLevel, los resource
+// y data con una cantidad de etiquetas distinta de dos (sin ellas no tienen clave y escaparían a las reglas) y las
+// repeticiones. Efectos: modifica c.resources, c.data, c.locals y c.findings.
 func (c *config) register(b *hclsyntax.Block) {
 	switch {
 	case !topLevel[b.Type]:
@@ -104,7 +113,9 @@ func (c *config) register(b *hclsyntax.Block) {
 	}
 }
 
-// index guarda b con la clave key y marca la repetición (¿archivo _override.tf?).
+// index guarda b en into con la clave key. Si la clave ya existe, marca IAM-DUPLICATE y conserva el primero: el control
+// no ve la versión final de un archivo _override.tf, así que la repetición tiene que quedar a la vista. Efectos: modifica
+// into y c.findings.
 func (c *config) index(into map[string]*hclsyntax.Block, key string, b *hclsyntax.Block) {
 	if _, dup := into[key]; dup {
 		c.add(b.DefRange(), "IAM-DUPLICATE", fmt.Sprintf("bloque %s %q repetido (¿archivo _override.tf?)", b.Type, key))
@@ -113,7 +124,8 @@ func (c *config) index(into map[string]*hclsyntax.Block, key string, b *hclsynta
 	into[key] = b
 }
 
-// registerLocals indexa los locales de un bloque `locals` y marca los repetidos entre bloques.
+// registerLocals indexa los atributos de un bloque locals por nombre. Un local repetido entre bloques se marca y se
+// descarta: queda el primero. Efectos: modifica c.locals y c.findings.
 func (c *config) registerLocals(b *hclsyntax.Block) {
 	for name, attr := range b.Body.Attributes {
 		if _, dup := c.locals[name]; dup {
@@ -124,13 +136,14 @@ func (c *config) registerLocals(b *hclsyntax.Block) {
 	}
 }
 
-// add suma un incumplimiento.
+// add suma un incumplimiento a c. Efectos: agrega a c.findings. No corta la revisión: así se muestran todos juntos.
 func (c *config) add(pos hcl.Range, code, msg string) {
 	c.findings = append(c.findings, finding{pos: pos, code: code, msg: msg})
 }
 
 // sortFindings ordena los incumplimientos por archivo, línea, código y motivo, para una salida estable aunque los
-// atributos de HCL se recorran en un mapa. Complejidad: O(k·log k); k = incumplimientos.
+// atributos de HCL se recorran en un mapa. Efectos: reordena c.findings en el lugar.
+// Complejidad: O(k·log k); k = incumplimientos.
 func (c *config) sortFindings() {
 	sort.SliceStable(c.findings, func(i, j int) bool {
 		a, b := c.findings[i], c.findings[j]

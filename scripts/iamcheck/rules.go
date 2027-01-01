@@ -10,21 +10,30 @@ import (
 
 // Valores de la política que exige documentation/ci-cd.md (015 FR-028, T037).
 const (
+	// actionAssumeOIDC es la única acción que puede conceder la confianza del rol.
 	actionAssumeOIDC = "sts:assumerolewithwebidentity"
-	oidcAudience     = "token.actions.githubusercontent.com:aud"
-	oidcSubject      = "token.actions.githubusercontent.com:sub"
-	stsAudience      = "sts.amazonaws.com"
+	// oidcAudience es la clave de condición de la audiencia del token OIDC de GitHub.
+	oidcAudience = "token.actions.githubusercontent.com:aud"
+	// oidcSubject es la clave de condición del sub del token (repositorio y environment).
+	oidcSubject = "token.actions.githubusercontent.com:sub"
+	// stsAudience es el único valor de audiencia que STS acepta para esta federación.
+	stsAudience = "sts.amazonaws.com"
+	// oidcProviderPath es el recurso del proveedor de GitHub dentro de un ARN de IAM, sin la cuenta.
 	oidcProviderPath = "oidc-provider/token.actions.githubusercontent.com"
-	ifNoneMatchKey   = "s3:if-none-match"
-	effectAllow      = "Allow"
-	effectDeny       = "Deny"
+	// ifNoneMatchKey es la clave de condición de la escritura única de S3 (cabecera If-None-Match).
+	ifNoneMatchKey = "s3:if-none-match"
+	// effectAllow es el efecto que concede permisos; IAM lo escribe con esta mayúscula.
+	effectAllow = "Allow"
+	// effectDeny es el efecto que quita permisos.
+	effectDeny = "Deny"
 )
 
 // roleActions es todo lo que puede hacer el rol de publicación (en minúsculas). Borrar no está, tampoco un comodín.
 var roleActions = set("s3:listbucket", "s3:putobject", "s3:getobject", "kms:generatedatakey", "kms:decrypt",
 	"cloudfront:createinvalidation")
 
-// allowedServices son los principales de servicio que una política de recurso puede nombrar.
+// allowedServices son los principales de servicio que una política de recurso puede nombrar. Cada uno además exige
+// aws:SourceArn o aws:SourceAccount (ver checkPrincipal en grants.go).
 var allowedServices = set("cloudfront.amazonaws.com")
 
 // Referencias que tienen que ser los atributos que ligan la política a su bucket y a su rol.
@@ -43,6 +52,9 @@ type scan struct {
 
 // checkDir analiza la configuración de dir y devuelve los incumplimientos ordenados por archivo y línea. Nada que
 // revisar no es un pase: sin un bucket o sin el rol de publicación, falla.
+//
+// Parámetros: dir es la carpeta con la configuración de Terraform. Retorno: los incumplimientos, ordenados. Errores:
+// error si loadConfig no puede leer la carpeta o un .tf no parsea. Efectos: solo lectura.
 // Complejidad: O(b·log b + s + e); b = bloques de primer nivel, s = declaraciones, e = elementos de sus listas.
 func checkDir(dir string) ([]finding, error) {
 	c, err := loadConfig(dir)
@@ -64,7 +76,8 @@ func checkDir(dir string) ([]finding, error) {
 	return c.findings, nil
 }
 
-// sortedKeys devuelve las claves de un índice de bloques en orden. Complejidad: O(b·log b); b = bloques.
+// sortedKeys devuelve las claves de un índice de bloques en orden. Retorno: las claves ordenadas. Efectos: ninguno.
+// Complejidad: O(b·log b); b = bloques.
 func sortedKeys(index map[string]*hclsyntax.Block) []string {
 	keys := make([]string, 0, len(index))
 	for k := range index {
@@ -74,7 +87,9 @@ func sortedKeys(index map[string]*hclsyntax.Block) []string {
 	return keys
 }
 
-// checkResource revisa la forma del recurso según su tipo y aplica la regla de los que llevan política.
+// checkResource revisa la forma del recurso según su tipo y aplica la regla de los que llevan política. Un tipo que
+// toca IAM, S3, KMS o CloudFront y no está en la lista se marca y no se revisa más. Efectos: agrega incumplimientos a c
+// y actualiza sc.
 func (c *config) checkResource(b *hclsyntax.Block, sc *scan) {
 	kind := b.Labels[0]
 	s, known := resourceShapes[kind]
@@ -102,7 +117,8 @@ func (c *config) checkResource(b *hclsyntax.Block, sc *scan) {
 }
 
 // checkBucketPolicy revisa una política de bucket. Un bucket admite una sola: una segunda la pisa en AWS, así que se
-// marca aunque las dos estén bien.
+// marca aunque las dos estén bien. Si el atributo bucket no es la referencia a un bucket declarado, se marca y no se sigue.
+// Efectos: actualiza sc.bucketPolicy y sc.protected, y agrega incumplimientos a c.
 func (c *config) checkBucketPolicy(b *hclsyntax.Block, sc *scan) {
 	name, ok := c.refTo(b, bucketTarget)
 	stmts := c.policyOf(b, "policy")
@@ -118,7 +134,8 @@ func (c *config) checkBucketPolicy(b *hclsyntax.Block, sc *scan) {
 	}
 }
 
-// checkPresence exige que haya algo que revisar y que cada bucket tenga la negación de escritura única.
+// checkPresence exige que haya algo que revisar y que cada bucket tenga la negación de escritura única. Sin bucket o sin
+// rol ligado, marca IAM-MISSING: nada que revisar no es un pase. Efectos: agrega IAM-IMMUTABLE e IAM-MISSING a c.
 // Complejidad: O(b); b = recursos.
 func (c *config) checkPresence(keys []string, sc *scan) {
 	buckets := 0
@@ -141,7 +158,9 @@ func (c *config) checkPresence(keys []string, sc *scan) {
 	}
 }
 
-// grants marca un efecto que no sea Allow ni Deny y dice si la declaración concede permisos.
+// grants marca un efecto que no sea Allow ni Deny. Retorno: false solo si es Deny, porque una negación quita permisos y
+// no hace falta limitarla. Cualquier otro efecto cuenta como concesión, además de marcarse, para que un efecto raro no
+// se salte la revisión. Efectos: agrega IAM-EFFECT a c.findings.
 func (c *config) grants(st statement) bool {
 	if st.effect != effectAllow && st.effect != effectDeny {
 		c.add(st.pos, "IAM-EFFECT", fmt.Sprintf("efecto %q no permitido", st.effect))
@@ -151,6 +170,7 @@ func (c *config) grants(st statement) bool {
 
 // checkRole exige que cada Allow del rol use solo acciones de roleActions sobre ARN de recursos propios, sin comodines
 // salvo un `*` final tras la última `/`. Una negación (Deny) solo quita permisos, así que no se limita.
+// Parámetros: stmts son las declaraciones de la política del rol. Efectos: agrega IAM-SHAPE, IAM-ACTION e IAM-WILDCARD a c.
 // Complejidad: O(s + e); s = declaraciones, e = elementos de sus listas.
 func (c *config) checkRole(stmts []statement) {
 	for _, st := range stmts {

@@ -13,27 +13,45 @@ const realDir = "../../infra/aws"
 
 // Anclas del main.tf real. Si alguna deja de aparecer exactamente una vez, la prueba falla y avisa.
 const (
-	subirActions   = "sid     = \"SubirArtefactos\"\n    actions = [\"s3:PutObject\"]"
-	leerResources  = "actions   = [\"s3:GetObject\"]\n    resources = [\"${aws_s3_bucket.releases.arn}/*\"]\n  }\n  # SSE-KMS"
-	subCondition   = "test     = \"StringEquals\"\n      variable = \"token.actions.githubusercontent.com:sub\""
-	subValue       = "values   = [\"repo:${var.github_repository}:environment:production\"]"
-	denyStatement  = "  statement {\n    sid       = \"ReleasesSinSobrescritura\""
-	soloTLS        = "  statement {\n    sid     = \"SoloTLS\""
-	nullCondition  = "test     = \"Null\"\n      variable = \"s3:if-none-match\"\n      values   = [\"true\"]\n    }"
-	denyResource   = "resources = [\"${aws_s3_bucket.releases.arn}/releases/*\"]\n    principals {\n      type        = \"*\""
-	cloudFrontLee  = "sid       = \"CloudFrontLee\"\n    actions   = [\"s3:GetObject\"]\n    resources = [\"${aws_s3_bucket.releases.arn}/*\"]\n    principals {\n      type        = \"Service\"\n      identifiers = [\"cloudfront.amazonaws.com\"]"
-	kmsAdmin       = "identifiers = [\"arn:aws:iam::${data.aws_caller_identity.current.account_id}:root\"]"
-	bucketPolicy   = "resource \"aws_s3_bucket_policy\" \"releases\" {\n  bucket = aws_s3_bucket.releases.id\n  policy = data.aws_iam_policy_document.bucket.json\n}"
+	// subirActions es la declaración SubirArtefactos del rol, con su PutObject.
+	subirActions = "sid     = \"SubirArtefactos\"\n    actions = [\"s3:PutObject\"]"
+	// leerResources es la lectura de releases/* del rol y el cierre de su declaración.
+	leerResources = "actions   = [\"s3:GetObject\"]\n    resources = [\"${aws_s3_bucket.releases.arn}/*\"]\n  }\n  # SSE-KMS"
+	// subCondition es la condición StringEquals del sub de la confianza.
+	subCondition = "test     = \"StringEquals\"\n      variable = \"token.actions.githubusercontent.com:sub\""
+	// subValue es el valor del sub: solo el environment production.
+	subValue = "values   = [\"repo:${var.github_repository}:environment:production\"]"
+	// denyStatement es el inicio de la negación ReleasesSinSobrescritura.
+	denyStatement = "  statement {\n    sid       = \"ReleasesSinSobrescritura\""
+	// soloTLS es el inicio de la declaración SoloTLS del bucket.
+	soloTLS = "  statement {\n    sid     = \"SoloTLS\""
+	// nullCondition es la condición Null de If-None-Match, con el cierre de su bloque.
+	nullCondition = "test     = \"Null\"\n      variable = \"s3:if-none-match\"\n      values   = [\"true\"]\n    }"
+	// denyResource es el recurso y el principal de la negación sobre releases/*.
+	denyResource = "resources = [\"${aws_s3_bucket.releases.arn}/releases/*\"]\n    principals {\n      type        = \"*\""
+	// cloudFrontLee es la lectura de CloudFront sobre el bucket, hasta su principal.
+	cloudFrontLee = "sid       = \"CloudFrontLee\"\n    actions   = [\"s3:GetObject\"]\n    resources = [\"${aws_s3_bucket.releases.arn}/*\"]\n    principals {\n      type        = \"Service\"\n      identifiers = [\"cloudfront.amazonaws.com\"]"
+	// kmsAdmin es el principal raíz de la cuenta propia en la política de la clave KMS.
+	kmsAdmin = "identifiers = [\"arn:aws:iam::${data.aws_caller_identity.current.account_id}:root\"]"
+	// bucketPolicy es el recurso aws_s3_bucket_policy del bucket.
+	bucketPolicy = "resource \"aws_s3_bucket_policy\" \"releases\" {\n  bucket = aws_s3_bucket.releases.id\n  policy = data.aws_iam_policy_document.bucket.json\n}"
+	// roleMaxSession es la duración máxima de la sesión del rol.
 	roleMaxSession = "max_session_duration = 3600"
-	rolePolicyRef  = "policy = data.aws_iam_policy_document.release.json"
+	// rolePolicyRef es la referencia a la política de documento del rol.
+	rolePolicyRef = "policy = data.aws_iam_policy_document.release.json"
+	// releaseDocHead es el inicio del data de la política del rol.
 	releaseDocHead = "data \"aws_iam_policy_document\" \"release\" {\n"
-	trustDocHead   = "data \"aws_iam_policy_document\" \"trust\" {\n"
+	// trustDocHead es el inicio del data de la política de confianza.
+	trustDocHead = "data \"aws_iam_policy_document\" \"trust\" {\n"
 )
 
 // edit es un cambio de texto sobre main.tf: old tiene que aparecer exactamente una vez.
 type edit struct{ old, new string }
 
 // seeded arma una copia de la configuración real con los cambios y los archivos extra, y devuelve sus incumplimientos.
+// Parámetros: edits cambian main.tf; extra agrega o reemplaza archivos. Retorno: los incumplimientos de checkDir.
+// Efectos: copia la configuración en un directorio temporal de la prueba. Errores: falla la prueba si no puede leer la
+// configuración real o si un cambio no tiene su ancla.
 func seeded(t *testing.T, edits []edit, extra map[string]string) []finding {
 	t.Helper()
 	dir := t.TempDir()
@@ -66,6 +84,7 @@ func seeded(t *testing.T, edits []edit, extra map[string]string) []finding {
 }
 
 // apply aplica los cambios en orden y falla si un ancla no aparece exactamente una vez.
+// Retorno: el texto con todos los cambios. Efectos: ninguno fuera de la prueba.
 func apply(t *testing.T, text string, edits []edit) string {
 	t.Helper()
 	for _, e := range edits {
@@ -77,6 +96,8 @@ func apply(t *testing.T, text string, edits []edit) string {
 	return text
 }
 
+// writeFile escribe text en path con permisos 0600. Errores: falla la prueba si no puede escribir. Efectos: crea o
+// reemplaza el archivo.
 func writeFile(t *testing.T, path, text string) {
 	t.Helper()
 	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
@@ -84,7 +105,8 @@ func writeFile(t *testing.T, path, text string) {
 	}
 }
 
-// codes junta los códigos de los incumplimientos.
+// codes junta los códigos de los incumplimientos en un conjunto. Así una prueba pregunta si aparece un código, no en
+// qué orden. Retorno: el conjunto. Efectos: ninguno.
 func codes(findings []finding) map[string]bool {
 	out := map[string]bool{}
 	for _, f := range findings {

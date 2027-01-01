@@ -31,6 +31,8 @@ const serviceWithoutSource = `  statement {
 `
 
 // between devuelve el texto de main.tf desde from (incluido) hasta to (excluido), para borrar un bloque entero.
+// Parámetros: from y to son textos que aparecen en el main.tf real, con to después de from. Retorno: el tramo, para
+// quitarlo de la copia. Errores: falla la prueba si no encuentra los textos en ese orden. Efectos: lee main.tf de realDir.
 func between(t *testing.T, from, to string) string {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join(realDir, "main.tf"))

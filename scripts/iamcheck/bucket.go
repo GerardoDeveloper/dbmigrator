@@ -4,7 +4,9 @@ import "fmt"
 
 // checkBucket revisa la política del bucket name: los Allow solo dejan leer (s3:GetObject) a principales de la lista y
 // solo sobre objetos de ese bucket, y tiene que haber una negación de PutObject sobre releases/* para todos sin
-// If-None-Match. Devuelve si la negación está. Complejidad: O(s + e); s = declaraciones, e = elementos de sus listas.
+// If-None-Match. Devuelve si la negación está. Parámetros: stmts son las declaraciones de la política; name, el bucket
+// que las recibe. Efectos: agrega a c.findings IAM-PRINCIPAL, IAM-WILDCARD e IAM-ACTION (los Allow solo dejan leer).
+// Complejidad: O(s + e); s = declaraciones, e = elementos de sus listas.
 func (c *config) checkBucket(stmts []statement, name string) bool {
 	c.checkGrants(stmts, func(v value) bool {
 		n, suffix, ok := c.arnOf(v, bucketTypes)

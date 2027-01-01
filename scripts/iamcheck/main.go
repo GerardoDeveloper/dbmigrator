@@ -11,18 +11,29 @@ import (
 	"os"
 )
 
-// Códigos de salida del comando.
+// Códigos de salida del comando: cada uno le dice a quien lo llama (make verify o una persona) qué pasó.
 const (
-	exitOK       = 0
+	// exitOK: la configuración cumple todos los controles.
+	exitOK = 0
+	// exitFindings: hay al menos un incumplimiento; cada uno sale en stderr.
 	exitFindings = 1
-	exitError    = 2
+	// exitError: el uso es incorrecto o la configuración no se puede leer.
+	exitError = 2
 )
 
+// main ejecuta run con los argumentos de la línea de comandos y termina el proceso con su código de salida.
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
 }
 
-// run analiza el directorio de args y escribe el resultado; devuelve el código de salida.
+// run revisa el único directorio de args y devuelve el código de salida (exitOK, exitFindings o exitError).
+//
+// Parámetros: args tiene que traer exactamente una carpeta con archivos .tf. stdout recibe el resultado de un pase;
+// stderr recibe cada incumplimiento (archivo, línea, código y motivo) y el total.
+// Retorno: exitOK si no hay incumplimientos; exitFindings si hay alguno; exitError si el uso es incorrecto o si
+// checkDir no puede leer la configuración. En ese último caso no se imprime ningún incumplimiento.
+// Efectos: lee la carpeta y escribe en stdout y stderr; no modifica archivos. No devuelve error de Go: cada falla
+// sale como código de salida y mensaje en stderr.
 func run(args []string, stdout, stderr io.Writer) int {
 	if len(args) != 1 {
 		_, _ = fmt.Fprintln(stderr, "uso: iamcheck <directorio con .tf>")

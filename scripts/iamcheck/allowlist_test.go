@@ -11,24 +11,34 @@ import (
 
 // Anclas propias de estas pruebas sobre el main.tf real.
 const (
+	// bucketResource es el recurso del bucket releases, con su nombre tomado de una variable.
 	bucketResource = "resource \"aws_s3_bucket\" \"releases\" {\n  bucket = var.bucket_name\n}"
-	kmsKeyHead     = "resource \"aws_kms_key\" \"releases\" {\n"
+	// kmsKeyHead es el inicio del recurso de la clave KMS de releases.
+	kmsKeyHead = "resource \"aws_kms_key\" \"releases\" {\n"
+	// callerIdentity es el data de la cuenta propia (aws_caller_identity).
 	callerIdentity = "data \"aws_caller_identity\" \"current\" {}"
+	// trustPrincipal es la línea del principal federado de la confianza, tomado de un local.
 	trustPrincipal = "identifiers = [local.oidc_provider_arn]"
+	// rolePolicyRole es la línea que liga la política al rol de publicación.
 	rolePolicyRole = "role   = aws_iam_role.release.id"
+	// rolePolicyBody es el recurso aws_iam_role_policy entero del rol de publicación.
 	rolePolicyBody = "resource \"aws_iam_role_policy\" \"release\" {\n  name   = \"dbmigrator-release-publish\"\n" +
 		"  role   = aws_iam_role.release.id\n  policy = data.aws_iam_policy_document.release.json\n}"
+	// cloudFrontSource es la declaración de CloudFront con su condición de origen (AWS:SourceArn).
 	cloudFrontSource = cloudFrontLee + "\n    }\n    condition {\n      test     = \"StringEquals\"\n" +
 		"      variable = \"AWS:SourceArn\"\n      values   = [aws_cloudfront_distribution.releases.arn]"
+	// ownRoot es el prefijo de un ARN de IAM de la cuenta propia.
 	ownRoot = "arn:aws:iam::${data.aws_caller_identity.current.account_id}"
 )
 
-// roleResource reemplaza el recurso de la declaración LeerArtefactos del rol.
+// roleResource reemplaza la lista resources de la declaración LeerArtefactos del rol por r; la acción queda en
+// s3:GetObject. Parámetros: r es el recurso que va en la lista. Retorno: los cambios para seeded. Efectos: ninguno.
 func roleResource(r string) []edit {
 	return []edit{{leerResources, `actions = ["s3:GetObject"]` + "\n" + `resources = ["` + r + `"]` + "\n  }\n  # SSE-KMS"}}
 }
 
-// extraResource arma un archivo extra con un recurso del tipo kind y un cuerpo mínimo.
+// extraResource arma un archivo extra con un recurso del tipo kind y un cuerpo mínimo. Parámetros: kind es el tipo de
+// recurso; body, sus atributos. Retorno: el mapa de archivo extra para seeded. Efectos: ninguno.
 func extraResource(kind, body string) map[string]string {
 	return map[string]string{"zz.tf": "resource \"" + kind + "\" \"x\" {\n" + body + "\n}\n"}
 }

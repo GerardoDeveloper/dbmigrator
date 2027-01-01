@@ -18,7 +18,8 @@ var (
 // checkTrust exige que cada Allow de la confianza del rol sea la federación OIDC de GitHub con el sub exacto del
 // environment production: una sola acción, un solo principal Federated (el proveedor declarado o su ARN en la cuenta
 // propia), la audiencia de STS y el sub por StringEquals. Como las condiciones repetidas se marcan al leerlas, las demás
-// se suman con Y: una condición extra solo achica el acceso y se acepta.
+// se suman con Y: una condición extra solo achica el acceso y se acepta. Efectos: agrega IAM-TRUST e IAM-TRUST-SUB a
+// c.findings. Una negación (Deny) no se revisa: solo quita acceso.
 // Complejidad: O(s + e); s = declaraciones, e = elementos de sus listas.
 func (c *config) checkTrust(stmts []statement) {
 	for _, st := range stmts {
@@ -41,6 +42,8 @@ func (c *config) checkTrust(stmts []statement) {
 }
 
 // federatedID dice si v es el ARN del proveedor OIDC declarado o el del proveedor de GitHub en la cuenta propia.
+// Retorno: true si v es el ARN sin sufijo de un aws_iam_openid_connect_provider declarado, o el ARN de GitHub dentro de la
+// cuenta propia. Efectos: ninguno.
 func (c *config) federatedID(v value) bool {
 	if _, suffix, ok := c.arnOf(v, oidcTypes); ok {
 		return suffix == ""
@@ -49,7 +52,9 @@ func (c *config) federatedID(v value) bool {
 	return ok && rest == oidcProviderPath
 }
 
-// hasCondition dice si st tiene la condición want. Complejidad: O(k); k = condiciones de la declaración.
+// hasCondition dice si st tiene una condición igual a want (ver exact). Parámetros: st es la declaración; want, la
+// condición exigida. Retorno: true si la encuentra. Efectos: ninguno.
+// Complejidad: O(k); k = condiciones de la declaración.
 func hasCondition(st statement, want condition) bool {
 	for _, cond := range st.conditions {
 		if exact(cond, want) {
@@ -66,7 +71,8 @@ func exact(cond, want condition) bool {
 }
 
 // checkGrants revisa cada Allow de una política de recurso (bucket o clave KMS): principales de la lista y recursos que
-// cumplen resourceOK. Complejidad: O(s + e); s = declaraciones, e = elementos de sus listas.
+// cumplen resourceOK. Efectos: agrega IAM-PRINCIPAL e IAM-WILDCARD a c.findings. Un Deny no se revisa.
+// Complejidad: O(s + e); s = declaraciones, e = elementos de sus listas.
 func (c *config) checkGrants(stmts []statement, resourceOK func(value) bool) {
 	for _, st := range stmts {
 		if !c.grants(st) {
@@ -89,6 +95,7 @@ func (c *config) checkGrants(stmts []statement, resourceOK func(value) bool) {
 // checkPrincipal acepta un principal AWS de la cuenta propia (un ARN de IAM con su account_id o un rol declarado) o un
 // servicio de la lista limitado por su origen, porque sin aws:SourceArn o aws:SourceAccount cualquier distribución de
 // cualquier cuenta entraría como ese servicio. Nada abierto (`*`, `?`), ni una cuenta literal ajena, ni una variable.
+// Parámetros: st es la declaración y p, uno de sus principales. Efectos: agrega IAM-PRINCIPAL a c.findings si no cumple.
 func (c *config) checkPrincipal(st statement, p principal) {
 	switch {
 	case p.kind == "AWS" && all(p.ids, c.accountPrincipal):
@@ -110,7 +117,7 @@ func (c *config) accountPrincipal(v value) bool {
 	return ok && suffix == ""
 }
 
-// serviceID dice si v es un servicio literal de allowedServices.
+// serviceID dice si v es un servicio literal de allowedServices. Retorno: true si es un texto de esa lista. Efectos: ninguno.
 func serviceID(v value) bool {
 	s, ok := v.text()
 	return ok && allowedServices[s]

@@ -12,8 +12,10 @@ import (
 
 // Topes de la lectura sin evaluar: con más alternativas o más niveles de locales, el valor no se analiza y se marca.
 const (
+	// maxAlternatives es el tope de valores que puede armar una expresión; pasado ese número, el valor se marca.
 	maxAlternatives = 16
-	maxLocalDepth   = 8
+	// maxLocalDepth es cuántos niveles de locales seguidos se siguen antes de marcar el valor.
+	maxLocalDepth = 8
 )
 
 // part es un tramo de un valor: un literal (ref nil) o una referencia (ref con sus pasos: raíz, atributos e índices
@@ -31,7 +33,8 @@ type value struct {
 	alt   bool
 }
 
-// literal arma un valor literal; el texto vacío no tiene tramos.
+// literal arma un valor con un único tramo literal. Parámetros: s es el texto tal como está en el .tf.
+// Retorno: el valor; si s es vacío, un valor sin tramos, que join trata como nada.
 func literal(s string) value {
 	if s == "" {
 		return value{}
@@ -39,12 +42,14 @@ func literal(s string) value {
 	return value{parts: []part{{lit: s}}}
 }
 
-// reference arma un valor que es solo una referencia con esos pasos.
+// reference arma un valor que es solo una referencia con esos pasos, por ejemplo reference("var", "region").
+// Parámetros: steps son la raíz y los atributos o índices de la referencia, como los lee HCL.
 func reference(steps ...string) value {
 	return value{parts: []part{{ref: steps}}}
 }
 
-// join concatena a y b y fusiona los literales que quedan juntos. No modifica a ni b.
+// join concatena a y b y fusiona los literales que quedan juntos. Retorno: un valor nuevo; alt queda prendido si lo era
+// cualquiera de los dos. No modifica a ni b.
 // Complejidad: O(|a| + |b|); tramos de cada valor.
 func join(a, b value) value {
 	out := value{parts: make([]part, 0, len(a.parts)+len(b.parts)), alt: a.alt || b.alt}
@@ -59,7 +64,8 @@ func join(a, b value) value {
 	return out
 }
 
-// text devuelve el texto de un valor puramente literal; false si tiene alguna referencia.
+// text devuelve el texto de un valor solo literal. Retorno: el texto y true; "" y false si tiene alguna referencia.
+// Un valor vacío es literal: devuelve "" y true. Efectos: ninguno.
 func (v value) text() (string, bool) {
 	switch {
 	case len(v.parts) == 0:
@@ -70,7 +76,8 @@ func (v value) text() (string, bool) {
 	return "", false
 }
 
-// same dice si v y w son el mismo valor tramo por tramo (un literal nunca es igual a una referencia).
+// same dice si v y w son el mismo valor tramo por tramo (un literal nunca es igual a una referencia). No mira alt:
+// quien lo llama decide si una alternativa cuenta.
 // Complejidad: O(t); t = tramos.
 func (v value) same(w value) bool {
 	if len(v.parts) != len(w.parts) {
@@ -85,7 +92,8 @@ func (v value) same(w value) bool {
 	return true
 }
 
-// String muestra el valor para un mensaje: los literales tal cual y cada referencia como ${...}.
+// String muestra el valor para un mensaje: los literales tal cual y cada referencia como ${...}. Retorno: el texto.
+// Efectos: ninguno. No es un formato para volver a leer: sirve solo para mensajes.
 func (v value) String() string {
 	var sb strings.Builder
 	for _, p := range v.parts {
@@ -101,6 +109,8 @@ func (v value) String() string {
 // eval lee e sin evaluarla y devuelve sus alternativas. Acepta literales de texto, plantillas, referencias (los locales
 // se reemplazan por su expresión) y condicionales (cada rama es una alternativa, sin mirar la condición); cualquier otra
 // cosa (función, `for`, splat) da false, porque su valor no se conoce sin un plan y el control no adivina.
+// Parámetros: e es la expresión sin evaluar; depth cuenta los niveles de locales ya seguidos.
+// Retorno: las alternativas y true; nil y false si la expresión es de un tipo que no se lee sin un plan. Efectos: ninguno.
 // Complejidad: O(x·A); x = nodos de la expresión, A ≤ maxAlternatives.
 func (c *config) eval(e hclsyntax.Expression, depth int) ([]value, bool) {
 	switch x := e.(type) {
@@ -121,6 +131,10 @@ func (c *config) eval(e hclsyntax.Expression, depth int) ([]value, bool) {
 }
 
 // concat lee los tramos de una plantilla: el producto de las alternativas de cada tramo, con tope.
+// Parámetros: parts son los tramos de la plantilla; depth, los niveles de locales ya seguidos.
+// Retorno: todas las combinaciones, o false si un tramo no se lee o si el producto pasa maxAlternatives (así el número
+// de valores no crece sin límite). Efectos: ninguno.
+// Complejidad: O(p·A²); p = tramos, A ≤ maxAlternatives.
 func (c *config) concat(parts []hclsyntax.Expression, depth int) ([]value, bool) {
 	acc := []value{{}}
 	for _, e := range parts {
@@ -139,7 +153,9 @@ func (c *config) concat(parts []hclsyntax.Expression, depth int) ([]value, bool)
 	return acc, true
 }
 
-// either lee un condicional: las dos ramas, marcadas como alternativas.
+// either lee un condicional: las dos ramas, marcadas como alternativas. No mira la condición: cualquiera de las dos
+// puede ser la que se use. Retorno: las alternativas de las dos ramas, o false si una no se lee o si juntas pasan
+// maxAlternatives.
 func (c *config) either(x *hclsyntax.ConditionalExpr, depth int) ([]value, bool) {
 	t, okT := c.eval(x.TrueResult, depth)
 	f, okF := c.eval(x.FalseResult, depth)
@@ -155,6 +171,8 @@ func (c *config) either(x *hclsyntax.ConditionalExpr, depth int) ([]value, bool)
 
 // traversal lee una referencia. `local.<nombre>` se reemplaza por la expresión del local, hasta maxLocalDepth niveles
 // (un ciclo o un local desconocido no se analiza); el resto queda como referencia con sus pasos.
+// Retorno: la referencia como valor, o la expresión del local; false si el local no existe, si hay un ciclo o si se
+// pasa maxLocalDepth. Efectos: ninguno.
 func (c *config) traversal(t hcl.Traversal, depth int) ([]value, bool) {
 	s, ok := steps(t)
 	if !ok {
@@ -171,6 +189,7 @@ func (c *config) traversal(t hcl.Traversal, depth int) ([]value, bool) {
 }
 
 // steps pasa una referencia a sus pasos; false si lleva un splat o un índice que no es un literal.
+// Retorno: los pasos como texto y true; false también si la referencia no tiene pasos. Efectos: ninguno.
 // Complejidad: O(p); p = pasos.
 func steps(t hcl.Traversal) ([]string, bool) {
 	out := make([]string, 0, len(t))
@@ -193,7 +212,8 @@ func steps(t hcl.Traversal) ([]string, bool) {
 	return out, len(out) > 0
 }
 
-// indexKey da el paso de un índice literal: "[n]" para un entero y "[\"k\"]" para un texto.
+// indexKey da el paso de un índice literal: "[n]" para un entero y "[\"k\"]" para un texto. Retorno: el paso y true;
+// "" y false si el valor es nulo o desconocido, o si es un número sin entero exacto. Efectos: ninguno.
 func indexKey(k cty.Value) (string, bool) {
 	if !k.IsKnown() || k.IsNull() {
 		return "", false
@@ -210,7 +230,8 @@ func indexKey(k cty.Value) (string, bool) {
 }
 
 // list lee una lista literal `[...]`; cada elemento aporta todas sus alternativas. false si no es una lista literal o
-// si un elemento no se puede leer. Complejidad: O(e·A); e = elementos.
+// si un elemento no se puede leer. Parámetros: e es la expresión del atributo. Efectos: ninguno.
+// Complejidad: O(e·A); e = elementos.
 func (c *config) list(e hclsyntax.Expression) ([]value, bool) {
 	tuple, ok := e.(*hclsyntax.TupleConsExpr)
 	if !ok {

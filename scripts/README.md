@@ -143,6 +143,12 @@ docker compose -f docker/compose.yaml run --rm dev bash scripts/dev/npm-run.sh t
 
 **Tabla de lints.** Copiá `scripts/rust/workspace-lints.toml` tal cual en el `Cargo.toml` del workspace: las tablas `[workspace.lints.rust]` y `[workspace.lints.clippy]`. `check-rust.py check` falla si falta una clave o si su nivel difiere. El workspace puede sumar lints, pero solo en `deny` o `forbid`. Si cambia la fuente, cambiá también el `Cargo.toml` en el mismo cambio, o el control falla.
 
+## Go
+
+| Archivo | Qué hace | Cómo se corre |
+|---|---|---|
+| `iamcheck/` | Análisis estático de las políticas IAM de `infra/aws/` (015 T037): rol de publicación, confianza, bucket y clave KMS. Sin plan ni credenciales. Su alcance, sus códigos de salida y cómo sumar una acción están en [`iamcheck/README.md`](iamcheck/README.md). | `make verify` (lo corre `dev/verify.sh`, con su `go test ./...`); suelto: `cd scripts/iamcheck && go run . ../../infra/aws` |
+
 ## Shell y Python
 
 | Archivo | Qué hace | Cómo se corre |

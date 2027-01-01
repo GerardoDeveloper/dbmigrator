@@ -12,7 +12,8 @@ type shape struct {
 	attrs, blocks map[string]bool
 }
 
-// set arma un conjunto de nombres.
+// set arma un conjunto de nombres. Parámetros: names son los nombres. Retorno: un mapa con cada nombre en true.
+// Efectos: ninguno.
 func set(names ...string) map[string]bool {
 	out := make(map[string]bool, len(names))
 	for _, n := range names {
@@ -63,7 +64,9 @@ func restricted(kind string) bool {
 	return false
 }
 
-// checkShape marca los atributos y sub-bloques de b que no están en s. Complejidad: O(a + k); atributos y bloques de b.
+// checkShape marca los atributos y sub-bloques de b que no están en s, con IAM-UNSUPPORTED. Parámetros: b es el bloque a
+// revisar; s, su forma permitida. Efectos: agrega incumplimientos a c.
+// Complejidad: O(a + k); atributos y bloques de b.
 func (c *config) checkShape(b *hclsyntax.Block, s shape) {
 	for name, attr := range b.Body.Attributes {
 		if !s.attrs[name] {
@@ -77,8 +80,9 @@ func (c *config) checkShape(b *hclsyntax.Block, s shape) {
 	}
 }
 
-// noProvisioners marca los aprovisionadores de un recurso de forma abierta: un `local-exec` podría cambiar una
-// política con la CLI de AWS sin pasar por Terraform.
+// noProvisioners marca los bloques provisioner y connection de un recurso. Se usa en los tipos sin forma cerrada (nil en
+// resourceShapes): sus atributos no se revisan, pero un `local-exec` podría cambiar una política con la CLI de AWS sin
+// pasar por Terraform. Efectos: agrega IAM-UNSUPPORTED a c.
 func (c *config) noProvisioners(b *hclsyntax.Block) {
 	for _, inner := range b.Body.Blocks {
 		if inner.Type == "provisioner" || inner.Type == "connection" {
@@ -87,7 +91,8 @@ func (c *config) noProvisioners(b *hclsyntax.Block) {
 	}
 }
 
-// describe nombra un bloque para un mensaje: su tipo y sus etiquetas.
+// describe nombra un bloque para un mensaje: su tipo y sus etiquetas unidas por punto, por ejemplo
+// «resource aws_s3_bucket.releases». Retorno: el texto. Efectos: ninguno.
 func describe(b *hclsyntax.Block) string {
 	return strings.TrimSpace(b.Type + " " + strings.Join(b.Labels, "."))
 }

@@ -45,6 +45,8 @@ var (
 
 // policy lee las declaraciones de un `data "aws_iam_policy_document"`. Lo que no puede leer lo marca y lo saltea: la
 // falla ya quedó registrada, así que el resultado parcial nunca hace pasar el control.
+// Parámetros: doc es el bloque del data. Retorno: las declaraciones leídas, sin las que no se pudieron leer. Efectos:
+// agrega incumplimientos a c.
 // Complejidad: O(s + e); s = declaraciones, e = elementos de sus listas.
 func (c *config) policy(doc *hclsyntax.Block) []statement {
 	c.checkShape(doc, documentShape)
@@ -62,6 +64,7 @@ func (c *config) policy(doc *hclsyntax.Block) []statement {
 
 // statement lee una declaración. El efecto ausente es "Allow", como en AWS. Dos condiciones con el mismo test y la
 // misma variable se marcan: aws_iam_policy_document une sus valores con O y ampliaría el acceso.
+// Parámetros: b es el bloque statement. Retorno: la declaración leída. Efectos: agrega a c.findings lo que no se puede leer.
 // Complejidad: O(e + k); e = elementos de las listas, k = condiciones.
 func (c *config) statement(b *hclsyntax.Block) statement {
 	c.checkShape(b, statementShape)
@@ -92,7 +95,8 @@ func (c *config) statement(b *hclsyntax.Block) statement {
 	return st
 }
 
-// condition lee un bloque `condition`.
+// condition lee un bloque `condition`: test, variable (en minúsculas) y values. Parámetros: b es el bloque. Retorno: la
+// condición leída. Efectos: agrega a c.findings los atributos que no se pueden leer.
 func (c *config) condition(b *hclsyntax.Block) condition {
 	c.checkShape(b, conditionShape)
 	attrs := b.Body.Attributes
