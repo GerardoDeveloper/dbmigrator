@@ -46,7 +46,7 @@ documentation/specs/003-conexiones-y-credenciales/
 src/backend/application/ports/SecretVault.ts                  # (§5)
 src/backend/application/use-cases/profiles/                   # SaveProfile, TestConnection, DeleteProfile (§5)
 src/backend/application/use-cases/planning/ConfirmPlan.ts     # (§5; dueña: 006 T013; acá solo la regla de confirmación tipada)
-src/backend/infrastructure/secrets/                           # ShellKeystoreVault (clave maestra que custodia el shell en el almacén de claves del SO y entrega a `core` una vez por sesión por la tubería shell⇄core, 012 FR-007), MasterPasswordVault (respaldo; reemplaza a `SafeStorageVault`, NC-012.2)
+src/backend/infrastructure/secrets/                           # ShellKeystoreVault (clave maestra que custodia el shell en el almacén de claves del SO y entrega a `core` una vez por sesión por la tubería shell⇄core, 012 FR-007), MasterPasswordVault (respaldo; reemplaza a `SafeStorageVault`, feature 012, NC-012.2)
 src/backend/infrastructure/app-db/                            # profiles, secrets, vault_meta (§5; settings y drafts son de 001 T042)
 src/backend/infrastructure/ssh-tunnel/                        # (propuesto)
 src/backend/main/ipc/controllers/                             # profiles:*, vault:* (§5, §12.1)

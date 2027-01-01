@@ -21,6 +21,7 @@
 ## 3. Comentarios y documentación
 - Español de Argentina (`es-AR`, con voseo), simple y claro; explican el porqué, no repiten el código.
 - Cada función documentada (contrato, errores, efectos, invariantes).
+- ¿Solo con su documentación se puede usar esta función, sin leer el cuerpo?
 - Escrita solo por los agentes `doc-writer` (Haiku) o `doc-writer-arquitectura` (Sonnet), nunca Opus ni Fable (declarado en el PR). Los registros de trabajo (`documentation/handoff.md`, lecciones, `PROGRESS.md`) están fuera de esta regla (Art. XVII, 1.6.1).
 
 - Si el cambio altera el estado, los requisitos, los comandos, la estructura o los enlaces que describe el `README.md` de la raíz (o el de un módulo), el README se actualiza en la misma fusión y sigue FR-039; si no, se rechaza.
