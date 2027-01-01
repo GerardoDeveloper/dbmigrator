@@ -109,8 +109,11 @@ func (v value) String() string {
 	return sb.String()
 }
 
-// size es el tamaño de v en bytes: sus literales más los pasos de sus referencias. Complejidad: O(t); t = tramos y
-// pasos de v.
+// size es el tamaño de v en bytes: sus literales más los pasos de sus referencias. No cuenta los `${`, `}` ni los
+// puntos que agrega String: el tope maxValueSize mide el contenido. Por qué: concat lo compara con maxValueSize antes
+// de armar cada combinación, así el costo queda acotado. Parámetros: v es el valor a medir. Retorno: la cantidad de
+// bytes. Efectos: ninguno.
+// Complejidad: O(t); t = tramos y pasos de v.
 func (v value) size() int {
 	n := 0
 	for _, p := range v.parts {
@@ -192,9 +195,12 @@ func (c *config) either(x *hclsyntax.ConditionalExpr, depth int) ([]value, bool)
 
 // traversal lee una referencia. `local.<nombre>` se reemplaza por el valor memorizado del local, hasta maxLocalDepth
 // niveles contando los que el local sigue por dentro (un ciclo o un local desconocido no se analiza); el resto queda
-// como referencia con sus pasos.
+// como referencia con sus pasos. Un `local.<nombre>.<algo>` (más de un paso después de local) no se analiza.
+// Parámetros: t es la referencia sin evaluar; depth, los niveles de locales ya seguidos.
 // Retorno: la referencia como valor, o las alternativas del local (compartidas: quien llama no las modifica); false si
-// el local no existe o no se lee, si hay un ciclo o si se pasa maxLocalDepth. Efectos: los de local.
+// el local no existe o no se lee, si hay un ciclo, si se pasa maxLocalDepth o si la referencia tiene un splat o un
+// índice que no es literal. Efectos: los de local.
+// Complejidad: O(p) para leer los pasos, más la lectura del local la primera vez; p = pasos de t.
 func (c *config) traversal(t hcl.Traversal, depth int) ([]value, bool) {
 	s, ok := steps(t)
 	if !ok {

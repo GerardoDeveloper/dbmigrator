@@ -35,6 +35,9 @@ const (
 // `*`) y dejaría el sufijo vacío como si no hubiera nada. Parámetros: v es el valor; types, los tipos de recurso
 // aceptados en ese lugar. Retorno: el nombre del recurso, el sufijo y true; vacío y false si no es un ARN de esos tipos,
 // si lo sigue una referencia o si el recurso no está declarado. Efectos: ninguno.
+// Por qué: el sufijo sale aparte para que quien llama lo valide con suffixOK, y el recurso tiene que estar declarado
+// para no confiar en un ARN inventado.
+// Complejidad: O(1); la referencia tiene a lo sumo cuatro pasos y el recurso se busca una vez en el mapa.
 func (c *config) arnOf(v value, types map[string]bool) (name, suffix string, ok bool) {
 	if len(v.parts) == 0 || len(v.parts) > 2 || v.parts[0].ref == nil {
 		return "", "", false

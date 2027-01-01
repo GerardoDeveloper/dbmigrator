@@ -8,16 +8,17 @@
 ## Qué controla
 
 - **Rol de publicación**: solo las acciones de `roleActions` (sin borrado y sin comodines), y solo sobre ARN de recursos propios. Un `*` puede ir únicamente después de la última `/`.
-- **Confianza del rol**: una sola acción (`sts:AssumeRoleWithWebIdentity`), un solo principal federado (el proveedor OIDC de GitHub propio), la audiencia de STS y el `sub` exacto del environment `production` de este repositorio.
+- **Confianza del rol**: una sola acción (`sts:AssumeRoleWithWebIdentity`), un solo principal federado (el proveedor OIDC de GitHub propio), la audiencia de STS y el `sub` exacto `repo:${var.github_repository}:environment:production`.
 - **Bucket de releases**: los Allow solo dejan leer con `s3:GetObject`, a principales de la lista. Tiene que haber una negación de escritura única (`s3:PutObject` sobre `releases/*`, sin `If-None-Match`) para todos. El bucket tiene una sola política.
 - **Clave KMS**: los principales de cada Allow son la cuenta propia o un rol declarado, y los recursos son `*`.
-- **Forma de los recursos**: solo atributos y bloques de `resourceShapes` (`schema.go`). Un recurso de IAM, S3, KMS o CloudFront que no esté en la lista falla. También fallan `dynamic`, `not_actions`, `source_policy_documents` y los aprovisionadores.
+- **Forma de los recursos**: solo atributos y bloques de `resourceShapes` (`schema.go`), y `depends_on` en las formas cerradas (solo ordena la creación y no concede nada). Un recurso de IAM, S3, KMS o CloudFront que no esté en la lista falla. También fallan `dynamic`, `not_actions`, `source_policy_documents` y los aprovisionadores.
 - **Entrada**: marca los `*.tf.json`, los bloques repetidos (como un `_override.tf`), los bloques de primer nivel fuera de la lista (`module`, `import`, `moved`) y los valores que no se pueden leer sin un plan. Nada que revisar no es un pase: sin bucket o sin rol de publicación, falla.
 
 ## Qué no controla
 
 - Lo que hay dentro de CloudFront, WAF y la configuración de S3 (cifrado, versionado, bloqueo de acceso público). Esos tipos se aceptan sin revisar sus atributos. WAF no está en los prefijos que se revisan.
 - Los bloques `provider`. Se aceptan sin mirar qué cuenta ni qué rol usan.
+- Qué repositorio nombra `var.github_repository`. Cada entorno carga su valor (`terraform.tfvars` no se versiona), así que el control exige que la confianza use esa variable con el environment `production`, pero qué repositorio nombra lo comprueba una persona en la cuenta real.
 - Los permisos de otros servicios. Un recurso que no toca IAM, S3, KMS ni CloudFront solo se mira por sus aprovisionadores.
 - Las acciones de la política de la clave KMS. Ahí se revisan los principales y los recursos.
 - La cuenta real de AWS. La comprueba una persona (ver `documentation/ci-cd.md`). El emulador no evalúa IAM.
@@ -50,7 +51,7 @@ Cada incumplimiento sale en stderr con el formato `archivo:línea: CÓDIGO: moti
 
 Las listas son datos. Cada alta va en el mismo cambio que su prueba:
 
-1. **Tipo de recurso**: agregalo a `resourceShapes` en `schema.go`, con los atributos y bloques que permite. Usá `nil` solo si sus atributos no conceden permisos: así no se revisan, pero sí sus aprovisionadores. Para un `data`, usá `dataShapes`.
+1. **Tipo de recurso**: agregalo a `resourceShapes` en `schema.go`, con los atributos y bloques que permite. Usá `nil` solo si sus atributos no conceden permisos: así no se revisan, pero sí sus aprovisionadores. En una forma cerrada, `depends_on` va en `attrs` como los demás atributos. Para un `data`, usá `dataShapes`.
 2. **Acción del rol**: agregala a `roleActions` en `rules.go`, en minúsculas. No agregues acciones de borrado: `documentation/ci-cd.md` exige que el rol no borre objetos.
 3. **Servicio principal**: agregalo a `allowedServices` en `rules.go`. Además exige `aws:SourceArn` o `aws:SourceAccount`.
 4. **Tipo que puede aparecer en un ARN**: las listas de `refs.go` (`roleResourceTypes`, `bucketTypes`, `distributionTypes`, `rolePrincipals` y `oidcTypes`).

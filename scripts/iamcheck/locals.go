@@ -39,7 +39,8 @@ func (c *config) local(name string) *localValue {
 
 // innerHeight es la mayor altura entre los locales que nombra e (también en la condición de un condicional, que eval
 // no lee: así la altura nunca es menor que la real). Un local que se está leyendo (un ciclo) aporta 0, pero su valor
-// ya quedó como no leído. Retorno: la altura, 0 si e no nombra locales. Efectos: los de local.
+// ya quedó como no leído. Parámetros: e es la expresión sin evaluar de un local. Retorno: la altura, 0 si e no nombra
+// locales. Efectos: los de local (lee y memoriza los locales que nombra e).
 // Complejidad: O(x) más la lectura de cada local la primera vez; x = nodos de e.
 func (c *config) innerHeight(e hclsyntax.Expression) int {
 	h := 0
