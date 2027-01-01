@@ -69,7 +69,7 @@ Los targets que todavía no tienen código fallan con un mensaje que dice qué t
 | `make test-integration` | Pruebas de integración. Avisa si todavía no hay. |
 | `make test-e2e-web` | Pruebas web en Chromium. |
 | `make test-tla` | Modelos de diseños concurrentes. |
-| `make test-mutation` | Mutación de TypeScript, con un mínimo por capa. Es lenta. Con `LANG_TARGET=go`, `java` o `rust` falla y nombra la tarea que lo habilita. |
+| `make test-mutation` | Mutación de TypeScript, con un mínimo por capa. Es lenta; con `LAYER=<capa>` (por ejemplo `LAYER=lib`) muta una sola capa. Con `LANG_TARGET=go`, `java` o `rust` falla y nombra la tarea que lo habilita. Detalle en [`scripts/README.md`](scripts/README.md#mutación). |
 | `make docs` | Control de documentación de TypeScript (`check:docs`): TSDoc de cada función de `src/`, `scripts/` y la raíz. |
 | `make bench` | Benchmarks. Avisa si todavía no hay. |
 

@@ -864,3 +864,31 @@
 - Comprobado, sin código nuevo: `depcruise.test.ts` y `depcruise-edges.ts` cubren AC-F0-1 (T016) y los imports de drivers fuera de `plugins`; `check-forbidden*.test.ts` cubre los nombres de motor (T017); `engine-host/main.ts` y `heartbeat.ts`, con latido cada 2 s, existen desde 012 T002 (T019). Todas pasaron en la corrida de abajo (T022)
 - Agentes: orquestó Opus 5.6 (**Desvío**) · Reescritura: no
 - Comando: `bash scripts/dev/verify.sh`. Código de salida: 0, la misma corrida de la primera entrada de este grupo
+
+### 2027-01-01 · 001 T034 · Corrección (ODD) y mutación por capa, con la primera base medida
+- Fallo: la primera corrida completa de mutación se cortaba al arrancar. Causa: Stryker 10.2.0 convierte `\v` en `\V`, que con la bandera `u` es un error de sintaxis, y el archivo instrumentado entero no compilaba. Arreglo: `\cK`, el mismo carácter. Una prueba nueva instrumenta y compila todos los archivos mutables en unos 2 s
+- `@stryker-mutator/instrumenter` 10.2.0 (Apache-2.0) pasó de transitiva a declarada: no entra código nuevo, así que no se tomó como el corte a SDD por «suma una dependencia»
+- Mutación por capa: la corrida completa estima casi 3 h en 4 núcleos, porque 447 de 3573 mutantes son estáticos y cada uno corre toda la suite. Ahora se puede correr una capa (`make test-mutation LANG_TARGET=ts LAYER=lib`) y la corrida nocturna las reparte, con tope de 300 min sin medir en GitHub
+- Se descartó sacar las pruebas que lanzan procesos, aunque no matan mutantes (el hijo no recibe el mutante activo): chocaba con la guarda que cuida que ninguna prueba que importa producto quede afuera
+- `test-breaker`, dos rondas: 5 defectos y 2 más, corregidos. El más grave: con `DBM_MUTATION_LAYER` olvidada en el entorno, una corrida completa medía una sola capa y salía en verde. Decisión del orquestador: un archivo mutable que no está en ninguna capa hace fallar toda corrida, y cuatro pruebas pasaron a comprobar ese contrato. Se borró una prueba que pedía ignorar `MAKEFLAGS`, que es el canal documentado de make
+- `code-reviewer`: aprobado las dos veces; se aplicaron los ajustes menores, salvo los dos que marcó como opcionales
+- Base medida, todas sobre su mínimo. `lib` se midió dos veces: la primera, con la máquina cargada, dio 95,24 %; vale la segunda
+- Agentes: expert-platform-ops y test-breaker (Opus 5.5) · code-reviewer (Fable 5.1) · documentación: doc-writer (Haiku), aunque los commits que la integran llevan otra firma · orquestó Opus 5.6 (**Desvío**) · Reescritura: no
+- Comandos: `bash scripts/dev/test-mutation.sh ts <capa>`, código 0 en las siete; `bash scripts/dev/verify.sh`, código 0
+
+  ```
+  ok: application 94.81 % (mínimo 80 %)
+  ok: domain 100.00 % (mínimo 85 %)
+  ok: engine-host 85.98 % (mínimo 70 %)
+  ok: infrastructure 83.56 % (mínimo 70 %)
+  ok: lib 94.87 % (mínimo 80 %)
+  ok: main 84.36 % (mínimo 70 %)
+  ok: shared 97.96 % (mínimo 80 %)
+   Test Files  237 passed (237)
+   Tests  3796 passed (3796)
+   Duration  145.01s (tests 94%, import 5%, worker 1%, transform 1%)
+   Test Files  50 passed (50)
+   Tests  600 passed (600)
+   Duration  3.85s (environment 69%, tests 20%, import 5%, transform 4%, setup 2%)
+   verify: todos los controles que corresponden a esta etapa pasaron (ver los AVISO de lo omitido)
+  ```

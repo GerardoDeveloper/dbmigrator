@@ -15,9 +15,11 @@ permissions: {}
 jobs:
   # hashFiles no está disponible en el `if` de un job: se detecta en un job previo. Cada job nocturno se activa solo cuando
   # existe lo que realmente necesita; hasta entonces queda «skipped» (gris), no rojo:
-  #   - mutation: un lenguaje entra en la matriz si scripts/dev/test-mutation.sh --ready lo lista (ya tiene mutación) y
-  #     existe su manifiesto (package.json, go.mod, build.gradle*, Cargo.toml). Un lenguaje pendiente no lanza un trabajo
-  #     que solo fallaría en pending.sh y gastaría minutos en armar la imagen.
+  #   - mutation: un trabajo por línea de scripts/dev/test-mutation.sh --ready («ts <capa>» por cada capa de TypeScript con
+  #     archivos mutables, «<lenguaje>» para uno que no se parte por capa), si existe el manifiesto del lenguaje
+  #     (package.json, go.mod, build.gradle*, Cargo.toml). Un lenguaje pendiente o una capa sin código no lanzan un
+  #     trabajo que solo fallaría en pending.sh o no mutaría nada, y no gastan minutos en armar la imagen. --ready lee las
+  #     capas con Node (scripts/mutation-layers.ts, sin dependencias): por eso el paso previo instala el Node de .nvmrc.
   #   - bench: el target bench implementado y la variable de repositorio HAS_BENCH_RUNNER=true, que una persona define
   #     cuando registra el runner propio [self-hosted, linux, bench] (sin runner, el job quedaría esperando y fallaría).
   #   - legacy-sqlserver: scripts/ci/legacy-sqlserver.ps1 y la variable HAS_HYPERV_RUNNER=true (runner Hyper-V propio).
@@ -28,13 +30,16 @@ jobs:
     permissions:
       contents: read
     outputs:
-      mutation-langs: ${{ steps.check.outputs.mutation-langs }}
+      mutation-jobs: ${{ steps.check.outputs.mutation-jobs }}
       has-bench: ${{ steps.check.outputs.has-bench }}
       has-legacy-sqlserver: ${{ steps.check.outputs.has-legacy-sqlserver }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
       - id: check
         run: |
           set -euo pipefail
@@ -54,37 +59,39 @@ jobs:
               *) return 1 ;;
             esac
           }
-          langs=()
+          jobs=()
           if [ -f scripts/dev/test-mutation.sh ]; then
             # En una variable y no con «< <(…)»: así, con set -e, un --ready que falla hace fallar el paso en lugar de
             # dejar la matriz vacía y la mutación nocturna apagada en verde.
             ready=$(bash scripts/dev/test-mutation.sh --ready)
-            while read -r lang; do
-              if has_manifest "$lang"; then langs+=("\"$lang\""); fi
+            # Cada línea es «<lenguaje> [<capa>]»; sin capa, el trabajo muta el lenguaje entero.
+            while read -r lang layer; do
+              if has_manifest "$lang"; then jobs+=("{\"lang\":\"$lang\",\"layer\":\"$layer\"}"); fi
             done <<< "$ready"
           fi
           bench=false; legacy=false
           if [ -f Makefile ] && target_ready bench; then bench=true; fi
           if [ -f scripts/ci/legacy-sqlserver.ps1 ]; then legacy=true; fi
           {
-            echo "mutation-langs=[$(IFS=,; echo "${langs[*]}")]"
+            echo "mutation-jobs=[$(IFS=,; echo "${jobs[*]}")]"
             echo "has-bench=$bench"
             echo "has-legacy-sqlserver=$legacy"
           } >> "$GITHUB_OUTPUT"
 
   mutation:
-    name: Mutation testing (${{ matrix.lang }})
+    name: Mutation testing (${{ matrix.lang }} ${{ matrix.layer }})
     needs: detect
-    if: github.ref_name == github.event.repository.default_branch && needs.detect.outputs.mutation-langs != '[]'
+    if: github.ref_name == github.event.repository.default_branch && needs.detect.outputs.mutation-jobs != '[]'
     runs-on: ubuntu-24.04
-    # ts: unos 60 a 90 min con 4 núcleos, estimados (no medidos) en 001 T034; el tope solo corta una corrida colgada.
-    timeout-minutes: 180
+    # ts entero tarda casi 3 h con 4 núcleos (medido en 001 T034), por eso se parte por capa; una capa tarda menos, pero su
+    # duración no está medida en el runner: el tope solo corta una corrida colgada.
+    timeout-minutes: 300
     permissions:
       contents: read
     strategy:
       fail-fast: false
       matrix:
-        lang: ${{ fromJSON(needs.detect.outputs.mutation-langs) }}
+        include: ${{ fromJSON(needs.detect.outputs.mutation-jobs) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -92,7 +99,8 @@ jobs:
       - name: Mutación con umbral que no puede bajar (Art. XIV)
         env:
           LANG_TARGET: ${{ matrix.lang }}
-        run: make test-mutation LANG_TARGET="$LANG_TARGET"
+          LAYER: ${{ matrix.layer }}
+        run: make test-mutation LANG_TARGET="$LANG_TARGET" LAYER="$LAYER"
 
   bench:
     name: Benchmarks en el hardware de referencia (NC-007.9)

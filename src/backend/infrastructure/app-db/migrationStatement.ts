@@ -18,8 +18,10 @@ const ALLOWED_VERBS: ReadonlySet<string> = new Set([
 ]);
 
 // Espacios y comentarios iniciales según el tokenizador de SQLite (espacios solo ASCII; un `/*` sin cerrar llega al
-// final). Sin nada después del grupo repetido, la expresión no retrocede: cada vuelta empieza con otro carácter.
-const LEADING_NOISE = /^(?:[ \t\n\v\f\r]+|--[^\n]*(?:\n|$)|\/\*[\s\S]*?(?:\*\/|$))*/u;
+// final). Sin nada después del grupo repetido, la expresión no retrocede: cada vuelta empieza con otro carácter. El
+// tabulador vertical (U+000B) va como `\cK` y no `\v`: Stryker muta `\v` a `\V`, que con la bandera `u` no compila
+// (ODD 001 T034), y `\x0b` lo rechaza `no-control-regex`.
+const LEADING_NOISE = /^(?:[ \t\n\cK\f\r]+|--[^\n]*(?:\n|$)|\/\*[\s\S]*?(?:\*\/|$))*/u;
 const FIRST_WORD = /^[A-Za-z]+/u;
 
 /**

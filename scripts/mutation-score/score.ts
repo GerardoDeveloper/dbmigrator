@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import type { LayerThreshold } from '../quality-thresholds.ts';
+import { layerPrefix } from './layers.ts';
 
 // Estados finales que escribe Stryker (esquema mutation-testing-report). Es la lista de lo permitido: un estado fuera de
 // ella, ausente o que no es texto invalida el reporte, porque no se sabe si el mutante se detectó. «Pending» no está: un
@@ -108,16 +109,6 @@ export function parseReport(json: string): Map<string, MutantStatus[]> {
 }
 
 /**
- * Obtiene la carpeta de una capa a partir de su glob de §16.8.
- *
- * @param threshold - Umbral de la capa, con su glob.
- * @returns La carpeta con «/» final, por ejemplo `src/backend/domain/`.
- */
-export function layerPrefix(threshold: LayerThreshold): string {
-  return threshold.glob.replace('**', '');
-}
-
-/**
  * Encuentra la capa a la que pertenece un archivo.
  *
  * @param file - Ruta del archivo, con «/».
@@ -181,17 +172,4 @@ export function scoreLayers(
     const score = counts === undefined || total === 0 ? undefined : (counts.detected * PERCENT) / total;
     return [{ layer, minimum: mutation, score, errors: counts?.errors ?? 0, ignored: counts?.ignored ?? 0 }];
   });
-}
-
-/**
- * Indica si Stryker debe mutar un archivo, según la configuración del repositorio.
- *
- * @param file - Ruta del archivo.
- * @returns `true` para `.ts`, `.mts` y `.cts` que no son declaraciones (`.d.ts`) ni pruebas (`.spec.ts`).
- *
- * Por qué: debe coincidir con stryker.config.mjs. Si no coincide, `mutation-score` marcaría archivos que
- * Stryker nunca mutó como faltantes.
- */
-export function isMutatedSource(file: string): boolean {
-  return /\.[mc]?ts$/.test(file) && !/\.d\.[mc]?ts$/.test(file) && !file.endsWith('.spec.ts');
 }

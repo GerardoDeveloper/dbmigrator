@@ -1,1 +1,9 @@
-{}
+{
+  "application": 94.81,
+  "domain": 100,
+  "engine-host": 85.98,
+  "infrastructure": 83.56,
+  "lib": 94.87,
+  "main": 84.36,
+  "shared": 97.96
+}

@@ -89,11 +89,13 @@ La mutación cambia el código a propósito (un mutante) y corre las pruebas. Si
 ```bash
 make test-mutation                  # TypeScript (por defecto)
 make test-mutation LANG_TARGET=ts
+make test-mutation LANG_TARGET=ts LAYER=lib   # una sola capa (también: scripts/dev/test-mutation.sh ts lib)
 ```
 
-- `go`, `java` y `rust` fallan a propósito y nombran la tarea que los habilita (015 T010).
+- Con `LAYER=<capa>` se muta solo la carpeta de esa capa, con la misma suite y el mismo mínimo. Las capas válidas son las de `node scripts/mutation-layers.ts`. La corrida completa tarda casi 3 horas con 4 núcleos. Una capa tarda menos, aunque su duración no está medida en el runner de CI. Sin `LAYER`, corren todas.
+- `go`, `java` y `rust` fallan a propósito y nombran la tarea que los habilita (015 T010). `LAYER` solo vale con `ts`.
 - Cada capa tiene un mínimo (`scripts/quality-thresholds.ts`). Además, no puede quedar debajo de su base en `scripts/mutation-baseline.json`.
-- Una capa se aprueba solo con el reporte completo: todos sus archivos con código, y ninguno cambiado después del reporte. Una corrida de un archivo no aprueba nada: simplemente falla, y se lee en el reporte de Stryker.
+- Una capa se aprueba solo con el reporte completo: todos sus archivos con código, y ninguno cambiado después del reporte. Si no, la capa falla aunque su puntaje llegue al mínimo. Con `LAYER`, el «ok» vale solo para esa capa, y `mutation-score.ts` avisa `AVISO: corrida parcial`. Una capa sin archivos mutables avisa y sale con 0, sin lanzar Stryker. Un archivo mutable de `src/` fuera de toda capa hace fallar toda corrida, y el mensaje lo nombra.
 - Es lenta. No forma parte de `make verify`; la corre el trabajo nocturno ([CI/CD](ci-cd.md#workflows)).
 
 Cómo se sube la base: [`scripts/README.md`](../scripts/README.md#mutación).
