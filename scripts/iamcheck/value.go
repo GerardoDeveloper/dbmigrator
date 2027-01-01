@@ -1,0 +1,228 @@
+package main
+
+import (
+	"math/big"
+	"strconv"
+	"strings"
+
+	"github.com/hashicorp/hcl/v2"
+	"github.com/hashicorp/hcl/v2/hclsyntax"
+	"github.com/zclconf/go-cty/cty"
+)
+
+// Topes de la lectura sin evaluar: con más alternativas o más niveles de locales, el valor no se analiza y se marca.
+const (
+	maxAlternatives = 16
+	maxLocalDepth   = 8
+)
+
+// part es un tramo de un valor: un literal (ref nil) o una referencia (ref con sus pasos: raíz, atributos e índices
+// como "[0]"), nunca los dos. Así un `$${aws_x.y.arn}` escapado queda literal y nunca se confunde con la referencia.
+type part struct {
+	lit string
+	ref []string
+}
+
+// value es un valor de Terraform leído sin evaluar: una secuencia de tramos con los literales contiguos ya fusionados,
+// así dos valores iguales tienen los mismos tramos. alt dice que es una de varias alternativas (una rama de un
+// condicional): vale para una regla que exige que todas pasen, nunca para una que busca un valor exacto.
+type value struct {
+	parts []part
+	alt   bool
+}
+
+// literal arma un valor literal; el texto vacío no tiene tramos.
+func literal(s string) value {
+	if s == "" {
+		return value{}
+	}
+	return value{parts: []part{{lit: s}}}
+}
+
+// reference arma un valor que es solo una referencia con esos pasos.
+func reference(steps ...string) value {
+	return value{parts: []part{{ref: steps}}}
+}
+
+// join concatena a y b y fusiona los literales que quedan juntos. No modifica a ni b.
+// Complejidad: O(|a| + |b|); tramos de cada valor.
+func join(a, b value) value {
+	out := value{parts: make([]part, 0, len(a.parts)+len(b.parts)), alt: a.alt || b.alt}
+	out.parts = append(out.parts, a.parts...)
+	for _, p := range b.parts {
+		if n := len(out.parts); p.ref == nil && n > 0 && out.parts[n-1].ref == nil {
+			out.parts[n-1].lit += p.lit
+			continue
+		}
+		out.parts = append(out.parts, p)
+	}
+	return out
+}
+
+// text devuelve el texto de un valor puramente literal; false si tiene alguna referencia.
+func (v value) text() (string, bool) {
+	switch {
+	case len(v.parts) == 0:
+		return "", true
+	case len(v.parts) == 1 && v.parts[0].ref == nil:
+		return v.parts[0].lit, true
+	}
+	return "", false
+}
+
+// same dice si v y w son el mismo valor tramo por tramo (un literal nunca es igual a una referencia).
+// Complejidad: O(t); t = tramos.
+func (v value) same(w value) bool {
+	if len(v.parts) != len(w.parts) {
+		return false
+	}
+	for i, p := range v.parts {
+		q := w.parts[i]
+		if (p.ref == nil) != (q.ref == nil) || p.lit != q.lit || strings.Join(p.ref, ".") != strings.Join(q.ref, ".") {
+			return false
+		}
+	}
+	return true
+}
+
+// String muestra el valor para un mensaje: los literales tal cual y cada referencia como ${...}.
+func (v value) String() string {
+	var sb strings.Builder
+	for _, p := range v.parts {
+		if p.ref != nil {
+			sb.WriteString("${" + strings.Join(p.ref, ".") + "}")
+		} else {
+			sb.WriteString(p.lit)
+		}
+	}
+	return sb.String()
+}
+
+// eval lee e sin evaluarla y devuelve sus alternativas. Acepta literales de texto, plantillas, referencias (los locales
+// se reemplazan por su expresión) y condicionales (cada rama es una alternativa, sin mirar la condición); cualquier otra
+// cosa (función, `for`, splat) da false, porque su valor no se conoce sin un plan y el control no adivina.
+// Complejidad: O(x·A); x = nodos de la expresión, A ≤ maxAlternatives.
+func (c *config) eval(e hclsyntax.Expression, depth int) ([]value, bool) {
+	switch x := e.(type) {
+	case *hclsyntax.LiteralValueExpr:
+		if x.Val.Type() == cty.String && x.Val.IsKnown() && !x.Val.IsNull() {
+			return []value{literal(x.Val.AsString())}, true
+		}
+	case *hclsyntax.TemplateWrapExpr:
+		return c.eval(x.Wrapped, depth)
+	case *hclsyntax.TemplateExpr:
+		return c.concat(x.Parts, depth)
+	case *hclsyntax.ScopeTraversalExpr:
+		return c.traversal(x.Traversal, depth)
+	case *hclsyntax.ConditionalExpr:
+		return c.either(x, depth)
+	}
+	return nil, false
+}
+
+// concat lee los tramos de una plantilla: el producto de las alternativas de cada tramo, con tope.
+func (c *config) concat(parts []hclsyntax.Expression, depth int) ([]value, bool) {
+	acc := []value{{}}
+	for _, e := range parts {
+		alts, ok := c.eval(e, depth)
+		if !ok || len(acc)*len(alts) > maxAlternatives {
+			return nil, false
+		}
+		next := make([]value, 0, len(acc)*len(alts))
+		for _, a := range acc {
+			for _, b := range alts {
+				next = append(next, join(a, b))
+			}
+		}
+		acc = next
+	}
+	return acc, true
+}
+
+// either lee un condicional: las dos ramas, marcadas como alternativas.
+func (c *config) either(x *hclsyntax.ConditionalExpr, depth int) ([]value, bool) {
+	t, okT := c.eval(x.TrueResult, depth)
+	f, okF := c.eval(x.FalseResult, depth)
+	if !okT || !okF || len(t)+len(f) > maxAlternatives {
+		return nil, false
+	}
+	out := append(append(make([]value, 0, len(t)+len(f)), t...), f...)
+	for i := range out {
+		out[i].alt = true
+	}
+	return out, true
+}
+
+// traversal lee una referencia. `local.<nombre>` se reemplaza por la expresión del local, hasta maxLocalDepth niveles
+// (un ciclo o un local desconocido no se analiza); el resto queda como referencia con sus pasos.
+func (c *config) traversal(t hcl.Traversal, depth int) ([]value, bool) {
+	s, ok := steps(t)
+	if !ok {
+		return nil, false
+	}
+	if s[0] != "local" {
+		return []value{reference(s...)}, true
+	}
+	attr, known := c.locals[s[len(s)-1]]
+	if len(s) != 2 || !known || depth >= maxLocalDepth {
+		return nil, false
+	}
+	return c.eval(attr.Expr, depth+1)
+}
+
+// steps pasa una referencia a sus pasos; false si lleva un splat o un índice que no es un literal.
+// Complejidad: O(p); p = pasos.
+func steps(t hcl.Traversal) ([]string, bool) {
+	out := make([]string, 0, len(t))
+	for _, s := range t {
+		switch x := s.(type) {
+		case hcl.TraverseRoot:
+			out = append(out, x.Name)
+		case hcl.TraverseAttr:
+			out = append(out, x.Name)
+		case hcl.TraverseIndex:
+			k, ok := indexKey(x.Key)
+			if !ok {
+				return nil, false
+			}
+			out = append(out, k)
+		default:
+			return nil, false
+		}
+	}
+	return out, len(out) > 0
+}
+
+// indexKey da el paso de un índice literal: "[n]" para un entero y "[\"k\"]" para un texto.
+func indexKey(k cty.Value) (string, bool) {
+	if !k.IsKnown() || k.IsNull() {
+		return "", false
+	}
+	switch k.Type() {
+	case cty.Number:
+		if i, acc := k.AsBigFloat().Int64(); acc == big.Exact {
+			return "[" + strconv.FormatInt(i, 10) + "]", true
+		}
+	case cty.String:
+		return "[" + strconv.Quote(k.AsString()) + "]", true
+	}
+	return "", false
+}
+
+// list lee una lista literal `[...]`; cada elemento aporta todas sus alternativas. false si no es una lista literal o
+// si un elemento no se puede leer. Complejidad: O(e·A); e = elementos.
+func (c *config) list(e hclsyntax.Expression) ([]value, bool) {
+	tuple, ok := e.(*hclsyntax.TupleConsExpr)
+	if !ok {
+		return nil, false
+	}
+	var out []value
+	for _, item := range tuple.Exprs {
+		alts, ok := c.eval(item, 0)
+		if !ok {
+			return nil, false
+		}
+		out = append(out, alts...)
+	}
+	return out, true
+}

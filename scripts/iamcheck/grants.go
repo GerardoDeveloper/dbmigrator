@@ -2,127 +2,144 @@ package main
 
 import (
 	"fmt"
-	"strings"
+)
+
+// productionSubject es el sub exacto: solo el environment production de este repositorio. La variable queda como
+// referencia, así un `$${var.github_repository}` escapado no coincide. StringEquals no expande comodines.
+var productionSubject = join(join(literal("repo:"), reference("var", "github_repository")), literal(":environment:production"))
+
+// Condiciones exactas que exigen la confianza del rol y la negación de escritura única del bucket.
+var (
+	audienceCondition = condition{test: "StringEquals", variable: oidcAudience, values: []value{literal(stsAudience)}}
+	subjectCondition  = condition{test: "StringEquals", variable: oidcSubject, values: []value{productionSubject}}
+	nullIfNoneMatch   = condition{test: "Null", variable: ifNoneMatchKey, values: []value{literal("true")}}
 )
 
 // checkTrust exige que cada Allow de la confianza del rol sea la federación OIDC de GitHub con el sub exacto del
-// environment production: una sola acción, un solo principal Federated, la audiencia de STS y el sub por StringEquals.
-// Las condiciones de IAM se suman con Y, así que una condición extra solo achica el acceso y se acepta.
+// environment production: una sola acción, un solo principal Federated (el proveedor declarado o su ARN en la cuenta
+// propia), la audiencia de STS y el sub por StringEquals. Como las condiciones repetidas se marcan al leerlas, las demás
+// se suman con Y: una condición extra solo achica el acceso y se acepta.
+// Complejidad: O(s + e); s = declaraciones, e = elementos de sus listas.
 func (c *config) checkTrust(stmts []statement) {
 	for _, st := range stmts {
-		if !c.checkEffect(st) {
+		if !c.grants(st) {
 			continue
 		}
 		if len(st.actions) != 1 || st.actions[0] != actionAssumeOIDC || len(st.resources) > 0 {
 			c.add(st.pos, "IAM-TRUST", "la confianza solo permite sts:AssumeRoleWithWebIdentity, sin resources")
 		}
-		if len(st.principals) != 1 || st.principals[0].kind != "Federated" || !closedIDs(st.principals[0].identifiers) {
-			c.add(st.pos, "IAM-TRUST", "la confianza lleva un único principal Federated, sin comodines")
+		if len(st.principals) != 1 || st.principals[0].kind != "Federated" || !all(st.principals[0].ids, c.federatedID) {
+			c.add(st.pos, "IAM-TRUST", "la confianza lleva un único principal Federated: el proveedor OIDC de GitHub propio")
 		}
-		if !hasCondition(st, "StringEquals", oidcAudience, stsAudience) {
+		if !hasCondition(st, audienceCondition) {
 			c.add(st.pos, "IAM-TRUST", "falta la condición StringEquals de la audiencia sts.amazonaws.com")
 		}
-		if !hasCondition(st, "StringEquals", oidcSubject, productionSubject) {
-			c.add(st.pos, "IAM-TRUST-SUB", "falta la condición StringEquals del sub "+productionSubject)
+		if !hasCondition(st, subjectCondition) {
+			c.add(st.pos, "IAM-TRUST-SUB", "falta la condición StringEquals del sub "+productionSubject.String())
 		}
 	}
 }
 
-// hasCondition dice si st tiene una condición test/variable con exactamente el valor want.
-// Complejidad: O(k); k = condiciones de la declaración.
-func hasCondition(st statement, test, variable, want string) bool {
+// federatedID dice si v es el ARN del proveedor OIDC declarado o el del proveedor de GitHub en la cuenta propia.
+func (c *config) federatedID(v value) bool {
+	if _, suffix, ok := c.arnOf(v, oidcTypes); ok {
+		return suffix == ""
+	}
+	rest, ok := c.ownAccount(v)
+	return ok && rest == oidcProviderPath
+}
+
+// hasCondition dice si st tiene la condición want. Complejidad: O(k); k = condiciones de la declaración.
+func hasCondition(st statement, want condition) bool {
 	for _, cond := range st.conditions {
-		if cond.test == test && cond.variable == variable && len(cond.values) == 1 && cond.values[0] == want {
+		if exact(cond, want) {
 			return true
 		}
 	}
 	return false
 }
 
-// closedIDs dice si hay al menos un identificador y ninguno tiene comodines ni toma una variable de entrada, que desde
-// un tfvars podría valer `*`.
-func closedIDs(ids []string) bool {
-	for _, id := range ids {
-		if strings.Contains(id, "*") || strings.Contains(id, "${var.") {
-			return false
-		}
-	}
-	return len(ids) > 0
+// exact dice si cond es want con un único valor igual y sin alternativas (un condicional la cumpliría solo a veces).
+func exact(cond, want condition) bool {
+	return cond.test == want.test && cond.variable == want.variable && len(cond.values) == 1 &&
+		!cond.values[0].alt && cond.values[0].same(want.values[0])
 }
 
-// checkGrants revisa los principales de cada Allow de una política de recurso (bucket o clave KMS): nunca abiertos
-// (`*`) ni federados, y un servicio solo con una condición sobre el origen (aws:SourceArn o aws:SourceAccount), porque sin
-// ella cualquier distribución de cualquier cuenta entraría como ese servicio.
-func (c *config) checkGrants(stmts []statement) {
+// checkGrants revisa cada Allow de una política de recurso (bucket o clave KMS): principales de la lista y recursos que
+// cumplen resourceOK. Complejidad: O(s + e); s = declaraciones, e = elementos de sus listas.
+func (c *config) checkGrants(stmts []statement, resourceOK func(value) bool) {
 	for _, st := range stmts {
-		if !c.checkEffect(st) {
+		if !c.grants(st) {
 			continue
 		}
 		if len(st.principals) == 0 {
 			c.add(st.pos, "IAM-PRINCIPAL", "un Allow de una política de recurso nombra a sus principales")
 		}
 		for _, p := range st.principals {
-			switch {
-			case (p.kind != "AWS" && p.kind != "Service") || !closedIDs(p.identifiers):
-				c.add(st.pos, "IAM-PRINCIPAL", fmt.Sprintf("principal %q %v abierto o no permitido", p.kind, p.identifiers))
-			case p.kind == "Service" && !sourceBound(st):
-				c.add(st.pos, "IAM-PRINCIPAL", "un principal de servicio exige aws:SourceArn o aws:SourceAccount")
+			c.checkPrincipal(st, p)
+		}
+		for _, r := range st.resources {
+			if !resourceOK(r) {
+				c.add(st.pos, "IAM-WILDCARD", fmt.Sprintf("recurso %q fuera de lo permitido en la política de recurso", r))
 			}
 		}
 	}
 }
 
-// sourceBound dice si st limita el origen con una igualdad sobre aws:SourceArn o aws:SourceAccount.
-func sourceBound(st statement) bool {
+// checkPrincipal acepta un principal AWS de la cuenta propia (un ARN de IAM con su account_id o un rol declarado) o un
+// servicio de la lista limitado por su origen, porque sin aws:SourceArn o aws:SourceAccount cualquier distribución de
+// cualquier cuenta entraría como ese servicio. Nada abierto (`*`, `?`), ni una cuenta literal ajena, ni una variable.
+func (c *config) checkPrincipal(st statement, p principal) {
+	switch {
+	case p.kind == "AWS" && all(p.ids, c.accountPrincipal):
+	case p.kind == "Service" && all(p.ids, serviceID):
+		if !c.sourceBound(st) {
+			c.add(st.pos, "IAM-PRINCIPAL", "un principal de servicio exige aws:SourceArn o aws:SourceAccount")
+		}
+	default:
+		c.add(st.pos, "IAM-PRINCIPAL", fmt.Sprintf("principal %q %v abierto o no permitido", p.kind, p.ids))
+	}
+}
+
+// accountPrincipal dice si v es un ARN de IAM de la cuenta propia o el ARN de un rol declarado.
+func (c *config) accountPrincipal(v value) bool {
+	if _, ok := c.ownAccount(v); ok {
+		return true
+	}
+	_, suffix, ok := c.arnOf(v, rolePrincipals)
+	return ok && suffix == ""
+}
+
+// serviceID dice si v es un servicio literal de allowedServices.
+func serviceID(v value) bool {
+	s, ok := v.text()
+	return ok && allowedServices[s]
+}
+
+// sourceBound dice si st limita el origen con una igualdad sobre aws:SourceArn (solo ARN de distribuciones declaradas)
+// o aws:SourceAccount (solo la cuenta propia). Complejidad: O(k + e); k = condiciones, e = sus valores.
+func (c *config) sourceBound(st statement) bool {
 	for _, cond := range st.conditions {
-		if (cond.test == "StringEquals" || cond.test == "ArnEquals") && len(cond.values) > 0 &&
-			(cond.variable == "aws:sourcearn" || cond.variable == "aws:sourceaccount") && closedIDs(cond.values) {
+		if cond.test != "StringEquals" && cond.test != "ArnEquals" {
+			continue
+		}
+		switch {
+		case cond.variable == "aws:sourcearn" && all(cond.values, c.distributionARN):
+			return true
+		case cond.variable == "aws:sourceaccount" && all(cond.values, c.accountValue):
 			return true
 		}
 	}
 	return false
 }
 
-// checkBucket revisa la política del bucket name: los Allow solo dejan leer (s3:GetObject) a principales cerrados, y
-// tiene que haber una negación de PutObject sobre releases/* para todos sin If-None-Match. Devuelve si la negación está.
-func (c *config) checkBucket(stmts []statement, name string) bool {
-	c.checkGrants(stmts)
-	found := false
-	for _, st := range stmts {
-		if st.effect == effectDeny {
-			found = found || immutability(st, name)
-			continue
-		}
-		for _, a := range st.actions {
-			if a != "s3:getobject" {
-				c.add(st.pos, "IAM-ACTION", fmt.Sprintf("acción %q fuera de la lista permitida del bucket", a))
-			}
-		}
-	}
-	return found
+// distributionARN dice si v es exactamente el ARN de una distribución declarada.
+func (c *config) distributionARN(v value) bool {
+	_, suffix, ok := c.arnOf(v, distributionTypes)
+	return ok && suffix == ""
 }
 
-// immutability dice si st es la negación de escritura única: niega s3:PutObject (o más) sobre releases/* (o todo el
-// bucket) a cualquier principal, con la única condición Null de s3:if-none-match. Con otra condición la negación
-// valdría solo a veces, y con otro principal dejaría afuera a alguien.
-func immutability(st statement, name string) bool {
-	arn := "${aws_s3_bucket." + name + ".arn}"
-	return anyOf(st.actions, "s3:putobject", "s3:*", "*") &&
-		anyOf(st.resources, arn+"/releases/*", arn+"/*") &&
-		len(st.principals) == 1 && (st.principals[0].kind == "*" || st.principals[0].kind == "AWS") &&
-		len(st.principals[0].identifiers) == 1 && st.principals[0].identifiers[0] == "*" &&
-		len(st.conditions) == 1 && st.conditions[0].test == "Null" && st.conditions[0].variable == ifNoneMatchKey &&
-		len(st.conditions[0].values) == 1 && st.conditions[0].values[0] == "true"
-}
-
-// anyOf dice si items contiene alguno de want. Complejidad: O(n·w); n = items, w = want (w ≤ 3, constante).
-func anyOf(items []string, want ...string) bool {
-	for _, it := range items {
-		for _, w := range want {
-			if it == w {
-				return true
-			}
-		}
-	}
-	return false
+// accountValue dice si v es exactamente el account_id de la cuenta propia.
+func (c *config) accountValue(v value) bool {
+	return len(v.parts) == 1 && c.accountRef(v.parts[0])
 }

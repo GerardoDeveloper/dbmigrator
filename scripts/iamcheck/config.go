@@ -9,7 +9,6 @@ import (
 
 	"github.com/hashicorp/hcl/v2"
 	"github.com/hashicorp/hcl/v2/hclsyntax"
-	"github.com/zclconf/go-cty/cty"
 )
 
 // finding es un incumplimiento con su posición en el .tf, su código estable y el motivo.
@@ -24,21 +23,25 @@ func (f finding) String() string {
 	return fmt.Sprintf("%s:%d: %s: %s", f.pos.Filename, f.pos.Start.Line, f.code, f.msg)
 }
 
-// config es la configuración de Terraform de un directorio, ya parseada con el parser oficial de HCL.
+// config es la configuración de Terraform de un directorio, ya parseada con el parser oficial de HCL. Los recursos y
+// los data se indexan por «tipo.nombre»; los locales, por nombre, para resolverlos al leer un valor.
 type config struct {
-	src       map[string][]byte
+	dir       string
 	resources map[string]*hclsyntax.Block
-	docs      map[string]*hclsyntax.Block
+	data      map[string]*hclsyntax.Block
+	locals    map[string]*hclsyntax.Attribute
 	findings  []finding
 }
 
-// topLevel es la lista de bloques de primer nivel permitidos. Un `module` podría crear IAM fuera de la vista del control.
+// topLevel es la lista de bloques de primer nivel permitidos. Un `module`, un `import` o un `moved` podrían crear o
+// adoptar IAM fuera de la vista del control.
 var topLevel = map[string]bool{
 	"terraform": true, "provider": true, "data": true, "resource": true, "locals": true, "variable": true, "output": true,
 }
 
 // loadConfig lee los *.tf de dir (no recursivo, como Terraform). Rechaza *.tf.json y bloques repetidos: Terraform fusiona
 // los archivos *_override.tf y la sintaxis JSON no se analiza, así que ninguno puede cambiar una política sin ser visto.
+// Complejidad: O(f·log f + t); f = archivos del directorio, t = bytes de los .tf.
 func loadConfig(dir string) (*config, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -49,7 +52,8 @@ func loadConfig(dir string) (*config, error) {
 		names = append(names, e.Name())
 	}
 	sort.Strings(names)
-	c := &config{src: map[string][]byte{}, resources: map[string]*hclsyntax.Block{}, docs: map[string]*hclsyntax.Block{}}
+	c := &config{dir: dir, resources: map[string]*hclsyntax.Block{}, data: map[string]*hclsyntax.Block{},
+		locals: map[string]*hclsyntax.Attribute{}}
 	for _, name := range names {
 		path := filepath.Join(dir, name)
 		if strings.HasSuffix(name, ".tf.json") {
@@ -73,38 +77,51 @@ func (c *config) parseFile(path string) error {
 	if diags.HasErrors() {
 		return diags
 	}
-	c.src[path] = data
 	for _, b := range file.Body.(*hclsyntax.Body).Blocks {
 		c.register(b)
 	}
 	return nil
 }
 
-// register indexa un bloque de primer nivel por tipo y nombre, y marca los tipos no permitidos y las repeticiones.
+// register indexa un bloque de primer nivel y marca los tipos no permitidos, las etiquetas de más o de menos (un
+// recurso sin indexar escaparía a las reglas) y las repeticiones.
 func (c *config) register(b *hclsyntax.Block) {
-	if !topLevel[b.Type] {
+	switch {
+	case !topLevel[b.Type]:
 		c.add(b.DefRange(), "IAM-BLOCK", fmt.Sprintf("bloque %q no permitido en la configuración analizada", b.Type))
-		return
-	}
-	if (b.Type != "resource" && b.Type != "data") || len(b.Labels) != 2 {
-		return
-	}
-	index := c.resources
-	if b.Type == "data" {
-		if b.Labels[0] != "aws_iam_policy_document" {
+	case b.Type == "locals":
+		c.registerLocals(b)
+	case b.Type == "resource" || b.Type == "data":
+		if len(b.Labels) != 2 {
+			c.add(b.DefRange(), "IAM-BLOCK", fmt.Sprintf("bloque %s con %d etiquetas", b.Type, len(b.Labels)))
 			return
 		}
-		index = c.docs
+		index := c.resources
+		if b.Type == "data" {
+			index = c.data
+		}
+		c.index(index, b.Labels[0]+"."+b.Labels[1], b)
 	}
-	key := b.Labels[1]
-	if b.Type == "resource" {
-		key = b.Labels[0] + "." + b.Labels[1]
-	}
-	if _, dup := index[key]; dup {
+}
+
+// index guarda b con la clave key y marca la repetición (¿archivo _override.tf?).
+func (c *config) index(into map[string]*hclsyntax.Block, key string, b *hclsyntax.Block) {
+	if _, dup := into[key]; dup {
 		c.add(b.DefRange(), "IAM-DUPLICATE", fmt.Sprintf("bloque %s %q repetido (¿archivo _override.tf?)", b.Type, key))
 		return
 	}
-	index[key] = b
+	into[key] = b
+}
+
+// registerLocals indexa los locales de un bloque `locals` y marca los repetidos entre bloques.
+func (c *config) registerLocals(b *hclsyntax.Block) {
+	for name, attr := range b.Body.Attributes {
+		if _, dup := c.locals[name]; dup {
+			c.add(attr.SrcRange, "IAM-DUPLICATE", fmt.Sprintf("local %q repetido", name))
+			continue
+		}
+		c.locals[name] = attr
+	}
 }
 
 // add suma un incumplimiento.
@@ -112,66 +129,19 @@ func (c *config) add(pos hcl.Range, code, msg string) {
 	c.findings = append(c.findings, finding{pos: pos, code: code, msg: msg})
 }
 
-// text devuelve una expresión como texto canónico: los literales tal cual y cada referencia como `${referencia}`, sin
-// evaluarla. Solo acepta literales, plantillas y referencias; cualquier otra expresión (función, condicional, `for`) da
-// false, porque su valor no se conoce sin un plan y el control no adivina.
-func (c *config) text(e hclsyntax.Expression) (string, bool) {
-	switch x := e.(type) {
-	case *hclsyntax.LiteralValueExpr:
-		if x.Val.Type() == cty.String && x.Val.IsKnown() && !x.Val.IsNull() {
-			return x.Val.AsString(), true
+// sortFindings ordena los incumplimientos por archivo, línea, código y motivo, para una salida estable aunque los
+// atributos de HCL se recorran en un mapa. Complejidad: O(k·log k); k = incumplimientos.
+func (c *config) sortFindings() {
+	sort.SliceStable(c.findings, func(i, j int) bool {
+		a, b := c.findings[i], c.findings[j]
+		switch {
+		case a.pos.Filename != b.pos.Filename:
+			return a.pos.Filename < b.pos.Filename
+		case a.pos.Start.Line != b.pos.Start.Line:
+			return a.pos.Start.Line < b.pos.Start.Line
+		case a.code != b.code:
+			return a.code < b.code
 		}
-	case *hclsyntax.ScopeTraversalExpr:
-		return "${" + c.source(x.SrcRange) + "}", true
-	case *hclsyntax.TemplateWrapExpr:
-		return c.text(x.Wrapped)
-	case *hclsyntax.TemplateExpr:
-		var sb strings.Builder
-		for _, part := range x.Parts {
-			s, ok := c.text(part)
-			if !ok {
-				return "", false
-			}
-			sb.WriteString(s)
-		}
-		return sb.String(), true
-	}
-	return "", false
-}
-
-// source devuelve el texto fuente de un rango sin espacios (una referencia no los necesita).
-func (c *config) source(r hcl.Range) string {
-	return strings.Join(strings.Fields(string(r.SliceBytes(c.src[r.Filename]))), "")
-}
-
-// list devuelve una lista literal `[...]` como textos canónicos; false si no es una lista literal o si un elemento no
-// se puede leer sin evaluar.
-func (c *config) list(e hclsyntax.Expression) ([]string, bool) {
-	tuple, ok := e.(*hclsyntax.TupleConsExpr)
-	if !ok {
-		return nil, false
-	}
-	out := make([]string, 0, len(tuple.Exprs))
-	for _, item := range tuple.Exprs {
-		s, ok := c.text(item)
-		if !ok {
-			return nil, false
-		}
-		out = append(out, s)
-	}
-	return out, true
-}
-
-// docRef resuelve `data.aws_iam_policy_document.<nombre>.json` al bloque de esa política; nil si la expresión es otra
-// cosa (un `jsonencode` en línea, por ejemplo), que el control no puede analizar.
-func (c *config) docRef(e hclsyntax.Expression) *hclsyntax.Block {
-	s, ok := c.text(e)
-	if !ok || !strings.HasPrefix(s, "${") || !strings.HasSuffix(s, "}") {
-		return nil
-	}
-	parts := strings.Split(s[2:len(s)-1], ".")
-	if len(parts) != 4 || parts[0] != "data" || parts[1] != "aws_iam_policy_document" || parts[3] != "json" {
-		return nil
-	}
-	return c.docs[parts[2]]
+		return a.msg < b.msg
+	})
 }

@@ -138,14 +138,14 @@ func TestRunExitCodes(t *testing.T) {
 	}
 }
 
-// Un directorio vacío no tiene nada que revisar: pasa, y el que llama decide si eso alcanza (verify.sh lo llama con
-// infra/aws, que existe).
+// Nada que mirar no es un pase (decisión de Gerardo en la reescritura de T037): un directorio vacío falla por no tener
+// bucket ni rol de publicación.
 func TestEmptyDir(t *testing.T) {
 	findings, err := checkDir(t.TempDir())
-	if err != nil || len(findings) != 0 {
-		t.Fatalf("directorio vacío: %v %v", findings, err)
-	}
-	if _, err := os.Stat(realDir); err != nil {
+	if err != nil {
 		t.Fatal(err)
+	}
+	if got := codes(findings); !got["IAM-MISSING"] || len(findings) != 2 {
+		t.Fatalf("directorio vacío: se esperaban dos IAM-MISSING y se obtuvo %v", findings)
 	}
 }
