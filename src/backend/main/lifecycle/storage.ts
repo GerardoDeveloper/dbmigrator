@@ -1,42 +1,24 @@
 // Paso de almacenamiento del arranque de `core` (001 T041 y T043, §26.1 pasos 1 y 4, historia 6 escenarios 1 y 2):
-// carpeta de datos → App DB abierta y migrada con su copia → App DB tomada en exclusiva → barrido de temporales. El
-// único bloqueo de `core` es la App DB tomada (`holdAppDb`).
-//
-// Dos `core` que arrancan a la vez sobre la misma carpeta (la instancia única del shell falló) pueden chocar en
-// cualquier punto: los dos abren y migran la misma base, y el almacén no da el bloqueo exclusivo a ninguno mientras el
-// otro tenga una conexión abierta. Por eso un choque (la condición `locked` o `concurrent_change`) no es una falla: se
-// cierra todo, se espera una pausa al azar y se vuelve a intentar desde la apertura, hasta `MAX_HOLD_ATTEMPTS` veces.
-// Quien toma la base primero se queda; el otro sigue chocando y, al agotar los intentos, sale con `already_running`.
-// Reintentar no arriesga datos: cada migración es una transacción que termina o se deshace entera, y la apertura saltea
-// las que otra ya aplicó (`openAppDb`). No es el reintento prohibido ante una falla ambigua: un choque dice con certeza
-// que no se escribió nada. Patrón: ninguno; un bucle con tope de intentos alrededor de los pasos.
-import { randomInt } from 'node:crypto';
+// carpeta de datos con su bloqueo → App DB abierta y migrada con su copia → App DB tomada en exclusiva → barrido de
+// temporales. Son dos bloqueos (ver `instanceLock.ts`): el de la carpeta elige en un solo paso a un único `core` antes
+// de abrir la App DB, así dos `core` que llegan a la vez nunca chocan dentro de la base, y el de la App DB la ata a la
+// base misma por si alguien borra o reemplaza `dbmigrator.lock`. Sin reintentos: quien no toma la carpeta sale con
+// `already_running`. Patrón: ninguno; una lista de pasos con su deshacer.
 import { join } from 'node:path';
 
 import type { Logger } from '@application/ports/Logger';
-import { storageConditionOf, type AppDbOpenError } from '@infrastructure/app-db/AppDbOpenError';
 import { sweepOrphanSnapshots } from '@infrastructure/app-db/appDbBackup';
-import { prepareDataDir } from '@infrastructure/app-db/appDbFile';
-import { holdAppDb, type HeldAppDb } from '@infrastructure/app-db/heldAppDb';
+import { holdAppDb, InstanceLock } from '@infrastructure/app-db/instanceLock';
 import { FOUNDATION_MIGRATIONS } from '@infrastructure/app-db/migrations/foundation';
-import { openAppDb } from '@infrastructure/app-db/openAppDb';
+import { openAppDb, type OpenedAppDb } from '@infrastructure/app-db/openAppDb';
 import { err, ok, type Result } from '@shared/result';
 
 import type { StartupFailure } from '../shell-protocol';
-import { appDbFailure, dataDirFailure, holdFailure } from './startup-failure';
+import { appDbFailure, holdFailure, lockFailure } from './startup-failure';
 import type { UndoStack } from './undo-stack';
 
 /** Nombre de la App DB dentro de la carpeta de datos (plan de 001: `dbmigrator.db`). */
 export const APP_DB_FILE_NAME = 'dbmigrator.db';
-// Cuántas veces intenta tomar la App DB mientras choca con otra conexión: con la pausa media, cerca de 1 s. Alcanza
-// para que el otro `core` termine su apertura (una base propia y chica) y es corto para el usuario que ve el aviso. Se
-// cuenta en intentos y no en tiempo para no depender del reloj (uno detenido no deja el arranque colgado).
-const MAX_HOLD_ATTEMPTS = 40;
-// Pausa al azar entre intentos: si los dos `core` esperaran lo mismo, volverían a chocar en el mismo punto.
-const MIN_RETRY_PAUSE_MS = 5;
-const MAX_RETRY_PAUSE_MS = 40;
-// Celda para `Atomics.wait`: nadie la despierta, así que la espera dura exactamente el tope.
-const PAUSE_CELL = new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT));
 
 /** Por qué el arranque no terminó: falló un paso (con lo que recibe el shell), o se pidió el cierre antes. */
 export type StartupStop = { readonly kind: 'failed'; readonly failure: StartupFailure } | { readonly kind: 'aborted' };
@@ -48,102 +30,86 @@ export interface StepContext {
   readonly signal: AbortSignal;
 }
 
-// Un intento que chocó con otra conexión: se cierra todo y se vuelve a intentar.
-const COLLIDED = 'collided';
-
 /**
- * Prepara la carpeta de datos, abre, migra y toma la App DB, y recién con la base tomada borra los temporales huérfanos
- * de la copia: con la base tomada, ningún otro `core` puede estar escribiendo uno (el barrido pide la `HeldAppDb`).
+ * Toma la carpeta de datos, abre la App DB, ata el bloqueo a la base y recién entonces borra los temporales huérfanos
+ * de la copia: con la base tomada, ningún otro `core` puede estar escribiendo uno, aunque alguien haya borrado o
+ * reemplazado `dbmigrator.lock`.
  *
- * Contrato: sincrónico, así que la señal solo puede estar disparada desde antes de llamar (SIGTERM no se atiende mientras
- * corre); entonces se para sin tocar la carpeta. Con `ok`, el cierre de la App DB quedó apilado en `context.teardown`;
- * con error no queda ninguna conexión abierta.
+ * Contrato: sincrónico, así que la señal solo puede estar disparada desde antes de llamar (SIGTERM no se atiende
+ * mientras corre); entonces se para sin tocar la carpeta. Lo que arranca queda apilado en `context.teardown` (el
+ * bloqueo antes que la App DB, así se suelta después de cerrarla), también con error.
  *
- * Errores: `aborted`; `already_running` si otra conexión tiene la base en todos los intentos; las fallas de la carpeta
- * y de la App DB (ver `startup-failure.ts`).
+ * Errores: `aborted`; `already_running` si otro `core` tiene la carpeta o la base; las fallas de la carpeta y de la
+ * App DB (ver `startup-failure.ts`).
  *
- * Efectos: crea la carpeta si falta, escribe la App DB y su copia, la toma en exclusiva, borra temporales y escribe en
- * el log. Mientras choca con otro `core`, bloquea el hilo hasta `MAX_HOLD_ATTEMPTS` intentos con sus pausas
- * (cerca de 1 s).
+ * Efectos: crea la carpeta si falta, toma su bloqueo, escribe la App DB y su copia, la toma en exclusiva, borra
+ * temporales y escribe en el log.
  *
- * Complejidad: O(k·(p·log p + m) + f) tiempo y O(1) memoria; k = intentos (hasta `MAX_HOLD_ATTEMPTS`, 1 sin choques),
- * p = páginas de la App DB, m = migraciones, f = entradas de la carpeta de datos.
+ * Complejidad: O(p·log p + m + f) tiempo y O(1) memoria; p = páginas de la App DB, m = migraciones, f = entradas de la
+ * carpeta de datos.
  *
  * @param dir - Carpeta de datos del usuario.
  * @param context - Logger, pila de deshacer y señal.
  * @returns `ok`, o por qué se paró.
  */
 export function openStorage(dir: string, context: StepContext): Result<void, StartupStop> {
-  if (context.signal.aborted) return err({ kind: 'aborted' });
-  const prepared = prepareDataDir(dir);
-  if (!prepared.ok) return err(failed(dataDirFailure(prepared.error)));
+  const lock = lockDataDir(dir, context);
+  if (!lock.ok) return lock;
   const path = join(dir, APP_DB_FILE_NAME);
-  const held = holdWithRetries(path, context);
-  if (!held.ok) return held;
-  const swept = sweepOrphanSnapshots(held.value);
+  const opened = openDatabase(path, context);
+  if (!opened.ok) return opened;
+  const held = holdAppDb(lock.value, opened.value);
+  if (!held.ok) return err(failed(holdFailure(held.error)));
+  const swept = sweepOrphanSnapshots(lock.value, path);
   if (!swept.ok) context.logger.warn('app db snapshot sweep failed');
   else if (swept.value > 0) context.logger.warn('orphan app db snapshots removed');
   return ok(undefined);
 }
 
 /**
- * Intenta abrir y tomar la App DB hasta que sale bien, falla por otra causa que un choque, se pide el cierre o se
- * agotan los intentos.
+ * Crea la carpeta de datos si falta y toma su bloqueo, sin esperar.
  *
- * Complejidad: la de `openStorage` sin el barrido.
- *
- * @param path - Ruta de la App DB.
+ * @param dir - Carpeta de datos del usuario.
  * @param context - Logger, pila de deshacer y señal.
- * @returns La App DB tomada, o por qué se paró (`already_running` al agotar los intentos).
+ * @returns El bloqueo (su liberación ya quedó apilada), `aborted`, o la falla (`already_running` o
+ * `data_dir_unavailable`, con su condición).
  */
-function holdWithRetries(path: string, context: StepContext): Result<HeldAppDb, StartupStop> {
-  for (let attempt = 1; ; attempt += 1) {
-    const outcome = openAndHold(path, context);
-    if (outcome !== COLLIDED) return outcome;
-    if (attempt >= MAX_HOLD_ATTEMPTS) return err(failed({ code: 'already_running' }));
-    Atomics.wait(PAUSE_CELL, 0, 0, randomInt(MIN_RETRY_PAUSE_MS, MAX_RETRY_PAUSE_MS + 1));
-  }
+function lockDataDir(dir: string, context: StepContext): Result<InstanceLock, StartupStop> {
+  if (context.signal.aborted) return err({ kind: 'aborted' });
+  const lock = InstanceLock.acquire(dir);
+  if (!lock.ok) return err(failed(lockFailure(lock.error)));
+  context.teardown.push({
+    phase: 'instance-lock',
+    /** Suelta la carpeta de datos, después de cerrar la App DB: recién entonces otro `core` puede abrirla. */
+    undo: () => {
+      lock.value.release();
+    },
+  });
+  return ok(lock.value);
 }
 
 /**
- * Un intento: abre y migra la App DB (sin esperar bloqueos) y la toma en exclusiva. Si choca con otra conexión, cierra
- * la suya y lo dice, para que el otro `core` pueda tomarla.
+ * Abre y migra la App DB, con la copia `.bak-<versión>` antes de migrar. Sin espera por bloqueo: con la carpeta tomada,
+ * una base ocupada solo puede ser de otro `core` vivo (o de una herramienta externa), y el usuario tiene que saberlo
+ * enseguida (`already_running`).
  *
  * @param path - Ruta de la App DB.
  * @param context - Logger, pila de deshacer y señal.
- * @returns La App DB tomada (su cierre ya quedó apilado), `collided`, o por qué se paró.
+ * @returns La conexión abierta (su cierre ya quedó apilado), `aborted` (entre migraciones), o la falla de la App DB.
  */
-function openAndHold(path: string, context: StepContext): Result<HeldAppDb, StartupStop> | typeof COLLIDED {
-  const opened = openAppDb({ path, migrations: FOUNDATION_MIGRATIONS, signal: context.signal, busyTimeoutMs: 0 });
-  if (!opened.ok) {
-    if (opened.error.code === 'aborted') return err({ kind: 'aborted' });
-    return collided(opened.error) ? COLLIDED : err(failed(appDbFailure(opened.error)));
-  }
-  const { connection, backup } = opened.value;
-  const held = holdAppDb(connection);
-  if (!held.ok) {
-    connection.close();
-    return held.error.code === 'held' ? COLLIDED : err(failed(holdFailure(held.error)));
-  }
+function openDatabase(path: string, context: StepContext): Result<OpenedAppDb['connection'], StartupStop> {
+  const db = openAppDb({ path, migrations: FOUNDATION_MIGRATIONS, signal: context.signal, busyTimeoutMs: 0 });
+  if (!db.ok) return db.error.code === 'aborted' ? err({ kind: 'aborted' }) : err(failed(appDbFailure(db.error)));
+  const connection = db.value.connection;
   context.teardown.push({
     phase: 'app-db',
-    /** Cierra la conexión de la App DB: se vuelca el WAL a la base y se suelta su bloqueo exclusivo. */
+    /** Cierra la conexión de la App DB; al cerrarla se vuelca el WAL a la base y se suelta su bloqueo exclusivo. */
     undo: () => {
       connection.close();
     },
   });
-  if (backup !== null) context.logger.info('app db migrated after a backup');
-  return held;
-}
-
-/**
- * Dice si la apertura falló por otra conexión activa sobre la misma base, y no por la base misma.
- *
- * @param error - Error de `openAppDb`.
- * @returns `true` con la condición `locked` (otra conexión tiene el archivo) o con `concurrent_change`.
- */
-function collided(error: AppDbOpenError): boolean {
-  return error.code === 'concurrent_change' || storageConditionOf(error) === 'locked';
+  if (db.value.backup !== null) context.logger.info('app db migrated after a backup');
+  return ok(connection);
 }
 
 /**

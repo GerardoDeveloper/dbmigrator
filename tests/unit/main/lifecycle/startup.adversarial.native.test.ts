@@ -1,7 +1,7 @@
 // test-breaker de 001 T043 (arranque y cierre ordenados de core, §26.1, §26.3, §26.6): ataca el arranque con un paso
 // que falla en cada posición, rutas con Unicode difícil, argumentos de carpeta peligrosos, stdout cerrado antes del
 // StartupFailed, muchos pedidos antes de estar listo y cierres repetidos. En todos: a lo sumo una trama StartupFailed,
-// código de salida de la lista, nada de rutas en stderr ni en la trama, y la App DB libre al salir. Las que fallan por
+// código de salida de la lista, nada de rutas en stderr ni en la trama, y la carpeta libre al salir. Las que fallan por
 // un defecto real quedan en rojo.
 import { mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -9,11 +9,7 @@ import { PassThrough } from 'node:stream';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import Sqlite, { type Database } from 'better-sqlite3';
-
-import { holdAppDb } from '@infrastructure/app-db/heldAppDb';
-import { FOUNDATION_MIGRATIONS } from '@infrastructure/app-db/migrations/foundation';
-import { openAppDb } from '@infrastructure/app-db/openAppDb';
+import { INSTANCE_LOCK_FILE, InstanceLock } from '@infrastructure/app-db/instanceLock';
 import { startCore } from '@main/composition-root';
 import { APP_DB_FILE_NAME } from '@main/lifecycle/startup';
 import { STARTUP_FAILURE_CODES, type CoreReply, type StartupFailure } from '@main/shell-protocol';
@@ -30,30 +26,10 @@ afterEach(() => {
   for (const cleanup of cleanups.splice(0)) cleanup();
 });
 
-// Dice si nadie tiene tomada la App DB: solo un `SQLITE_BUSY` al leerla dice que otra conexión la tiene. Una App DB que
-// no existe, no es un archivo o no es SQLite tampoco la tiene nadie.
 function isFree(dir: string): boolean {
-  let db: Database | undefined;
-  try {
-    db = new Sqlite(join(dir, APP_DB_FILE_NAME), { readonly: true, fileMustExist: true, timeout: 0 });
-    db.pragma('schema_version');
-    return true;
-  } catch (error) {
-    return !(error instanceof Error && 'code' in error && error.code === 'SQLITE_BUSY');
-  } finally {
-    db?.close();
-  }
-}
-
-// Otro dueño con la App DB de `dir` tomada, como la deja el arranque de core; devuelve cómo soltarla.
-function holdAsOtherOwner(dir: string): () => void {
-  const opened = openAppDb({ path: join(dir, APP_DB_FILE_NAME), migrations: FOUNDATION_MIGRATIONS, busyTimeoutMs: 0 });
-  if (!opened.ok) throw new Error(opened.error.code);
-  const held = holdAppDb(opened.value.connection);
-  if (!held.ok) throw new Error(held.error.code);
-  return () => {
-    opened.value.connection.close();
-  };
+  const lock = InstanceLock.acquire(dir);
+  if (lock.ok) lock.value.release();
+  return lock.ok;
 }
 
 function startupFailures(replies: readonly CoreReply[]): StartupFailure[] {
@@ -74,11 +50,21 @@ function hardDir(): string {
 
 describe('core startup when a step fails at each position', () => {
   // Cada fila: cómo se rompe la carpeta y qué falla espera el shell. Categoría: errores de dependencias / rutas.
+  // `lockable`: si después se puede tomar la carpeta (con una carpeta en lugar del bloqueo, nunca).
   const cases: readonly {
     name: string;
     breakIt: (dir: string) => void;
     failure: StartupFailure;
+    lockable?: false;
   }[] = [
+    {
+      name: 'lock file is a folder',
+      breakIt: (dir) => {
+        mkdirSync(join(dir, INSTANCE_LOCK_FILE));
+      },
+      failure: { code: 'data_dir_unavailable' },
+      lockable: false,
+    },
     {
       name: 'App DB is a folder',
       breakIt: (dir) => {
@@ -111,8 +97,8 @@ describe('core startup when a step fails at each position', () => {
     },
   ];
 
-  for (const { name, breakIt, failure } of cases) {
-    it(`${name}: one StartupFailed ${failure.code}, exit 2, no path in stderr and the App DB free`, async () => {
+  for (const { name, breakIt, failure, lockable } of cases) {
+    it(`${name}: one StartupFailed ${failure.code}, exit 2, no path in stderr and the folder free`, async () => {
       const dir = hardDir();
       breakIt(dir);
 
@@ -124,7 +110,7 @@ describe('core startup when a step fails at each position', () => {
       expect(result.stderr).not.toContain(dir);
       expect(result.stderr).not.toContain('datos');
       expect(result.stderr).not.toContain('engine did not start');
-      expect(isFree(dir)).toBe(true);
+      expect(isFree(dir)).toBe(lockable ?? true);
     });
   }
 });
@@ -161,10 +147,11 @@ describe('core startup with dangerous data folder arguments', () => {
 
 describe('core startup with a broken shell channel', () => {
   // Categoría: errores de dependencias. Si el shell ya cerró stdout, el StartupFailed no llega, pero core sale con 2
-  // sin lanzar ni colgarse, y no toca la App DB del otro.
+  // enseguida, sin lanzar ni colgarse, y suelta la carpeta.
   it('exits with 2 when stdout is already destroyed before the StartupFailed', async () => {
     const dir = freshDataDir();
-    const release = holdAsOtherOwner(dir);
+    const other = InstanceLock.acquire(dir);
+    if (!other.ok) throw new Error('no se pudo tomar la carpeta');
     const stdin = new PassThrough();
     const stdout = new PassThrough();
     stdout.destroy();
@@ -185,8 +172,7 @@ describe('core startup with a broken shell channel', () => {
       },
       AbortSignal.timeout(20_000),
     );
-    expect(isFree(dir)).toBe(false);
-    release();
+    other.value.release();
 
     expect(code).toBe(2);
     expect(isFree(dir)).toBe(true);

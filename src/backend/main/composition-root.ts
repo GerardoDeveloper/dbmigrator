@@ -1,9 +1,9 @@
 // Composition root de `core` (001 T015 (a) y T043, 012 T002): DI manual de lo que usa el punto de entrada. Orden fijo:
-// argumentos → arranque de `lifecycle/startup.ts` (logs, carpeta de datos, App DB tomada en exclusiva, vault, router) →
-// `runCore` (lanza `engine` y recién entonces acepta pedidos) → cierre con la pila de deshacer en orden inverso (§26.6:
-// `engine`, vault, App DB, logs). Si el arranque falla, se deshace lo hecho, el shell recibe un `StartupFailed` con el
-// paso que falló (y la condición, si se sabe) y `core` sale con 2. Sin registro de plugins: lo suma 001 T015 (b)
-// con 004 T002.
+// argumentos → arranque de `lifecycle/startup.ts` (logs, carpeta de datos con su bloqueo, App DB tomada en exclusiva,
+// vault, router) → `runCore` (lanza `engine` y recién entonces acepta pedidos) → cierre con la pila de deshacer en orden
+// inverso (§26.6: `engine`, vault, App DB, bloqueo, logs). Si el arranque falla, se deshace lo hecho, el shell recibe un
+// `StartupFailed` con el paso que falló (y la condición, si se sabe) y `core` sale con 2. Sin registro de plugins: lo
+// suma 001 T015 (b) con 004 T002.
 import { randomFillSync } from 'node:crypto';
 
 import type { Clock } from '@application/ports/Clock';
@@ -70,7 +70,7 @@ export async function startCore(proc: CoreProcess, signal: AbortSignal): Promise
   const teardown = new UndoStack(reportUndoTrouble(base.stderrLogger));
   const started = safeStart(base, { ...validated.value, teardown, signal });
   if (!started.ok) {
-    // La App DB se suelta antes de avisar: si el shell vuelve a lanzar `core` enseguida, la base ya está libre.
+    // El bloqueo se suelta antes de avisar: si el shell vuelve a lanzar `core` enseguida, la carpeta ya está libre.
     await teardown.unwind();
     if (started.error.kind === 'aborted') return CORE_EXIT_CODES.shutdown;
     await reportStartupFailure(base, started.error.failure);

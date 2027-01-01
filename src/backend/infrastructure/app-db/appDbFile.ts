@@ -1,15 +1,12 @@
 // Archivo de la App DB en el SO (001 T042, §14, §10.7): solo el dueño lo lee y escribe, no se sigue un enlace
 // simbólico y una base que no se puede escribir se informa antes de abrirla. Patrón: ninguno; son pasos del SO que
 // usa openAppDb, y las pruebas los ejercitan contra archivos reales en una carpeta temporal.
-import { accessSync, chmodSync, closeSync, constants, fsyncSync, lstatSync, mkdirSync, openSync } from 'node:fs';
+import { accessSync, chmodSync, closeSync, constants, fsyncSync, lstatSync, openSync } from 'node:fs';
 import { dirname } from 'node:path';
 
 import { err, ok, type Result } from '@shared/result';
 
 import { storageCodeOf, withStorageCode, type AppDbOpenError } from './AppDbOpenError';
-
-// La carpeta de datos es solo del dueño (§10.7), igual que la de logs.
-const DATA_DIR_MODE = 0o700;
 
 /** Permisos de la App DB, de sus archivos `-wal` y `-shm` y de sus copias `.bak-<versión>`. */
 export const APP_DB_FILE_MODE = 0o600;
@@ -39,32 +36,12 @@ export function createOwnerOnlyFile(path: string): void {
 }
 
 /**
- * Deja lista la carpeta de datos: la crea solo para el dueño si falta (con sus carpetas padre) y comprueba que se pueda
- * escribir, porque ahí van la App DB, sus `-wal` y `-shm` y las copias. Dos `core` que la crean a la vez no chocan:
- * `mkdir` recursivo no falla si ya existe.
- *
- * Complejidad: O(d) tiempo y O(1) memoria; d = carpetas de la ruta que faltan.
- *
- * @param dir - Carpeta de datos del usuario que eligió el shell.
- * @returns `ok`; `read_only` si no se puede escribir; `open_failed` con el código del SO si no se pudo crear o la ruta
- * no es una carpeta.
- */
-export function prepareDataDir(dir: string): Result<void, AppDbOpenError> {
-  try {
-    mkdirSync(dir, { recursive: true, mode: DATA_DIR_MODE });
-  } catch (error) {
-    return err({ code: 'open_failed', ...withStorageCode(error) });
-  }
-  return checkWritable(dir);
-}
-
-/**
  * Deja lista la ruta de la App DB: la crea vacía si falta (un archivo vacío es una base SQLite vacía), rechaza un
  * enlace o algo que no es un archivo común y comprueba que el archivo y su carpeta se puedan escribir.
  *
  * Si otro proceso crea el archivo entre la consulta y la creación (`EEXIST` de `O_EXCL`), es el mismo caso que
- * encontrarlo ya creado: se vuelve a mirar qué hay y se sigue con eso, sin pisarlo. Así dos `core` que arrancan a la
- * vez no se ven como «carpeta no disponible»; quien llama decide después quién se queda con el bloqueo.
+ * encontrarlo ya creado: se vuelve a mirar qué hay y se sigue con eso, sin pisarlo. Así dos `core` que arrancan a la vez
+ * no se ven como «carpeta no disponible»; quien llama decide después quién se queda con el bloqueo.
  *
  * Complejidad: O(1) tiempo y memoria.
  *
@@ -117,16 +94,15 @@ function prepareExisting(path: string): Result<void, AppDbOpenError> {
 }
 
 /**
- * Comprueba que el archivo y su carpeta se puedan escribir (WAL crea `-wal` y `-shm` junto a la base), o la carpeta
- * sola si `path` es una carpeta.
+ * Comprueba que el archivo y su carpeta se puedan escribir (WAL crea `-wal` y `-shm` junto a la base).
  *
- * @param path - Ruta de la App DB o de la carpeta de datos, que ya existe.
+ * @param path - Ruta de la App DB, que ya existe.
  * @returns `ok`, `read_only` si el SO lo niega, u `open_failed` con el código si falla por otra causa.
  */
 function checkWritable(path: string): Result<void, AppDbOpenError> {
   try {
     accessSync(path, constants.W_OK);
-    if (lstatSync(path).isFile()) accessSync(dirname(path), constants.W_OK);
+    accessSync(dirname(path), constants.W_OK);
     return ok(undefined);
   } catch (error) {
     const { storageCode } = withStorageCode(error);
@@ -155,8 +131,8 @@ export function restrictToOwner(path: string): void {
 }
 
 /**
- * Baja a disco el contenido de un archivo, o la entrada de una carpeta. Sin la carpeta, un `rename` puede perderse en
- * un corte de luz aunque el archivo ya esté completo.
+ * Baja a disco el contenido de un archivo, o la entrada de una carpeta. Sin la carpeta, un `rename` puede perderse en un
+ * corte de luz aunque el archivo ya esté completo.
  *
  * Complejidad: O(1) tiempo y memoria para quien llama; el `fsync` espera al disco.
  *

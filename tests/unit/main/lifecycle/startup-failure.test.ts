@@ -6,7 +6,7 @@ import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import type { AppDbOpenError } from '@infrastructure/app-db/AppDbOpenError';
-import { appDbFailure, dataDirFailure, holdFailure } from '@main/lifecycle/startup-failure';
+import { appDbFailure, holdFailure, lockFailure } from '@main/lifecycle/startup-failure';
 import { STARTUP_FAILURE_CODES, STARTUP_FAILURE_CONDITIONS } from '@main/shell-protocol';
 
 const CLOSED: ReadonlySet<string> = new Set(STARTUP_FAILURE_CODES);
@@ -65,8 +65,11 @@ describe('appDbFailure', () => {
   });
 });
 
-describe('dataDirFailure', () => {
+describe('lockFailure', () => {
   it.each([
+    [{ code: 'held' }, { code: 'already_running' }],
+    [{ code: 'unsafe_path' }, { code: 'data_dir_unavailable' }],
+    [{ code: 'corrupt' }, { code: 'data_dir_unavailable' }],
     [{ code: 'read_only' }, { code: 'data_dir_unavailable', condition: 'no_permission' }],
     [
       { code: 'open_failed', storageCode: 'EACCES' },
@@ -79,7 +82,7 @@ describe('dataDirFailure', () => {
     [{ code: 'open_failed', storageCode: 'ENOTDIR' }, { code: 'data_dir_unavailable' }],
     [{ code: 'open_failed', storageCode: 'SQLITE_BUSY' }, { code: 'data_dir_unavailable' }],
   ] as const)('maps %j to %j', (error, expected) => {
-    expect(dataDirFailure(error)).toEqual(expected);
+    expect(lockFailure(error)).toEqual(expected);
   });
 });
 
@@ -124,7 +127,7 @@ describe('startup failure codes', () => {
   it('never leaves the closed list, whatever the storage code says', async () => {
     await fc.assert(
       fc.property(anyError, (error) => {
-        for (const failure of [appDbFailure(error), dataDirFailure(error), holdFailure(error)]) {
+        for (const failure of [appDbFailure(error), lockFailure(error), holdFailure(error)]) {
           expect(CLOSED.has(failure.code)).toBe(true);
           expect(failure.condition === undefined || CONDITIONS.has(failure.condition)).toBe(true);
           expect(Object.keys(failure).every((key) => key === 'code' || key === 'condition')).toBe(true);

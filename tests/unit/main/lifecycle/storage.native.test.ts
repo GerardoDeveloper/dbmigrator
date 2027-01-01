@@ -1,13 +1,13 @@
-// Paso de almacenamiento del arranque (001 T041 y T043, §26.1 pasos 1 y 4): openStorage deja la App DB migrada, tomada
-// y con su cierre apilado; con la App DB tomada por otro sigue intentando y al agotar los intentos dice already_running
-// sin tocar nada; un error que no es un choque no se reintenta; con la señal ya disparada no toca la carpeta.
-import { existsSync, readdirSync, writeFileSync } from 'node:fs';
+// Paso de almacenamiento del arranque (001 T041 y T043, §26.1 pasos 1 y 4): openStorage deja la carpeta y la App DB
+// tomadas, la base migrada y su cierre apilado; con la carpeta o la App DB tomadas por otro dice already_running sin
+// tocar nada y sin reintentar; con la señal ya disparada no toca la carpeta.
+import { existsSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import Sqlite, { type Database } from 'better-sqlite3';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { holdAppDb } from '@infrastructure/app-db/heldAppDb';
+import { holdAppDb, INSTANCE_LOCK_FILE, InstanceLock } from '@infrastructure/app-db/instanceLock';
 import { FOUNDATION_MIGRATIONS } from '@infrastructure/app-db/migrations/foundation';
 import { openAppDb } from '@infrastructure/app-db/openAppDb';
 import { APP_DB_FILE_NAME, openStorage, type StepContext } from '@main/lifecycle/storage';
@@ -17,10 +17,20 @@ import { RecordingLogger } from '../../../support/logger.ts';
 import { freshDataDir } from '../../../support/sidecar-process.ts';
 
 const holders: Database[] = [];
+const locks: InstanceLock[] = [];
 
 afterEach(() => {
   for (const db of holders.splice(0)) if (db.open) db.close();
+  for (const lock of locks.splice(0)) lock.release();
 });
+
+// Otro dueño con la carpeta `dir` tomada.
+function lockAsOtherOwner(dir: string): InstanceLock {
+  const lock = InstanceLock.acquire(dir);
+  if (!lock.ok) throw new Error(lock.error.code);
+  locks.push(lock.value);
+  return lock.value;
+}
 
 function context(signal: AbortSignal = new AbortController().signal): StepContext {
   return { logger: new RecordingLogger(), teardown: new UndoStack(() => undefined), signal };
@@ -49,12 +59,9 @@ describe('openStorage', () => {
     expect(otherRead(dir)).toBe('1');
   });
 
-  it('keeps trying while another owner holds the App DB, then says already_running and touches nothing', async () => {
+  it('says already_running at once on a folder another owner holds, and touches nothing', async () => {
     const dir = freshDataDir();
-    const opened = openAppDb({ path: join(dir, APP_DB_FILE_NAME), migrations: FOUNDATION_MIGRATIONS });
-    if (!opened.ok) throw new Error(opened.error.code);
-    holders.push(opened.value.connection);
-    expect(holdAppDb(opened.value.connection).ok).toBe(true);
+    lockAsOtherOwner(dir);
     const before = readdirSync(dir).sort();
     const steps = context();
 
@@ -64,10 +71,29 @@ describe('openStorage', () => {
     });
     await steps.teardown.unwind();
     expect(readdirSync(dir).sort()).toEqual(before);
+    expect(existsSync(join(dir, APP_DB_FILE_NAME))).toBe(false);
+  });
+
+  // El archivo de bloqueo se borró con el otro dueño vivo: la App DB tomada lo sigue dejando afuera.
+  it('says already_running on an App DB another owner holds after its lock file was deleted', async () => {
+    const dir = freshDataDir();
+    const lock = lockAsOtherOwner(dir);
+    const opened = openAppDb({ path: join(dir, APP_DB_FILE_NAME), migrations: FOUNDATION_MIGRATIONS });
+    if (!opened.ok) throw new Error(opened.error.code);
+    holders.push(opened.value.connection);
+    expect(holdAppDb(lock, opened.value.connection).ok).toBe(true);
+    rmSync(join(dir, INSTANCE_LOCK_FILE));
+    const steps = context();
+
+    expect(openStorage(dir, steps)).toEqual({
+      ok: false,
+      error: { kind: 'failed', failure: { code: 'already_running' } },
+    });
+    await steps.teardown.unwind();
     expect(opened.value.connection.prepare('SELECT version FROM schema_version').pluck().get()).toBe(1);
   });
 
-  it('does not retry a failure that is not a collision', () => {
+  it('reports a damaged App DB as app_db_damaged', () => {
     const dir = freshDataDir();
     writeFileSync(join(dir, APP_DB_FILE_NAME), 'this is not a SQLite database'.repeat(200));
 

@@ -85,7 +85,8 @@ export function readFailure(error: unknown): AppDbOpenError {
 
 /**
  * Qué dice un código del almacén o del SO que importa para el usuario: disco lleno, sin permiso, o el archivo tomado
- * por otra conexión (`locked`: otro `core` vivo, o una herramienta externa con la base abierta).
+ * por otra conexión (`locked`: con el bloqueo de la carpeta en la mano, lo más probable es otro `core` vivo que perdió
+ * el archivo `dbmigrator.lock`, o una herramienta externa con la base abierta).
  */
 export type StorageCondition = 'disk_full' | 'permission_denied' | 'locked';
 
@@ -130,7 +131,7 @@ export function isLockedByOther(error: unknown): boolean {
  *
  * Complejidad: O(1) tiempo y memoria.
  *
- * @param error - Error de la App DB o de tomarla en exclusiva.
+ * @param error - Error de la App DB o del bloqueo de la carpeta.
  * @returns `disk_full`, `permission_denied`, `locked` o `undefined` si el código no dice ninguna (o no hay código).
  */
 export function storageConditionOf(error: AppDbOpenError): StorageCondition | undefined {

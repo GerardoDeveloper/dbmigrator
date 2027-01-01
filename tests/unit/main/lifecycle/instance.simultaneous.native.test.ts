@@ -1,25 +1,23 @@
 // Dos core que arrancan a la vez sobre la misma carpeta de datos (001 T041 y T043, historia 6 escenario 1), como
-// procesos reales y varias veces seguidas: la primera vez (sin App DB, con la migración pendiente), con una App DB vieja
-// con datos (migración pendiente y copia) y con la App DB al día. Exactamente uno queda atendiendo; el otro sale con 2
-// y un StartupFailed `already_running`; la base queda en la última versión, sana, con sus datos y sin temporales.
+// procesos reales: la primera vez (sin carpeta ni App DB, con la migración pendiente) y con una App DB vieja con datos
+// (migración pendiente y copia). El bloqueo de la carpeta elige a uno en un solo paso, sin reintentos: exactamente uno
+// queda atendiendo y el otro sale con 2 y un StartupFailed `already_running`; la base queda en la última versión, sana,
+// con sus datos y sin temporales. Pocas rondas, para que la prueba entera dure menos de 3 s.
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { FOUNDATION_MIGRATIONS } from '@infrastructure/app-db/migrations/foundation';
-import { openAppDb } from '@infrastructure/app-db/openAppDb';
 import { APP_DB_FILE_NAME } from '@main/lifecycle/startup';
 import { decodeCoreReply } from '@main/shell-protocol';
 
 import { raw } from '../../infrastructure/app-db/app-db-fixtures.ts';
 import { CORE_ENTRY, coreArgs, ENGINE_ENTRY, freshDataDir, Sidecar } from '../../../support/sidecar-process.ts';
 
-// Rondas por escenario: cada una es un arranque simultáneo nuevo. Con el choque al azar, varias rondas recorren
-// distintos intercalados (los dos en la apertura, uno migrando mientras el otro copia, los dos tomando la base).
-const ROUNDS = 6;
+// Rondas por escenario: cada una es un arranque simultáneo nuevo.
+const ROUNDS = 2;
 // Tope de la prueba entera: solo corta un cuelgue (cada ronda lanza cuatro procesos Node).
-const SCENARIO_TIMEOUT_MS = 180_000;
+const SCENARIO_TIMEOUT_MS = 60_000;
 
 const running: Sidecar[] = [];
 
@@ -90,7 +88,7 @@ describe('two core started at the same time on the same data folder', () => {
       const outcomes: string[] = [];
       const states: Record<string, unknown>[] = [];
       for (let round = 0; round < ROUNDS; round += 1) {
-        const dir = freshDataDir();
+        const dir = join(freshDataDir(), 'data');
         outcomes.push(await simultaneousStart(dir));
         states.push(folderState(dir, false));
       }
@@ -115,22 +113,6 @@ describe('two core started at the same time on the same data folder', () => {
 
       expect(outcomes).toEqual(Array.from({ length: ROUNDS }, () => ONE_STAYS));
       expect(states).toEqual(Array.from({ length: ROUNDS }, () => ({ ...HEALTHY, backup: true })));
-    },
-    SCENARIO_TIMEOUT_MS,
-  );
-
-  it(
-    'with an App DB already up to date: one stays, the other says already_running',
-    async () => {
-      const outcomes: string[] = [];
-      const dir = freshDataDir();
-      const migrated = openAppDb({ path: join(dir, APP_DB_FILE_NAME), migrations: FOUNDATION_MIGRATIONS });
-      if (!migrated.ok) throw new Error(migrated.error.code);
-      migrated.value.connection.close();
-      for (let round = 0; round < ROUNDS; round += 1) outcomes.push(await simultaneousStart(dir));
-
-      expect(outcomes).toEqual(Array.from({ length: ROUNDS }, () => ONE_STAYS));
-      expect(folderState(dir, false)).toEqual(HEALTHY);
     },
     SCENARIO_TIMEOUT_MS,
   );

@@ -1,12 +1,12 @@
-// Arranque ordenado de `core` (001 T043, §26.1 pasos 2, 4, 5 y 6, FR-019): logs → carpeta de datos → App DB con sus
-// migraciones y copia, tomada en exclusiva → barrido de temporales → vault → controladores IPC. Cada paso que arranca
-// apila su deshacer en la `UndoStack`; si uno falla, quien llama deshace lo apilado en orden inverso. Los pasos son
-// sincrónicos: mientras corren, el bucle de eventos no atiende SIGTERM ni el cierre de stdin, así que durante el
-// arranque el tope de 2 s de 012 FR-008 descansa en la señal de muerte del padre (el shell que muere mata a `core`), y
-// la señal de cierre se mira entre pasos. Lanzar `engine` y aceptar pedidos viene después (`runCore`). La instancia
-// única, la ventana, la CSP y el diálogo son del shell (012 FR-004); el TraceStore (002), el banner de reanudación y la
-// búsqueda de actualizaciones (001 T044) se suman acá cuando existan. Patrón: ninguno; una lista de pasos con su
-// deshacer.
+// Arranque ordenado de `core` (001 T043, §26.1 pasos 2, 4, 5 y 6, FR-019): logs → carpeta de datos con su bloqueo →
+// App DB con sus migraciones y copia, tomada en exclusiva → barrido de temporales → vault → controladores IPC. Cada
+// paso que arranca apila su deshacer en la `UndoStack`; si uno falla, quien llama deshace lo apilado en orden inverso.
+// Los pasos son sincrónicos: mientras corren, el bucle de eventos no atiende SIGTERM ni el cierre de stdin, así que
+// durante el arranque el tope de 2 s de 012 FR-008 descansa en la señal de muerte del padre (el shell que muere mata a
+// `core`), y la señal de cierre se mira entre pasos. Lanzar `engine` y aceptar pedidos viene después (`runCore`). La
+// instancia única, la ventana, la CSP y el diálogo son del shell (012 FR-004); el TraceStore (002), el banner de
+// reanudación y la búsqueda de actualizaciones (001 T044) se suman acá cuando existan. Patrón: ninguno; una lista de
+// pasos con su deshacer.
 import type { Clock } from '@application/ports/Clock';
 import type { Logger } from '@application/ports/Logger';
 import {
@@ -62,7 +62,7 @@ interface CoreLogging {
  * Errores: devuelve `failed` con un código de la lista cerrada, o `aborted`. Puede lanzar si algo inesperado lanza
  * (un defecto): quien llama lo trata como `internal`.
  *
- * Efectos: crea la carpeta de datos, abre y migra la App DB, la toma en exclusiva, borra los temporales huérfanos de la
+ * Efectos: crea la carpeta de datos, toma su bloqueo, abre y migra la App DB, la toma en exclusiva, borra los temporales huérfanos de la
  * copia y escribe en el log. Complejidad: la de `openStorage`, O(1) memoria.
  *
  * @param input - Argumentos, datos de la app, reloj y logger a stderr.

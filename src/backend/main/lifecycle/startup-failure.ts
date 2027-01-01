@@ -3,7 +3,7 @@
 // arma el diálogo con eso; nada del SO, del almacén ni una ruta sale de acá (L-019). Patrón: ninguno; son tablas de
 // búsqueda.
 import { storageConditionOf, type AppDbOpenError, type StorageCondition } from '@infrastructure/app-db/AppDbOpenError';
-import type { HoldAppDbError } from '@infrastructure/app-db/heldAppDb';
+import type { InstanceLockError } from '@infrastructure/app-db/instanceLock';
 
 import type { StartupFailure, StartupFailureCode, StartupFailureCondition } from '../shell-protocol';
 
@@ -47,27 +47,29 @@ export function appDbFailure(error: AppDbOpenError): StartupFailure {
 }
 
 /**
- * Falla para el shell de un error al preparar la carpeta de datos.
+ * Falla para el shell de un error al tomar la carpeta de datos.
  *
  * Complejidad: O(1) tiempo y memoria.
  *
- * @param error - Error de `prepareDataDir`.
- * @returns `data_dir_unavailable`, con `no_space` o `no_permission` cuando el SO lo dice.
+ * @param error - Error de `InstanceLock.acquire`.
+ * @returns `already_running` si otro `core` la tiene; si no, `data_dir_unavailable`, con `no_space` o `no_permission`
+ * cuando el SO lo dice (`read_only` es siempre `no_permission`).
  */
-export function dataDirFailure(error: AppDbOpenError): StartupFailure {
+export function lockFailure(error: InstanceLockError): StartupFailure {
+  if (error.code === 'held') return { code: 'already_running' };
   const condition = error.code === 'read_only' ? 'no_permission' : conditionOf(storageConditionOf(error));
   return withCondition('data_dir_unavailable', condition);
 }
 
 /**
- * Falla para el shell de un error al tomar la App DB en exclusiva.
+ * Falla para el shell de un error al tomar la App DB en exclusiva (`holdAppDb`).
  *
  * Complejidad: O(1) tiempo y memoria.
  *
  * @param error - Error de `holdAppDb`.
  * @returns `already_running` si otra conexión la tiene; si no, lo mismo que `appDbFailure`.
  */
-export function holdFailure(error: HoldAppDbError): StartupFailure {
+export function holdFailure(error: InstanceLockError): StartupFailure {
   return error.code === 'held' ? { code: 'already_running' } : appDbFailure(error);
 }
 

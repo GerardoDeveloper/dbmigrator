@@ -205,8 +205,7 @@ process.once('exit', () => {
   for (const dir of dataDirs) rmSync(dir, { recursive: true, force: true });
 });
 
-// Carpeta de datos nueva y vacía: `core` toma su App DB en exclusiva, así que dos pruebas en paralelo no pueden
-// compartir una.
+// Carpeta de datos nueva y vacía: `core` toma su bloqueo, así que dos pruebas en paralelo no pueden compartir una.
 export function freshDataDir(): string {
   const dir = mkdtempSync(join(tmpdir(), 'dbm-core-data-'));
   dataDirs.push(dir);

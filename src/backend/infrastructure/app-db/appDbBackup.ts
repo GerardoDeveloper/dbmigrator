@@ -12,7 +12,7 @@ import { err, ok, type Result } from '@shared/result';
 
 import { withStorageCode, type AppDbOpenError } from './AppDbOpenError';
 import { createOwnerOnlyFile, syncToDisk } from './appDbFile';
-import type { HeldAppDb } from './heldAppDb';
+import type { InstanceLock } from './instanceLock';
 
 // Lo que sigue a `<base>.bak-` en el nombre de un temporal de `takeSnapshot`: `<versión>.tmp-<uuid de randomUUID>`.
 const SNAPSHOT_TEMP_SUFFIX = /^\d{1,10}\.tmp-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
@@ -38,8 +38,8 @@ export interface Snapshot {
  * Toma la instantánea en un archivo temporal propio, de nombre único por intento y solo del dueño, y la baja a disco.
  *
  * Si el proceso muere antes de publicarla o descartarla (corte de luz, SIGKILL), el temporal `<target>.tmp-<uuid>`
- * queda en la carpeta. La siguiente apertura lo borra con `sweepOrphanSnapshots`, pero solo con la App DB tomada en
- * exclusiva: así no borra el temporal de otra apertura que todavía escribe. Mientras tanto nadie lo lee, porque
+ * queda en la carpeta. La siguiente apertura lo borra con `sweepOrphanSnapshots`, pero solo con el bloqueo de la
+ * carpeta tomado: así no borra el temporal de otra apertura que todavía escribe. Mientras tanto nadie lo lee, porque
  * su nombre no es el de una copia.
  *
  * Complejidad: O(p) tiempo y O(1) memoria; p = páginas de la base (SQLite copia página por página).
@@ -100,23 +100,25 @@ export function discard(snapshot: Snapshot): void {
 
 /**
  * Borra los temporales `<base>.bak-<versión>.tmp-<uuid>` que dejó una apertura que murió antes de publicar o descartar
- * su copia. Pide la App DB tomada en exclusiva (`holdAppDb`): sin eso, otra apertura podría estar escribiendo su
- * temporal, y con eso ninguna puede, porque `VACUUM INTO` necesita leer la base. Otra apertura sí puede crear un
- * temporal vacío justo antes de fallar con `SQLITE_BUSY`: lo borra ella misma al descartarlo, y si esta pasada lo borra
- * antes, el `rm` de la otra no encuentra nada.
+ * su copia. Pide el bloqueo de la carpeta tomado: sin él, otra apertura podría estar escribiendo su temporal. Lo llama
+ * `openStorage` (`main/lifecycle/storage.ts`) con la App DB ya abierta y tomada en exclusiva (`holdAppDb`).
  *
  * Efectos: borra archivos de la carpeta de datos (E/S). Idempotente: una segunda pasada no encuentra temporales nuevos
  * y devuelve 0, salvo que otra apertura haya dejado uno en el medio.
  *
  * Complejidad: O(f) tiempo y O(1) memoria; f = entradas de la carpeta de datos (se recorre sin cargarla entera).
  *
- * @param held - App DB tomada en exclusiva; se barre la carpeta de esa base.
- * @returns Cuántos temporales borró, o `sweep_failed` si la base ya no está tomada o la carpeta no se pudo recorrer.
+ * @param lock - Bloqueo de la carpeta de datos, tomado.
+ * @param path - Ruta de la App DB.
+ * @returns Cuántos temporales borró, o `sweep_failed` si el bloqueo ya no está o la carpeta no se pudo recorrer.
  */
-export function sweepOrphanSnapshots(held: HeldAppDb): Result<number, { readonly code: 'sweep_failed' }> {
-  if (!held.held) return err({ code: 'sweep_failed' });
+export function sweepOrphanSnapshots(
+  lock: InstanceLock,
+  path: string,
+): Result<number, { readonly code: 'sweep_failed' }> {
+  if (!lock.held) return err({ code: 'sweep_failed' });
   try {
-    return ok(removeOrphans(dirname(held.path), `${basename(held.path)}.bak-`));
+    return ok(removeOrphans(dirname(path), `${basename(path)}.bak-`));
   } catch {
     return err({ code: 'sweep_failed' });
   }

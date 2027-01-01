@@ -1,14 +1,12 @@
 // Pasos del arranque de core (001 T043, §26.1): startServices deja el router listo y apila un deshacer por paso; al
-// deshacer, la App DB queda cerrada y libre. Con la señal ya cancelada no toca la carpeta, y si un paso falla deshacer
-// lo suyo no suelta la App DB que tiene otro dueño.
+// deshacer, la carpeta queda libre y la App DB cerrada. Con la señal ya cancelada no toca la carpeta, y si un paso falla
+// deshacer lo suyo no suelta el bloqueo de otro dueño.
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import Sqlite from 'better-sqlite3';
-
-import { holdAppDb } from '@infrastructure/app-db/heldAppDb';
+import { InstanceLock } from '@infrastructure/app-db/instanceLock';
 import { parseCoreArgs } from '@main/core-args';
 import { buildAppInfo } from '@main/ipc/controllers/app-info';
 import { APP_DB_FILE_NAME, startServices, type StartupInput } from '@main/lifecycle/startup';
@@ -26,18 +24,14 @@ function input(dir: string): StartupInput {
   return { args: args.value, info: info.value, clock: new FakeClock(0), stderrLogger: new RecordingLogger() };
 }
 
-// Dice si la App DB quedó libre: otra conexión puede tomarla en exclusiva.
 function isFree(dir: string): boolean {
-  const db = new Sqlite(join(dir, APP_DB_FILE_NAME), { fileMustExist: true, timeout: 0 });
-  try {
-    return holdAppDb(db).ok;
-  } finally {
-    db.close();
-  }
+  const lock = InstanceLock.acquire(dir);
+  if (lock.ok) lock.value.release();
+  return lock.ok;
 }
 
 describe('startServices', () => {
-  it('leaves a router that answers and holds the App DB until the stack is unwound', async () => {
+  it('leaves a router that answers and holds the folder until the stack is unwound', async () => {
     const dir = freshDataDir();
     const teardown = new UndoStack(() => undefined);
 
@@ -62,7 +56,7 @@ describe('startServices', () => {
     expect(existsSync(dir)).toBe(false);
   });
 
-  it('fails with already_running on a held App DB, and unwinding its own stack leaves the holder alone', async () => {
+  it('fails with already_running on a held folder, and unwinding its own stack leaves the holder alone', async () => {
     const dir = freshDataDir();
     const other = new UndoStack(() => undefined);
     const first = startServices(input(dir), other, new AbortController().signal);

@@ -1,6 +1,6 @@
 // core como procesos reales sobre una misma carpeta de datos (001 T041 y T043, historia 6 escenario 1): la instancia
 // única es del shell (012 FR-004); si falla, el segundo core sale con 2 y un StartupFailed `already_running` sin tocar
-// nada, el primero sigue atendiendo, y la App DB queda libre tanto tras un cierre ordenado como tras un SIGKILL (el SO
+// nada, el primero sigue atendiendo, y la carpeta queda libre tanto tras un cierre ordenado como tras un SIGKILL (el SO
 // suelta el bloqueo). Los core de corta vida corren con `runBounded` (L-018): su stdin llega cerrado.
 import { describe, expect, it, afterEach } from 'vitest';
 
@@ -51,7 +51,7 @@ async function answersGetInfo(sidecar: Sidecar): Promise<boolean> {
 }
 
 describe('core on a data folder that another core holds', () => {
-  it('exits with 2 and already_running, while the first one keeps serving and later frees the App DB', async () => {
+  it('exits with 2 and already_running, while the first one keeps serving and later frees the folder', async () => {
     const dir = freshDataDir();
     const first = longLived(dir);
     expect(await answersGetInfo(first)).toBe(true);
