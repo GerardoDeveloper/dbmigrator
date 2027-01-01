@@ -109,7 +109,7 @@ description: "Lista de tareas de la feature 001 — Fundación de la plataforma"
 ## Fase 8: Historia 6 — Ciclo de vida (P3)
 
 - [ ] T041 [P] [US6] Tests de arranque: instancia única, migración fallida con `.bak`, *downgrade* de base en `tests/unit/main/lifecycle/*.test.ts`
-- [ ] T042 [US6] Implementar App DB (`src/backend/infrastructure/app-db/`, §14) con migraciones forward-only y validación Zod al leer. Esta tarea es dueña del mecanismo de migraciones y de las tablas `schema_version`, `settings` y `drafts`. `profiles`, `secrets` y `vault_meta` son de 003 T004; `preset`, de 006 T011 (Analyze, AN-40)
+- [x] T042 [US6] Implementar App DB (`src/backend/infrastructure/app-db/`, §14) con migraciones forward-only y validación Zod al leer. Esta tarea es dueña del mecanismo de migraciones y de las tablas `schema_version`, `settings` y `drafts`. `profiles`, `secrets` y `vault_meta` son de 003 T004; `preset`, de 006 T011 (Analyze, AN-40)
   - Campos con restricciones (`data-model.md`): `schema_version.version` entero `NOT NULL`; `settings.key` clave primaria; `settings.value` y `settings.updated_at` `NOT NULL`; `drafts.id` clave primaria; `drafts.data` `NOT NULL` (JSON validado con Zod al leer); `drafts.updated_at` `NOT NULL`
 - [ ] T043 [US6] Implementar el arranque ordenado de §26.1 y el cierre de §26.6 en `src/backend/main/index.ts`. El `SecretVault` es un doble hasta 003 T012, que lo reemplaza (segundo Analyze, ER-47)
 - [ ] T044 [US6] Bloqueo de actualizaciones con Runs no terminales y verificación de versión mayor al reanudar (§26.3). La reanudación es un doble hasta 007 T011, que lo reemplaza (segundo Analyze, ER-47)
