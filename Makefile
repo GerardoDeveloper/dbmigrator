@@ -14,9 +14,13 @@ COMPOSE := docker compose -f docker/compose.yaml
 # Se leen con $(value …) y quedan como variables simples: make no expande su texto nunca, ni al usarlas ni al exportarlas
 # a una receta, así un «$(shell …)» en el valor es texto. Cada una va al contenedor como un solo argumento entre comillas
 # simples (shell_quote): un valor con espacios, «;» o comillas llega entero, no corre como comando ni suma otro target.
-override ENGINE := $(value ENGINE)
-override LANG_TARGET := $(value LANG_TARGET)
-override LAYER := $(value LAYER)
+# Solo cuentan si vienen de la línea de comandos de make ($(origin …) = «command line»): una variable con el mismo nombre
+# exportada en el shell por otra herramienta no cambia qué corre (un LAYER olvidado haría parcial y verde una corrida
+# completa). ci.yml y nightly.yml las pasan en la línea de comandos, y RUN_DEV las reenvía igual al contenedor.
+from_command_line = $(if $(filter command line,$(origin $(1))),$(value $(1)))
+override ENGINE := $(call from_command_line,ENGINE)
+override LANG_TARGET := $(call from_command_line,LANG_TARGET)
+override LAYER := $(call from_command_line,LAYER)
 shell_quote = '$(subst ','\'',$(1))'
 FORWARD_VARS := $(if $(ENGINE),$(call shell_quote,ENGINE=$(ENGINE))) \
   $(if $(LANG_TARGET),$(call shell_quote,LANG_TARGET=$(LANG_TARGET))) \

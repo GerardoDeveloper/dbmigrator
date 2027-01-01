@@ -2,13 +2,30 @@
 // capa y el puntaje a esa capa. La lista sale de scripts/quality-thresholds.ts (las capas con mínimo de mutación), así no
 // hay una segunda lista que mantener. Este módulo solo usa módulos de Node: lo cargan stryker.config.mjs y, en el trabajo
 // `detect` de nightly.yml, scripts/mutation-layers.ts, que corre sin `npm ci`.
-import { join } from 'node:path';
+import { join, matchesGlob } from 'node:path';
 
 import { LAYER_THRESHOLDS, type LayerThreshold } from '../quality-thresholds.ts';
 import { toPosixPath, walkFiles } from '../tooling/files.ts';
 
-// Glob de inclusión de stryker.config.mjs que se reubica en la carpeta de la capa.
+// Glob de inclusión de MUTATE que se reubica en la carpeta de la capa.
 const SOURCE_ROOT = 'src/**/';
+// Carpeta que recorre `unownedFiles`: todo lo que MUTATE puede incluir vive debajo.
+const SOURCE_DIR = 'src';
+
+/**
+ * Globs `mutate` de la corrida completa de Stryker, en orden (un «!» al principio excluye). Los usa stryker.config.mjs.
+ *
+ * Por qué: viven acá y no en stryker.config.mjs para que `unownedFiles` compare las capas con lo mismo que muta Stryker,
+ * sin cargar su configuración. Sin los modelos de tla-ts (015 T034): los comprueba `make test-tla` y ninguna prueba de
+ * Vitest mataría sus mutantes.
+ */
+export const MUTATE: readonly string[] = [
+  'src/**/*.{ts,mts,cts}',
+  '!src/**/*.d.{ts,mts,cts}',
+  '!src/**/*.spec.ts',
+  '!src/frontend/**',
+  '!src/backend/tla-tsTest/**',
+];
 
 /** Capas con mínimo de mutación en §16.8 o NC-001.16, en el orden de `LAYER_THRESHOLDS`. El renderer no está. */
 export const MUTATION_LAYERS: readonly LayerThreshold[] = LAYER_THRESHOLDS.filter(
@@ -26,6 +43,27 @@ export const MUTATION_LAYERS: readonly LayerThreshold[] = LAYER_THRESHOLDS.filte
  */
 export function isMutatedSource(file: string): boolean {
   return /\.[mc]?ts$/.test(file) && !/\.d\.[mc]?ts$/.test(file) && !file.endsWith('.spec.ts');
+}
+
+/**
+ * Indica si una lista de globs `mutate` incluye una ruta.
+ *
+ * @param globs - Globs en orden (un «!» al principio excluye).
+ * @param path - Ruta relativa a la raíz, con «/».
+ * @returns `true` si el último glob que casa con `path` no es una exclusión; `false` si es una exclusión o si ninguno casa.
+ *
+ * Por qué: como en Stryker, gana el último glob que casa: un «!» posterior vuelve a sacar el archivo.
+ * Complejidad: O(g); n = g, globs de la lista.
+ */
+export function matchesMutate(globs: readonly string[], path: string): boolean {
+  let included = false;
+  for (const glob of globs) {
+    const negated = glob.startsWith('!');
+    if (matchesGlob(path, negated ? glob.slice(1) : glob)) {
+      included = !negated;
+    }
+  }
+  return included;
 }
 
 /**
@@ -97,4 +135,43 @@ export function hasMutableFiles(root: string, threshold: LayerThreshold): boolea
     }
   }
   return false;
+}
+
+/**
+ * Lista los archivos que la corrida completa muta pero que ninguna capa de `MUTATION_LAYERS` cubre.
+ *
+ * @param root - Raíz del repositorio.
+ * @returns Las rutas relativas con «/», en el orden del recorrido; vacío si todo archivo mutable cae en una capa.
+ *
+ * Efectos: recorre `src/` bajo `root` (sin `SKIPPED_DIRS`); si no existe, devuelve vacío.
+ * Por qué: la matriz nocturna corre una capa por trabajo, así que un archivo fuera de toda capa no lo mutaría nadie y
+ * su puntaje no lo vería nadie. Quien llama falla en voz alta nombrándolos: es una sola regla para la corrida completa,
+ * la de una capa y la lista de `--ready`, sin excepciones por carpeta.
+ * Complejidad: O(f); n = f, archivos de `src/` (por cada uno, una pasada por las capas y sus globs, que son listas fijas).
+ * Memoria O(u + p); u = archivos sin capa, p = profundidad del árbol.
+ */
+export function unownedFiles(root: string): string[] {
+  const layerGlobs = MUTATION_LAYERS.map((layer) => layerMutate(MUTATE, layer.layer));
+  const unowned: string[] = [];
+  for (const file of walkFiles(join(root, SOURCE_DIR))) {
+    const path = toPosixPath(root, file);
+    if (matchesMutate(MUTATE, path) && !layerGlobs.some((globs) => matchesMutate(globs, path))) {
+      unowned.push(path);
+    }
+  }
+  return unowned;
+}
+
+/**
+ * Texto de falla que nombra los archivos mutables fuera de toda capa.
+ *
+ * @param files - Rutas devueltas por `unownedFiles`; no vacío.
+ * @returns Un mensaje de una línea por archivo, con «\n» final, listo para stderr o stdout.
+ *
+ * Complejidad: O(u); n = u, archivos sin capa.
+ */
+export function unownedMessage(files: readonly string[]): string {
+  const known = MUTATION_LAYERS.map((layer) => layer.layer).join(', ');
+  const lines = files.map((file) => `FALLA: ${file} se muta pero no está en ninguna capa (${known})\n`);
+  return `${lines.join('')}FALLA: sumá la carpeta a una capa de scripts/quality-thresholds.ts o excluila de MUTATE\n`;
 }

@@ -3,7 +3,9 @@
 // corrida esté sana. Se lo da por revisado solo si el reporte es de este árbol (`projectRoot`) y si sus globs `mutate`
 // (guardados en `config`) lo incluyen; que el archivo no haya cambiado después del reporte lo mira completeness.ts. Si
 // falta cualquiera de esos datos, el alcance queda vacío y todo archivo ausente con código cuenta como faltante.
-import { matchesGlob, resolve } from 'node:path';
+import { resolve } from 'node:path';
+
+import { matchesMutate } from './layers.ts';
 
 /**
  * Alcance de una corrida de Stryker: lo que el reporte dice de sí mismo.
@@ -67,16 +69,9 @@ export function scopeOf(report: ReportHeader, root: string): ReportScope {
  * @param path - Ruta del archivo, relativa a la raíz y con «/».
  * @returns `true` si el último glob de `mutate` que lo nombra no es una exclusión. `false` en cualquier otro caso.
  *
- * Por qué: como en Stryker, gana el último glob que casa: un «!» posterior vuelve a sacar el archivo.
+ * Por qué: es `matchesMutate` sobre los globs del reporte: la misma regla con la que se arman las capas.
  * Complejidad: O(g); n = g, globs de `mutate`.
  */
 export function inScope(scope: ReportScope, path: string): boolean {
-  let included = false;
-  for (const glob of scope.mutate) {
-    const negated = glob.startsWith('!');
-    if (matchesGlob(path, negated ? glob.slice(1) : glob)) {
-      included = !negated;
-    }
-  }
-  return included;
+  return matchesMutate(scope.mutate, path);
 }

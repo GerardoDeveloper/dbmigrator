@@ -8,14 +8,16 @@
 // Regla de «no bajar» (015 FR-012, T010): cada capa tampoco puede quedar debajo de su puntaje en
 // scripts/mutation-baseline.json; con --write-baseline, una corrida aprobada sube la base (nunca la baja).
 // Con DBM_MUTATION_LAYER=<capa> (la corrida de una sola capa de `make test-mutation LAYER=<capa>`, que también restringe
-// Stryker en stryker.config.mjs) se evalúa solo esa capa, y --write-baseline cambia solo su clave.
+// Stryker en stryker.config.mjs) se evalúa solo esa capa, --write-baseline cambia solo su clave y la salida empieza
+// diciendo que la corrida fue parcial y de qué capa. Con o sin capa, un archivo de src/ que la corrida completa muta y
+// que no está en ninguna capa hace fallar el control y se nombra (mutation-score/layers.ts, `unownedFiles`).
 import { readFileSync, statSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 
 import { raiseBaseline, readBaseline, roundScore, writeBaseline, type Baseline } from './mutation-score/baseline.ts';
 import { layerGaps, type LayerGaps, type ReportEvidence } from './mutation-score/completeness.ts';
 import { scopeOf } from './mutation-score/scope.ts';
-import { layerPrefix, mutationLayer } from './mutation-score/layers.ts';
+import { layerPrefix, mutationLayer, unownedFiles, unownedMessage } from './mutation-score/layers.ts';
 import { readReport, scoreLayers, statusesOf, type LayerResult } from './mutation-score/score.ts';
 import { LAYER_THRESHOLDS, type LayerThreshold } from './quality-thresholds.ts';
 import { toPosixPath } from './tooling/files.ts';
@@ -213,16 +215,23 @@ function loadRun(reportPath: string): { run: Run; statuses: ReturnType<typeof st
 }
 
 /**
- * Elige las capas que evalúa la corrida.
+ * Elige las capas que evalúa la corrida y, si es de una sola, lo dice.
  *
  * @param layer - Valor de `DBM_MUTATION_LAYER`; vacío o `undefined` = todas.
  * @returns Todas las capas de `LAYER_THRESHOLDS`, o solo la pedida.
  * @throws {Error} Si `layer` no es una capa con mutación (ver `mutationLayer`).
  *
- * Por qué: la corrida de una capa no trae los archivos de las demás; evaluarlas las daría por incompletas.
+ * Efectos: con una capa, escribe en stdout que la corrida es parcial, cuál es la capa y de qué variable salió.
+ * Por qué: la corrida de una capa no trae los archivos de las demás; evaluarlas las daría por incompletas. Y su «ok» no
+ * puede leerse como el de una corrida completa: por eso lo avisa siempre, también si la variable quedó en el entorno.
  */
 function selectedLayers(layer: string | undefined): readonly LayerThreshold[] {
-  return layer === undefined || layer === '' ? LAYER_THRESHOLDS : [mutationLayer(layer)];
+  if (layer === undefined || layer === '') {
+    return LAYER_THRESHOLDS;
+  }
+  const threshold = mutationLayer(layer);
+  process.stdout.write(`AVISO: corrida parcial: solo la capa ${threshold.layer} (${LAYER_ENV}=${threshold.layer})\n`);
+  return [threshold];
 }
 
 /**
@@ -230,17 +239,23 @@ function selectedLayers(layer: string | undefined): readonly LayerThreshold[] {
  *
  * Uso: `node scripts/mutation-score.ts [--write-baseline] [reporte]`, desde la raíz.
  * Código de salida: 0 si todas las capas cumplen; 1 si alguna no llega a su mínimo o a su base, si la corrida está
- * rota o incompleta, si el reporte o la base son inválidos o si una opción es desconocida. Un reporte o una base
- * inválidos lanzan antes de calcular: no hay score parcial. Si falta la base, avisa y rigen solo los mínimos. Con
- * `DBM_MUTATION_LAYER`, todo eso vale solo para esa capa; una capa desconocida lanza (sale con 1).
+ * rota o incompleta, si un archivo mutable de `src/` no está en ninguna capa, si el reporte o la base son inválidos o si
+ * una opción es desconocida. Un reporte o una base inválidos lanzan antes de calcular: no hay score parcial. Si falta la
+ * base, avisa y rigen solo los mínimos. Con `DBM_MUTATION_LAYER`, avisa que la corrida es parcial y todo eso vale solo
+ * para esa capa; una capa desconocida lanza (sale con 1).
  *
- * Efectos: escribe en stdout. Con `--write-baseline` y todas las capas aprobadas, reemplaza `BASELINE_FILE`.
+ * Efectos: escribe en stdout; recorre `src/`. Con `--write-baseline` y todo aprobado, reemplaza `BASELINE_FILE`.
+ * Complejidad: O(f + m); f = archivos de `src/`, m = mutantes del reporte.
  */
 function main(): void {
   const options = parseArgs(process.argv.slice(2));
   const { run, statuses } = loadRun(options.reportPath);
   const scores = scoreLayers(statuses, selectedLayers(process.env[LAYER_ENV]));
-  const failed = scores.filter((score) => !reportScore(run, score)).length;
+  const unowned = unownedFiles(run.root);
+  if (unowned.length > 0) {
+    process.stdout.write(unownedMessage(unowned));
+  }
+  const failed = scores.filter((score) => !reportScore(run, score)).length + unowned.length;
   if (failed === 0) {
     updateBaseline(run, scores, options.write);
   }
