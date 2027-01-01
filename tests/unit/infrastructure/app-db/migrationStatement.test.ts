@@ -19,6 +19,8 @@ describe('isAllowedMigrationStatement', () => {
     "SELECT name FROM sqlite_schema WHERE type = 'table'",
     'REINDEX',
     'REINDEX NOCASE',
+    // Los seis espacios ASCII del tokenizador de SQLite, con el tabulador vertical (ODD 001 T034).
+    ' \t\n\v\f\rCREATE TABLE t (x)',
     "CREATE TRIGGER g AFTER INSERT ON t BEGIN SELECT RAISE(ROLLBACK, 'x'); END",
   ])('accepts %s', (sql) => {
     expect(isAllowedMigrationStatement(sql)).toBe(true);

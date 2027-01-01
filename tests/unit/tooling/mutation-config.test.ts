@@ -69,6 +69,7 @@ const ALIASES = Object.keys(TOOLING_OPTIONS.paths ?? {}).map((alias) => alias.re
 const COMPUTED_IMPORTS: Readonly<Record<string, string>> = {
   'project-config.test.ts': 'stryker.config.mjs',
   'mutation-config.test.ts': 'stryker.config.mjs',
+  'mutation-instrumented-syntax.test.ts': 'stryker.config.mjs',
   'style-tokens.ts': 'src/frontend/app/theme.ts, que Stryker no muta',
 };
 
