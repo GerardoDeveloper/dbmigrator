@@ -59,9 +59,10 @@ sanitizeFileName('cafe\u0301'); // 'caf\u00e9' (NFC)
 
 ## Dónde se usa
 
-Hoy ningún módulo lo importa. Los archivos de log de 001 T046 no lo necesitan: su nombre sale del proceso, de la fecha
-UTC y de un `RunId` ya validado. Lo va a usar el código que arme un nombre a partir de texto libre, como las
-exportaciones de 002 T025 (pendiente).
+Hoy ningún módulo lo importa. Los archivos de log de 001 T046 no lo usan: el nombre sale del proceso (una lista fija),
+de la fecha UTC y de un `runId` que los logs validan como UUID v7 antes de armar la ruta (`parseIdentifier('RunId')`).
+Un UUID v7 ya cumple todo lo que exige esta función, así que pasarlo por `sanitizeFileName` no cambiaría nada. Lo va a
+usar el código que arme un nombre a partir de texto libre, como las exportaciones de 002 T025 (pendiente).
 
 ## Pruebas
 

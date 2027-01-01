@@ -51,9 +51,10 @@ export const nodeLogFileSystem = {
    * crearla porque `mkdir` con `recursive` no dice si el último tramo es un enlace.
    *
    * @param path - Carpeta de logs, absoluta.
-   * @throws {Error} Si la carpeta es un enlace simbólico (el mensaje es fijo, sin la ruta).
+   * @throws {Error} Si la carpeta es un enlace simbólico (el mensaje es fijo, sin la ruta), o si el SO no la crea.
    *
-   * Efectos: E/S de disco; deja la carpeta en `LOG_DIR_MODE` si ya existía con permisos de grupo u otros. Idempotencia: sí, no falla si la carpeta ya existe.
+   * Efectos: E/S de disco; deja la carpeta en `LOG_DIR_MODE` si ya existía con permisos de grupo u otros.
+   * Idempotencia: sí, no falla si la carpeta ya existe.
    */
   mkdir: async (path: string): Promise<void> => {
     await mkdir(path, { recursive: true, mode: LOG_DIR_MODE });

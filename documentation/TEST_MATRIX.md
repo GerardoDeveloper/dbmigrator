@@ -36,11 +36,11 @@ Símbolos: 132 · con prueba: 132 · excepciones: 0 · sin prueba: 0
 | `versionedEnvelope` | `src/backend/engine-host/protocol.ts:57` | `tests/unit/engine-host/protocol.framing.test.ts` |
 | `createProcessLogging` | `src/backend/infrastructure/logging/createProcessLogging.ts:69` | `tests/unit/infrastructure/logging/createProcessLogging.test.ts`<br>`tests/unit/infrastructure/logging/PinoLogger.adversarial.test.ts` |
 | `createRendererLogging` | `src/backend/infrastructure/logging/createProcessLogging.ts:98` | `tests/unit/infrastructure/logging/createProcessLogging.test.ts` |
-| `LogFiles.close` | `src/backend/infrastructure/logging/LogFiles.ts:150` | `tests/unit/infrastructure/logging/createProcessLogging.test.ts`<br>`tests/unit/infrastructure/logging/LogFiles.adversarial.test.ts`<br>`tests/unit/infrastructure/logging/LogFiles.test.ts` |
-| `LogFiles.closeRun` | `src/backend/infrastructure/logging/LogFiles.ts:139` | `tests/unit/infrastructure/logging/createProcessLogging.test.ts`<br>`tests/unit/infrastructure/logging/LogFiles.adversarial.test.ts`<br>`tests/unit/infrastructure/logging/LogFiles.test.ts` |
-| `LogFiles.run` | `src/backend/infrastructure/logging/LogFiles.ts:116` | `tests/unit/infrastructure/logging/createProcessLogging.test.ts`<br>`tests/unit/infrastructure/logging/LogFiles.adversarial.test.ts`<br>`tests/unit/infrastructure/logging/LogFiles.test.ts` |
-| `nodeLogFileSystem.mkdir` | `src/backend/infrastructure/logging/LogFileSystem.ts:58` | `tests/unit/infrastructure/logging/LogFileSystem.test.ts` |
-| `nodeLogFileSystem.open` | `src/backend/infrastructure/logging/LogFileSystem.ts:79` | `tests/unit/infrastructure/logging/LogFileSystem.test.ts` |
+| `LogFiles.close` | `src/backend/infrastructure/logging/LogFiles.ts:153` | `tests/unit/infrastructure/logging/createProcessLogging.test.ts`<br>`tests/unit/infrastructure/logging/LogFiles.adversarial.test.ts`<br>`tests/unit/infrastructure/logging/LogFiles.test.ts` |
+| `LogFiles.closeRun` | `src/backend/infrastructure/logging/LogFiles.ts:142` | `tests/unit/infrastructure/logging/createProcessLogging.test.ts`<br>`tests/unit/infrastructure/logging/LogFiles.adversarial.test.ts`<br>`tests/unit/infrastructure/logging/LogFiles.test.ts` |
+| `LogFiles.run` | `src/backend/infrastructure/logging/LogFiles.ts:119` | `tests/unit/infrastructure/logging/createProcessLogging.test.ts`<br>`tests/unit/infrastructure/logging/LogFiles.adversarial.test.ts`<br>`tests/unit/infrastructure/logging/LogFiles.test.ts` |
+| `nodeLogFileSystem.mkdir` | `src/backend/infrastructure/logging/LogFileSystem.ts:59` | `tests/unit/infrastructure/logging/LogFileSystem.test.ts` |
+| `nodeLogFileSystem.open` | `src/backend/infrastructure/logging/LogFileSystem.ts:80` | `tests/unit/infrastructure/logging/LogFileSystem.test.ts` |
 | `copyLogFields` | `src/backend/infrastructure/logging/PinoLogger.ts:152` | `tests/unit/infrastructure/logging/redact.test.ts` |
 | `PinoLogger.debug` | `src/backend/infrastructure/logging/PinoLogger.ts:90` | `tests/unit/infrastructure/logging/redact.test.ts` |
 | `PinoLogger.error` | `src/backend/infrastructure/logging/PinoLogger.ts:120` | `tests/unit/infrastructure/logging/PinoLogger.adversarial.test.ts`<br>`tests/unit/infrastructure/logging/redact.test.ts` |

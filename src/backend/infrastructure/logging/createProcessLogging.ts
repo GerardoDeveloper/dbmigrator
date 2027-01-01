@@ -156,10 +156,14 @@ function warningsOnly(logger: Logger): Logger {
   return {
     /**
      * Descarta el aviso `debug`: el espejo de stderr no lo lleva.
+     *
+     * @returns `undefined`; no hay nada que devolver.
      */
     debug: () => undefined,
     /**
      * Descarta el aviso `info`: el espejo de stderr no lo lleva.
+     *
+     * @returns `undefined`; no hay nada que devolver.
      */
     info: () => undefined,
     /**

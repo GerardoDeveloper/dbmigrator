@@ -192,6 +192,8 @@ export class RotatingLogFile {
    * @param day - Día UTC.
    * @param incoming - Bytes del lote.
    * @returns El archivo abierto.
+   * @throws {Error} Si no hay lugar para el lote hasta `MAX_ROTATION_INDEX` (`rotation exhausted`), o si el SO falla al
+   * crear la carpeta o abrir el archivo. `#writeBatch` atrapa ambos casos: descarta el lote y avisa `write-failed`.
    */
   async #open(day: string, incoming: number): Promise<LogFileHandle> {
     await this.#parts.fs.mkdir(dirname(this.#parts.path(day, this.#index)));

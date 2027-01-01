@@ -44,6 +44,8 @@ const DISCARD: RunLogFile = {
    * Descarta la línea sin escribirla ni avisar.
    *
    * Efectos: ninguno. Complejidad: O(1) tiempo y memoria.
+   *
+   * @returns `undefined`; no hay nada que devolver.
    */
   write: () => undefined,
   /**
@@ -111,7 +113,8 @@ export class LogFiles {
    * Devuelve el destino de un Run, y lo marca como el usado más recientemente.
    *
    * @param runId - Identificador del Run; uno que no es un UUID v7 no abre archivo.
-   * @returns El archivo del Run; uno que descarta después de `close`, con un `runId` inválido o con la memoria llena.
+   * @returns El archivo del Run. Si el destino ya se cerró o el `runId` no es un UUID v7, devuelve uno que descarta en
+   * silencio. Si ya hay `MAX_TRACKED_RUN_FILES` en memoria, devuelve uno que avisa una vez con `lines-dropped`.
    */
   run(runId: string): RunLogFile {
     if (this.#closed) return DISCARD;
