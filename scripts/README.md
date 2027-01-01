@@ -39,6 +39,8 @@ Corren con Node 24.21.0 directamente, sin paso de compilación: `node scripts/<a
 | `quality-thresholds.ts` | Umbrales de cobertura y de mutación por capa (§16.8). No es un comando: lo importan `mutation-score.ts` y la configuración de cobertura. | — |
 | `vitest-projects.ts` | Lista de proyectos de Vitest, fuente única. No es un comando. | — |
 | `mutation-score/` | Piezas de `mutation-score.ts`: `baseline.ts` lee, sube y escribe la base, `score.ts` calcula el score por capa, `runtime.ts` decide si un archivo tiene código de ejecución, `scope.ts` lee qué archivos tuvo Stryker en su entrada y `completeness.ts` decide si el reporte vale como corrida de la capa entera: trae todos sus archivos con código (o los tuvo en sus globs `mutate`) y ningún archivo de la capa cambió después de escribirse el reporte. Un hueco de esos hace fallar la capa. No es un comando. | — |
+| `mutation-score/layers.ts` | Capas que se pueden mutar de a una (`MUTATION_LAYERS`, las de `quality-thresholds.ts` con mínimo de mutación). `mutationLayer` valida el nombre y lanza si no existe; `layerMutate` reubica los globs `mutate` de `stryker.config.mjs` en la carpeta de la capa; `hasMutableFiles` dice si la carpeta tiene algo que Stryker mutaría. Solo usa módulos de Node, porque lo carga `stryker.config.mjs` y el trabajo `detect` de `nightly.yml`, que no corre `npm ci`. No es un comando. | — |
+| `mutation-layers.ts` | Imprime, una por línea, las capas que acepta `make test-mutation LAYER=<capa>`. Sin opciones, todas las de `mutation-score/layers.ts`; con `--with-code`, solo las que tienen algún archivo mutable. `test-mutation.sh` valida la capa con la primera forma y `nightly.yml` arma su matriz con la segunda. Cualquier otra opción sale con `2`. | `node scripts/mutation-layers.ts [--with-code]` |
 | `vitest-reporters/skipped-tests.ts` | Reporter de Vitest. Una prueba salteada o pendiente por su propio código hace fallar la corrida (código 1) y se lista en stderr. Lo carga `vitest.config.ts`. | Cada corrida de Vitest |
 | `tooling/files.ts` | Recorrido de archivos, rutas con `/` y extensiones, compartidos por los controles. No es un comando. | — |
 | `eslint/throws-type-processor.ts` | Procesador de `check:docs`. Descarta solo los avisos de `tsdoc/syntax` sobre las llaves de `@throws {Tipo}`; el resto de la sintaxis TSDoc se sigue revisando. No es un comando. | — |
@@ -56,11 +58,24 @@ Corren con Node 24.21.0 directamente, sin paso de compilación: `node scripts/<a
 
 | Archivo | Qué hace | Cómo se corre |
 |---|---|---|
-| `dev/test-mutation.sh` | Mutación por lenguaje (001 T034, 015 T010). Sin argumento toma `ts`, que corre `npm ci` y `npm run test:mutation`. `go`, `java` y `rust` fallan con `pending.sh` y la tarea que los habilita. `--ready` imprime, uno por línea, los lenguajes que ya tienen mutación (hoy `ts`); lo lee `nightly.yml`. | `make test-mutation [LANG_TARGET=<lenguaje>]` |
+| `dev/test-mutation.sh` | Mutación por lenguaje (001 T034, 015 T010). Sin argumento toma `ts`, que corre `npm ci` y `npm run test:mutation`. `go`, `java` y `rust` fallan con `pending.sh` y la tarea que los habilita. `--ready` imprime, uno por línea, los lenguajes que ya tienen mutación (hoy `ts`); lo lee `nightly.yml`. | `make test-mutation [LANG_TARGET=<lenguaje>] [LAYER=<capa>]` |
 | `../vitest.mutation.config.ts` | Configuración de Vitest que usa Stryker (`stryker.config.mjs`): la del repositorio sin `tests/unit/tooling/`. | No se corre sola: la carga Stryker |
 | `mutation-baseline.json` | Base versionada: por capa, el último puntaje aprobado. Hoy está vacía (`{}`), así que solo rigen los mínimos. | No se corre: lo lee `mutation-score.ts` |
 
 **Por qué sin `tests/unit/tooling/`.** Esas pruebas revisan `scripts/` y el repositorio entero, no el código que se muta. Dentro del sandbox de Stryker ven una copia incompleta e instrumentada. Ninguna importa código que se mute, y `tests/unit/tooling/mutation-config.test.ts` lo comprueba.
+
+**Por capa.** La corrida completa de TypeScript tarda casi 3 horas con 4 núcleos (medido en 001 T034). Los mutantes estáticos, los valores que se calculan al cargar el módulo, corren toda la suite. Para no esperar la corrida entera, se puede mutar una capa:
+
+```bash
+make test-mutation LANG_TARGET=ts LAYER=lib
+scripts/dev/test-mutation.sh ts lib
+```
+
+- `test-mutation.sh` pasa la capa en la variable `DBM_MUTATION_LAYER`. `stryker.config.mjs` la lee y reubica sus globs en la carpeta de la capa, con las mismas exclusiones y la misma suite. `mutation-score.ts` la lee y evalúa solo esa capa.
+- Las capas válidas son las que lista `node scripts/mutation-layers.ts`. Una capa desconocida falla: `test-mutation.sh` y el Makefile la rechazan con `2`, y si `DBM_MUTATION_LAYER` llega sin pasar por ellos, `stryker.config.mjs` y `mutation-score.ts` lanzan error.
+- `LAYER` solo vale con `ts`. Con `go`, `java` o `rust` sale con `2`, porque esos lenguajes no se parten por capa.
+- Una capa válida sin archivos mutables avisa con `AVISO` y sale con `0`, sin lanzar Stryker.
+- Para subir la base de esa capa, corré primero la mutación de la capa y después, dentro del contenedor `dev`, `DBM_MUTATION_LAYER=<capa> node scripts/mutation-score.ts --write-baseline`. Solo reescribe la clave de esa capa, y solo si la capa aprueba. Versioná `scripts/mutation-baseline.json`.
 
 **Regla de «no bajar» (015 FR-012).** Cada capa medida tiene que llegar a su mínimo y a su base. El mínimo se compara sin redondear: 79,996 % no llega a 80 %. La base se compara con el puntaje redondeado a dos decimales, igual que se guarda, para que la corrida que la escribió vuelva a pasar. El archivo de la base tiene que existir: una prueba lo exige.
 
@@ -212,8 +227,9 @@ Sale con `0` si cumple, `1` con incumplimientos y `2` si falta el archivo o la s
 
 - Regla general: `0` cumple; `1` falla, con el detalle en stderr.
 - `check-lessons.py`: `1` si hay incumplimientos y `2` si falta el archivo o su sección.
-- `test-mutation.sh`: con `ts`, el código de la instalación y la corrida (`1` si falla `npm ci`, o si el puntaje no llega); `1` con un lenguaje pendiente; `2` con un valor que no es `ts`, `go`, `java` ni `rust`; `0` con `--ready`.
-- `mutation-score.ts`: `0` si todas las capas cumplen; `1` si alguna no llega a su mínimo o a su base, si la corrida está rota o incompleta (ver «Corrida completa»), o si el reporte o la base son inválidos.
+- `test-mutation.sh`: con `ts`, el código de la instalación y la corrida (`1` si falla `npm ci`, o si el puntaje no llega); `1` con un lenguaje pendiente; `2` con un valor que no es `ts`, `go`, `java` ni `rust`, con una capa que no es de `mutation-layers.ts` o con una capa y un lenguaje que no es `ts`; `0` con `--ready`, y `0` con una capa válida sin archivos mutables (avisa y no lanza Stryker).
+- `mutation-score.ts`: `0` si todas las capas cumplen; `1` si alguna no llega a su mínimo o a su base, si la corrida está rota o incompleta (ver «Corrida completa»), si el reporte o la base son inválidos o si `DBM_MUTATION_LAYER` nombra una capa que no existe.
+- `mutation-layers.ts`: `0`; `2` ante una opción distinta de `--with-code`.
 - `check-progress.py`: `0`, `1` o `2`. Ver «Campo «Reescritura»».
 - `check-claude-deny.py` y `check-chromium-pin.py`: `2` si los argumentos están mal; `1` si hay una falla o no se puede leer un archivo.
 - `e2e-web.sh`: el código de `npm run test:e2e:web`. Sale con `1` si falta `DBM_CHROMIUM`, si `DBM_WEB_BASE_URL` no es `http(s)://host[:puerto]/`, si su host no se resuelve, si el puerto de `DBM_WEB_BASE_URL` ya está ocupado, si falla `npm ci` o si el servidor muere o no responde a tiempo; en esos casos las pruebas no corren.
