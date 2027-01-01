@@ -23,6 +23,9 @@ export type ConfirmationId = Brand<string, 'ConfirmationId'>;
 /** Identificador de una decisión de `OperationAuthorizer` (001 T059, NC-001.9): permiso o rechazo. */
 export type AuthorizationId = Brand<string, 'AuthorizationId'>;
 
+/** Identificador de un borrador de plan guardado en la App DB (001 T042, §14). */
+export type DraftId = Brand<string, 'DraftId'>;
+
 /**
  * Catálogo de identificadores: nombre de la marca → tipo. Un identificador nuevo es una línea acá y su alias arriba.
  */
@@ -32,6 +35,7 @@ export interface Identifiers {
   readonly ProfileId: ProfileId;
   readonly ConfirmationId: ConfirmationId;
   readonly AuthorizationId: AuthorizationId;
+  readonly DraftId: DraftId;
 }
 
 /** Nombre de un identificador del catálogo. */

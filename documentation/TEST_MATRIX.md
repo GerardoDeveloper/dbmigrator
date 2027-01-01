@@ -11,7 +11,7 @@ Lo que está entre las marcas lo escribe `npm run test:inventory`. No se edita a
 <!-- inventario:inicio -->
 Generado por `npm run test:inventory` (§16.7); no editar a mano entre las marcas.
 
-Símbolos: 132 · con prueba: 132 · excepciones: 0 · sin prueba: 0
+Símbolos: 158 · con prueba: 158 · excepciones: 0 · sin prueba: 0
 
 | Símbolo | Declaración | Pruebas que lo referencian |
 |---|---|---|
@@ -23,7 +23,7 @@ Símbolos: 132 · con prueba: 132 · excepciones: 0 · sin prueba: 0
 | `evaluateRule` | `src/backend/application/policies/RuleEvaluation.ts:67` | `tests/unit/application/policies/RuleEvaluation.test.ts` |
 | `RuleListAuthorizer.authorize` | `src/backend/application/policies/RuleListAuthorizer.ts:103` | `tests/unit/application/policies/RuleListAuthorizer.adversarial.test.ts`<br>`tests/unit/application/policies/RuleListAuthorizer.logger.test.ts`<br>`tests/unit/application/policies/RuleListAuthorizer.permit.adversarial.test.ts`<br>`tests/unit/application/policies/RuleListAuthorizer.permit.test.ts`<br>`tests/unit/application/policies/RuleListAuthorizer.request.test.ts`<br>`tests/unit/application/policies/RuleListAuthorizer.test.ts` |
 | `isEnvironment` | `src/backend/domain/types/Environment.ts:29` | `tests/unit/domain/types/Environment.test.ts` |
-| `parseIdentifier` | `src/backend/domain/value-objects/Identifier.ts:80` | `tests/unit/domain/value-objects/Identifier.adversarial.test.ts`<br>`tests/unit/domain/value-objects/Identifier.test.ts`<br>`tests/unit/infrastructure/system/UuidV7IdGenerator.test.ts`<br>`tests/unit/support/test-doubles.test.ts` |
+| `parseIdentifier` | `src/backend/domain/value-objects/Identifier.ts:84` | `tests/unit/domain/value-objects/Identifier.adversarial.test.ts`<br>`tests/unit/domain/value-objects/Identifier.test.ts`<br>`tests/unit/infrastructure/system/UuidV7IdGenerator.test.ts`<br>`tests/unit/support/test-doubles.test.ts` |
 | `createEngineParts` | `src/backend/engine-host/composition-root.ts:123` | `tests/unit/engine-host/composition-root.test.ts` |
 | `startEngineHost` | `src/backend/engine-host/composition-root.ts:91` | `tests/unit/engine-host/composition-root.watchdog.test.ts`<br>`tests/unit/main/composition-root.logging.test.ts` |
 | `parseEngineArgs` | `src/backend/engine-host/engine-args.ts:60` | `tests/unit/engine-host/engine-args.adversarial.test.ts`<br>`tests/unit/engine-host/engine-args.logs-dir.test.ts`<br>`tests/unit/engine-host/engine-args.test.ts` |
@@ -34,6 +34,32 @@ Símbolos: 132 · con prueba: 132 · excepciones: 0 · sin prueba: 0
 | `decodeEngineEvent` | `src/backend/engine-host/protocol.ts:168` | `tests/unit/engine-host/main.process.test.ts`<br>`tests/unit/engine-host/protocol.adversarial.test.ts`<br>`tests/unit/engine-host/protocol.test.ts` |
 | `decodeVersioned` | `src/backend/engine-host/protocol.ts:188` | `tests/unit/engine-host/protocol.framing.test.ts` |
 | `versionedEnvelope` | `src/backend/engine-host/protocol.ts:57` | `tests/unit/engine-host/protocol.framing.test.ts` |
+| `backupPath` | `src/backend/infrastructure/app-db/appDbBackup.ts:23` | `tests/unit/infrastructure/app-db/appDbBackup.native.test.ts` |
+| `discard` | `src/backend/infrastructure/app-db/appDbBackup.ts:80` | `tests/unit/infrastructure/app-db/appDbBackup.native.test.ts` |
+| `publishSnapshot` | `src/backend/infrastructure/app-db/appDbBackup.ts:64` | `tests/unit/infrastructure/app-db/appDbBackup.native.test.ts` |
+| `takeSnapshot` | `src/backend/infrastructure/app-db/appDbBackup.ts:42` | `tests/unit/infrastructure/app-db/appDbBackup.native.test.ts` |
+| `createOwnerOnlyFile` | `src/backend/infrastructure/app-db/appDbFile.ts:29` | `tests/unit/infrastructure/app-db/appDbFile.test.ts` |
+| `prepareAppDbFile` | `src/backend/infrastructure/app-db/appDbFile.ts:40` | `tests/unit/infrastructure/app-db/appDbFile.test.ts` |
+| `restrictToOwner` | `src/backend/infrastructure/app-db/appDbFile.ts:76` | `tests/unit/infrastructure/app-db/appDbFile.test.ts` |
+| `syncToDisk` | `src/backend/infrastructure/app-db/appDbFile.ts:91` | `tests/unit/infrastructure/app-db/appDbFile.test.ts` |
+| `latestVersion` | `src/backend/infrastructure/app-db/AppDbMigration.ts:38` | `tests/unit/infrastructure/app-db/AppDbMigration.test.ts` |
+| `readFailure` | `src/backend/infrastructure/app-db/AppDbOpenError.ts:63` | `tests/unit/infrastructure/app-db/AppDbOpenError.test.ts` |
+| `storageCodeOf` | `src/backend/infrastructure/app-db/AppDbOpenError.ts:36` | `tests/unit/infrastructure/app-db/AppDbOpenError.test.ts` |
+| `withStorageCode` | `src/backend/infrastructure/app-db/AppDbOpenError.ts:48` | `tests/unit/infrastructure/app-db/AppDbOpenError.test.ts` |
+| `applyMigration` | `src/backend/infrastructure/app-db/applyMigration.ts:20` | `tests/unit/infrastructure/app-db/applyMigration.native.test.ts` |
+| `openAppDb` | `src/backend/infrastructure/app-db/openAppDb.ts:49` | `tests/unit/infrastructure/app-db/appDbBackup.native.test.ts`<br>`tests/unit/infrastructure/app-db/applyMigration.native.test.ts`<br>`tests/unit/infrastructure/app-db/openAppDb.crash.native.test.ts`<br>`tests/unit/infrastructure/app-db/openAppDb.native.test.ts`<br>`tests/unit/infrastructure/app-db/schemaVersion.native.test.ts`<br>`tests/unit/infrastructure/app-db/SqliteDraftRepository.native.test.ts`<br>`tests/unit/infrastructure/app-db/SqliteSettingsRepository.native.test.ts` |
+| `createSchemaVersion` | `src/backend/infrastructure/app-db/schemaVersion.ts:74` | `tests/unit/infrastructure/app-db/schemaVersion.native.test.ts` |
+| `readSchemaState` | `src/backend/infrastructure/app-db/schemaVersion.ts:27` | `tests/unit/infrastructure/app-db/applyMigration.native.test.ts`<br>`tests/unit/infrastructure/app-db/schemaVersion.native.test.ts` |
+| `writeSchemaVersion` | `src/backend/infrastructure/app-db/schemaVersion.ts:85` | `tests/unit/infrastructure/app-db/schemaVersion.native.test.ts` |
+| `SqliteDraftRepository.delete` | `src/backend/infrastructure/app-db/SqliteDraftRepository.ts:136` | `tests/unit/infrastructure/app-db/SqliteDraftRepository.native.test.ts` |
+| `SqliteDraftRepository.get` | `src/backend/infrastructure/app-db/SqliteDraftRepository.ts:89` | `tests/unit/infrastructure/app-db/SqliteDraftRepository.native.test.ts` |
+| `SqliteDraftRepository.list` | `src/backend/infrastructure/app-db/SqliteDraftRepository.ts:108` | `tests/unit/infrastructure/app-db/SqliteDraftRepository.native.test.ts` |
+| `SqliteDraftRepository.save` | `src/backend/infrastructure/app-db/SqliteDraftRepository.ts:70` | `tests/unit/infrastructure/app-db/SqliteDraftRepository.native.test.ts` |
+| `SqliteSettingsRepository.get` | `src/backend/infrastructure/app-db/SqliteSettingsRepository.ts:50` | `tests/unit/infrastructure/app-db/SqliteSettingsRepository.native.test.ts` |
+| `SqliteSettingsRepository.set` | `src/backend/infrastructure/app-db/SqliteSettingsRepository.ts:72` | `tests/unit/infrastructure/app-db/SqliteSettingsRepository.native.test.ts` |
+| `parseJson` | `src/backend/infrastructure/app-db/storedRows.ts:43` | `tests/unit/infrastructure/app-db/storedRows.test.ts` |
+| `storageFailure` | `src/backend/infrastructure/app-db/storedRows.ts:30` | `tests/unit/infrastructure/app-db/storedRows.test.ts` |
+| `storedNow` | `src/backend/infrastructure/app-db/storedRows.ts:20` | `tests/unit/infrastructure/app-db/storedRows.test.ts` |
 | `createProcessLogging` | `src/backend/infrastructure/logging/createProcessLogging.ts:69` | `tests/unit/infrastructure/logging/createProcessLogging.test.ts`<br>`tests/unit/infrastructure/logging/PinoLogger.adversarial.test.ts` |
 | `createRendererLogging` | `src/backend/infrastructure/logging/createProcessLogging.ts:87` | `tests/unit/infrastructure/logging/createProcessLogging.test.ts` |
 | `LogFiles.close` | `src/backend/infrastructure/logging/LogFiles.ts:117` | `tests/unit/infrastructure/logging/createProcessLogging.test.ts`<br>`tests/unit/infrastructure/logging/LogFiles.adversarial.test.ts`<br>`tests/unit/infrastructure/logging/LogFiles.test.ts` |
