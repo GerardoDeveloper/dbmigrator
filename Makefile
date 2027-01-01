@@ -30,7 +30,7 @@ help: ## Lista los targets
 	  test-hardened 'Pruebas contra servidores endurecidos, ENGINE=<motor> (pendiente: 015 T012-T016)' \
 	  test-e2e 'E2E de Linux con xvfb y tauri-driver (pendiente: 015 T011)' \
 	  test-e2e-web 'Pruebas web en Chromium fijado contra make dev-web y prueba de su oráculo, perfil test-e2e (015 T022)' \
-	  test-mutation 'Pruebas de mutación (pendiente: 001 T034 y 015 T010)' \
+	  test-mutation 'Mutación con umbral por capa que no puede bajar: LANG_TARGET=ts (por defecto); go, java y rust, pendientes de 015 T010' \
 	  test-tla 'Modelos tla-ts de src/backend/tla-tsTest/ y sus fixtures (60 s por modelo; también en make verify, 015 T034)' \
 	  test-aws 'Prueba de humo contra AWS Emulator, nunca AWS real (015 T021)' \
 	  aws-emulator-up 'Levanta AWS Emulator en 127.0.0.1:9297 (015 T021)' \
@@ -109,8 +109,10 @@ test-e2e:
 test-e2e-web:
 	@bash scripts/dev/e2e-web.sh
 	@bash scripts/dev/test-e2e-web-oracle-adversarial.sh
+# Mutación por lenguaje (001 T034, 015 T010): ts corre Stryker y el puntaje por capa; go, java y rust fallan con la tarea
+# que los habilita; otro valor falla con 2 (scripts/dev/test-mutation.sh, que también le da a nightly.yml su matriz).
 test-mutation:
-	@bash scripts/dev/pending.sh $@ "001 T034 (umbral de mutation score por capa) y 015 T010 (mutación por lenguaje)"
+	@bash scripts/dev/test-mutation.sh "$(LANG_TARGET)"
 # npm ci y después cada modelo con tla-ts (scripts/dev/test-tla.sh): los fixtures tienen que dar 12 y 0, los modelos reales 0.
 test-tla:
 	@bash scripts/dev/npm-run.sh test:tla

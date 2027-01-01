@@ -2,11 +2,14 @@
 // scripts/quality-thresholds.ts. Una capa sin mutantes válidos solo se avisa (y no falla) si de verdad no tiene código:
 // si todos sus mutantes son errores de compilación o de ejecución, o si tiene archivos .ts con código de ejecución que
 // el reporte no incluye y que Stryker no tuvo en su entrada (mutation-score/scope.ts), la corrida está rota y falla.
-// Un archivo de solo tipos (un puerto) no genera mutantes y Stryker 10.2 no lo lista: no cuenta (mutation-score/runtime.ts). Uso: node scripts/mutation-score.ts [reporte], desde la raíz del repositorio. Salida:
+// Un archivo de solo tipos (un puerto) no genera mutantes y Stryker 10.2 no lo lista: no cuenta (mutation-score/runtime.ts). Uso: node scripts/mutation-score.ts [--write-baseline] [reporte], desde la raíz del repositorio. Salida:
 // 0 si todas cumplen; 1 si alguna no llega, si la corrida está rota, o si el reporte falta o es inválido.
+// Regla de «no bajar» (015 FR-012, T010): cada capa tampoco puede quedar debajo de su puntaje en
+// scripts/mutation-baseline.json; con --write-baseline, una corrida aprobada sube la base (nunca la baja).
 import { readFileSync, statSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 
+import { raiseBaseline, readBaseline, roundScore, writeBaseline, type Baseline } from './mutation-score/baseline.ts';
 import { hasRuntimeCode } from './mutation-score/runtime.ts';
 import { inScope, scopeOf, type ReportScope } from './mutation-score/scope.ts';
 import { isMutatedSource, layerPrefix, parseReport, scoreLayers, type LayerScore } from './mutation-score/score.ts';
@@ -14,6 +17,8 @@ import { LAYER_THRESHOLDS } from './quality-thresholds.ts';
 import { toPosixPath, walkFiles } from './tooling/files.ts';
 
 const DEFAULT_REPORT = 'reports/mutation/mutation.json';
+const BASELINE_FILE = 'scripts/mutation-baseline.json';
+const WRITE_FLAG = '--write-baseline';
 
 /** Datos de una corrida del control: la raíz del repositorio y lo que trae el reporte. */
 interface Run {
@@ -26,6 +31,8 @@ interface Run {
    * para los archivos que no generaron mutantes, porque el reporte no los lista (ver mutation-score/scope.ts).
    */
   readonly scope: ReportScope;
+  /** Último puntaje aprobado por capa (vacío si todavía no hay base). */
+  readonly baseline: Baseline;
 }
 
 /**
@@ -115,10 +122,43 @@ function reportScore(run: Run, score: LayerScore): boolean {
   if (score.score === undefined) {
     return reportUnscored(run, score);
   }
-  const passed = score.score >= score.minimum;
+  const measured = roundScore(score.score);
+  const base = run.baseline.get(score.layer);
+  const passed = measured >= score.minimum && (base === undefined || measured >= base);
   const verdict = passed ? 'ok' : 'FALLA';
-  process.stdout.write(`${verdict}: ${score.layer} ${score.score.toFixed(2)} % (mínimo ${String(score.minimum)} %)\n`);
+  const against = base === undefined ? '' : `, base ${base.toFixed(2)} %`;
+  process.stdout.write(
+    `${verdict}: ${score.layer} ${measured.toFixed(2)} % (mínimo ${String(score.minimum)} %${against})\n`,
+  );
+  if (base !== undefined && measured < base) {
+    process.stdout.write(`FALLA: ${score.layer} bajó de su base: el puntaje no puede bajar entre versiones (FR-012)\n`);
+  }
   return passed;
+}
+
+/**
+ * Sube la base con los puntajes de una corrida aprobada, o avisa qué capas la superan.
+ *
+ * @param run - Corrida con la raíz y la base actual.
+ * @param scores - Puntajes de todas las capas.
+ * @param write - `true` para escribir la base nueva; `false`, solo avisar.
+ *
+ * Efectos: con `write`, reemplaza `BASELINE_FILE`; sin él, escribe en stdout una línea por capa que subió.
+ */
+function updateBaseline(run: Run, scores: readonly LayerScore[], write: boolean): void {
+  const raised = raiseBaseline(run.baseline, scores);
+  if (write) {
+    writeBaseline(join(run.root, BASELINE_FILE), raised);
+    process.stdout.write(`base de mutación escrita en ${BASELINE_FILE}\n`);
+    return;
+  }
+  for (const [layer, value] of raised) {
+    if (run.baseline.get(layer) !== value) {
+      process.stdout.write(
+        `AVISO: ${layer} subió a ${value.toFixed(2)} %: corré con ${WRITE_FLAG} y versioná la base\n`,
+      );
+    }
+  }
 }
 
 /**
@@ -129,13 +169,29 @@ function reportScore(run: Run, score: LayerScore): boolean {
  * reporte falta o es inválido. Un reporte inválido lanza antes de calcular: no hay score parcial.
  */
 function main(): void {
-  const reportPath = process.argv[2] ?? DEFAULT_REPORT;
+  const args = process.argv.slice(2);
+  const write = args.includes(WRITE_FLAG);
+  const reportPath = args.find((arg) => arg !== WRITE_FLAG) ?? DEFAULT_REPORT;
   const root = process.cwd();
   const json = readFileSync(reportPath, 'utf8');
   const statuses = parseReport(json);
   const reported = new Set([...statuses.keys()].map((file) => (isAbsolute(file) ? toPosixPath(root, file) : file)));
-  const run: Run = { root, reported, scope: scopeOf(json, root, statSync(reportPath).mtimeMs) };
-  const failed = scoreLayers(statuses, LAYER_THRESHOLDS).filter((score) => !reportScore(run, score)).length;
+  const layers = new Set(LAYER_THRESHOLDS.map((threshold) => threshold.layer));
+  const baseline = readBaseline(join(root, BASELINE_FILE), layers);
+  if (baseline === undefined) {
+    process.stdout.write(`AVISO: no existe ${BASELINE_FILE}: solo rigen los mínimos por capa\n`);
+  }
+  const run: Run = {
+    root,
+    reported,
+    scope: scopeOf(json, root, statSync(reportPath).mtimeMs),
+    baseline: baseline ?? new Map(),
+  };
+  const scores = scoreLayers(statuses, LAYER_THRESHOLDS);
+  const failed = scores.filter((score) => !reportScore(run, score)).length;
+  if (failed === 0) {
+    updateBaseline(run, scores, write);
+  }
   process.exitCode = failed === 0 ? 0 : 1;
 }
 
