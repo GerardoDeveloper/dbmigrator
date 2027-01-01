@@ -2,8 +2,9 @@
 // payload }`, el mismo de core ⇄ engine pero con su propia versión, en JSON UTF-8 dentro de una trama de lib/framing
 // (FRAME_MAGIC, MAX_FRAME_PAYLOAD_BYTES). Solo lo que se usa hoy: el shell reenvía el pedido IPC del renderer
 // (`Request`) y pide el cierre (`Shutdown`); `core` contesta cada pedido con `Response`, cuyo `requestId` es el
-// `messageId` del `Request`. El canal y el pedido los valida el router de `core` (`IPC_CONTRACT`); este sobre solo
-// garantiza la forma. El lado Rust implementa el espejo de estos esquemas.
+// `messageId` del `Request`, y, si no puede arrancar (001 T043, §26.1), manda un único `StartupFailed` con un código de
+// la lista cerrada y sale con código 2. El canal y el pedido los valida el router de `core` (`IPC_CONTRACT`); este sobre
+// solo garantiza la forma. El lado Rust implementa el espejo de estos esquemas.
 import { z } from 'zod';
 
 import { decodeVersioned, versionedEnvelope, type ProtocolError } from '@engine-host/protocol';
@@ -41,6 +42,31 @@ const IpcResultSchema = z.discriminatedUnion('ok', [
   }),
 ]);
 
+/**
+ * Por qué `core` no pudo arrancar (001 T043, §26.1, §26.3, historia 6). Lista cerrada: el shell elige el texto del
+ * diálogo por el código; nunca llega un mensaje del SO, de SQLite ni una ruta.
+ */
+export const STARTUP_FAILURE_CODES = [
+  // Argumentos de arranque mal formados: un defecto del shell, no del usuario.
+  'invalid_arguments',
+  'unsupported_platform',
+  // Otro `core` tiene tomada la carpeta de datos (defensa si falla la instancia única del shell).
+  'already_running',
+  'data_dir_unavailable',
+  'no_permission',
+  'no_space',
+  // La App DB es de una versión más nueva de la app (*downgrade*): no se tocó.
+  'app_db_newer',
+  'app_db_damaged',
+  // Una migración falló y se deshizo; la copia `.bak-<versión>` quedó junto a la base.
+  'app_db_migration_failed',
+  'app_db_unavailable',
+  'internal',
+] as const;
+
+/** Código de falla de arranque. */
+export type StartupFailureCode = (typeof STARTUP_FAILURE_CODES)[number];
+
 /** Mensajes de `core` al shell. */
 export const CoreReply = z.discriminatedUnion('type', [
   versionedEnvelope(
@@ -48,6 +74,7 @@ export const CoreReply = z.discriminatedUnion('type', [
     'Response',
     z.strictObject({ requestId: z.uuid(), result: IpcResultSchema }),
   ),
+  versionedEnvelope(SHELL_PROTOCOL_VERSION, 'StartupFailed', z.strictObject({ code: z.enum(STARTUP_FAILURE_CODES) })),
 ]);
 
 /** Mensaje del shell ya validado. */
@@ -55,6 +82,9 @@ export type ShellCommand = z.output<typeof ShellCommand>;
 
 /** Mensaje de `core` al shell. */
 export type CoreReply = z.output<typeof CoreReply>;
+
+/** Respuesta a un `Request`: lo único que `core` manda una vez que aceptó pedidos. */
+export type CoreResponse = Extract<CoreReply, { readonly type: 'Response' }>;
 
 /**
  * Decodifica un mensaje del shell a `core`.

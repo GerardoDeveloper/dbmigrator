@@ -17,7 +17,7 @@ import { FramedJsonChannel } from '@infrastructure/system/FramedJsonChannel';
 import { FrameFormat } from '@lib/framing';
 import { runCore, type CoreParts } from '@main/core';
 import type { IpcRouter } from '@main/ipc/router';
-import { decodeShellCommand, type CoreReply, type ShellCommand } from '@main/shell-protocol';
+import { decodeShellCommand, type CoreResponse, type ShellCommand } from '@main/shell-protocol';
 
 import { RecordingLogger } from '../../support/logger.ts';
 import { FakeChannel, ManualTimer } from '../../support/message-channel.ts';
@@ -57,7 +57,7 @@ function coreWith(router: IpcRouter) {
   const calls: string[] = [];
   let n = 100;
   const parts: CoreParts = {
-    shell: new FramedJsonChannel<ShellCommand, CoreReply>({ input, output, format, decode: decodeShellCommand }),
+    shell: new FramedJsonChannel<ShellCommand, CoreResponse>({ input, output, format, decode: decodeShellCommand }),
     router,
     logger: new RecordingLogger(),
     nextMessageId: () => id((n += 1)),

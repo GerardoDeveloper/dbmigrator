@@ -7,7 +7,7 @@ import type { ChildExit } from '@infrastructure/system/ChildProcessLauncher';
 import { CORE_EXIT_CODES, runCore, type CoreParts } from '@main/core';
 import { createAppInfoHandler } from '@main/ipc/controllers/app-info';
 import { createIpcRouter } from '@main/ipc/router';
-import type { CoreReply, ShellCommand } from '@main/shell-protocol';
+import type { CoreResponse, ShellCommand } from '@main/shell-protocol';
 
 import { RecordingLogger } from '../../support/logger.ts';
 import { FakeChannel } from '../../support/message-channel.ts';
@@ -22,7 +22,7 @@ const INFO = {
 const REQUEST_ID = '0190a3b4-0000-7000-8000-0000000000aa';
 
 function setup(exit: ChildExit = { kind: 'exited', code: 0, signal: null }) {
-  const shell = new FakeChannel<ShellCommand, CoreReply>();
+  const shell = new FakeChannel<ShellCommand, CoreResponse>();
   const engine = new FakeChannel<EngineEvent, EngineCommand>();
   const logger = new RecordingLogger();
   const calls: string[] = [];

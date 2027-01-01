@@ -71,7 +71,7 @@ describe('startCore', () => {
     stdout.end();
     await reading;
     const reply = decodeCoreReply(replies[0]);
-    expect(reply.ok && reply.value.payload.result).toMatchObject({ ok: true, data: { dataPaths: { temp: '/tmp' } } });
+    expect(reply.ok && reply.value.type === 'Response' && reply.value.payload.result).toMatchObject({ ok: true, data: { dataPaths: { temp: '/tmp' } } });
   });
 
   it('returns 2 and logs a fixed message on invalid arguments', async () => {
