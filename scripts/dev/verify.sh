@@ -9,6 +9,7 @@
 # en CI es falla, NC-015.9) y el mensaje final dice que la verificación NO es completa.
 # Con Cargo.toml, corre scripts/dev/verify-rust.sh en la raíz de cada workspace (y check:docs, su parte --docs).
 # Siempre corre: actionlint, terraform (fmt, init sin backend, validate), shellcheck, el control de lecciones (FR-032),
+# el de reescrituras de PROGRESS.md (FR-034, T025) y su prueba,
 # las pruebas de npm-run.sh, check-docs.sh y e2e-web.sh, la prueba de la guarda de AWS, las licencias de cargo-deny contra
 # ci.yml, los bloqueos de publicación y firma de .claude/settings.json (FR-031) y su prueba, el pin de Chromium (T022) y su
 # prueba, el pin de tla-ts y los modelos de tla-ts (`make test-tla`, T034) y el control de Spec-kit (FR-040). gitleaks y zizmor corren si la imagen los trae; si falta el binario, avisan y se
@@ -224,6 +225,9 @@ step "licencias de cargo-deny iguales a allow-licenses de ci.yml (011 T032)" \
 step "prueba de la guarda de AWS (scripts/ci/aws-guard.sh)" bash scripts/ci/test-aws-guard.sh
 step "lecciones aprendidas (CLAUDE.md)" python3 scripts/dev/check-lessons.py CLAUDE.md
 step "prueba del control de lecciones" bash scripts/dev/test-check-lessons.sh
+step "campo «Reescritura» y una sola por tarea (documentation/PROGRESS.md, 015 FR-034)" \
+  python3 -I scripts/dev/check-progress.py documentation/PROGRESS.md
+step "prueba del control de reescrituras" bash scripts/dev/test-check-progress.sh
 step "prueba de la instalación npm reproducible (scripts/dev/npm-run.sh)" bash scripts/dev/test-npm-run.sh
 step "prueba del control de documentación (scripts/dev/check-docs.sh)" bash scripts/dev/test-check-docs.sh
 step "bloqueos de publicación y firma (.claude/settings.json, 015 FR-031)" \
