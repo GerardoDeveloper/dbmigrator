@@ -3,9 +3,9 @@
 import type { InvalidMigrationsError } from './AppDbMigration';
 
 /**
- * Por qué no se pudo abrir la App DB. En todos los casos salvo `migration_failed` y `backup_failed` la base no se
- * escribió; en esos dos, la migración en curso se deshizo y el archivo queda en la última versión confirmada (las
- * migraciones anteriores que hicieron `COMMIT` siguen aplicadas).
+ * Por qué no se pudo abrir la App DB. Salvo `migration_failed` y `aborted`, la base no se escribió. Con
+ * `migration_failed`, la migración en curso se deshizo. `aborted` puede llegar entre migraciones: entonces las que ya
+ * hicieron `COMMIT` quedan aplicadas. En todos los casos el archivo queda en la última versión confirmada.
  *
  * - `unsafe_path`: la ruta es un enlace simbólico o no es un archivo común.
  * - `read_only`: el archivo o su carpeta no se pueden escribir.

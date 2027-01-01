@@ -30,7 +30,10 @@ export interface AppDbOptions {
   readonly busyTimeoutMs?: number;
 }
 
-/** App DB abierta y al día. `backup` es la copia tomada antes de migrar, o `null` si no hubo que migrar. */
+/**
+ * App DB abierta y al día. `backup` es la copia tomada antes de migrar, o `null` si no hubo copia: la base estaba
+ * vacía, no había nada que migrar o otra apertura ya la había migrado.
+ */
 export interface OpenedAppDb {
   readonly connection: Database;
   readonly version: number;
@@ -52,9 +55,8 @@ export interface OpenedAppDb {
  * Qué copia y cuándo: solo si la base tiene datos y hay migraciones pendientes. Con migraciones pendientes,
  * `integrity_check` corre en la inspección de solo lectura, antes de escribir nada. La copia se toma antes de la
  * primera migración, con la versión que tiene la base en ese momento; si otra apertura ya la migró entera mientras
- * tanto, no hay copia y `backup` vale `null`. `VACUUM INTO`
- * la toma como una instantánea consistente, incluido lo que todavía está en el `-wal`. Si la base estaba vacía no hay
- * copia y `backup` vale `null`.
+ * tanto, no hay copia y `backup` vale `null`. `VACUUM INTO` la toma como una instantánea consistente, incluido lo que
+ * todavía está en el `-wal`. Si la base estaba vacía no hay copia y `backup` vale `null`.
  *
  * Si una migración falla, las anteriores quedan aplicadas y la base queda en la última versión confirmada. Ejemplo:
  * con las migraciones 1, 2 y 3, y una base en la versión 1, si la 3 falla, la 2 queda aplicada, la base queda en la

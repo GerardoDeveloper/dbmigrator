@@ -25,17 +25,20 @@ import { createSchemaVersion, readSchemaState, writeSchemaVersion } from './sche
  * se apagan antes de `BEGIN` (dentro de una transacción el PRAGMA no tiene efecto) y se comprueban con
  * `PRAGMA foreign_key_check` antes del `COMMIT`, como en el procedimiento de SQLite para reconstruir una tabla.
  *
- * Invariante: en todo camino, al volver, la conexión tiene `foreign_keys=ON`, comprobado al releerlo. Si no se puede
- * restaurar, el resultado es `migration_failed` (quien llama cierra la conexión), aunque la migración haya quedado
- * confirmada.
+ * Invariante: si las claves foráneas se pudieron apagar, al volver la conexión tiene `foreign_keys=ON`, comprobado al
+ * releerlo. Si no se pudieron apagar, no corrió nada y quedaron como estaban. Si no se puede restaurar, el resultado es
+ * `migration_failed` (quien llama cierra la conexión), aunque la migración haya quedado confirmada.
  *
- * Complejidad: la de `up` más O(f + t); f = filas de las tablas con claves foráneas (lo que recorre
- * `foreign_key_check`), t = objetos del esquema. Memoria O(1) más la de `up`.
+ * Complejidad: la de `up` más O(f·log p + t) tiempo, por `PRAGMA foreign_key_check` y la lectura del esquema; f = filas
+ * de las tablas hijas con claves foráneas, p = filas de sus tablas padre (con índice en la clave padre, cada búsqueda
+ * cuesta O(log p)), t = objetos del esquema. Memoria O(1) más la de `up`.
  *
  * @param db - Conexión de escritura sin transacción abierta.
  * @param migration - Migración a aplicar.
  * @returns `ok` si quedó aplicada (por esta conexión o por otra), o `migration_failed` con el código del almacén si
- * algo falla. En ese caso la transacción se deshizo y la base quedó como estaba. No lanza por lo que haga `up`.
+ * algo falla. Si falló antes del `COMMIT`, la transacción se deshizo y la base quedó como estaba. Si la migración se
+ * confirmó pero no se pudo restaurar `foreign_keys`, también es `migration_failed`, sin código: la migración sí quedó
+ * aplicada. No lanza por lo que haga `up`.
  */
 export function applyMigration(db: Database, migration: AppDbMigration): Result<void, AppDbOpenError> {
   const suspended = suspendForeignKeys(db);
