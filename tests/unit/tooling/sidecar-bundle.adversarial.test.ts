@@ -163,9 +163,9 @@ describe('sidecar bundle entry names', () => {
   // Categoría: propiedad: una entrada aceptada que la salida no reconoce como propia nunca se podría escribir.
   it('accepts only workers whose output name the output folder recognizes as owned (property)', () => {
     const segment = fc.stringMatching(/^[A-Za-z0-9._ñ -]{0,12}$/);
-    const outcome = fc.check(fc.property(segment, acceptsOnlyOwnedNames), { numRuns: 60, seed: 21 });
-
-    expect(outcome.counterexample).toBeNull();
+    expect(() =>
+      fc.assert(fc.property(segment, acceptsOnlyOwnedNames), { numRuns: 60, seed: 21 }),
+    ).not.toThrow();
   });
 });
 
