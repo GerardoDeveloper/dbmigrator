@@ -9,22 +9,12 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { runBounded } from '../../support/bounded-spawn.ts';
 import { makeTree, removeTrees, REPO_ROOT } from './fixture-tree.ts';
+import { FAKE_NPM_RUN, MUTATION_SCRIPTS } from './mutation-tree.ts';
 
 afterEach(removeTrees);
 
-const FAKE_NPM_RUN = '#!/usr/bin/env bash\nprintf \'%s\\n\' "$@" > "$(dirname "$0")/npm-run.args"\nexit 0\n';
 // Un `docker` falso: anota un argumento por línea, para ver cómo llegó cada uno.
 const FAKE_DOCKER = '#!/usr/bin/env bash\nprintf \'%s\\n\' "$@" > "$(dirname "$0")/../docker.args"\nexit 0\n';
-
-// Los scripts reales de la mutación: test-mutation.sh y la lista de capas con lo que importa.
-const MUTATION_SCRIPTS = [
-  'scripts/dev/test-mutation.sh',
-  'scripts/dev/pending.sh',
-  'scripts/mutation-layers.ts',
-  'scripts/mutation-score/layers.ts',
-  'scripts/quality-thresholds.ts',
-  'scripts/tooling/files.ts',
-];
 
 /** Árbol con el Makefile y los scripts reales de la mutación, un npm-run.sh falso y un `docker` falso en `bin/`. */
 function makeTreeWithMake(): string {

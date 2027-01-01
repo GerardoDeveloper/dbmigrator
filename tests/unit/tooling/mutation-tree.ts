@@ -9,16 +9,16 @@ import { makeTree, REPO_ROOT, type ToolRun } from './fixture-tree.ts';
 export const CODE = 'export const a = 1;\n';
 
 // Anota la capa que recibió por DBM_MUTATION_LAYER («<sin capa>» si la variable no existe).
-const FAKE_NPM_RUN =
+export const FAKE_NPM_RUN =
   '#!/usr/bin/env bash\nprintf \'%s\\n\' "$@" > "$(dirname "$0")/npm-run.args"\n' +
   'printf \'%s\' "${DBM_MUTATION_LAYER-<sin capa>}" > "$(dirname "$0")/npm-run.layer"\nexit 0\n';
-const MUTATION_SCRIPTS = [
+// Lo que test-mutation.sh necesita para listar las capas, tal como está en el repositorio.
+export const MUTATION_SCRIPTS = [
   'scripts/dev/test-mutation.sh',
   'scripts/dev/pending.sh',
   'scripts/mutation-layers.ts',
   'scripts/mutation-score/layers.ts',
   'scripts/quality-thresholds.ts',
-  'scripts/tooling/files.ts',
 ];
 
 /** Árbol con el Makefile y los scripts reales de la mutación, un npm-run.sh falso y código en lib y domain. */

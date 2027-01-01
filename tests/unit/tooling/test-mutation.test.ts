@@ -9,22 +9,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { runBounded } from '../../support/bounded-spawn.ts';
 import { makeTree, removeTrees, REPO_ROOT } from './fixture-tree.ts';
+import { FAKE_NPM_RUN, MUTATION_SCRIPTS } from './mutation-tree.ts';
 
 afterEach(removeTrees);
 
-// Anota sus argumentos y, aparte, la capa que recibió por DBM_MUTATION_LAYER.
-const FAKE_NPM_RUN =
-  '#!/usr/bin/env bash\nprintf \'%s\\n\' "$@" > "$(dirname "$0")/npm-run.args"\n' +
-  'printf \'%s\' "${DBM_MUTATION_LAYER-<sin capa>}" > "$(dirname "$0")/npm-run.layer"\nexit 0\n';
-// Lo que test-mutation.sh necesita para listar las capas, tal como está en el repositorio.
-const MUTATION_SCRIPTS = [
-  'scripts/dev/test-mutation.sh',
-  'scripts/dev/pending.sh',
-  'scripts/mutation-layers.ts',
-  'scripts/mutation-score/layers.ts',
-  'scripts/quality-thresholds.ts',
-  'scripts/tooling/files.ts',
-];
 // src/ del árbol de prueba: código en domain y lib; plugins solo con declaraciones y pruebas, que Stryker no muta.
 const SOURCES = {
   'src/backend/domain/a.ts': 'export const a = 1;\n',
