@@ -917,3 +917,28 @@
    ok: prueba adversarial de OSV-Scanner (excepciones, bases y locks dañados)
    verify: todos los controles que corresponden a esta etapa pasaron (ver los AVISO de lo omitido)
   ```
+
+### 2027-01-01 · 015 T037 y parte de T018 · Análisis de los permisos de AWS en `make verify` y SBOM en CI
+- Qué quedó: `scripts/iamcheck/` (Go) lee `infra/aws/*.tf` sin credenciales y exige que el rol de publicación no pueda borrar, que solo lo asuma el *environment* `production`, que el bucket niegue pisar `releases/*` y que la clave de cifrado dé a otros solo el uso. La política actual pasa sin cambios
+- T018: el CI genera el SBOM CycloneDX del repositorio y lo guarda 30 días; `security.yml` usa el mismo OSV-Scanner 2.8.1 que `verify`. Sigue abierta por el SAST (fila «Abierto» de `DECISIONS.md`)
+- `test-breaker`, primera ronda: 12 políticas inseguras que pasaban y 2 legítimas rechazadas. Segunda ronda, sobre la versión rehecha: un ARN seguido de una variable, costo exponencial con `local` encadenados y `depends_on` rechazado. Son 3 correcciones, el límite de FR-034: se aceptaron como puntuales porque cada una tenía causa clara y arreglo local, y `code-reviewer` coincidió
+- `code-reviewer`: pidió cambios una vez (acciones de la clave KMS y un aviso de lint que puso en rojo el primer `verify`) y después aprobó
+- Pruebas que cambiaron de expectativa o de entrada: un directorio sin rol o sin bucket ahora falla, y dos casos del principal de la clave usan `kms:Decrypt` en lugar de `kms:*`, que pasó a ser una falla sembrada
+- Falta: qué repositorio nombra `github_repository` y la cuenta real los comprueba una persona
+- Agentes: expert-platform-ops y test-breaker (Opus 5.5) · code-reviewer (Fable 5.1) · documentación: doc-writer (Haiku), aunque los commits que la integran llevan otra firma; el GoDoc inicial lo escribió el experto y doc-writer lo repasó · orquestó Opus 5.6 (**Desvío**) · Reescritura: sí, la primera versión tenía lista de lo permitido solo para las acciones y se evadía por atributos, referencias y recursos (L-020)
+- Comando: `bash scripts/dev/verify.sh`. Código de salida: 0
+
+  ```
+   Test Files  237 passed (237)
+   Tests  3796 passed (3796)
+   Test Files  50 passed (50)
+   Tests  600 passed (600)
+   ok: documentación (check:docs, 015 T008)
+   ok  	dbmigrator/scripts/iamcheck	0.175s
+   ok: Go (vet, golangci-lint, test) en ./scripts/iamcheck
+   iamcheck: políticas IAM de infra/aws dentro de lo permitido
+   ok: políticas IAM de infra/aws (scripts/iamcheck, 015 T037)
+   No issues found
+   ok: vulnerabilidades conocidas en ./package-lock.json ./scripts/iamcheck/go.mod (OSV-Scanner, 015 T027)
+   verify: todos los controles que corresponden a esta etapa pasaron (ver los AVISO de lo omitido)
+  ```
