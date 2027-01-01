@@ -47,7 +47,7 @@ const stdout = claimStdout(process, globalThis);
 // SIGTERM (cierre de sesión o apagado del sistema en Linux) pide el mismo cierre ordenado que `Shutdown` (§26.6): cierra
 // `engine`, la App DB y la carpeta. Se engancha antes de cargar el resto para que una señal durante el arranque también
 // lo corte entre pasos. `on` y no `once`: una segunda señal no vuelve a la acción por defecto, que mataría a `core` a
-// mitad del cierre; `abort` es idempotente, así que el cierre corre una sola vez.
+// mitad del cierre; `abort` es idempotente, así que el cierre corre una sola vez. Fuera de Linux no está probado.
 const termination = new AbortController();
 process.on('SIGTERM', () => {
   termination.abort();
