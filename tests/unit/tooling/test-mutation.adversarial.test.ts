@@ -3,7 +3,7 @@
 // `--ready` y un test-mutation.sh roto que deja al trabajo nocturno sin mutación y en verde. Todo corre en un árbol
 // temporal con un `docker` y un npm-run.sh falsos que solo anotan sus argumentos: nunca se lanza Docker ni Stryker.
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -16,31 +16,53 @@ const FAKE_NPM_RUN = '#!/usr/bin/env bash\nprintf \'%s\\n\' "$@" > "$(dirname "$
 // Un `docker` falso: anota un argumento por línea, para ver cómo llegó cada uno.
 const FAKE_DOCKER = '#!/usr/bin/env bash\nprintf \'%s\\n\' "$@" > "$(dirname "$0")/../docker.args"\nexit 0\n';
 
+// Los scripts reales de la mutación: test-mutation.sh y la lista de capas con lo que importa.
+const MUTATION_SCRIPTS = [
+  'scripts/dev/test-mutation.sh',
+  'scripts/dev/pending.sh',
+  'scripts/mutation-layers.ts',
+  'scripts/mutation-score/layers.ts',
+  'scripts/quality-thresholds.ts',
+  'scripts/tooling/files.ts',
+];
+
 /** Árbol con el Makefile y los scripts reales de la mutación, un npm-run.sh falso y un `docker` falso en `bin/`. */
 function makeTreeWithMake(): string {
-  const root = makeTree({ 'scripts/dev/npm-run.sh': FAKE_NPM_RUN, 'bin/docker': FAKE_DOCKER });
+  const root = makeTree({
+    'scripts/dev/npm-run.sh': FAKE_NPM_RUN,
+    'bin/docker': FAKE_DOCKER,
+    'src/backend/lib/a.ts': 'export const a = 1;\n',
+  });
   chmodSync(join(root, 'bin/docker'), 0o755);
   copyFileSync(join(REPO_ROOT, 'Makefile'), join(root, 'Makefile'));
-  for (const name of ['test-mutation.sh', 'pending.sh']) {
-    copyFileSync(join(REPO_ROOT, 'scripts/dev', name), join(root, 'scripts/dev', name));
+  for (const file of MUTATION_SCRIPTS) {
+    mkdirSync(dirname(join(root, file)), { recursive: true });
+    copyFileSync(join(REPO_ROOT, file), join(root, file));
   }
   return root;
 }
 
-/** Corre `make test-mutation LANG_TARGET=<valor>` en el árbol, adentro o afuera del contenedor. */
-function make(root: string, langTarget: string, inContainer: boolean): ReturnType<typeof runBounded> {
+/** Dónde corre make y con qué LAYER (sin `layer`, make no recibe la variable). */
+interface MakeOptions {
+  readonly inContainer: boolean;
+  readonly layer?: string;
+}
+
+/** Corre `make test-mutation LANG_TARGET=<valor> [LAYER=<capa>]` en el árbol, adentro o afuera del contenedor. */
+function make(root: string, langTarget: string, { inContainer, layer }: MakeOptions): ReturnType<typeof runBounded> {
   const env: Record<string, string | undefined> = { PATH: `${join(root, 'bin')}:${process.env['PATH'] ?? ''}` };
   if (inContainer) {
     env['DBM_IN_CONTAINER'] = '1';
   }
-  return runBounded('make', ['--no-print-directory', 'test-mutation', `LANG_TARGET=${langTarget}`], { cwd: root, env });
+  const args = ['--no-print-directory', 'test-mutation', `LANG_TARGET=${langTarget}`];
+  return runBounded('make', layer === undefined ? args : [...args, `LAYER=${layer}`], { cwd: root, env });
 }
 
 describe('make test-mutation with odd LANG_TARGET values', () => {
   it('does not pass as a mutation run when LANG_TARGET is --ready', () => {
     const root = makeTreeWithMake();
 
-    const result = make(root, '--ready', true);
+    const result = make(root, '--ready', { inContainer: true });
 
     // O corre la mutación, o falla: nunca sale 0 sin haber corrido nada.
     const ran = existsSync(join(root, 'scripts/dev/npm-run.args'));
@@ -50,7 +72,7 @@ describe('make test-mutation with odd LANG_TARGET values', () => {
   it('does not run a command hidden in LANG_TARGET inside the container', () => {
     const root = makeTreeWithMake();
 
-    make(root, 'ts"; touch injected; echo "', true);
+    make(root, 'ts"; touch injected; echo "', { inContainer: true });
 
     expect(existsSync(join(root, 'injected'))).toBe(false);
   });
@@ -58,7 +80,7 @@ describe('make test-mutation with odd LANG_TARGET values', () => {
   it('does not run a command hidden in LANG_TARGET on the host', () => {
     const root = makeTreeWithMake();
 
-    make(root, 'ts; touch injected', false);
+    make(root, 'ts; touch injected', { inContainer: false });
 
     expect(existsSync(join(root, 'injected'))).toBe(false);
   });
@@ -66,7 +88,7 @@ describe('make test-mutation with odd LANG_TARGET values', () => {
   it('forwards a LANG_TARGET with a space to the container as one value, not as a second make target', () => {
     const root = makeTreeWithMake();
 
-    make(root, 'ts verify', false);
+    make(root, 'ts verify', { inContainer: false });
 
     const args = readFileSync(join(root, 'docker.args'), 'utf8').split('\n');
     expect(args).toContain('LANG_TARGET=ts verify');
@@ -76,12 +98,63 @@ describe('make test-mutation with odd LANG_TARGET values', () => {
   it('forwards a plain LANG_TARGET to the container (control)', () => {
     const root = makeTreeWithMake();
 
-    const result = make(root, 'go', false);
+    const result = make(root, 'go', { inContainer: false });
 
     expect(result.status).toBe(0);
     expect(readFileSync(join(root, 'docker.args'), 'utf8').split('\n')).toEqual(
       expect.arrayContaining(['make', 'test-mutation', 'LANG_TARGET=go']),
     );
+  });
+});
+
+describe('make test-mutation with odd LAYER values', () => {
+  it.each([
+    'lib"; touch injected; echo "',
+    // Sin espacios: no lo frena la regla de «una sola palabra», solo la lista de capas.
+    'lib";touch${IFS}injected;echo"',
+    '$(shell touch injected)',
+    "lib'; touch injected; echo '",
+    'lib main',
+    '--ready',
+    'renderer',
+  ])('rejects the layer %j inside the container with exit code 2, before running anything', (layer) => {
+    const root = makeTreeWithMake();
+
+    const result = make(root, 'ts', { inContainer: true, layer });
+
+    expect(result.status).toBe(2);
+    expect(existsSync(join(root, 'injected'))).toBe(false);
+    expect(existsSync(join(root, 'scripts/dev/npm-run.args'))).toBe(false);
+  });
+
+  it.each(['go', 'java', 'rust'])('rejects LAYER with LANG_TARGET=%s inside the container with exit code 2', (lang) => {
+    const root = makeTreeWithMake();
+
+    const result = make(root, lang, { inContainer: true, layer: 'lib' });
+
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain('LAYER solo vale con LANG_TARGET=ts');
+  });
+
+  it('runs one layer inside the container (control)', () => {
+    const root = makeTreeWithMake();
+
+    const result = make(root, 'ts', { inContainer: true, layer: 'lib' });
+
+    expect(result.status).toBe(0);
+    expect(readFileSync(join(root, 'scripts/dev/npm-run.args'), 'utf8')).toBe('test:mutation\n');
+  });
+
+  it('does not run a command hidden in LAYER on the host and forwards it as one value', () => {
+    const root = makeTreeWithMake();
+
+    make(root, 'ts', { inContainer: false, layer: 'lib; touch injected' });
+    make(root, 'ts', { inContainer: false, layer: 'lib verify' });
+
+    expect(existsSync(join(root, 'injected'))).toBe(false);
+    const args = readFileSync(join(root, 'docker.args'), 'utf8').split('\n');
+    expect(args).toContain('LAYER=lib verify');
+    expect(args).not.toContain('verify');
   });
 });
 
@@ -122,8 +195,6 @@ describe('nightly.yml detect step with a broken test-mutation.sh', () => {
     });
 
     // El lado seguro: el paso falla y se ve; una matriz vacía dejaría la mutación nocturna apagada y en verde.
-    expect(result.status === 0 && readFileSync(join(root, 'out.txt'), 'utf8').includes('mutation-langs=[]')).toBe(
-      false,
-    );
+    expect(result.status === 0 && readFileSync(join(root, 'out.txt'), 'utf8').includes('mutation-jobs=[]')).toBe(false);
   });
 });

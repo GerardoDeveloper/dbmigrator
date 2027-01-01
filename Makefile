@@ -6,8 +6,9 @@
 # `make help` (objetivo por defecto) lista los targets.
 
 COMPOSE := docker compose -f docker/compose.yaml
-# Variables que se reenvían al contenedor si el usuario las define: ENGINE (make test-hardened ENGINE=postgresql, ci.yml) y
-# LANG_TARGET (make test-mutation LANG_TARGET=go, nightly.yml). Si un workflow pasa otra variable a make, sumala acá.
+# Variables que se reenvían al contenedor si el usuario las define: ENGINE (make test-hardened ENGINE=postgresql, ci.yml),
+# LANG_TARGET y LAYER (make test-mutation LANG_TARGET=ts LAYER=lib, nightly.yml). Si un workflow pasa otra variable a make,
+# sumala acá.
 # SKIP_DOCS y GITHUB_ACTIONS no van acá: las pasa docker/compose.yaml desde el entorno (make exporta a la receta lo
 # definido en su línea de comandos), así llegan igual con `make verify SKIP_DOCS=1` y con `docker compose run`.
 # Se leen con $(value …) y quedan como variables simples: make no expande su texto nunca, ni al usarlas ni al exportarlas
@@ -15,9 +16,11 @@ COMPOSE := docker compose -f docker/compose.yaml
 # simples (shell_quote): un valor con espacios, «;» o comillas llega entero, no corre como comando ni suma otro target.
 override ENGINE := $(value ENGINE)
 override LANG_TARGET := $(value LANG_TARGET)
+override LAYER := $(value LAYER)
 shell_quote = '$(subst ','\'',$(1))'
 FORWARD_VARS := $(if $(ENGINE),$(call shell_quote,ENGINE=$(ENGINE))) \
-  $(if $(LANG_TARGET),$(call shell_quote,LANG_TARGET=$(LANG_TARGET)))
+  $(if $(LANG_TARGET),$(call shell_quote,LANG_TARGET=$(LANG_TARGET))) \
+  $(if $(LAYER),$(call shell_quote,LAYER=$(LAYER)))
 # Enlaza el contenedor con el usuario del anfitrión para que los archivos generados no queden de root.
 HOST_USER := DBM_UID=$$(id -u) DBM_GID=$$(id -g)
 RUN_DEV = $(HOST_USER) $(COMPOSE) run --rm dev make $@ $(FORWARD_VARS)
@@ -37,7 +40,7 @@ help: ## Lista los targets
 	  test-hardened 'Pruebas contra servidores endurecidos, ENGINE=<motor> (pendiente: 015 T012-T016)' \
 	  test-e2e 'E2E de Linux con xvfb y tauri-driver (pendiente: 015 T011)' \
 	  test-e2e-web 'Pruebas web en Chromium fijado contra make dev-web y prueba de su oráculo, perfil test-e2e (015 T022)' \
-	  test-mutation 'Mutación con umbral por capa que no puede bajar: LANG_TARGET=ts (por defecto); go, java y rust, pendientes de 015 T010' \
+	  test-mutation 'Mutación con umbral por capa que no puede bajar: LANG_TARGET=ts (por defecto), LAYER=<capa> para una sola; go, java y rust, pendientes de 015 T010' \
 	  test-tla 'Modelos tla-ts de src/backend/tla-tsTest/ y sus fixtures (60 s por modelo; también en make verify, 015 T034)' \
 	  test-aws 'Prueba de humo contra AWS Emulator, nunca AWS real (015 T021)' \
 	  aws-emulator-up 'Levanta AWS Emulator en 127.0.0.1:9297 (015 T021)' \
@@ -94,10 +97,21 @@ else
 # make test-mutation valida LANG_TARGET contra la lista cerrada (la del `case` de scripts/dev/test-mutation.sh) antes de
 # correr nada: una sola palabra de la lista, o vacío (= ts). Así no entra «--ready», que sale 0 sin mutar, ni un valor
 # que la receta pegaría como comando. Los demás targets no usan LANG_TARGET.
+# LAYER pasa por lo mismo contra la lista de scripts/mutation-layers.ts (las capas de scripts/quality-thresholds.ts con
+# mínimo de mutación; solo se calcula si hay LAYER), y solo vale con ts. $(error) sale con 2, como test-mutation.sh.
 MUTATION_LANGS := ts go java rust
 ifneq ($(filter test-mutation,$(MAKECMDGOALS)),)
 ifneq ($(filter-out $(MUTATION_LANGS),$(LANG_TARGET))$(word 2,$(LANG_TARGET)),)
 $(error LANG_TARGET='$(LANG_TARGET)' no es un lenguaje del proyecto: usá uno de $(MUTATION_LANGS))
+endif
+ifneq ($(LAYER),)
+MUTATION_LAYERS := $(shell node scripts/mutation-layers.ts)
+ifneq ($(filter-out $(MUTATION_LAYERS),$(LAYER))$(word 2,$(LAYER)),)
+$(error LAYER='$(LAYER)' no es una capa con mutación: usá una de $(MUTATION_LAYERS))
+endif
+ifneq ($(filter-out ts,$(LANG_TARGET)),)
+$(error LAYER solo vale con LANG_TARGET=ts: go, java y rust no se parten por capa)
+endif
 endif
 endif
 
@@ -126,10 +140,11 @@ test-e2e:
 test-e2e-web:
 	@bash scripts/dev/e2e-web.sh
 	@bash scripts/dev/test-e2e-web-oracle-adversarial.sh
-# Mutación por lenguaje (001 T034, 015 T010): ts corre Stryker y el puntaje por capa; go, java y rust fallan con la tarea
-# que los habilita; otro valor falla con 2 (scripts/dev/test-mutation.sh, que también le da a nightly.yml su matriz).
+# Mutación por lenguaje (001 T034, 015 T010): ts corre Stryker y el puntaje por capa, o de una sola con LAYER; go, java y
+# rust fallan con la tarea que los habilita; otro valor falla con 2 (scripts/dev/test-mutation.sh, que también le da a
+# nightly.yml su matriz).
 test-mutation:
-	@bash scripts/dev/test-mutation.sh "$(LANG_TARGET)"
+	@bash scripts/dev/test-mutation.sh "$(LANG_TARGET)" "$(LAYER)"
 # npm ci y después cada modelo con tla-ts (scripts/dev/test-tla.sh): los fixtures tienen que dar 12 y 0, los modelos reales 0.
 test-tla:
 	@bash scripts/dev/npm-run.sh test:tla

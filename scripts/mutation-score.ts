@@ -7,19 +7,23 @@
 // cumplen; 1 si alguna no llega, si la corrida está rota o es incompleta, o si el reporte o la base faltan o son inválidos.
 // Regla de «no bajar» (015 FR-012, T010): cada capa tampoco puede quedar debajo de su puntaje en
 // scripts/mutation-baseline.json; con --write-baseline, una corrida aprobada sube la base (nunca la baja).
+// Con DBM_MUTATION_LAYER=<capa> (la corrida de una sola capa de `make test-mutation LAYER=<capa>`, que también restringe
+// Stryker en stryker.config.mjs) se evalúa solo esa capa, y --write-baseline cambia solo su clave.
 import { readFileSync, statSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 
 import { raiseBaseline, readBaseline, roundScore, writeBaseline, type Baseline } from './mutation-score/baseline.ts';
 import { layerGaps, type LayerGaps, type ReportEvidence } from './mutation-score/completeness.ts';
 import { scopeOf } from './mutation-score/scope.ts';
-import { layerPrefix, readReport, scoreLayers, statusesOf, type LayerResult } from './mutation-score/score.ts';
-import { LAYER_THRESHOLDS } from './quality-thresholds.ts';
+import { layerPrefix, mutationLayer } from './mutation-score/layers.ts';
+import { readReport, scoreLayers, statusesOf, type LayerResult } from './mutation-score/score.ts';
+import { LAYER_THRESHOLDS, type LayerThreshold } from './quality-thresholds.ts';
 import { toPosixPath } from './tooling/files.ts';
 
 const DEFAULT_REPORT = 'reports/mutation/mutation.json';
 const BASELINE_FILE = 'scripts/mutation-baseline.json';
 const WRITE_FLAG = '--write-baseline';
+const LAYER_ENV = 'DBM_MUTATION_LAYER';
 
 /** Datos de una corrida del control: el reporte, su alcance y la base. */
 interface Run extends ReportEvidence {
@@ -209,19 +213,33 @@ function loadRun(reportPath: string): { run: Run; statuses: ReturnType<typeof st
 }
 
 /**
+ * Elige las capas que evalúa la corrida.
+ *
+ * @param layer - Valor de `DBM_MUTATION_LAYER`; vacío o `undefined` = todas.
+ * @returns Todas las capas de `LAYER_THRESHOLDS`, o solo la pedida.
+ * @throws {Error} Si `layer` no es una capa con mutación (ver `mutationLayer`).
+ *
+ * Por qué: la corrida de una capa no trae los archivos de las demás; evaluarlas las daría por incompletas.
+ */
+function selectedLayers(layer: string | undefined): readonly LayerThreshold[] {
+  return layer === undefined || layer === '' ? LAYER_THRESHOLDS : [mutationLayer(layer)];
+}
+
+/**
  * Punto de entrada: lee el reporte de Stryker, calcula el score por capa y fija el código de salida.
  *
  * Uso: `node scripts/mutation-score.ts [--write-baseline] [reporte]`, desde la raíz.
  * Código de salida: 0 si todas las capas cumplen; 1 si alguna no llega a su mínimo o a su base, si la corrida está
  * rota o incompleta, si el reporte o la base son inválidos o si una opción es desconocida. Un reporte o una base
- * inválidos lanzan antes de calcular: no hay score parcial. Si falta la base, avisa y rigen solo los mínimos.
+ * inválidos lanzan antes de calcular: no hay score parcial. Si falta la base, avisa y rigen solo los mínimos. Con
+ * `DBM_MUTATION_LAYER`, todo eso vale solo para esa capa; una capa desconocida lanza (sale con 1).
  *
  * Efectos: escribe en stdout. Con `--write-baseline` y todas las capas aprobadas, reemplaza `BASELINE_FILE`.
  */
 function main(): void {
   const options = parseArgs(process.argv.slice(2));
   const { run, statuses } = loadRun(options.reportPath);
-  const scores = scoreLayers(statuses, LAYER_THRESHOLDS);
+  const scores = scoreLayers(statuses, selectedLayers(process.env[LAYER_ENV]));
   const failed = scores.filter((score) => !reportScore(run, score)).length;
   if (failed === 0) {
     updateBaseline(run, scores, options.write);

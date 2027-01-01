@@ -6,9 +6,9 @@ import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { toPosixPath, walkFiles } from '../tooling/files.ts';
+import { isMutatedSource } from './layers.ts';
 import { hasRuntimeCode } from './runtime.ts';
 import { inScope, type ReportScope } from './scope.ts';
-import { isMutatedSource } from './score.ts';
 
 /** Lo que el reporte dice de sí mismo y del árbol en que corre el control. */
 export interface ReportEvidence {
