@@ -50,10 +50,10 @@ Símbolos: 184 · con prueba: 184 · excepciones: 0 · sin prueba: 0
 | `storageConditionOf` | `src/backend/infrastructure/app-db/AppDbOpenError.ts:137` | `tests/unit/infrastructure/app-db/AppDbOpenError.test.ts`<br>`tests/unit/infrastructure/app-db/instanceLock.adversarial.native.test.ts` |
 | `withStorageCode` | `src/backend/infrastructure/app-db/AppDbOpenError.ts:59` | `tests/unit/infrastructure/app-db/AppDbOpenError.test.ts` |
 | `applyMigration` | `src/backend/infrastructure/app-db/applyMigration.ts:43` | `tests/unit/infrastructure/app-db/applyMigration.native.test.ts`<br>`tests/unit/infrastructure/app-db/migrationConnectionState.native.test.ts`<br>`tests/unit/infrastructure/app-db/migrationSession.escape.native.test.ts`<br>`tests/unit/infrastructure/app-db/migrationSession.native.test.ts` |
-| `holdAppDb` | `src/backend/infrastructure/app-db/instanceLock.ts:143` | `tests/unit/infrastructure/app-db/holdAppDb.native.test.ts`<br>`tests/unit/infrastructure/app-db/instanceLock.adversarial.native.test.ts`<br>`tests/unit/main/lifecycle/storage.native.test.ts` |
+| `holdAppDb` | `src/backend/infrastructure/app-db/instanceLock.ts:142` | `tests/unit/infrastructure/app-db/holdAppDb.native.test.ts`<br>`tests/unit/infrastructure/app-db/instanceLock.adversarial.native.test.ts`<br>`tests/unit/main/lifecycle/storage.native.test.ts` |
 | `InstanceLock.acquire` | `src/backend/infrastructure/app-db/instanceLock.ts:64` | `tests/unit/infrastructure/app-db/holdAppDb.native.test.ts`<br>`tests/unit/infrastructure/app-db/instanceLock.adversarial.native.test.ts`<br>`tests/unit/infrastructure/app-db/instanceLock.native.test.ts`<br>`tests/unit/main/lifecycle/startServices.native.test.ts`<br>`tests/unit/main/lifecycle/startup.adversarial.native.test.ts`<br>`tests/unit/main/lifecycle/startup.native.test.ts`<br>`tests/unit/main/lifecycle/storage.native.test.ts` |
-| `InstanceLock.held` | `src/backend/infrastructure/app-db/instanceLock.ts:109` | `tests/unit/infrastructure/app-db/instanceLock.native.test.ts` |
-| `InstanceLock.release` | `src/backend/infrastructure/app-db/instanceLock.ts:118` | `tests/unit/infrastructure/app-db/holdAppDb.native.test.ts`<br>`tests/unit/infrastructure/app-db/instanceLock.adversarial.native.test.ts`<br>`tests/unit/infrastructure/app-db/instanceLock.native.test.ts`<br>`tests/unit/main/lifecycle/startServices.native.test.ts`<br>`tests/unit/main/lifecycle/startup.adversarial.native.test.ts`<br>`tests/unit/main/lifecycle/startup.native.test.ts`<br>`tests/unit/main/lifecycle/storage.native.test.ts` |
+| `InstanceLock.held` | `src/backend/infrastructure/app-db/instanceLock.ts:108` | `tests/unit/infrastructure/app-db/instanceLock.native.test.ts` |
+| `InstanceLock.release` | `src/backend/infrastructure/app-db/instanceLock.ts:117` | `tests/unit/infrastructure/app-db/holdAppDb.native.test.ts`<br>`tests/unit/infrastructure/app-db/instanceLock.adversarial.native.test.ts`<br>`tests/unit/infrastructure/app-db/instanceLock.native.test.ts`<br>`tests/unit/main/lifecycle/startServices.native.test.ts`<br>`tests/unit/main/lifecycle/startup.adversarial.native.test.ts`<br>`tests/unit/main/lifecycle/startup.native.test.ts`<br>`tests/unit/main/lifecycle/storage.native.test.ts` |
 | `restoreConnection` | `src/backend/infrastructure/app-db/migrationConnectionState.ts:34` | `tests/unit/infrastructure/app-db/migrationConnectionState.native.test.ts` |
 | `suspendForeignKeys` | `src/backend/infrastructure/app-db/migrationConnectionState.ts:18` | `tests/unit/infrastructure/app-db/migrationConnectionState.native.test.ts` |
 | `MigrationSession.close` | `src/backend/infrastructure/app-db/migrationSession.ts:82` | `tests/unit/infrastructure/app-db/migrationSession.native.test.ts` |
@@ -144,9 +144,9 @@ Símbolos: 184 · con prueba: 184 · excepciones: 0 · sin prueba: 0
 | `guardHandler` | `src/backend/main/ipc/safeHandler.ts:114` | `tests/unit/main/ipc/safeHandler.test.ts` |
 | `ipcFailure` | `src/backend/main/ipc/safeHandler.ts:68` | `tests/unit/main/ipc/router.test.ts`<br>`tests/unit/main/ipc/safeHandler.test.ts` |
 | `safeHandler` | `src/backend/main/ipc/safeHandler.ts:91` | `tests/unit/main/ipc/safeHandler.adversarial.test.ts`<br>`tests/unit/main/ipc/safeHandler.test.ts` |
-| `appDbFailure` | `src/backend/main/lifecycle/startup-failure.ts:43` | `tests/unit/main/lifecycle/startup-failure.test.ts` |
-| `holdFailure` | `src/backend/main/lifecycle/startup-failure.ts:72` | `tests/unit/main/lifecycle/startup-failure.test.ts` |
-| `lockFailure` | `src/backend/main/lifecycle/startup-failure.ts:58` | `tests/unit/main/lifecycle/startup-failure.test.ts` |
+| `appDbFailure` | `src/backend/main/lifecycle/startup-failure.ts:44` | `tests/unit/main/lifecycle/startup-failure.test.ts` |
+| `holdFailure` | `src/backend/main/lifecycle/startup-failure.ts:73` | `tests/unit/main/lifecycle/startup-failure.test.ts` |
+| `lockFailure` | `src/backend/main/lifecycle/startup-failure.ts:59` | `tests/unit/main/lifecycle/startup-failure.test.ts` |
 | `startServices` | `src/backend/main/lifecycle/startup.ts:73` | `tests/unit/main/lifecycle/startServices.native.test.ts` |
 | `openStorage` | `src/backend/main/lifecycle/storage.ts:55` | `tests/unit/main/lifecycle/storage.native.test.ts` |
 | `UndoStack.push` | `src/backend/main/lifecycle/undo-stack.ts:40` | `tests/unit/main/lifecycle/undo-stack.test.ts` |

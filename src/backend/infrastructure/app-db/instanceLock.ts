@@ -92,7 +92,6 @@ export class InstanceLock {
   static #hold(connection: Database): Result<InstanceLock, InstanceLockError> {
     try {
       connection.pragma('journal_mode = MEMORY');
-      connection.pragma('locking_mode = EXCLUSIVE');
       connection.exec('BEGIN IMMEDIATE');
       return ok(new InstanceLock(connection));
     } catch (error) {
@@ -127,7 +126,7 @@ export class InstanceLock {
  * Ata el bloqueo de la instancia a la App DB misma: pasa la conexión de `core` a `locking_mode = EXCLUSIVE` y escribe
  * una transacción vacía, con lo que SQLite toma el bloqueo exclusivo del archivo y no lo suelta hasta cerrar la
  * conexión. Desde ahí ninguna otra conexión, ni de solo lectura, abre esa base, aunque alguien borre o reemplace
- * `dbmigrator.lock`: el otro `core` falla con `SQLITE_BUSY` y el arranque lo informa como «ya está abierta».
+ * `dbmigrator.lock`: el otro `core` falla con `SQLITE_BUSY` y el arranque lo informa como `already_running`.
  *
  * Contrato: se llama después de `openAppDb` (la inspección de solo lectura y la copia ya terminaron) y antes de barrer
  * los temporales, así el barrido corre con la base tomada. La misma conexión sigue leyendo, escribiendo y copiando con

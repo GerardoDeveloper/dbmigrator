@@ -7,11 +7,12 @@ import type { InstanceLockError } from '@infrastructure/app-db/instanceLock';
 
 import type { StartupFailure, StartupFailureCode, StartupFailureCondition } from '../shell-protocol';
 
-// `locked` no es una condición para el usuario: la App DB tomada por otra conexión es otro `core` vivo, y eso es el
-// paso.
-const BY_CONDITION: Readonly<Record<Exclude<StorageCondition, 'locked'>, StartupFailureCondition>> = {
+const BY_CONDITION: Readonly<Record<StorageCondition, StartupFailureCondition | undefined>> = {
   disk_full: 'no_space',
   permission_denied: 'no_permission',
+  // `locked` no es una condición para el usuario: la App DB tomada por otra conexión es otro `core` vivo, y eso es el
+  // paso (`already_running`), no un detalle del diálogo.
+  locked: undefined,
 };
 
 const APP_DB: Readonly<Record<AppDbOpenError['code'], StartupFailureCode>> = {
@@ -80,7 +81,7 @@ export function holdFailure(error: InstanceLockError): StartupFailure {
  * @returns `no_space`, `no_permission` o `undefined` (también con `locked`, que no es para el usuario).
  */
 function conditionOf(condition: StorageCondition | undefined): StartupFailureCondition | undefined {
-  return condition === undefined || condition === 'locked' ? undefined : BY_CONDITION[condition];
+  return condition === undefined ? undefined : BY_CONDITION[condition];
 }
 
 /**
