@@ -132,7 +132,7 @@ describe('sidecars adversarial: engine that does not exist', () => {
     const reply = decodeCoreReply(await core.nextMessage());
     await core.send(envelope('Shutdown', {}));
 
-    expect(reply.ok && reply.value.payload.result.ok).toBe(true);
+    expect(reply.ok && reply.value.type === 'Response' && reply.value.payload.result.ok).toBe(true);
     expect(await core.waitExit()).toEqual({ code: 0, signal: null });
   });
 });

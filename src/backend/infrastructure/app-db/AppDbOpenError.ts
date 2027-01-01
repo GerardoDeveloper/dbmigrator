@@ -13,7 +13,10 @@ import type { InvalidMigrationsError } from './AppDbMigration';
  * - `not_a_database` / `corrupt`: el archivo no es SQLite, o lo es pero está dañado.
  * - `unrecognized_database`: es SQLite pero no es una App DB (tablas sin `schema_version`, o `schema_version` con
  *   otra cosa que una fila entera no negativa).
+ * - `invalid_migrations`: la lista de migraciones está mal armada; es un defecto de quien arma la app, no del usuario.
+ * - `backup_failed`: no se pudo tomar o publicar la copia `.bak-<versión>` (disco o permisos). La base no se migró.
  * - `newer_schema`: la base es de una app más nueva (*downgrade*); no se toca.
+ * - `migration_failed`: una migración falló y se deshizo; la copia `.bak-<versión>` queda junto a la base.
  * - `concurrent_change`: otra conexión migró la base mientras se hacía la copia, más veces que el tope de reintentos,
  *   y todavía quedan migraciones pendientes.
  * - `aborted`: la señal se disparó antes de la copia o entre migraciones.
@@ -78,4 +81,63 @@ export function readFailure(error: unknown): AppDbOpenError {
   if (storageCode !== undefined && NOT_A_DATABASE.has(storageCode)) return { code: 'not_a_database' };
   if (storageCode !== undefined && CORRUPT.has(storageCode)) return { code: 'corrupt' };
   return { code: 'open_failed', ...withStorageCode(error) };
+}
+
+/**
+ * Qué dice un código del almacén o del SO que importa para el usuario: disco lleno, sin permiso, o el archivo tomado
+ * por otra conexión (`locked`: con el bloqueo de la carpeta en la mano, lo más probable es otro `core` vivo que perdió
+ * el archivo `dbmigrator.lock`, o una herramienta externa con la base abierta).
+ */
+export type StorageCondition = 'disk_full' | 'permission_denied' | 'locked';
+
+const DISK_FULL: ReadonlySet<string> = new Set(['ENOSPC', 'EDQUOT', 'SQLITE_FULL']);
+const PERMISSION_DENIED: ReadonlySet<string> = new Set([
+  'EACCES',
+  'EPERM',
+  'EROFS',
+  'SQLITE_PERM',
+  'SQLITE_READONLY',
+  'SQLITE_READONLY_DIRECTORY',
+  'SQLITE_READONLY_CANTINIT',
+  'SQLITE_READONLY_CANTLOCK',
+]);
+
+// Códigos de SQLite (primarios y extendidos) que dicen que otra conexión tiene el archivo bloqueado.
+const LOCKED: ReadonlySet<string> = new Set([
+  'SQLITE_BUSY',
+  'SQLITE_BUSY_RECOVERY',
+  'SQLITE_BUSY_SNAPSHOT',
+  'SQLITE_BUSY_TIMEOUT',
+  'SQLITE_LOCKED',
+  'SQLITE_LOCKED_SHAREDCACHE',
+]);
+
+/**
+ * Dice si lo que lanzó SQLite es que otra conexión tiene el archivo bloqueado.
+ *
+ * Complejidad: O(1) tiempo y memoria.
+ *
+ * @param error - Lo que se capturó; puede ser cualquier cosa.
+ * @returns `true` con `SQLITE_BUSY` o `SQLITE_LOCKED` (y sus códigos extendidos).
+ */
+export function isLockedByOther(error: unknown): boolean {
+  const code = storageCodeOf(error);
+  return code !== undefined && LOCKED.has(code);
+}
+
+/**
+ * Lee del `storageCode` de un error si dice disco lleno, falta de permiso o archivo tomado por otra conexión. Así quien
+ * arma el mensaje para el usuario no necesita conocer los códigos de SQLite ni del SO.
+ *
+ * Complejidad: O(1) tiempo y memoria.
+ *
+ * @param error - Error de la App DB o del bloqueo de la carpeta.
+ * @returns `disk_full`, `permission_denied`, `locked` o `undefined` si el código no dice ninguna (o no hay código).
+ */
+export function storageConditionOf(error: AppDbOpenError): StorageCondition | undefined {
+  const storageCode = 'storageCode' in error ? error.storageCode : undefined;
+  if (storageCode === undefined) return undefined;
+  if (DISK_FULL.has(storageCode)) return 'disk_full';
+  if (PERMISSION_DENIED.has(storageCode)) return 'permission_denied';
+  return LOCKED.has(storageCode) ? 'locked' : undefined;
 }

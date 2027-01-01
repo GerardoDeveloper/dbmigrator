@@ -88,17 +88,35 @@ async function enginePid(core: Sidecar): Promise<number> {
   return pid;
 }
 
-describe('core dies by SIGTERM', () => {
-  it.each([
-    ['blocked', ENGINE_HANG],
-    ['blocked before the watchdog is online', ENGINE_HANG_EARLY],
-    ['healthy', ENGINE_READY],
-  ])('a %s engine does not outlive core', async (_case, preload) => {
+const ENGINE_STATES = [
+  ['blocked', ENGINE_HANG],
+  ['blocked before the watchdog is online', ENGINE_HANG_EARLY],
+  ['healthy', ENGINE_READY],
+] as const;
+
+describe('core stops on SIGTERM', () => {
+  // Categoría: ciclo de vida. SIGTERM a core pide el cierre ordenado (§26.6): sale con 0 y engine no le sobrevive en
+  // ninguno de sus tres estados (el bloqueado lo mata core pasado el plazo de gracia).
+  it.each(ENGINE_STATES)('a %s engine does not outlive core', async (_case, preload) => {
     const core = start(CORE_ENTRY, coreArgs(), [preload]);
     const engine = await enginePid(core);
     process.kill(core.pid, 'SIGTERM');
 
-    expect(await core.waitProcessExit()).toEqual({ code: null, signal: 'SIGTERM' });
+    expect(await core.waitProcessExit()).toEqual({ code: 0, signal: null });
+    expect(await gone(engine)).toBe(true);
+  });
+});
+
+describe('core dies by SIGKILL', () => {
+  // Categoría: recuperación tras caída. La muerte abrupta de core no pasa por ningún cierre: engine muere solo por su
+  // vigía del padre (FR-008, ADR-0008), también con el bucle principal bloqueado antes o después de que el vigía esté en
+  // línea. Es lo que cubría el caso de SIGTERM antes de que SIGTERM cerrara en orden.
+  it.each(ENGINE_STATES)('a %s engine does not outlive core', async (_case, preload) => {
+    const core = start(CORE_ENTRY, coreArgs(), [preload]);
+    const engine = await enginePid(core);
+    process.kill(core.pid, 'SIGKILL');
+
+    expect(await core.waitProcessExit()).toEqual({ code: null, signal: 'SIGKILL' });
     expect(await gone(engine)).toBe(true);
   });
 });

@@ -9,7 +9,7 @@ import type { EngineCommand, EngineEvent } from '@engine-host/protocol';
 import type { FrameWriteError } from '@lib/framing';
 import { runCore, type CoreParts } from '@main/core';
 import type { IpcRouter } from '@main/ipc/router';
-import type { CoreReply, ShellCommand } from '@main/shell-protocol';
+import type { CoreResponse, ShellCommand } from '@main/shell-protocol';
 import type { IpcResult } from '@shared/contracts/ipc';
 import type { Result } from '@shared/result';
 
@@ -49,11 +49,11 @@ function heldRouter(): { router: IpcRouter; started: string[]; releaseAll: () =>
 }
 
 // Shell que no lee: cada envío queda colgado hasta que core cancela su señal. `pending` cuenta los envíos colgados.
-class StalledShell extends FakeChannel<ShellCommand, CoreReply> {
+class StalledShell extends FakeChannel<ShellCommand, CoreResponse> {
   pending = 0;
   peak = 0;
 
-  override send(message: CoreReply, signal?: AbortSignal): Promise<Result<void, FrameWriteError>> {
+  override send(message: CoreResponse, signal?: AbortSignal): Promise<Result<void, FrameWriteError>> {
     this.sent.push(message);
     this.pending += 1;
     this.peak = Math.max(this.peak, this.pending);
@@ -77,7 +77,7 @@ function track(running: Promise<string>): { value: () => string | undefined } {
   return { value: () => exit };
 }
 
-function setup(router: IpcRouter, shell = new FakeChannel<ShellCommand, CoreReply>()) {
+function setup(router: IpcRouter, shell = new FakeChannel<ShellCommand, CoreResponse>()) {
   const engine = new FakeChannel<EngineEvent, EngineCommand>();
   const logger = new RecordingLogger();
   let n = 500;
@@ -139,14 +139,14 @@ describe('runCore concurrency', () => {
   it.each([
     [
       'stdin closes',
-      (shell: FakeChannel<ShellCommand, CoreReply>) => {
+      (shell: FakeChannel<ShellCommand, CoreResponse>) => {
         shell.end();
       },
       'input-closed',
     ],
     [
       'Shutdown arrives',
-      (shell: FakeChannel<ShellCommand, CoreReply>) => {
+      (shell: FakeChannel<ShellCommand, CoreResponse>) => {
         shell.deliver(SHUTDOWN);
       },
       'shutdown',

@@ -3,6 +3,7 @@
 // su `ppid`, el padre visto ya sería `init` o un subreaper y el vigía no dispararía nunca. Uno de más, repetido o mal
 // formado corta el arranque con un código fijo, sin citar lo recibido. `core` le pasa también la carpeta de logs
 // (001 T046, §13: `engine` escribe su propio archivo); sin ella, `engine` registra solo en stderr.
+import { isAbsolute } from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { z } from 'zod';
@@ -29,10 +30,13 @@ const PID = z
   .transform(Number)
   .refine((pid) => Number.isSafeInteger(pid));
 
-// La misma forma que valida `core` para su `--logs-dir`: `core` le pasa a `engine` el valor que recibió.
+// La misma forma que valida `core` para su `--logs-dir` (absoluta y sin NUL): `core` le pasa el valor que recibió.
+// `engine-host` no importa `main`, así que la regla se repite acá.
+const LOGS_DIR = AppInfo.shape.dataPaths.shape.logs.refine((path) => isAbsolute(path) && !path.includes('\u0000'));
+
 const EngineArgsSchema = z.strictObject({
   'parent-pid': PID,
-  'logs-dir': AppInfo.shape.dataPaths.shape.logs.optional(),
+  'logs-dir': LOGS_DIR.optional(),
 });
 
 const OPTIONS = { 'parent-pid': { type: 'string' }, 'logs-dir': { type: 'string' } } as const;
@@ -46,8 +50,8 @@ const INVALID: Result<never, EngineArgsError> = { ok: false, error: { code: 'ENG
  * hubiera muerto, el padre visto sería `init` y el vigía nunca dispararía. Por eso el valor sale de `argv` y no se
  * deduce del proceso.
  *
- * Contrato: exige una vez `--parent-pid=<pid>`, con un entero positivo y seguro, y acepta una vez `--logs-dir=<ruta>`.
- * Cualquier otro argumento, un valor repetido o mal formado es un error.
+ * Contrato: exige una vez `--parent-pid=<pid>`, con un entero positivo y seguro, y acepta una vez `--logs-dir=<ruta>`,
+ * absoluta y sin NUL. Cualquier otro argumento, un valor repetido o mal formado es un error.
  *
  * Errores: devuelve `{ ok: false }` con `ENGINE_INVALID_ARGS` y nada más. No lanza y no repite lo recibido: el error de
  * `parseArgs` cita el argumento, así que se descarta.

@@ -9,7 +9,7 @@ import type { ChannelSendError, ListenStep, JsonMessageChannel } from '@infrastr
 import { runCore, type CoreParts, type EngineLink } from '@main/core';
 import { createAppInfoHandler } from '@main/ipc/controllers/app-info';
 import { createIpcRouter } from '@main/ipc/router';
-import type { CoreReply, ShellCommand } from '@main/shell-protocol';
+import type { CoreResponse, ShellCommand } from '@main/shell-protocol';
 import type { Result } from '@shared/result';
 
 import { RecordingLogger } from '../../support/logger.ts';
@@ -74,7 +74,7 @@ function hungEngine(onKill: 'dies' | 'never-reaped' = 'dies'): Engine {
   return { link, channel, calls };
 }
 
-function parts(engine: EngineLink, shell: FakeChannel<ShellCommand, CoreReply>, logger: RecordingLogger): CoreParts {
+function parts(engine: EngineLink, shell: FakeChannel<ShellCommand, CoreResponse>, logger: RecordingLogger): CoreParts {
   let n = 0;
   return {
     shell,
@@ -88,7 +88,7 @@ function parts(engine: EngineLink, shell: FakeChannel<ShellCommand, CoreReply>, 
 describe('runCore with an engine that does not stop', () => {
   it('kills engine after the grace period when stdin closes, and logs that it had to', async () => {
     const engine = hungEngine();
-    const shell = new FakeChannel<ShellCommand, CoreReply>();
+    const shell = new FakeChannel<ShellCommand, CoreResponse>();
     const logger = new RecordingLogger();
     shell.end();
 
@@ -99,7 +99,7 @@ describe('runCore with an engine that does not stop', () => {
 
   it('kills engine on Shutdown too, even if the Shutdown frame never leaves', async () => {
     const engine = hungEngine();
-    const shell = new FakeChannel<ShellCommand, CoreReply>();
+    const shell = new FakeChannel<ShellCommand, CoreResponse>();
     const logger = new RecordingLogger();
     shell.deliver({
       protocolVersion: 1,
@@ -115,7 +115,7 @@ describe('runCore with an engine that does not stop', () => {
 
   it('does not wait forever when the killed engine is not reaped', async () => {
     const engine = hungEngine('never-reaped');
-    const shell = new FakeChannel<ShellCommand, CoreReply>();
+    const shell = new FakeChannel<ShellCommand, CoreResponse>();
     const logger = new RecordingLogger();
     shell.end();
 
@@ -126,7 +126,7 @@ describe('runCore with an engine that does not stop', () => {
 
   it('does not kill an engine that never started', async () => {
     const calls: string[] = [];
-    const shell = new FakeChannel<ShellCommand, CoreReply>();
+    const shell = new FakeChannel<ShellCommand, CoreResponse>();
     const logger = new RecordingLogger();
     const engine: EngineLink = {
       channel: new FakeChannel<EngineEvent, EngineCommand>(),

@@ -1,92 +1,130 @@
-// Composition root de `core` (001 T015 (a), 012 T002): DI manual de lo que usa el punto de entrada (reloj, ids de
-// mensaje, logs con pino y espejo en stderr (001 T046), router IPC con `app:getInfo` y `log:write`, canal enmarcado con
-// el shell y lanzamiento de `engine`). Sin
-// registro de plugins: lo suma 001 T015 (b) con 004 T002. `engine` corre con el mismo Node que `core`, con solo el
-// `--import` de su `execArgv`, por tuberías estándar y con el entorno de la lista blanca, nunca el de `core` (FR-006).
+// Composition root de `core` (001 T015 (a) y T043, 012 T002): DI manual de lo que usa el punto de entrada. Orden fijo:
+// argumentos → arranque de `lifecycle/startup.ts` (logs, carpeta de datos con su bloqueo, App DB tomada en exclusiva,
+// vault, router) → `runCore` (lanza `engine` y recién entonces acepta pedidos) → cierre con la pila de deshacer en orden
+// inverso (§26.6: `engine`, vault, App DB, bloqueo, logs). Si el arranque falla, se deshace lo hecho, el shell recibe un
+// `StartupFailed` con el paso que falló (y la condición, si se sabe) y `core` sale con 2. Sin registro de plugins: lo
+// suma 001 T015 (b) con 004 T002.
 import { randomFillSync } from 'node:crypto';
-import { setMaxListeners } from 'node:events';
-import type { Readable, Writable } from 'node:stream';
 
 import type { Clock } from '@application/ports/Clock';
 import type { Logger } from '@application/ports/Logger';
-import {
-  decodeEngineEvent,
-  FRAME_MAGIC,
-  MAX_FRAME_PAYLOAD_BYTES,
-  type EngineCommand,
-  type EngineEvent,
-} from '@engine-host/protocol';
-import {
-  createProcessLogging,
-  createRendererLogging,
-  type ProcessLogging,
-  type RendererLogging,
-} from '@infrastructure/logging/createProcessLogging';
-import { nodeLogFileSystem } from '@infrastructure/logging/LogFileSystem';
+import { FRAME_MAGIC, MAX_FRAME_PAYLOAD_BYTES } from '@engine-host/protocol';
 import { StderrLogger } from '@infrastructure/logging/StderrLogger';
-import { launchChild, minimalEnv } from '@infrastructure/system/ChildProcessLauncher';
-import { FramedJsonChannel } from '@infrastructure/system/FramedJsonChannel';
+import type { FramedJsonChannel } from '@infrastructure/system/FramedJsonChannel';
 import { SystemClock } from '@infrastructure/system/SystemClock';
-import { ABORTED, raceAbort } from '@lib/abort';
 import { FrameFormat } from '@lib/framing';
 import { createUuidV7Generator } from '@lib/uuid';
-import type { Result } from '@shared/result';
+import { err, ok, type Result } from '@shared/result';
 
+import { createShellChannel, launchEngine, type CoreProcess } from './channels';
 import { parseCoreArgs, type CoreArgs } from './core-args';
-import { CORE_EXIT_CODES, MAX_PENDING_SHELL_SENDS, runCore, type CoreParts, type EngineLink } from './core';
-import { buildAppInfo, createAppInfoHandler, type HostSystem } from './ipc/controllers/app-info';
-import { createLogWriteHandler, RENDERER_LOG_RATE } from './ipc/controllers/log-write';
-import { createIpcRouter } from './ipc/router';
-import { engineNodeOptions } from './engine-node-options';
-import { decodeShellCommand, type CoreReply, type ShellCommand } from './shell-protocol';
+import { CORE_EXIT_CODES, runCore } from './core';
+import { buildAppInfo, type AppInfo } from './ipc/controllers/app-info';
+import { startServices, type CoreServices, type StartupStop } from './lifecycle/startup';
+import { UndoStack, type UndoTrouble } from './lifecycle/undo-stack';
+import { SHELL_PROTOCOL_VERSION, type CoreReply, type ShellCommand, type StartupFailure } from './shell-protocol';
 
-// Lista blanca del entorno de `engine` (FR-006): solo lo que Node necesita para arrancar y ubicar la carpeta temporal en
-// Linux y Windows. Ni NODE_OPTIONS ni nada del shell. 012 T006 suma la prueba de canarios.
-export const ENGINE_ENV_ALLOWLIST: readonly string[] = ['SYSTEMROOT', 'TEMP', 'TMP', 'TMPDIR'];
+export { ENGINE_ENV_ALLOWLIST, type CoreProcess } from './channels';
 
-// Listeners que Node admite por defecto en un emisor antes de avisar de una posible fuga.
-const DEFAULT_LISTENER_MARGIN = 10;
-
-// Plazo para vaciar los logs al apagar: entra en el margen que deja FR-008 (ver `FLUSH_DEADLINE_MS` en `index.ts`).
-const LOG_CLOSE_DEADLINE_MS = 250;
-// Nivel mínimo de los archivos de log; lo hace configurable el centro de configuración (006).
-const LOG_LEVEL = 'info';
-
-/** Código de salida si `core` no puede arrancar (argumentos inválidos o SO no soportado). */
+/** Código de salida si `core` no puede arrancar. Con el canal sano, antes llega un `StartupFailed`. */
 export const CORE_STARTUP_FAILED = 2;
+// Cuánto se espera que el shell lea el `StartupFailed`: si no lee, `core` sale igual.
+const STARTUP_REPORT_DEADLINE_MS = 250;
 
-/** Lo que `core` toma de su proceso. `stdout` es el stdout real del protocolo, ya tomado por la guarda. */
-export interface CoreProcess {
-  readonly argv: readonly string[];
-  readonly env: Readonly<Record<string, string | undefined>>;
-  readonly execPath: string;
-  readonly execArgv: readonly string[];
-  /** PID de `core`: `engine` lo recibe para vigilar que su padre siga siendo este proceso (012 FR-008). */
-  readonly pid: number;
-  readonly stdin: Readable;
-  readonly stdout: Writable;
-  readonly stderr: Writable;
-  readonly host: HostSystem;
+/** Lo que `startCore` arma antes del arranque y usa hasta el final. */
+interface CoreBase {
+  readonly clock: Clock;
+  readonly stderrLogger: Logger;
+  readonly shell: FramedJsonChannel<ShellCommand, CoreReply>;
+  readonly format: FrameFormat;
+  readonly nextMessageId: () => string;
 }
 
 /**
- * Arranca `core`: arma sus partes desde el proceso y corre el ciclo de vida hasta su final.
+ * Arranca `core`, atiende al shell hasta su final y cierra en orden.
  *
- * Porqué: un arranque inválido (argumentos mal formados o SO no soportado) termina con código 2 antes de abrir el
- * canal del shell. El shell lo ve como un fallo de arranque, no como un canal roto.
+ * Contrato: los pedidos y el cierre que el shell mande durante el arranque esperan en la tubería y se leen recién con
+ * todo listo: un pedido no llega a un router a medio armar y un `Shutdown` (o el cierre de stdin) temprano termina en
+ * un cierre ordenado con 0. Si el arranque falla, el shell recibe un solo `StartupFailed` y `core` sale con 2 sin
+ * lanzar `engine`.
  *
- * Errores: no lanza por argumentos inválidos. Devuelve `CORE_STARTUP_FAILED` (2) y registra `core startup rejected`, sin
- * citar lo recibido.
+ * Errores: no lanza. Un error inesperado del arranque se informa como `internal`.
  *
- * Efectos: agrega un listener de error a stderr antes de escribir nada, así un EPIPE no tira el proceso: se pierde el
- * diagnóstico, no el canal. Lanza `engine` (a través de `runCore`) y hace E/S sobre el shell y stderr. Idempotencia:
- * no; un proceso, una corrida. Complejidad: O(1) tiempo y memoria para el arranque.
+ * Efectos: agrega un listener de error a stderr antes de escribir nada (un EPIPE no tira el proceso: se pierde el
+ * diagnóstico, no el canal); los del arranque (`startServices`); lanza `engine` y hace E/S sobre el shell y stderr.
+ * Idempotencia: no; un proceso, una corrida. Complejidad: la del arranque (ver `startServices`).
  *
  * @param proc - Lo que `core` toma de su proceso: argumentos, entorno, tuberías y datos del SO.
- * @param signal - Cancela el ciclo de vida.
+ * @param signal - Pide el cierre, igual que un `Shutdown` (lo dispara SIGTERM): antes de terminar el arranque lo corta
+ * entre pasos y no se lanza `engine`; después, corta la escucha y cierra en orden.
  * @returns Código de salida: 0, 1 o `CORE_STARTUP_FAILED`.
  */
 export async function startCore(proc: CoreProcess, signal: AbortSignal): Promise<number> {
+  const base = createBase(proc);
+  const validated = validate(proc);
+  if (!validated.ok) {
+    base.stderrLogger.error('core startup rejected');
+    await reportStartupFailure(base, { code: validated.error });
+    return CORE_STARTUP_FAILED;
+  }
+  const teardown = new UndoStack(reportUndoTrouble(base.stderrLogger));
+  const started = safeStart(base, { ...validated.value, teardown, signal });
+  if (!started.ok) {
+    // El bloqueo se suelta antes de avisar: si el shell vuelve a lanzar `core` enseguida, la carpeta ya está libre.
+    await teardown.unwind();
+    if (started.error.kind === 'aborted') return CORE_EXIT_CODES.shutdown;
+    await reportStartupFailure(base, started.error.failure);
+    return CORE_STARTUP_FAILED;
+  }
+  // El cierre pudo llegar durante el arranque (por ejemplo SIGTERM): se cierra como con un `Shutdown`, sin `engine`.
+  const exit = signal.aborted
+    ? 'shutdown'
+    : await serve({ proc, base, args: validated.value.args }, started.value, signal);
+  await teardown.unwind();
+  return CORE_EXIT_CODES[exit];
+}
+
+/** Lo que `serve` necesita del proceso y de las partes base. */
+interface ServeParts {
+  readonly proc: CoreProcess;
+  readonly base: CoreBase;
+  readonly args: CoreArgs;
+}
+
+/**
+ * Atiende al shell con el arranque ya terminado: lanza `engine` y acepta pedidos hasta el final (ver `runCore`).
+ *
+ * @param parts - Proceso, partes base y argumentos validados.
+ * @param services - Logger y router del arranque.
+ * @param signal - Pide el cierre, igual que un `Shutdown`.
+ * @returns Por qué terminó `runCore`; el cierre de lo arrancado lo hace quien llama.
+ */
+function serve(parts: ServeParts, services: CoreServices, signal: AbortSignal): ReturnType<typeof runCore> {
+  const { proc, base, args } = parts;
+  return runCore(
+    {
+      shell: base.shell,
+      /**
+       * Lanza `engine` recién con el arranque terminado: un arranque que falla nunca lo lanza.
+       *
+       * @returns El enlace con `engine` en marcha.
+       */
+      startEngine: () => launchEngine(proc, args, base.format),
+      router: services.router,
+      nextMessageId: base.nextMessageId,
+      logger: services.logger,
+    },
+    signal,
+  );
+}
+
+/**
+ * Arma lo que no puede fallar: reloj, logger a stderr, formato de trama, canal del shell e ids de mensaje.
+ *
+ * @param proc - Tuberías del proceso.
+ * @returns Las partes base.
+ */
+function createBase(proc: CoreProcess): CoreBase {
   const clock = new SystemClock();
   // EPIPE si el shell deja de leer stderr: se pierde el diagnóstico, no el proceso. Antes del primer aviso.
   proc.stderr.on('error', () => undefined);
@@ -94,9 +132,7 @@ export async function startCore(proc: CoreProcess, signal: AbortSignal): Promise
     process: 'core',
     clock,
     /**
-     * Escribe una línea de log en stderr; nunca en stdout.
-     *
-     * Porqué: stdout es solo del protocolo. Un log ahí rompe la marca de trama del otro lado.
+     * Escribe una línea de log en stderr; nunca en stdout, que es solo del protocolo.
      *
      * @param line - Línea de log ya formateada.
      */
@@ -104,205 +140,101 @@ export async function startCore(proc: CoreProcess, signal: AbortSignal): Promise
       proc.stderr.write(line);
     },
   });
-  const parts = createCoreParts(proc, stderrLogger, clock);
-  if (!parts.ok) {
-    stderrLogger.error('core startup rejected');
-    return CORE_STARTUP_FAILED;
-  }
-  const exit = await runCore(parts.value.core, signal);
-  // Con el plazo vencido, lo que falta escribir se pierde: los logs no demoran el apagado (FR-008).
-  if ((await raceAbort(parts.value.closeLogs(), AbortSignal.timeout(LOG_CLOSE_DEADLINE_MS))) === ABORTED) {
-    stderrLogger.warn('core logs not flushed in time');
-  }
-  return CORE_EXIT_CODES[exit];
-}
-
-/** Partes de `core` y el cierre de sus logs. */
-interface AssembledCore {
-  readonly core: CoreParts;
-  closeLogs(): Promise<void>;
-}
-
-/** Logs de `core`: los propios y los del renderer. */
-interface CoreLogging {
-  readonly own: ProcessLogging;
-  readonly renderer: RendererLogging;
+  const format = new FrameFormat(FRAME_MAGIC, MAX_FRAME_PAYLOAD_BYTES);
+  return { clock, stderrLogger, format, shell: createShellChannel(proc, format), nextMessageId: messageIds(clock) };
 }
 
 /**
- * Valida los argumentos y arma las partes de `core`: canal del shell, logs, router, ids y lanzador de `engine`.
+ * Generador de ids de mensaje UUID v7 con el reloj del sistema y el generador criptográfico.
  *
- * Porqué: todo lo que puede fallar al armarse falla acá, antes de tocar la tubería del shell.
- *
- * Errores: `CORE_INVALID_ARGS` si `parseCoreArgs` rechaza los argumentos; `CORE_UNSUPPORTED_PLATFORM` si `buildAppInfo`
- * no reconoce el SO.
- *
- * Efectos: arma el canal del shell (ver `createShellChannel`) y los logs, que no abren archivos hasta la primera línea.
- * Complejidad: O(1) tiempo y memoria.
- *
- * @param proc - Lo que `core` toma de su proceso.
- * @param stderrLogger - Logger mínimo a stderr: espejo de los avisos y destino de los problemas de los archivos.
- * @param clock - Reloj del sistema, para los logs, el límite de tasa y los ids de mensaje.
- * @returns Las partes listas y el cierre de los logs, o `err` con el código.
+ * @param clock - Reloj del sistema.
+ * @returns Función que devuelve un id nuevo por llamada.
  */
-function createCoreParts(
-  proc: CoreProcess,
-  stderrLogger: Logger,
-  clock: Clock,
-): Result<AssembledCore, { readonly code: string }> {
-  const args = parseCoreArgs(proc.argv);
-  if (!args.ok) return args;
-  const info = buildAppInfo(args.value, proc.host);
-  if (!info.ok) return info;
-  const format = new FrameFormat(FRAME_MAGIC, MAX_FRAME_PAYLOAD_BYTES);
-  const logs = createCoreLogging(args.value.logsDir, clock, stderrLogger);
-  const logger = logs.own.logger;
-  const router = createIpcRouter(
-    {
-      'app:getInfo': createAppInfoHandler(info.value),
-      'log:write': createLogWriteHandler({ sink: logs.renderer.log, clock, logger, rate: RENDERER_LOG_RATE }),
-    },
-    logger,
-  );
-  const nextMessageId = createUuidV7Generator({
+function messageIds(clock: Clock): () => string {
+  return createUuidV7Generator({
     /**
-     * Devuelve la hora de pared del reloj del sistema, en milisegundos desde la época Unix.
+     * Hora de pared en milisegundos desde la época Unix.
      *
      * @returns Milisegundos enteros en UTC.
      */
     now: () => clock.now(),
     /**
-     * Llena `target` con bytes del generador criptográfico del sistema (base de los ids v7).
+     * Llena `target` con bytes aleatorios del SO.
      *
-     * @param target - Búfer que se llena en el lugar con bytes aleatorios.
+     * @param target - Búfer que se llena en el lugar.
      */
     fillRandom: (target) => {
       randomFillSync(target);
     },
   });
-  /**
-   * Lanza `engine` con los argumentos ya validados.
-   *
-   * @returns El enlace con `engine` en marcha.
-   */
-  const startEngine = (): EngineLink => launchEngine(proc, args.value, format);
-  const core = { shell: createShellChannel(proc, format), startEngine, router, nextMessageId, logger };
-  return {
-    ok: true,
-    value: {
-      core,
-      /**
-       * Vacía y cierra los logs de `core` y del renderer.
-       *
-       * Porqué: `startCore` lo llama al final con un plazo; lo que no alcance a escribirse se pierde (FR-008).
-       *
-       * @returns Promesa que se cumple al cerrar; nunca rechaza.
-       */
-      closeLogs: () => closeCoreLogging(logs),
-    },
+}
+
+/**
+ * Valida los argumentos y el SO antes de tocar el disco.
+ *
+ * @param proc - Argumentos y datos del SO.
+ * @returns Argumentos y datos de la app, o `invalid_arguments` / `unsupported_platform`.
+ */
+function validate(
+  proc: CoreProcess,
+): Result<{ args: CoreArgs; info: AppInfo }, 'invalid_arguments' | 'unsupported_platform'> {
+  const args = parseCoreArgs(proc.argv);
+  if (!args.ok) return err('invalid_arguments');
+  const info = buildAppInfo(args.value, proc.host);
+  return info.ok ? ok({ args: args.value, info: info.value }) : err('unsupported_platform');
+}
+
+/** Lo que `safeStart` pasa al arranque además de las partes base. */
+interface StartRequest {
+  readonly args: CoreArgs;
+  readonly info: AppInfo;
+  readonly teardown: UndoStack;
+  readonly signal: AbortSignal;
+}
+
+/**
+ * Corre el arranque y convierte un error inesperado en `internal`, sin su mensaje (L-019).
+ *
+ * @param base - Reloj y logger a stderr.
+ * @param request - Argumentos, datos de la app, pila de deshacer y señal.
+ * @returns Lo de `startServices`, o `internal` si lanzó.
+ */
+function safeStart(base: CoreBase, request: StartRequest): Result<CoreServices, StartupStop> {
+  try {
+    const input = { args: request.args, info: request.info, clock: base.clock, stderrLogger: base.stderrLogger };
+    return startServices(input, request.teardown, request.signal);
+  } catch {
+    base.stderrLogger.error('core startup failed unexpectedly');
+    return err({ kind: 'failed', failure: { code: 'internal' } });
+  }
+}
+
+/**
+ * Manda al shell el `StartupFailed` (paso y condición), con plazo. Si el shell no lee o la tubería está cerrada, no se
+ * reporta: el código de salida 2 dice lo mismo.
+ *
+ * @param base - Canal del shell e ids.
+ * @param failure - Paso de la lista cerrada y condición, si se sabe.
+ * @returns Promesa que se cumple al enviar o al vencer el plazo; nunca rechaza.
+ */
+async function reportStartupFailure(base: CoreBase, failure: StartupFailure): Promise<void> {
+  const message: CoreReply = {
+    protocolVersion: SHELL_PROTOCOL_VERSION,
+    messageId: base.nextMessageId(),
+    type: 'StartupFailed',
+    payload: failure,
   };
+  await base.shell.send(message, AbortSignal.timeout(STARTUP_REPORT_DEADLINE_MS));
 }
 
 /**
- * Arma los logs de `core` y del renderer en la carpeta que eligió el shell.
+ * Aviso a stderr de un paso del cierre que falló o venció, con el nombre fijo del paso.
  *
- * Efectos: ninguno hasta la primera línea; los archivos se abren al escribir.
- *
- * @param dir - Carpeta de logs.
- * @param clock - Reloj del sistema.
- * @param stderrLogger - Espejo en stderr.
- * @returns Los logs de `core` y del renderer.
+ * @param logger - Logger a stderr: sigue vivo después de cerrar los archivos de log.
+ * @returns La función que recibe la `UndoStack`.
  */
-function createCoreLogging(dir: string, clock: Clock, stderrLogger: Logger): CoreLogging {
-  const parts = { fs: nodeLogFileSystem, clock, dir, level: LOG_LEVEL, mirror: stderrLogger } as const;
-  return { own: createProcessLogging(parts, 'core'), renderer: createRendererLogging(parts) };
-}
-
-/**
- * Vacía y cierra los logs de `core` y del renderer. Nunca rechaza.
- *
- * @param logs - Logs armados por `createCoreLogging`.
- */
-async function closeCoreLogging(logs: CoreLogging): Promise<void> {
-  await Promise.all([logs.own.close(), logs.renderer.close()]);
-}
-
-/**
- * Arma el canal enmarcado con el shell sobre stdin y stdout.
- *
- * Efectos: agrega un listener de error a `stdout` (un EPIPE del shell no tira el proceso; el cierre lo informa el fin de
- * stdin) y sube el tope de listeners de `stdout` a `MAX_PENDING_SHELL_SENDS` más 10, el margen que Node da por defecto.
- *
- * @param proc - Tuberías del proceso.
- * @param format - Formato de trama.
- * @returns El canal del shell.
- */
-function createShellChannel(proc: CoreProcess, format: FrameFormat): FramedJsonChannel<ShellCommand, CoreReply> {
-  // EPIPE si el shell cierra la tubería: sin listener tiraría el proceso; el cierre lo informa el fin de stdin.
-  proc.stdout.on('error', () => undefined);
-  // Cada envío que espera `drain` escucha `drain`, `close` y `error`: el tope es el de envíos pendientes, más el margen
-  // de 10 que Node da por defecto para los listeners propios del stream.
-  setMaxListeners(MAX_PENDING_SHELL_SENDS + DEFAULT_LISTENER_MARGIN, proc.stdout);
-  return new FramedJsonChannel<ShellCommand, CoreReply>({
-    input: proc.stdin,
-    output: proc.stdout,
-    format,
-    decode: decodeShellCommand,
-  });
-}
-
-/**
- * Lanza `engine` con el mismo ejecutable de Node que `core`, por tuberías estándar. De `execArgv` pasa solo lo que
- * `engineNodeOptions` permite (hoy, `--import`), no las opciones de depuración ni de volcado.
- *
- * Porqué: el entorno del hijo sale de `minimalEnv` con la lista blanca: nunca hereda el de `core` ni `NODE_OPTIONS`
- * (012 FR-006). Su stderr va al de `core`, para que los diagnósticos salgan por un solo lugar.
- *
- * Errores: no lanza por un programa que no arranca; eso llega como `spawnFailed` en `exited` (ver `launchChild`).
- *
- * Efectos: crea un proceso (E/S y procesos) y un canal de eventos sobre sus tuberías. Complejidad: O(1) tiempo y memoria.
- *
- * @param proc - Ejecutable, opciones de Node, entorno y stderr del proceso padre.
- * @param args - Argumentos validados; `engineEntry` es la ruta del punto de entrada de `engine`.
- * @param format - Formato de trama, el mismo del canal del shell.
- * @returns Enlace con `engine`: su canal, su final y el cierre de su entrada.
- */
-function launchEngine(proc: CoreProcess, args: CoreArgs, format: FrameFormat): EngineLink {
-  const child = launchChild(
-    {
-      command: proc.execPath,
-      args: [
-        ...engineNodeOptions(proc.execArgv),
-        args.engineEntry,
-        `--parent-pid=${String(proc.pid)}`,
-        `--logs-dir=${args.logsDir}`,
-      ],
-      env: minimalEnv(proc.env, ENGINE_ENV_ALLOWLIST),
-    },
-    proc.stderr,
-  );
-  const channel = new FramedJsonChannel<EngineEvent, EngineCommand>({
-    input: child.output,
-    output: child.input,
-    format,
-    decode: decodeEngineEvent,
-  });
-  return {
-    channel,
-    exited: child.exited,
-    /** Cierra la entrada de `engine`. Al cerrarse su stdin, `engine` termina su ciclo con `input-closed`. */
-    closeInput: () => {
-      child.input.end();
-    },
-    /**
-     * Mata a `engine` con SIGKILL. Lo llama `stopEngine` solo si `engine` no terminó dentro del plazo de apagado.
-     *
-     * Porqué: un `engine` con el bucle bloqueado no lee `Shutdown` ni el cierre de stdin. SIGKILL es el último recurso
-     * (012 FR-008). Efectos: envía una señal al proceso; no espera a que muera (eso lo informa `exited`). Complejidad:
-     * O(1) tiempo y memoria.
-     */
-    kill: () => {
-      child.kill();
-    },
+function reportUndoTrouble(logger: Logger): (phase: string, trouble: UndoTrouble) => void {
+  return (phase, trouble) => {
+    logger.warn(trouble === 'timed-out' ? 'core shutdown step timed out' : 'core shutdown step failed', { phase });
   };
 }

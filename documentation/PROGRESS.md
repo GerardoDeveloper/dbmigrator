@@ -808,3 +808,24 @@
      Duration  4.15s (environment 72%, tests 18%, import 5%, transform 3%, setup 2%)
   verify: todos los controles que corresponden a esta etapa pasaron (ver los AVISO de lo omitido)
   ```
+
+### 2027-01-01 · 001 T041 y T043 · Arranque y cierre ordenados de `core`
+- Qué quedó: pasos en orden fijo con su deshacer (logs, bloqueo de la carpeta de datos, App DB, base tomada, barrido de temporales, bóveda de mentira, IPC, `engine`); `StartupFailed {code, condition?}` hacia el shell; SIGTERM hace el mismo cierre que `Shutdown`
+- Falta, y de quién es: diálogo y lado Rust de `StartupFailed` (012 T004), TraceStore (002), Runs no terminales y actualizaciones (001 T044), bóveda real (003 T012). `BEGIN IMMEDIATE` y el cierre por señal se midieron solo en Linux
+- `test-breaker`: 4 defectos, corregidos. El más grave: con `dbmigrator.lock` borrado, un segundo `core` abría y migraba la misma base. Ahora también se toma la App DB en exclusiva
+- Bloqueo de instancia: la revisión propuso sacar el archivo y el orquestador aceptó. Medido con procesos reales, a veces perdían los dos y hacían falta reintentos al azar: se deshizo. Al volver apareció que `BEGIN EXCLUSIVE` sobre el archivo tenía la misma carrera (213 de 300 pares); con `BEGIN IMMEDIATE`, 300 de 300 con un solo ganador (L-025)
+- Modelo `tla-ts` (FR-043): no se hizo. `RESERVED` es un solo byte excluyente de SQLite y `instanceLock.native.test.ts` recorre en forma determinista el único intercalado posible
+- Pruebas que cambiaron de expectativa: tres esperaban que SIGTERM matara a `core` (ahora sale con 0; la muerte abrupta quedó cubierta con SIGKILL), y dos del archivo de bloqueo suelto pasaron a proteger la base
+- `code-reviewer`: aprobado con cambios y aprobado en la segunda pasada
+- Agentes: expert-core-ts y test-breaker (Opus 5.5) · code-reviewer (Fable 5.1) · documentación: doc-writer (Haiku), aunque el commit que la integra lleva otra firma · orquestó Opus 5.6 (**Desvío**) · Reescritura: no
+- Comando: `bash scripts/dev/verify.sh`. Código de salida: 0
+
+  ```
+   Test Files  227 passed (227)
+        Tests  3614 passed (3614)
+     Duration  136.28s
+   Test Files  50 passed (50)
+        Tests  600 passed (600)
+     Duration  4.03s (environment 71%, tests 18%, import 5%, transform 3%, setup 2%)
+  verify: todos los controles que corresponden a esta etapa pasaron (ver los AVISO de lo omitido)
+  ```

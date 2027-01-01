@@ -13,7 +13,7 @@ import type { IpcResult } from '@shared/contracts/ipc';
 import type { IpcRouter } from './ipc/router';
 import { ipcFailure } from './ipc/safeHandler';
 import { RequestSlots } from './request-slots';
-import { SHELL_PROTOCOL_VERSION, type CoreReply, type ShellCommand } from './shell-protocol';
+import { SHELL_PROTOCOL_VERSION, type CoreResponse, type ShellCommand } from './shell-protocol';
 
 /**
  * Pedidos del shell que `core` atiende a la vez. Un pedido que excede este tope recibe `IPC_INTERNAL`.
@@ -74,7 +74,7 @@ export type EngineStop = 'exited' | 'killed' | 'spawn-failed';
 
 /** Lo que usa el ciclo de vida, armado por el composition root. */
 export interface CoreParts {
-  readonly shell: JsonMessageChannel<ShellCommand, CoreReply>;
+  readonly shell: JsonMessageChannel<ShellCommand, CoreResponse>;
   /** Lanza `engine` y devuelve su enlace. Se llama una sola vez, al arrancar `runCore`. */
   readonly startEngine: () => EngineLink;
   readonly router: IpcRouter;
@@ -126,6 +126,10 @@ export async function runCore(parts: CoreParts, signal: AbortSignal): Promise<Co
    * Registra la falla de una tarea de pedido sin su error, que podría traer datos del pedido.
    *
    * Porqué: el mensaje de error de un handler puede citar el contenido recibido. Solo queda el texto fijo del log.
+   *
+   * Efectos: escribe una línea `error` en el log de `core`.
+   *
+   * @returns `undefined`.
    */
   const onFailure = (): void => {
     parts.logger.error('request task failed');
@@ -290,6 +294,6 @@ async function stopEngine(parts: CoreParts, engine: EngineLink, signal: AbortSig
  * @param result - Resultado del router, en la forma del contrato IPC.
  * @returns El mensaje listo para enviar.
  */
-function response(messageId: string, requestId: string, result: IpcResult<unknown>): CoreReply {
+function response(messageId: string, requestId: string, result: IpcResult<unknown>): CoreResponse {
   return { protocolVersion: SHELL_PROTOCOL_VERSION, messageId, type: 'Response', payload: { requestId, result } };
 }

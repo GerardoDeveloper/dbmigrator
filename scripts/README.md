@@ -175,6 +175,8 @@ Corren con Node 24.21.0 directamente, sin paso de compilación: `node scripts/<a
 
 Las pruebas que cargan `better-sqlite3` (o cualquier módulo nativo) se nombran `*.native.test.ts`, dentro de `tests/unit/`. El proyecto `unit` las excluye, así que no carga binarios; el proyecto `native` las corre con el mismo Node que se empaqueta como sidecar. Una prueba que carga un módulo nativo sin ese sufijo corre en `unit`, que no está pensado para eso.
 
+Toda prueba que arranque `core` completo abre la App DB (`dbmigrator.db`) y toma el bloqueo de la carpeta de datos. Por eso va en `*.native.test.ts` y usa su propia carpeta de datos temporal: dos pruebas que compartan carpeta se bloquean entre sí, y una que use la carpeta del usuario podría tocar datos reales.
+
 ## Sumar una excepción al inventario
 
 El inventario (`npm run test:inventory`) pide una prueba por símbolo exportado de `src/`. Para una excepción justificada:

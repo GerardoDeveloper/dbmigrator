@@ -30,6 +30,9 @@ describe('parseEngineArgs --logs-dir', () => {
     ['repeated', ['--parent-pid=7', '--logs-dir=/a', '--logs-dir=/b']],
     ['too long', ['--parent-pid=7', `--logs-dir=/${'x'.repeat(4096)}`]],
     ['without the parent pid', ['--logs-dir=/l']],
+    ['relative', ['--parent-pid=7', '--logs-dir=logs']],
+    ['dot-relative', ['--parent-pid=7', '--logs-dir=../logs']],
+    ['with a NUL byte', ['--parent-pid=7', '--logs-dir=/l/a\u0000b']],
   ])('rejects a folder %s', (_case, argv) => {
     expect(parseEngineArgs(argv)).toEqual(INVALID);
   });

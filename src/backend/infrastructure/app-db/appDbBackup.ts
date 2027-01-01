@@ -3,8 +3,8 @@
 // el `-wal`), en un archivo temporal que se baja a disco y recién después se renombra al nombre final: un corte de luz
 // deja la copia anterior o la nueva completa, nunca una a medias.
 import { randomUUID } from 'node:crypto';
-import { renameSync, rmSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { opendirSync, renameSync, rmSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 
 import type { Database } from 'better-sqlite3';
 
@@ -12,6 +12,10 @@ import { err, ok, type Result } from '@shared/result';
 
 import { withStorageCode, type AppDbOpenError } from './AppDbOpenError';
 import { createOwnerOnlyFile, syncToDisk } from './appDbFile';
+import type { InstanceLock } from './instanceLock';
+
+// Lo que sigue a `<base>.bak-` en el nombre de un temporal de `takeSnapshot`: `<versión>.tmp-<uuid de randomUUID>`.
+const SNAPSHOT_TEMP_SUFFIX = /^\d{1,10}\.tmp-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 
 /**
  * Nombre de la copia de una base en `version` (§26.1: `*.bak-<versión>`).
@@ -34,9 +38,9 @@ export interface Snapshot {
  * Toma la instantánea en un archivo temporal propio, de nombre único por intento y solo del dueño, y la baja a disco.
  *
  * Si el proceso muere antes de publicarla o descartarla (corte de luz, SIGKILL), el temporal `<target>.tmp-<uuid>`
- * queda en la carpeta y no se limpia al arrancar. Es a propósito: el nombre no es el de una copia, así que nadie lo
- * lee, y un barrido por patrón podría borrar el temporal de otra apertura que está escribiendo en ese momento. Ocupa
- * disco hasta que alguien lo borre a mano.
+ * queda en la carpeta. La siguiente apertura lo borra con `sweepOrphanSnapshots`, pero solo con el bloqueo de la
+ * carpeta tomado: así no borra el temporal de otra apertura que todavía escribe. Mientras tanto nadie lo lee, porque
+ * su nombre no es el de una copia.
  *
  * Complejidad: O(p) tiempo y O(1) memoria; p = páginas de la base (SQLite copia página por página).
  *
@@ -92,4 +96,57 @@ export function discard(snapshot: Snapshot): void {
     // Limpieza de mejor esfuerzo: el error que importa es el que ya se devuelve. Un temporal que queda no tiene el
     // nombre de una copia y no se confunde con ella.
   }
+}
+
+/**
+ * Borra los temporales `<base>.bak-<versión>.tmp-<uuid>` que dejó una apertura que murió antes de publicar o descartar
+ * su copia. Pide el bloqueo de la carpeta tomado: sin él, otra apertura podría estar escribiendo su temporal. Lo llama
+ * `openStorage` (`main/lifecycle/storage.ts`) con la App DB ya abierta y tomada en exclusiva (`holdAppDb`).
+ *
+ * Efectos: borra archivos de la carpeta de datos (E/S). Idempotente: una segunda pasada no encuentra temporales nuevos
+ * y devuelve 0, salvo que otra apertura haya dejado uno en el medio.
+ *
+ * Complejidad: O(f) tiempo y O(1) memoria; f = entradas de la carpeta de datos (se recorre sin cargarla entera).
+ *
+ * @param lock - Bloqueo de la carpeta de datos, tomado.
+ * @param path - Ruta de la App DB.
+ * @returns Cuántos temporales borró, o `sweep_failed` si el bloqueo ya no está o la carpeta no se pudo recorrer.
+ */
+export function sweepOrphanSnapshots(
+  lock: InstanceLock,
+  path: string,
+): Result<number, { readonly code: 'sweep_failed' }> {
+  if (!lock.held) return err({ code: 'sweep_failed' });
+  try {
+    return ok(removeOrphans(dirname(path), `${basename(path)}.bak-`));
+  } catch {
+    return err({ code: 'sweep_failed' });
+  }
+}
+
+/**
+ * Recorre la carpeta y borra los archivos comunes cuyo nombre es el de un temporal de `takeSnapshot`.
+ *
+ * Complejidad: O(f) tiempo y O(1) memoria; f = entradas de la carpeta.
+ *
+ * @param dir - Carpeta de la App DB.
+ * @param prefix - `<base>.bak-`.
+ * @returns Cuántos borró.
+ * @throws {Error} El error del SO al abrir, leer o borrar.
+ */
+function removeOrphans(dir: string, prefix: string): number {
+  let removed = 0;
+  const entries = opendirSync(dir);
+  try {
+    for (let entry = entries.readSync(); entry !== null; entry = entries.readSync()) {
+      // Un enlace o una carpeta con ese nombre no los creó `takeSnapshot`: no se tocan.
+      if (!entry.isFile() || !entry.name.startsWith(prefix)) continue;
+      if (!SNAPSHOT_TEMP_SUFFIX.test(entry.name.slice(prefix.length))) continue;
+      rmSync(join(dir, entry.name), { force: true });
+      removed += 1;
+    }
+  } finally {
+    entries.closeSync();
+  }
+  return removed;
 }

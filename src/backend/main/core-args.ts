@@ -10,12 +10,26 @@ import { z } from 'zod';
 import { AppInfo, type IpcResponse } from '@shared/contracts/ipc';
 import type { Result } from '@shared/result';
 
+/**
+ * Dice si una ruta sirve como carpeta o archivo de arranque: absoluta y sin NUL.
+ *
+ * Porqué: una relativa dependería de la carpeta de trabajo con que el shell lance `core`, y con NUL el SO la corta o
+ * `node:fs` lanza en vez de devolver un error; las dos son un argumento mal formado, no una carpeta inaccesible.
+ *
+ * Complejidad: O(l) tiempo y O(1) memoria; l = largo de la ruta.
+ *
+ * @param path - Ruta recibida por `argv`.
+ * @returns `true` si es absoluta y no tiene NUL.
+ */
+function isUsablePath(path: string): boolean {
+  return isAbsolute(path) && !path.includes('\u0000');
+}
+
 const CoreArgs = z.strictObject({
-  // Absoluta: una ruta relativa dependería de la carpeta de trabajo con que el shell lance `core`.
-  'engine-entry': z.string().min(1).refine((path) => isAbsolute(path)),
+  'engine-entry': z.string().min(1).refine(isUsablePath),
   'app-version': AppInfo.shape.version,
-  'user-data-dir': AppInfo.shape.dataPaths.shape.userData,
-  'logs-dir': AppInfo.shape.dataPaths.shape.logs,
+  'user-data-dir': AppInfo.shape.dataPaths.shape.userData.refine(isUsablePath),
+  'logs-dir': AppInfo.shape.dataPaths.shape.logs.refine(isUsablePath),
   'secrets-backend': AppInfo.shape.secretsBackend,
 });
 
@@ -50,7 +64,7 @@ const OPTIONS = {
  * desde donde el shell lanza `core`. El error de `parseArgs` cita el argumento recibido, así que se descarta.
  *
  * Errores: `CORE_INVALID_ARGS` si `parseArgs` rechaza el `argv` (opción desconocida, opción sin valor, posicional), si
- * una opción aparece dos veces, si `engine-entry` no es absoluta o si Zod rechaza algún valor. Nunca incluye lo recibido.
+ * una opción aparece dos veces, si una ruta es relativa o tiene NUL (`isUsablePath`) o si Zod rechaza algún valor. Nunca incluye lo recibido.
  *
  * Efectos: ninguno; no hace E/S. Complejidad: O(a) tiempo y memoria; a = cantidad de argumentos.
  *

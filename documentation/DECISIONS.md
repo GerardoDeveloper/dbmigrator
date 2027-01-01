@@ -222,6 +222,8 @@ NC-015.12 (2026-12-31, regla propia de ESLint para `OnPush`; `shared-ui/` solo i
 
 NC-001.17 (2027-01-01, si falla una migración de varias, las anteriores quedan aplicadas y la copia `.bak` guarda el estado previo) la eligió el agente y espera ratificación. El recuento queda en 230 NC y **109 pendientes**.
 
+Decisiones de implementación de 001 T043 (2027-01-01, las eligió el agente; no cambian la spec): `core` bloquea la carpeta de datos y la App DB aunque el shell ya garantiza la instancia única, y todo otro proceso que abra la App DB (la CLI de la 016) tiene que tomar ese bloqueo antes; `core` no lee pedidos hasta terminar de arrancar; SIGTERM hace el cierre ordenado de §26.6.
+
 Decisiones de implementación de 001 T042 (2027-01-01, las eligió el agente; no cambian la spec): `synchronous=FULL` en la App DB, porque con WAL y `NORMAL` un corte de luz puede perder el último commit; un dato que no se leería igual se rechaza al guardar; una fila dañada se informa como dañada y no se descarta ni se marca en la base.
 
 Decisiones de implementación de 001 T045, T046, T054 y T060 (2027-01-01, las eligió el agente; no cambian la spec): el archivo de un Run rota solo por tamaño, porque su nombre no lleva día; 10 MB se mide como 10 MiB; `passphrase` se suma a los términos que se tapan; el renderer manda datos de una lista cerrada, sin texto libre; la redacción es por clave, no por valor; una carpeta de logs que es un enlace simbólico se rechaza; un nombre de archivo se corta a 255 bytes sin conservar la extensión y sin prometer que sea único.

@@ -10,7 +10,7 @@ import type { ChannelSendError, ListenStep, JsonMessageChannel } from '@infrastr
 import { runCore, type CoreParts, type EngineLink } from '@main/core';
 import { createAppInfoHandler } from '@main/ipc/controllers/app-info';
 import { createIpcRouter } from '@main/ipc/router';
-import type { CoreReply, ShellCommand } from '@main/shell-protocol';
+import type { CoreResponse, ShellCommand } from '@main/shell-protocol';
 import type { Result } from '@shared/result';
 
 import { RecordingLogger } from '../../support/logger.ts';
@@ -67,7 +67,7 @@ function engine(onKill: ChildExit | null, onClose?: ChildExit) {
 }
 
 interface Wiring {
-  readonly shell: FakeChannel<ShellCommand, CoreReply>;
+  readonly shell: FakeChannel<ShellCommand, CoreResponse>;
   readonly logger: RecordingLogger;
   readonly hang?: boolean;
 }
@@ -95,7 +95,7 @@ describe('stopEngine at the edge of its grace period', () => {
   it('does not report "killed" when engine had already exited cleanly and the kill had no effect', async () => {
     // Carrera: engine sale con 0 justo cuando vence el plazo; el SIGKILL llega a un proceso ya terminado.
     const { link, calls } = engine({ kind: 'exited', code: 0, signal: null });
-    const shell = new FakeChannel<ShellCommand, CoreReply>();
+    const shell = new FakeChannel<ShellCommand, CoreResponse>();
     const logger = new RecordingLogger();
     shell.end();
 
@@ -107,7 +107,7 @@ describe('stopEngine at the edge of its grace period', () => {
   it('reports a spawn failure that only surfaces after the grace period as "engine did not start", not as killed', async () => {
     // El error de arranque llega tarde (el SO tardó en avisar): no hubo proceso que matar.
     const { link, calls } = engine({ kind: 'spawnFailed' });
-    const shell = new FakeChannel<ShellCommand, CoreReply>();
+    const shell = new FakeChannel<ShellCommand, CoreResponse>();
     const logger = new RecordingLogger();
     shell.end();
 
@@ -119,7 +119,7 @@ describe('stopEngine at the edge of its grace period', () => {
 
   it('kills at most once and closes stdin before killing', async () => {
     const { link, calls } = engine(null);
-    const shell = new FakeChannel<ShellCommand, CoreReply>();
+    const shell = new FakeChannel<ShellCommand, CoreResponse>();
     shell.end();
 
     await runCore(parts(link, { shell, logger: new RecordingLogger() }), new AbortController().signal);
@@ -128,7 +128,7 @@ describe('stopEngine at the edge of its grace period', () => {
 
   it('does not kill an engine that exits when its stdin closes, even if the outer signal was cancelled', async () => {
     const { link, calls } = engine(null, { kind: 'exited', code: 0, signal: null });
-    const shell = new FakeChannel<ShellCommand, CoreReply>();
+    const shell = new FakeChannel<ShellCommand, CoreResponse>();
     const outer = new AbortController();
     outer.abort();
 
@@ -140,7 +140,7 @@ describe('stopEngine at the edge of its grace period', () => {
 describe('stopEngine total bound (FR-008)', () => {
   it('returns within the engine budget with a hung engine that is never reaped', async () => {
     const { link } = engine(null);
-    const shell = new FakeChannel<ShellCommand, CoreReply>();
+    const shell = new FakeChannel<ShellCommand, CoreResponse>();
     shell.end();
     const started = performance.now();
 
@@ -150,7 +150,7 @@ describe('stopEngine total bound (FR-008)', () => {
 
   it('returns within the engine budget with a hung engine and requests whose handlers ignore the signal', async () => {
     const { link } = engine(null);
-    const shell = new FakeChannel<ShellCommand, CoreReply>();
+    const shell = new FakeChannel<ShellCommand, CoreResponse>();
     for (let i = 0; i < 20; i += 1) {
       shell.deliver({
         protocolVersion: 1,

@@ -3,7 +3,13 @@
 import { describe, expect, it } from 'vitest';
 
 import { PROTOCOL_ERROR_CODES } from '@engine-host/protocol';
-import { decodeCoreReply, decodeShellCommand, SHELL_PROTOCOL_VERSION } from '@main/shell-protocol';
+import {
+  decodeCoreReply,
+  decodeShellCommand,
+  SHELL_PROTOCOL_VERSION,
+  STARTUP_FAILURE_CODES,
+  STARTUP_FAILURE_CONDITIONS,
+} from '@main/shell-protocol';
 
 const ID = '0190a3b4-0000-7000-8000-000000000001';
 const OTHER = '0190a3b4-0000-7000-8000-000000000002';
@@ -67,5 +73,64 @@ describe('decodeCoreReply', () => {
     [{ ok: true, data: 1, extra: 1 }],
   ])('rejects the response %j', (result) => {
     expect(decodeCoreReply(reply(result)).ok).toBe(false);
+  });
+});
+
+describe('StartupFailed', () => {
+  const failed = (payload: unknown): unknown => ({
+    protocolVersion: 1,
+    messageId: OTHER,
+    type: 'StartupFailed',
+    payload,
+  });
+
+  it.each(STARTUP_FAILURE_CODES.map((code) => [code]))('accepts the closed code %s', (code) => {
+    const message = failed({ code });
+
+    expect(decodeCoreReply(message)).toEqual({ ok: true, value: message });
+  });
+
+  it('keeps the closed list stable: the shell maps each code to its own dialog text', () => {
+    expect(STARTUP_FAILURE_CODES).toEqual([
+      'invalid_arguments',
+      'unsupported_platform',
+      'already_running',
+      'data_dir_unavailable',
+      'app_db_newer',
+      'app_db_damaged',
+      'app_db_migration_failed',
+      'app_db_unavailable',
+      'internal',
+    ]);
+  });
+
+  it.each(STARTUP_FAILURE_CONDITIONS.map((condition) => [condition]))(
+    'accepts the condition %s next to the step, which it never replaces',
+    (condition) => {
+      const message = failed({ code: 'app_db_migration_failed', condition });
+
+      expect(decodeCoreReply(message)).toEqual({ ok: true, value: message });
+    },
+  );
+
+  it('keeps the closed list of conditions stable', () => {
+    expect(STARTUP_FAILURE_CONDITIONS).toEqual(['no_space', 'no_permission']);
+  });
+
+  it.each([
+    ['a condition as the code', failed({ code: 'no_space' })],
+    ['a condition outside the list', failed({ code: 'app_db_unavailable', condition: 'locked' })],
+    ['a condition without a code', failed({ condition: 'no_permission' })],
+    ['a code outside the list', failed({ code: 'SQLITE_FULL' })],
+    ['free text next to the code', failed({ code: 'internal', message: '/home/user/.local/dbmigrator.db' })],
+    ['a missing code', failed({})],
+  ])('rejects %s', (_case, message) => {
+    expect(decodeCoreReply(message).ok).toBe(false);
+  });
+
+  it('is not something the shell can send to core', () => {
+    expect(
+      decodeShellCommand({ protocolVersion: 1, messageId: ID, type: 'StartupFailed', payload: { code: 'internal' } }),
+    ).toEqual({ ok: false, error: { code: PROTOCOL_ERROR_CODES.invalidMessage } });
   });
 });
