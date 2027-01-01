@@ -93,7 +93,7 @@ Como operador quiero exportar e importar perfiles sin secretos, o con secretos s
 
 ### Requisitos funcionales
 
-- **FR-001**: Las contraseñas, passphrases y tokens DEBEN cifrarse (mecanismo por NC-012.2; antes `safeStorage.encryptString`) y guardarse en la App DB como BLOB; el perfil guarda solo `secretRef`. [§10.2]
+- **FR-001**: Las contraseñas, passphrases y tokens DEBEN cifrarse (mecanismo por NC-012.2; `safeStorage.encryptString` quedó reemplazado, feature 012) y guardarse en la App DB como BLOB; el perfil guarda solo `secretRef`. [§10.2]
 - **FR-002**: Las credenciales DEBEN descifrarse solo en `core` justo antes de iniciar el Run y pasarse al proceso motor por tubería enmarcada (nunca por argv, variables de entorno ni archivos); NUNCA al renderer. [§10.2, §12.2]
 - **FR-003**: El `SecretVault` DEBE exigir contraseña maestra cuando el backend es `basic_text` o no hay cifrado, con scrypt/AES-256-GCM de §10.3, y bloquearse por inactividad (15 min por defecto). El bloqueo cierra las credenciales que no usa un Run o una comparación en ejecución (las de un Run `paused` también), no las firmas en curso (NC-003.8). [§10.3] (ajustado 2026-12-29, tercer Analyze, TA-22)
 - **FR-004**: TLS DEBE estar habilitado por defecto en `verify-full`; la degradación DEBE exigir confirmación explícita y mostrar badge rojo «Conexión no segura»; DEBE permitirse CA propia (PEM). [§10.4, §11.2]

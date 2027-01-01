@@ -55,7 +55,7 @@ documentation/specs/001-fundacion-plataforma/
 └── implementation-details/
     ├── arquitectura-y-procesos.md        # §4 (+ §3.4)
     ├── estructura-del-repositorio.md     # §5
-    ├── hardening-electron-y-cadena-de-suministro.md  # §10.1, §10.9
+    ├── hardening-electron-y-cadena-de-suministro.md  # §10.1, §10.9 (Electron reemplazado en parte, feature 012)
     ├── logging.md                        # §13
     ├── build-empaquetado-ci.md           # §17
     ├── ciclo-de-vida-de-la-app.md        # §26

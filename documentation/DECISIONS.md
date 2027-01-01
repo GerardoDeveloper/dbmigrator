@@ -48,6 +48,7 @@ Los ADR por motor (`documentation/adr/drivers/<motor>.md`) se crean en la etapa 
 |---|---|---|
 | 2026-12-12 | Electron se reemplaza por Tauri 2 + sidecars Node | ADR-0002, feature 012 |
 | 2026-12-12 | SQL Server, en todas sus versiones, va en el sidecar Go | NC-011.1 |
+| 2026-12-12 | Código en inglés, y comentarios y documentación en español de Argentina; el código lo mantienen agentes de IA, con una guía por lenguaje en el repositorio | NC-011.2, NC-011.6 |
 | 2026-12-12 | Motores ampliados: nube, Db2, Informix, SAP ASE, Teradata, HANA, Firebird, Access, dBase/FoxPro, Excel | Feature 013, NC-013.7 |
 | 2026-12-13 | Java 25 LTS como segundo sidecar; Rust solo en el shell y el PDF | ADR-0003, NC-014.1 a NC-014.5 |
 | 2026-12-13 | Oracle 12.1+ en TS Thin; anterior a 12.1 en Java con `ojdbc8` | NC-014.3 |

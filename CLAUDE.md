@@ -97,7 +97,7 @@ El agente principal es el **orquestador**: guarda el plan, toma las decisiones y
 - No abras PR contra `develop` ni `master` ni fusiones nada por tu cuenta: eso lo decide Gerardo. Detalle del flujo y de CI en `documentation/ci-cd.md`.
 
 ## Entorno
-- Shell: **Tauri 2** (Rust, mínimo y sin lógica de negocio). La lógica TypeScript corre en sidecars Node 24.21.0 oficiales (`core` y `engine`); el WebView no tiene Node. Electron ya no se usa (ADR-0002; ver `documentation/specs/012-shell-tauri-y-sidecar-node/supersede.md`).
+- Shell: **Tauri 2** (Rust, mínimo y sin lógica de negocio). La lógica TypeScript corre en sidecars Node 24.21.0 oficiales (`core` y `engine`); el WebView no tiene Node. Electron ya no se usa (ADR-0002; ver `.specify/memory/supersede.md`).
 - Los tests que cargan `better-sqlite3` corren con el Node normal 24.21.0: `npx vitest run --project <p>`.
 - Error de compilación nativa de `better-sqlite3` → reconstruir con el mismo Node que se empaqueta como sidecar antes de cualquier otro cambio.
 - Test de integración fallido por entorno → `make db-up` (levanta los motores del perfil de prueba dentro de Docker; 015 T002) y reintentar; no modificar el test. `npm run db:up` del anexo B queda reemplazado (`supersede.md`).

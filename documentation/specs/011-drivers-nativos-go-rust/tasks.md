@@ -8,7 +8,7 @@ En Linux x64 no frena el resto: ADR-0011 a 0013 están aceptados con lo medido (
 - [ ] T001 [US2] *(parcial: medido en Linux x64 con `go-mssqldb` y `GODEBUG=tlsrsakex=1`, ADR-0011 «Propuesto»; faltan Windows, ARM64 y la VM de SQL Server 2008 R2, de una persona — ver PROGRESS 2026-12-13)* Spike TLS: conectar a SQL Server 2008 R2 (VM, TLS 1.0) desde un binario Go mínimo con `go-mssqldb` (`tlsmin=1.0`, `GODEBUG` de RSA kex). Registrar resultado en Windows y Linux (x64 y ARM64). **Solo valida** que el sidecar Go cubre ese caso (R-1): SQL Server va entero a Go por NC-011.1, así que el resultado no decide si el sidecar hace falta; si falla en alguna plataforma, se registra la limitación con evidencia (SC-002).
 - [ ] T002 [P] [US2] **Retirada: NC-014.3.** (Era el spike Oracle con `godror`, `xo/oracle` e Instant Client; Oracle 12.1+ va en TS con `oracledb` Thin y Oracle anterior a 12.1 en Java con `ojdbc8`, sin cliente nativo.) Se conserva el ID para no renumerar.
 - [ ] T003 [P] [US2] *(parcial: hecho el punto (a), ADR-0012 «Propuesto»; (b) y (c) son de las Etapas 3 y 10 — ver PROGRESS 2026-12-13)* Spike de mínimos y versiones: (a) **Etapa 0**: mínimos reales de `go-mssqldb` y versión de Go; se fija Go 1.27.x en `src/backend/drivers/go/go.mod` y su directiva `toolchain`; (b) **Etapa 3**: MySQL 5.x con el driver Go fijado (alimenta T019); (c) **Etapa 10**: MongoDB 4.0 con el driver Go fijado (alimenta T020 y la feature 013).
-- [ ] T004 Registrar NC-011.1 a NC-011.7 (resueltas) en `documentation/DECISIONS.md`.
+- [x] T004 Registrar NC-011.1 a NC-011.7 (resueltas) en `documentation/DECISIONS.md`.
 
 **Salida**: ADR de cada spike en `documentation/DECISIONS.md`; SC-002 con evidencia (conecta en las 4 plataformas o limitación registrada).
 
@@ -17,7 +17,7 @@ En Linux x64 no frena el resto: ADR-0011 a 0013 están aceptados con lo medido (
 - [x] T010 [US3] **Etapa 1** (paso 2 del orden del ROADMAP, con 015 T008). Verificador de TS para `check:docs`: reglas ESLint (`jsdoc`/`tsdoc`); baja el conteo a 0 en el código existente. Depende de 015 T008. **Salida**: una función TS sin documentar hace fallar `check:docs` (ajustado 2026-12-29, segundo Analyze, ER-18).
 - [x] T011 [P] [US3] *(Etapa 1)* Lints de Rust para el shell y el PDF (`missing_docs`, `missing_docs_in_private_items`, `missing_errors_doc`, `missing_panics_doc`, `undocumented_unsafe_blocks`) y `cargo test --doc`. **Siempre aplican**: `src/backend/shell/` existe desde la Etapa 1 (012 FR-012); no dependen de ningún ADR de excepción porque Rust no se usa en drivers (NC-014.5).
 - [ ] T012 [US3] *(parcial: hecha la parte de Rust)* Verificador propio `go/ast` para funciones no exportadas + verificador de comentarios en `.proto`; conectarlos al `check:docs` de 015 T008. La parte de Rust (conectar los lints de T011) es de la Etapa 1. El verificador de Javadoc lo entrega la 014 (FR-009).
-- [ ] T013 [US3] *(el punto vale desde la Etapa 1, con el primer código Rust)* Agregar el punto «¿solo con su doc se puede usar esta función?» al checklist de code review (Anexo D).
+- [x] T013 [US3] *(el punto vale desde la Etapa 1, con el primer código Rust)* Agregar el punto «¿solo con su doc se puede usar esta función?» al checklist de code review (Anexo D).
 
 **Salida**: SC-003 demostrado para TS, Go y Rust (0 funciones sin documentación; `make verify` falla al agregar una sin doc).
 

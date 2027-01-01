@@ -5,6 +5,8 @@ Escenarios clave para validar la feature 001 (no son instrucciones de uso del pr
 ## Prerrequisitos
 - Node.js de herramientas según `.nvmrc` (24.21.0 en el spec; ver NC-001.1) y Docker para integración.
 - `npm ci` y la toolchain de Rust; los sidecars Node y Go se descargan con hash fijado (feature 012).
+- La validación se hace en Docker: `make verify`.
+- `npm run dev`, `npm run test:e2e` y `npm run dist:*` todavía no funcionan: solo avisan qué tarea falta. Los escenarios 1, 6 y 7 se validan cuando esas tareas estén hechas.
 
 ## Escenario 1 — El esqueleto arranca
 1. `npm run dev` → se abre la ventana principal.
