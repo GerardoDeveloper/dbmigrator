@@ -788,3 +788,23 @@
      Duration  4.17s (environment 72%, tests 18%, import 5%, transform 3%, setup 2%)
   verify: todos los controles que corresponden a esta etapa pasaron (ver los AVISO de lo omitido)
   ```
+
+### 2027-01-01 · 001 T042 · Base de datos propia de la app (App DB)
+- Qué quedó: `openAppDb` inspecciona en solo lectura, copia a `.bak-<versión>` y migra, una transacción por migración; puertos `SettingsRepository` y `DraftRepository`; otras features suman sus migraciones como una lista ordenada
+- Dependencia nueva: `better-sqlite3` 13.2.0 (MIT, la del spike S2; trae `node-addon-api`, MIT). No hizo falta permitir scripts de instalación
+- `test-breaker`, primera ronda: aguantó un SIGKILL antes de cada llamada al sistema de archivos y el disco lleno, pero encontró 8 defectos de varias categorías. Por «Rigor, no parches» se rehicieron dos partes: aplicar migraciones y los repositorios
+- `test-breaker`, segunda ronda: 8 hallazgos puntuales más, corregidos en el lugar (causa clara y local). Una prueba pedía que un listado viera un borrador creado a mitad del recorrido: se ajustó al contrato del puerto, que promete no repetir ni perder los que existían al empezar
+- `code-reviewer`: aprobado con cambios, aplicados. El principal fue simplificar: la lista de sentencias permitidas en una migración pasó de 265 a 47 líneas. Con ese cambio de contrato (ningún PRAGMA dentro de una migración), las pruebas que consultaban un PRAGMA pasaron a esperar el rechazo
+- Pendiente de ratificar: NC-001.17
+- Agentes: expert-core-ts y test-breaker (Opus 5.5) · code-reviewer (Fable 5.1) · documentación: doc-writer (Haiku), aunque el commit que la integra lleva otra firma · orquestó Opus 5.6 (**Desvío**) · Reescritura: sí, una (migraciones y repositorios)
+- Comando: `bash scripts/dev/verify.sh`. Código de salida: 0
+
+  ```
+   Test Files  210 passed (210)
+        Tests  3422 passed (3422)
+     Duration  128.87s
+   Test Files  50 passed (50)
+        Tests  600 passed (600)
+     Duration  4.15s (environment 72%, tests 18%, import 5%, transform 3%, setup 2%)
+  verify: todos los controles que corresponden a esta etapa pasaron (ver los AVISO de lo omitido)
+  ```
