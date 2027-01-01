@@ -62,7 +62,8 @@ function classify(evidence: ReportEvidence, path: string): 'missing' | 'stale' |
  * @param globs - Globs `mutate` de la corrida de la capa (`layerMutate`).
  * @returns Los faltantes y los cambiados. Los dos en cero = el reporte vale como corrida de la capa.
  *
- * Efectos: lista los archivos con `mutatedFiles`, la misma lista que muta Stryker.
+ * Efectos: lista los archivos con `mutatedFiles`, la misma lista que muta Stryker, y por cada uno lee el archivo (si no
+ * figura en el reporte) y consulta su fecha (vía `classify`). No escribe nada.
  * Complejidad: la de `mutatedFiles` más O(c + f·g); n = c + f·g, con c caracteres de los archivos sin reporte, f
  * archivos de la capa y g globs.
  */

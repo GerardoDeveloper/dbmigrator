@@ -145,6 +145,7 @@ export function mutatedFiles(root: string, globs: readonly string[]): string[] {
  * @returns `true` si `mutatedFiles` con los globs de la capa no está vacío.
  * @throws {Error} Si la capa no tiene mutación (ver `layerMutate`).
  *
+ * Efectos: recorre el sistema de archivos bajo `root` con `mutatedFiles`.
  * Complejidad: la de `mutatedFiles` sobre la carpeta de la capa.
  */
 export function hasMutableFiles(root: string, threshold: LayerThreshold): boolean {
