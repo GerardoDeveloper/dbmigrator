@@ -92,6 +92,52 @@ func (c *config) checkGrants(stmts []statement, resourceOK func(value) bool) {
 	}
 }
 
+// keyUseActions son las únicas acciones que la política de la clave KMS puede conceder a un principal que no sea la
+// raíz de la cuenta propia: las que usa hoy infra/aws (CloudFront descifra; el rol cifra al subir y descifra al leer).
+// Sin comodines: `kms:*` o `kms:GenerateDataKey*` abrirían acciones que nadie pidió.
+var keyUseActions = set("kms:decrypt", "kms:generatedatakey")
+
+// checkKeyPolicy revisa la política de la clave KMS: los Allow pasan por checkGrants con recurso `*` (en una política de
+// clave, `*` es la propia clave) y, salvo que todos sus principales sean la raíz de la cuenta propia, solo conceden
+// acciones de keyUseActions. La raíz queda con `kms:*` porque sin ella la clave no se administra (ni se borra) nunca;
+// a un rol o a un servicio, en cambio, `kms:ScheduleKeyDeletion`, `kms:DisableKey` o `kms:PutKeyPolicy` le dejarían
+// destruir la clave o quedarse con ella, y con la clave, con los artefactos cifrados. Parámetros: stmts son las
+// declaraciones de la política. Efectos: agrega IAM-PRINCIPAL, IAM-WILDCARD e IAM-ACTION a c.findings. Un Deny no se
+// revisa: solo quita acceso.
+// Complejidad: O(s + e); s = declaraciones, e = elementos de sus listas.
+func (c *config) checkKeyPolicy(stmts []statement) {
+	c.checkGrants(stmts, func(v value) bool { s, ok := v.text(); return ok && s == "*" })
+	for _, st := range stmts {
+		// grants ya marcó un efecto raro en checkGrants; acá solo se salta la negación, sin volver a marcarlo.
+		if st.effect == effectDeny || c.rootOnly(st) {
+			continue
+		}
+		for _, a := range st.actions {
+			if !keyUseActions[a] {
+				c.add(st.pos, "IAM-ACTION", fmt.Sprintf("acción %q fuera de la lista permitida de la clave KMS", a))
+			}
+		}
+	}
+}
+
+// rootOnly dice si todos los principales de st son la raíz de la cuenta propia (`arn:aws:iam::${cuenta}:root`). Sin
+// principales da false, así una declaración sin principal no hereda el permiso de la raíz.
+// Complejidad: O(p + e); p = principales, e = sus identificadores.
+func (c *config) rootOnly(st statement) bool {
+	for _, p := range st.principals {
+		if p.kind != "AWS" || !all(p.ids, c.isOwnRoot) {
+			return false
+		}
+	}
+	return len(st.principals) > 0
+}
+
+// isOwnRoot dice si v es exactamente el ARN de la raíz de la cuenta propia, sin alternativas de un condicional.
+func (c *config) isOwnRoot(v value) bool {
+	rest, ok := c.ownAccount(v)
+	return ok && !v.alt && rest == "root"
+}
+
 // checkPrincipal acepta un principal AWS de la cuenta propia (un ARN de IAM con su account_id o un rol declarado) o un
 // servicio de la lista limitado por su origen, porque sin aws:SourceArn o aws:SourceAccount cualquier distribución de
 // cualquier cuenta entraría como ese servicio. Nada abierto (`*`, `?`), ni una cuenta literal ajena, ni una variable.

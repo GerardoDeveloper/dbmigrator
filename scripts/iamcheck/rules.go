@@ -112,7 +112,7 @@ func (c *config) checkResource(b *hclsyntax.Block, sc *scan) {
 	case "aws_s3_bucket_policy":
 		c.checkBucketPolicy(b, sc)
 	case "aws_kms_key_policy":
-		c.checkGrants(c.policyOf(b, "policy"), func(v value) bool { s, ok := v.text(); return ok && s == "*" })
+		c.checkKeyPolicy(c.policyOf(b, "policy"))
 	}
 }
 

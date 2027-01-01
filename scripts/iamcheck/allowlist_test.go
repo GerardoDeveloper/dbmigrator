@@ -87,6 +87,9 @@ func TestAllowlistSeededFailures(t *testing.T) {
 	}
 }
 
+// kmsUseOnly achica la declaración de administración de la clave a descifrar, para probar otro principal en su lugar.
+var kmsUseOnly = edit{`actions   = ["kms:*"]`, `actions   = ["kms:Decrypt"]`}
+
 // Lo que las listas nuevas tienen que seguir permitiendo: principales y orígenes propios escritos de otra forma.
 func TestAllowlistLegitimateVariants(t *testing.T) {
 	cases := []struct {
@@ -94,8 +97,9 @@ func TestAllowlistLegitimateVariants(t *testing.T) {
 		edits []edit
 		extra map[string]string
 	}{
-		{"rol declarado como principal de KMS", []edit{{kmsAdmin, "identifiers = [aws_iam_role.release.arn]"}}, nil},
-		{"rol de la cuenta propia por ARN", []edit{{kmsAdmin, `identifiers = ["` + ownRoot + `:role/dbmigrator-github-release"]`}}, nil},
+		// Fuera de la raíz, la clave solo concede las acciones de uso (checkKeyPolicy): el principal se prueba con ellas.
+		{"rol declarado como principal de KMS", []edit{{kmsAdmin, "identifiers = [aws_iam_role.release.arn]"}, kmsUseOnly}, nil},
+		{"rol de la cuenta propia por ARN", []edit{{kmsAdmin, `identifiers = ["` + ownRoot + `:role/dbmigrator-github-release"]`}, kmsUseOnly}, nil},
 		{"origen por cuenta propia", []edit{{cloudFrontSource, strings.Replace(strings.Replace(cloudFrontSource, "AWS:SourceArn", "aws:SourceAccount", 1),
 			"[aws_cloudfront_distribution.releases.arn]", "[data.aws_caller_identity.current.account_id]", 1)}}, nil},
 		{"principal de un local literal propio", []edit{{kmsAdmin, "identifiers = [local.admin]"}},

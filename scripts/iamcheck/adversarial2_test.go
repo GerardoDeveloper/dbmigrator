@@ -37,7 +37,7 @@ func chainLocals(fanout int) string {
 	var sb strings.Builder
 	sb.WriteString("locals {\n  l0 = \"\"\n")
 	for i := 1; i <= 4; i++ {
-		sb.WriteString(fmt.Sprintf("  l%d = \"%s\"\n", i, strings.Repeat(fmt.Sprintf("${local.l%d}", i-1), fanout)))
+		fmt.Fprintf(&sb, "  l%d = \"%s\"\n", i, strings.Repeat(fmt.Sprintf("${local.l%d}", i-1), fanout))
 	}
 	sb.WriteString("}\n")
 	return sb.String()

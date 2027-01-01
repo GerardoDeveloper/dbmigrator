@@ -151,3 +151,73 @@ func TestEmptyDir(t *testing.T) {
 		t.Fatalf("directorio vacío: se esperaban dos IAM-MISSING y se obtuvo %v", findings)
 	}
 }
+
+// Anclas de la política de la clave KMS en main.tf.
+const (
+	// kmsDocHead es el inicio del data de la política de la clave.
+	kmsDocHead = "data \"aws_iam_policy_document\" \"kms\" {\n"
+	// cloudFrontDescifra es la declaración de CloudFront sobre la clave, hasta sus acciones.
+	cloudFrontDescifra = "sid       = \"CloudFrontDescifra\"\n    actions   = [\"kms:Decrypt\"]"
+)
+
+// keyGrantToRole arma una declaración Allow de la clave KMS al rol de publicación con las acciones dadas (ya citadas).
+func keyGrantToRole(actions string) string {
+	return "  statement {\n    actions   = [" + actions + "]\n    resources = [\"*\"]\n    principals {\n" +
+		"      type        = \"AWS\"\n      identifiers = [aws_iam_role.release.arn]\n    }\n  }\n"
+}
+
+// cloudFrontKeyActions reemplaza las acciones de CloudFront sobre la clave por las dadas (ya citadas).
+func cloudFrontKeyActions(actions string) edit {
+	return edit{cloudFrontDescifra, "sid       = \"CloudFrontDescifra\"\n    actions   = [" + actions + "]"}
+}
+
+// Fallas sembradas de la clave KMS: fuera de la raíz propia, nadie administra, desactiva ni borra la clave.
+func TestKeyPolicySeededFailures(t *testing.T) {
+	cases := []struct {
+		name  string
+		edits []edit
+	}{
+		{"rol programa el borrado", []edit{{kmsDocHead, kmsDocHead + keyGrantToRole(`"kms:ScheduleKeyDeletion"`)}}},
+		{"rol desactiva la clave", []edit{{kmsDocHead, kmsDocHead + keyGrantToRole(`"kms:DisableKey"`)}}},
+		{"rol cambia la política", []edit{{kmsDocHead, kmsDocHead + keyGrantToRole(`"kms:PutKeyPolicy"`)}}},
+		{"rol con kms:*", []edit{{kmsDocHead, kmsDocHead + keyGrantToRole(`"kms:*"`)}}},
+		{"rol con *", []edit{{kmsDocHead, kmsDocHead + keyGrantToRole(`"*"`)}}},
+		{"rol con un comodín de acción", []edit{{kmsDocHead, kmsDocHead + keyGrantToRole(`"kms:GenerateDataKey*"`)}}},
+		{"acción permitida junto a una que no", []edit{{kmsDocHead, kmsDocHead + keyGrantToRole(`"kms:Decrypt", "kms:DisableKey"`)}}},
+		{"servicio programa el borrado", []edit{cloudFrontKeyActions(`"kms:ScheduleKeyDeletion"`)}},
+		{"servicio desactiva la clave", []edit{cloudFrontKeyActions(`"kms:DisableKey"`)}},
+		{"servicio cambia la política", []edit{cloudFrontKeyActions(`"kms:PutKeyPolicy"`)}},
+		{"servicio con kms:*", []edit{cloudFrontKeyActions(`"kms:*"`)}},
+		// La raíz no presta su permiso: un rol en la misma declaración queda limitado igual.
+		{"rol junto a la raíz con kms:*", []edit{{kmsAdmin, `identifiers = ["arn:aws:iam::${data.aws_caller_identity.current.account_id}:root", aws_iam_role.release.arn]`}}},
+		{"raíz y rol en dos bloques", []edit{{kmsAdmin, kmsAdmin + "\n    }\n    principals {\n      type        = \"AWS\"\n      identifiers = [aws_iam_role.release.arn]"}}},
+		{"otro ARN propio con kms:*", []edit{{kmsAdmin, `identifiers = ["arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/admin"]`}}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := codes(seeded(t, tc.edits, nil)); !got["IAM-ACTION"] {
+				t.Fatalf("se esperaba IAM-ACTION y se obtuvo %v", got)
+			}
+		})
+	}
+}
+
+// Lo que la clave tiene que seguir permitiendo (L-014): la raíz administra y el rol solo cifra y descifra.
+func TestKeyPolicyAllowedGrantsPass(t *testing.T) {
+	cases := []struct {
+		name  string
+		edits []edit
+	}{
+		{"política real", nil},
+		{"rol cifra y descifra", []edit{{kmsDocHead, kmsDocHead + keyGrantToRole(`"kms:GenerateDataKey", "kms:Decrypt"`)}}},
+		{"acción en mayúsculas", []edit{cloudFrontKeyActions(`"KMS:Decrypt"`)}},
+		{"negación al rol", []edit{{kmsDocHead, kmsDocHead + strings.Replace(keyGrantToRole(`"kms:*"`), "statement {", "statement {\n    effect = \"Deny\"", 1)}}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if findings := seeded(t, tc.edits, nil); len(findings) != 0 {
+				t.Fatalf("tenía que pasar y dio: %v", findings)
+			}
+		})
+	}
+}

@@ -8,8 +8,10 @@
 # si falla uno, el otro igual se informa. `SKIP_DOCS=1` omite check:docs con un AVISO (solo el árbol de un experto;
 # en CI es falla, NC-015.9) y el mensaje final dice que la verificación NO es completa.
 # Con Cargo.toml, corre scripts/dev/verify-rust.sh en la raíz de cada workspace (y check:docs, su parte --docs).
+# Con go.mod, corre go vet, golangci-lint y go test -count=1 en cada módulo; hoy el único es scripts/iamcheck (015 T037),
+# así que ese paso es también la prueba con fallas sembradas del análisis de IAM.
 # Siempre corre: actionlint, terraform (fmt, init sin backend, validate), el análisis estático de las políticas IAM de
-# infra/aws (scripts/iamcheck, 015 T037) y su prueba con fallas sembradas, shellcheck, el control de lecciones (FR-032),
+# infra/aws (scripts/iamcheck, 015 T037), shellcheck, el control de lecciones (FR-032),
 # el de reescrituras de PROGRESS.md (FR-034, T025) y su prueba,
 # las pruebas de npm-run.sh, check-docs.sh y e2e-web.sh, la prueba de la guarda de AWS, las licencias de cargo-deny contra
 # ci.yml, los bloqueos de publicación y firma de .claude/settings.json (FR-031) y su prueba, el pin de Chromium (T022) y su
@@ -225,7 +227,9 @@ for dir in "${rust_roots[@]}"; do rust_args+=(--rust-root "$dir"); done
 docs_ok=0
 step "documentación (check:docs, 015 T008)" bash scripts/dev/check-docs.sh ${root_npm_failed:+--npm-failed} "${rust_args[@]}" \
   && docs_ok=1
-run_in_dirs "Go (vet, golangci-lint, test)" go.mod bash -c 'go vet ./... && golangci-lint run ./... && go test ./...'
+# -count=1: sin la caché de go test, así las fallas sembradas de scripts/iamcheck (que leen infra/aws) corren siempre. Es
+# la única corrida de esas pruebas: find_manifests no poda scripts/, así que el go.mod de scripts/iamcheck entra acá.
+run_in_dirs "Go (vet, golangci-lint, test)" go.mod bash -c 'go vet ./... && golangci-lint run ./... && go test -count=1 ./...'
 for dir in "${rust_roots[@]}"; do
   step "Rust (fmt, deny, clippy, test y controles de crates, 015 T033d/T036d) en $dir" bash scripts/dev/verify-rust.sh "$dir"
 done
@@ -235,13 +239,12 @@ run_gradle_roots
 if [ -d .github/workflows ]; then step "actionlint" actionlint; else echo "AVISO: omitido actionlint: no hay .github/workflows"; fi
 if [ -d infra/aws ]; then step "terraform (fmt, init, validate) en infra/aws" terraform_validate; else echo "AVISO: omitido terraform: no hay infra/aws"; fi
 # Políticas IAM (015 T037, FR-028): AWS Emulator no evalúa IAM, así que se leen los .tf con el parser de HCL, sin plan ni
-# credenciales. La prueba con fallas sembradas corre aparte del paso de Go para que no dependa de cómo se recorren los go.mod.
+# credenciales. Su prueba con fallas sembradas corre en el paso de Go de arriba (scripts/iamcheck tiene su go.mod).
 if [ -d infra/aws ]; then
   step "políticas IAM de infra/aws (scripts/iamcheck, 015 T037)" in_dir scripts/iamcheck go run . "$PWD/infra/aws"
 else
   echo "AVISO: omitido el análisis de IAM: no hay infra/aws"
 fi
-step "prueba del análisis de IAM (fallas sembradas sobre la política real)" in_dir scripts/iamcheck go test -count=1 ./...
 step "shellcheck (scripts/ y docker/)" shell_lint
 # gitleaks con la configuración del repo (.gitleaks.toml), sobre la historia como en ci.yml (secrets-scan) y sobre el árbol
 # de trabajo (015 T027). Obligatorio: la imagen dev lo trae; sin el binario, falla.
